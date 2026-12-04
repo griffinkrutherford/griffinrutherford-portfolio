@@ -1,6 +1,6 @@
 {
   "total": 199524452835,
-  "asOf": "2026-12-04T11:06:49Z",
+  "asOf": "2026-12-04T12:06:52Z",
   "ratePerSec": 27981.3,
   "firstSession": "2026-07-25",
   "counting": "Historical dashboard baselines; Claude dashboard totals; measured Codex input+output deltas, including cached input and reasoning output once",

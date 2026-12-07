@@ -107,6 +107,10 @@
                 ctx.shadowColor = color; ctx.shadowBlur = 14; ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
             } });
         }
+        // Custom 2D drawing anchored to a 3D point; the callback reads the final framed position.
+        function sprite(position, drawFn) {
+            const p = project(position); queue.push({ depth: p.depth + 100001, draw() { drawFn(ctx, p); } });
+        }
         function label(position, text, color = '#cedeed') { labels.push({ p: project(position), text, color }); }
         function mesh(fn, n = 24, extent = 4, depthExtent = extent) {
             const nz = Math.max(6, Math.round(n * depthExtent / extent));
@@ -175,7 +179,7 @@
             }
 
         }
-        return { project, polygon, line, orb, label, mesh, plane, floor, profile, finish };
+        return { project, polygon, line, orb, sprite, label, mesh, plane, floor, profile, finish };
     }
 
     const firstQuestion = $('answer-1').closest('.question');
@@ -209,7 +213,7 @@
     }
 
     const statsFit = lab('statistics', 'fit', 'The squared-residual bowl, in 3D',
-        'Every spot on the floor is one possible line (its height and its slope). The bowl’s height there is that line’s average square area. The bright marble is Byte’s line from above; the two glowing curves are the two parabola slices you just saw. Fit a few steps and watch the marble roll toward the bottom.',
+        'Every spot on the floor is one possible line (its height and its slope). The bowl’s height there is that line’s average square area. The blindfolded hiker stands on Byte’s line from above; the two glowing curves are the two parabola slices you just saw. Press Fit and watch the hiker walk downhill toward the bottom.',
         'Floor: the line’s height (predicted score at 5.5 rounds) and its slope. Height: average squared residual, squished to fit. Blue curve: the height slice. Pink curve: the slope slice. Gold ring: the bottom, which is the LSRL.', $('stats-bowl-slot'));
     button(statsFit, 'Take the selected-batch step', () => $('stats-line-step').click()).dataset.labAction = 'step';
     button(statsFit, 'Reset fit', () => $('stats-line-reset').click(), true);
@@ -334,6 +338,7 @@
         if (inside) {
             r.line([[u, 0, v], [u, surface(u, v), v]], '#fff8', 1, true);
             r.orb([u, surface(u, v) + .12, v], colors[scene.version], 10, true);
+            if (stats && window.drawStatsHiker) r.sprite([u, surface(u, v) + .12, v], (ctx, p) => window.drawStatsHiker(ctx, p.x, p.y - 4, .62 * p.scale));
         }
         r.profile('Full-data error contours', (ctx, left, top, w, h) => {
             const kx = surface(1, 0) - surface(0, 0), kz = surface(0, 1) - surface(0, 0), sx = w / 8, sz = h / 8;

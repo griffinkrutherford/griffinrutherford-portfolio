@@ -7,7 +7,8 @@
         ['shared-marble-bowl', 'stats-marble-bowl-slot'],
         ['shared-word-vectors', 'stats-word-vectors-slot'],
         ['shared-training', 'stats-training-slot'],
-        ['shared-output', 'stats-output-slot']
+        ['shared-output', 'stats-output-slot'],
+        ['shared-valley', 'stats-valley-slot']
     ].map(([id, slot]) => {
         const element = get(id);
         const home = document.createComment(`${id} original position`);
@@ -53,8 +54,8 @@
     ];
     window.syncWorksheetAnimations = mode => {
         for (const { element, home, statisticsSlot, modelingSlot } of widgets) {
-            if (mode === 'modeling') modelingSlot.appendChild(element);
-            else if (mode === 'statistics') statisticsSlot.appendChild(element);
+            if (mode === 'modeling' && modelingSlot) modelingSlot.appendChild(element);
+            else if (mode === 'statistics' && statisticsSlot) statisticsSlot.appendChild(element);
             else home.after(element);
         }
         for (const [index, { element, original, statistics }] of captions.entries()) {

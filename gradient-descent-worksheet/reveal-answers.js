@@ -14,7 +14,7 @@
 
     for (const check of checks) {
         const question = check.closest('.question');
-        const explanation = question?.querySelector('details.practice-explanation, details.stats-explanation');
+        const explanation = question?.querySelector('details.practice-explanation:not([data-no-reveal]), details.stats-explanation:not([data-no-reveal])');
         if (!explanation) continue;
         if (!buttonsFor.has(explanation)) {
             if (!explanation.id) explanation.id = `revealed-answer-${++count}`;

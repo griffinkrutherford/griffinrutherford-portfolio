@@ -185,6 +185,66 @@
         ctx.fillText('■ below the line', left + 175, canvas.height - 14);
     }
 
+    // The blindfolded hiker from the Algebra II valley, drawn standing with feet at (x, y).
+    function drawHiker(ctx, x, y, size = 1, shirt = COLORS.dot) {
+        const line = (x1, y1, x2, y2, color, width) => {
+            ctx.strokeStyle = color; ctx.lineWidth = width * size; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x + x1 * size, y - y1 * size); ctx.lineTo(x + x2 * size, y - y2 * size); ctx.stroke();
+        };
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.ellipse(x, y, 12 * size, 4 * size, 0, 0, Math.PI * 2); ctx.fill();
+        line(-4, 0, -2, 20, '#f5f5f5', 4);
+        line(4, 0, 2, 20, '#f5f5f5', 4);
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.moveTo(x - 8 * size, y - 20 * size); ctx.lineTo(x + 8 * size, y - 20 * size);
+        ctx.lineTo(x + 10 * size, y - 45 * size); ctx.lineTo(x - 10 * size, y - 45 * size);
+        ctx.closePath(); ctx.fill();
+        line(-8, 40, -14, 30, '#f5f5f5', 3);
+        line(8, 40, 14, 30, '#f5f5f5', 3);
+        line(0, 45, 0, 50, '#ffdbac', 4);
+        ctx.fillStyle = '#ffdbac';
+        ctx.beginPath(); ctx.arc(x, y - 58 * size, 9 * size, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#222'; ctx.lineWidth = 5 * size;
+        ctx.beginPath(); ctx.moveTo(x - 10 * size, y - 59 * size); ctx.lineTo(x + 10 * size, y - 59 * size); ctx.stroke();
+        ctx.restore();
+    }
+    window.drawStatsHiker = drawHiker;
+
+    // An arrow hugging the curve from the hiker's feet toward downhill, or "flat!" at the bottom.
+    function drawDownhillArrow(ctx, x, y, guess) {
+        ctx.save();
+        ctx.font = '14px STIX Two Text, Georgia, serif';
+        ctx.fillStyle = COLORS.line;
+        ctx.textAlign = 'center';
+        const gap = sampleMean - guess;
+        if (Math.abs(gap) < 0.6) {
+            ctx.fillText('flat! this is the bottom', x(guess), y(core.meanSquaredError(rows, guess)) + 22);
+            ctx.restore();
+            return;
+        }
+        const direction = Math.sign(gap), length = Math.min(5, Math.abs(gap));
+        const start = guess + direction * 1, end = guess + direction * (1 + length);
+        ctx.strokeStyle = COLORS.line; ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i <= 20; i++) {
+            const g = start + (end - start) * i / 20, px = x(g), py = y(core.meanSquaredError(rows, g)) + 10;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        const tipX = x(end), tipY = y(core.meanSquaredError(rows, end)) + 10;
+        const backX = x(end - direction * 0.8), backY = y(core.meanSquaredError(rows, end - direction * 0.8)) + 10;
+        const angle = Math.atan2(tipY - backY, tipX - backX);
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(tipX - 11 * Math.cos(angle - 0.45), tipY - 11 * Math.sin(angle - 0.45));
+        ctx.lineTo(tipX - 11 * Math.cos(angle + 0.45), tipY - 11 * Math.sin(angle + 0.45));
+        ctx.closePath(); ctx.fill();
+        ctx.fillText('feels downhill', (x(start) + tipX) / 2, Math.max(tipY, y(core.meanSquaredError(rows, start)) + 10) + 20);
+        ctx.restore();
+    }
+
     function drawParabola() {
         const canvas = get('stats-parabola-chart');
         const ctx = canvas.getContext('2d');
@@ -225,7 +285,8 @@
         ctx.stroke();
         ctx.restore();
         ctx.fillStyle = '#ff6c69';
-        ctx.beginPath(); ctx.arc(x(g), y(loss), 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x(g), y(loss), 6, 0, Math.PI * 2); ctx.fill();
+        drawHiker(ctx, x(g), y(loss), 0.72);
 
         ctx.fillStyle = COLORS.text;
         ctx.textAlign = 'center';
@@ -309,7 +370,9 @@
         ctx.stroke();
         const px = x(meanState.estimate), py = y(core.meanSquaredError(rows, meanState.estimate));
         ctx.fillStyle = '#ff6c69';
-        ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+        drawDownhillArrow(ctx, x, y, meanState.estimate);
+        drawHiker(ctx, px, py, 0.72);
         ctx.fillStyle = COLORS.text;
         ctx.textAlign = 'center';
         ctx.fillText('Byte’s guess (points)', canvas.width / 2, canvas.height - 16);
@@ -566,4 +629,23 @@
     window.getStatisticsLine = () => ({ intercept: lineState.intercept, slope: lineState.slope, steps: lineState.steps, path: lineState.path.map(point => ({ ...point })) });
     window.renderStatisticsWorksheet = () => { drawDotPlot(); renderGuess(); renderMean(); renderLine(); };
     window.renderStatisticsWorksheet();
+})();
+
+// Secret: typing "munch" while the Statistics lesson is open launches Meteor Munch.
+(() => {
+    const secret = 'munch';
+    let typed = '';
+    document.addEventListener('keydown', event => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+        const target = event.target;
+        if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) { typed = ''; return; }
+        const section = document.getElementById('statistics-worksheet');
+        const visible = document.body.classList.contains('statistics-mode') || (section && !section.hidden);
+        if (!visible) { typed = ''; return; }
+        typed = (typed + event.key.toLowerCase()).slice(-secret.length);
+        if (typed === secret) {
+            typed = '';
+            window.location.href = new URL('meteor-munch/', document.baseURI).href;
+        }
+    });
 })();

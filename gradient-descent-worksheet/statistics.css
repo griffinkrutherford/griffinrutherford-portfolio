@@ -528,3 +528,80 @@
         padding: 6px;
     }
 }
+
+/* Secret entrance: the Meteor Munch cabinet links to the playable game. */
+.stats-arcade-art .stats-arcade-cabinet {
+    position: relative;
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: 10px;
+}
+
+.stats-arcade-art .stats-arcade-cabinet:focus-visible {
+    outline: 3px solid #ffd166;
+    outline-offset: 4px;
+}
+
+.stats-arcade-art .stats-arcade-screen {
+    transition: fill 0.25s ease, stroke 0.25s ease, filter 0.25s ease;
+}
+
+.stats-arcade-art .stats-arcade-cabinet:hover .stats-arcade-screen,
+.stats-arcade-art .stats-arcade-cabinet:focus-visible .stats-arcade-screen {
+    fill: #0d2a1c;
+    stroke: #8fd0ff;
+    filter: drop-shadow(0 0 6px #49a7ff) drop-shadow(0 0 12px rgba(100, 244, 172, 0.6));
+    animation: stats-arcade-glow 1.6s ease-in-out infinite alternate;
+}
+
+.stats-arcade-art .stats-arcade-cabinet .stats-arcade-hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 64%;
+    margin: 0;
+    color: #ffd166;
+    font: bold 10px/1 ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-shadow: 0 0 4px #07110c, 0 0 6px rgba(255, 209, 102, 0.7);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.stats-arcade-art .stats-arcade-cabinet:hover .stats-arcade-hint,
+.stats-arcade-art .stats-arcade-cabinet:focus-visible .stats-arcade-hint {
+    opacity: 1;
+}
+
+@keyframes stats-arcade-glow {
+    from { filter: drop-shadow(0 0 4px #49a7ff); }
+    to { filter: drop-shadow(0 0 8px #49a7ff) drop-shadow(0 0 16px rgba(100, 244, 172, 0.7)); }
+}
+
+@media (max-width: 640px) {
+    .stats-arcade-art .stats-arcade-cabinet {
+        width: 90px;
+        flex: 0 0 90px;
+    }
+
+    .stats-arcade-art .stats-arcade-cabinet .stats-arcade-hint {
+        font-size: 8px;
+        letter-spacing: 0.04em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stats-arcade-art .stats-arcade-screen,
+    .stats-arcade-art .stats-arcade-cabinet .stats-arcade-hint {
+        transition: none;
+    }
+
+    .stats-arcade-art .stats-arcade-cabinet:hover .stats-arcade-screen,
+    .stats-arcade-art .stats-arcade-cabinet:focus-visible .stats-arcade-screen {
+        animation: none;
+    }
+}

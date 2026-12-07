@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#030806">
+  <meta name="robots" content="noindex">
+  <title>Meteor Munch</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" role="img" aria-label="Meteor Munch arcade field: Byte the robot flies through space eating snacks, dodging asteroids, and racing twelve rival blobs."></canvas>
+
+  <!-- Heads-up display -->
+  <div class="hud" id="hud" aria-hidden="true">
+    <div class="hud-score">
+      <span class="hud-label">Score</span>
+      <span class="hud-score-value" id="hud-score">0</span>
+      <span class="hud-goal" id="hud-goal">Beat Luma's 92!</span>
+    </div>
+    <div class="hud-timer" id="hud-timer-wrap">
+      <span class="hud-label">Time</span>
+      <span class="hud-timer-value" id="hud-timer">60</span>
+    </div>
+    <ol class="leaderboard" id="leaderboard"></ol>
+  </div>
+
+  <div class="corner-controls">
+    <a class="chip" href="../?version=statistics">&larr; Lesson</a>
+    <button type="button" class="chip" id="mute-btn" aria-pressed="false">Sound: on</button>
+  </div>
+
+  <!-- Touch controls (shown only on touch devices while playing) -->
+  <div class="touch-stick-zone" id="stick-zone" aria-hidden="true">
+    <div class="stick-base" id="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
+  </div>
+  <button type="button" class="fire-btn" id="fire-btn" aria-label="Fire blaster">FIRE</button>
+
+  <!-- Title screen -->
+  <section class="overlay" id="title-screen" aria-labelledby="title-heading">
+    <div class="panel">
+      <svg class="byte-logo" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="6" y="6" width="52" height="52" rx="14" fill="#64f4ac"/>
+        <rect x="18" y="22" width="9" height="9" rx="1.5" fill="#07110c"/>
+        <rect x="37" y="22" width="9" height="9" rx="1.5" fill="#07110c"/>
+        <rect x="21" y="41" width="22" height="4" rx="2" fill="#07110c"/>
+      </svg>
+      <h1 id="title-heading" class="logo">METEOR<br>MUNCH</h1>
+      <p class="tagline">Fictional arcade. Real statistics.</p>
+      <p class="blurb">Scoop up space snacks, dodge asteroids, and rack up points! You fly <strong>Byte</strong> against the twelve players from the lesson in a 60-second challenge round.</p>
+      <ul class="howto">
+        <li><span class="key">&larr; &rarr;</span> / <span class="key">A D</span> rotate &middot; <span class="key">&uarr;</span> / <span class="key">W</span> thrust &middot; <span class="key">Space</span> fire</li>
+        <li class="touch-only">Touch: drag the left stick to steer and thrust, tap FIRE to shoot.</li>
+        <li><span class="swatch swatch-green"></span>Green outline: small enough to munch.</li>
+        <li><span class="swatch swatch-pink"></span>Pink outline or ring: too big. Steer clear!</li>
+        <li>Shots crack asteroids into smaller, munchable pieces (each shot costs a little mass).</li>
+      </ul>
+      <p class="prediction" id="prediction">Practice rounds so far: 0 &middot; Byte predicts you'll score &asymp; 61.5</p>
+      <button type="button" class="btn primary blink" id="start-btn">Press Space / Tap to insert coin</button>
+    </div>
+  </section>
+
+  <!-- Pause screen -->
+  <section class="overlay" id="pause-screen" hidden aria-labelledby="pause-heading">
+    <div class="panel panel-small">
+      <h2 id="pause-heading" class="big-word">PAUSED</h2>
+      <p class="blurb">Press P or the button to keep munching.</p>
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="resume-btn">Resume</button>
+        <a class="btn" href="../?version=statistics">Back to the lesson</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game-over screen -->
+  <section class="overlay" id="gameover-screen" hidden aria-labelledby="end-reason">
+    <div class="panel">
+      <h2 class="big-word" id="end-reason">TIME!</h2>
+      <p class="final-score"><span id="final-score">0</span><span class="final-unit">points</span></p>
+      <p class="final-note" id="final-note"></p>
+      <div id="result-card"></div>
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="again-btn">Play again</button>
+        <a class="btn" href="../?version=statistics">Back to the lesson</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="sr-only" id="live" aria-live="polite"></div>
+
+  <script src="audio.js"></script>
+  <script src="scorecard.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

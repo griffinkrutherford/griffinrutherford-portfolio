@@ -847,7 +847,7 @@
             </div>
 
             <!-- Valley Analogy Visualization -->
-            <div class="wordvec-visualizer" style="border-color: #64f4ac; background: #080808; margin-bottom: 25px;">
+            <div class="wordvec-visualizer" id="shared-valley" style="border-color: #64f4ac; background: #080808; margin-bottom: 25px;">
                 <div class="wordvec-title" style="color: #64f4ac;">The "Blindfolded in a Valley" Analogy</div>
                 <div class="wordvec-stage" style="border-color: rgba(100, 244, 172, 0.5);">
                     <canvas id="valleyCanvas" width="800" height="500"></canvas>
@@ -1171,12 +1171,13 @@
 
         <section id="statistics-worksheet" class="worksheet-panel" aria-labelledby="statistics-title" hidden>
             <div class="stats-intro stats-arcade-intro">
-                <div class="stats-arcade-art" aria-hidden="true">
-                    <svg viewBox="0 0 180 210" xmlns="http://www.w3.org/2000/svg">
+                <div class="stats-arcade-art">
+                    <a class="stats-arcade-cabinet" href="meteor-munch/" title="Insert coin?" aria-label="Secret: play Meteor Munch">
+                    <svg viewBox="0 0 180 210" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                         <path d="M24 15h132v180H24z" fill="#0a1711" stroke="#64f4ac" stroke-width="4"/>
                         <path d="M34 25h112v25H34z" fill="#264733"/>
                         <text x="90" y="41" fill="#ffd166" text-anchor="middle" font-family="monospace" font-size="12">METEOR MUNCH</text>
-                        <rect x="38" y="60" width="104" height="88" rx="8" fill="#07110c" stroke="#49a7ff" stroke-width="2"/>
+                        <rect class="stats-arcade-screen" x="38" y="60" width="104" height="88" rx="8" fill="#07110c" stroke="#49a7ff" stroke-width="2"/>
                         <path d="M90 75v10M82 75h16" stroke="#ffd166" stroke-width="4"/>
                         <rect x="62" y="87" width="56" height="43" rx="8" fill="#64f4ac"/>
                         <path d="M71 99h8v8h-8zM101 99h8v8h-8zM80 117h20" fill="#07110c" stroke="#07110c" stroke-width="3"/>
@@ -1187,7 +1188,9 @@
                         <circle cx="109" cy="173" r="6" fill="#ffd166"/>
                         <circle cx="128" cy="173" r="6" fill="#ff908d"/>
                     </svg>
-                    <span>Meet Byte, your score-predicting sidekick.</span>
+                    <span class="stats-arcade-hint" aria-hidden="true">insert coin?</span>
+                    </a>
+                    <span aria-hidden="true">Meet Byte, your score-predicting sidekick.</span>
                 </div>
                 <div>
                     <p class="stats-arcade-kicker">Fictional arcade. Real statistics.</p>
@@ -1276,8 +1279,12 @@
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">4. Nudge downhill, one random handful at a time</div>
-                <p class="question-text">Byte can’t see the whole parabola. It’s like walking blindfolded in a valley. It only peeks at a few scorecards, checks their residuals, and takes a small step in that direction. Byte is at 70 and peeks at Iggy (82). If Byte moves 25% of the way toward Iggy’s score, where does it land?</p>
+                <div class="question-number">4. No formula? Walk downhill, blindfolded.</div>
+                <p class="question-text">Pretend nobody ever taught you <strong>−b ÷ (2a)</strong>. (Real AI models have no vertex formula at all.) You’re blindfolded, standing somewhere on the Question 3 curve, and you can’t see the bottom. <strong>How would you find the lowest point?</strong></p>
+                <label for="stats-walk-response">Your strategy (write it before reading on)</label>
+                <textarea id="stats-walk-response" placeholder="What can you feel under your feet? Which way do you step? How big a step? How do you know when to stop?"></textarea>
+                <details class="stats-explanation" data-no-reveal><summary>Compare your strategy</summary><p>Feel which way the ground tilts under your feet, take a small step downhill, and repeat. When the ground feels flat, you’re at the bottom. Take steps too big and you can jump right over it; too small and it takes forever.</p><p>On our curve, “the tilt under your feet” comes from the residuals. Back in Question 3, the slope of the curve was −2 × (average residual). If Byte’s misses are mostly positive (Byte guessed too low), downhill is to the right, so Byte should guess higher. <strong>Feeling the slope = checking the residuals. Stepping downhill = nudging the guess.</strong></p></details>
+                <p class="question-text">That’s exactly Byte’s plan. In the chart below, the blindfolded hiker <em>is</em> Byte’s guess. Byte’s feet only touch a few scorecards at a time, so it checks a random handful of residuals and steps that way. Byte is at 70 and peeks at Iggy (82). If Byte moves 25% of the way toward Iggy’s score, where does it land?</p>
                 <p class="stats-formula">new guess = old guess + step fraction × (average of the picked scores − old guess)</p>
                 <label for="stats-answer-step">New guess (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-step" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="step">Check</button></div>
@@ -1334,6 +1341,11 @@
                 <p class="question-text"><strong>Two knobs → a bowl.</strong> Freeze one knob and slide the other, and you get a parabola. Those two parabolas are slices through the 3D bowl below.</p>
                 <canvas id="stats-slice-chart" width="760" height="300" role="img" aria-label="Two parabola slices of the error bowl: error against line height with slope held fixed, and error against slope with height held fixed."></canvas>
                 <p class="stats-chart-note">Red dot: your line. Gold dot: each slice’s vertex. The blue and pink curves are the same blue and pink curves drawn on the 3D bowl. Left: hold the slope where it is and slide the height. Right: hold the height and slide the slope. The faint dashed curve on the left is <strong>Question 3’s parabola</strong>, the slice where slope = 0. Both slices bottom out at height 76 and slope 2.64.</p>
+                <p class="question-text"><strong>Blindfolded again, now in 3D.</strong> Remember the hiker in the valley from Algebra II? With two knobs, the ground isn’t a curve anymore, it’s a bowl. Say you didn’t have the LSRL formula or LinReg. <strong>How would you find the lowest point now? What can your feet feel that they couldn’t on the parabola?</strong></p>
+                <div id="stats-valley-slot"></div>
+                <label for="stats-walk3d-response">Your 3D strategy</label>
+                <textarea id="stats-walk3d-response" placeholder="Which directions can the ground tilt now? Which way would you step?"></textarea>
+                <details class="stats-explanation" data-no-reveal><summary>Compare your strategy</summary><p>Same idea, but now the ground can tilt in <em>two</em> directions at once: along the height knob and along the slope knob. Feel both tilts, step in the direction that goes downhill fastest, and repeat until it’s flat in every direction. That combined “which way is downhill” is called the <strong>gradient</strong>, which is where <em>gradient descent</em> gets its name.</p><p>Byte feels both tilts with the residuals: the average residual says “raise or lower the line,” and whether the misses grow or shrink with practice rounds says “tilt it more or less.” Press <strong>Fit one step</strong> and watch the hiker on the real bowl below take that step.</p></details>
                 <div id="stats-bowl-slot"></div>
 
                 <div class="stats-key-idea">

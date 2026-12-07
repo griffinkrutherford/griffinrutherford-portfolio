@@ -1192,11 +1192,9 @@
                 <div>
                     <p class="stats-arcade-kicker">Fictional arcade. Real statistics.</p>
                     <h2 id="statistics-title">Welcome to Meteor Munch</h2>
-                    <p>Scoop up space snacks, dodge asteroids, and rack up points! Twelve players tried our (totally made-up) arcade game. Each one told us how many warm-up rounds they played and what they scored in one challenge round. Their scorecards are right below.</p>
-                    <p>Meet <strong>Byte</strong>, the arcade’s little robot. Byte wants to guess a typical score, and its first guess is… <strong>60 points.</strong> Hmm. Your mission is to teach Byte to learn from the scorecards, make better and better guesses, and eventually predict a score from how much someone practiced.</p>
-                    <p class="stats-arcade-mission">Read a few scorecards → update the guess → try again</p>
-                    <p class="exam-note"><strong>Final exam warm-up:</strong> Questions 1–8 double as review. Look for the <span class="exam-tag">Exam-style</span> parts: center and shape, residuals, regression predictions, r², study design, and extrapolation. Give each one a real try before you hit Reveal answer!</p>
-                    <p>If you’ve seen the mean, scatterplots, and residuals in class, you already have everything you need. One heads-up before we start: in our data, more practice goes along with higher scores, but that does <strong>not</strong> prove practice caused it. Maybe the people who practiced more had also played a ton of games before!</p>
+                    <p>Twelve players tried our (totally made-up) arcade game. Meet <strong>Byte</strong>, the arcade’s little robot. Byte wants to predict scores, and it’s going to learn the same way ChatGPT learns.</p>
+                    <p class="stats-arcade-mission">Guess → measure the misses → nudge → repeat</p>
+                    <p>Keep one question in mind the whole time: <strong>what does the bottom of the bowl mean?</strong> By Question 5 you’ll be able to answer it with things you already know from class.</p>
                 </div>
             </div>
 
@@ -1222,53 +1220,74 @@
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">1. Set a score to beat</div>
-                <p class="question-text">Byte needs a fair score to aim for. Forget about practice rounds for a second. If you average all 12 arcade scores, what do you get? That’s the <strong>sample mean</strong>, x̄, from class. (Close counts: small rounding differences are fine.)</p>
+                <div class="question-number">1. Center and shape</div>
+                <p class="question-text">Ignore practice rounds for now. Find the <strong>mean</strong> and the <strong>median</strong> of the 12 arcade scores. What do they tell you about the shape of the distribution?</p>
                 <canvas id="stats-dot-plot" width="760" height="200" role="img" aria-label="Dot plot of the twelve arcade scores, from 60 to 92 points"></canvas>
-                <label for="stats-answer-mean">Sample mean (arcade points)</label>
+                <label for="stats-answer-mean">Mean score (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-mean" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="mean">Check</button></div>
                 <p id="stats-feedback-mean" class="stats-feedback" aria-live="polite"></p>
-                <p class="question-text"><span class="exam-tag">Exam-style</span> Now find the <strong>median</strong> score and compare it with x̄. What does that tell you about the shape of the distribution?</p>
-                <label for="stats-answer-median">Median (arcade points)</label>
+                <label for="stats-answer-median">Median score (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-median" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="median">Check</button></div>
                 <p id="stats-feedback-median" class="stats-feedback" aria-live="polite"></p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Add up all the scores and you get 912. Split that across 12 players: 912 ÷ 12 = <strong>76 points</strong>. If a different group of 12 people walked in, their average could come out a little different.</p><p><strong>Median:</strong> in order, the scores are 60, 62, 68, 70, 72, 74, 78, 80, 82, 84, 90, 92. With 12 values, the median is the average of the 6th and 7th: (74 + 78) ÷ 2 = <strong>76 points</strong>. The mean and median match, which suggests a roughly <strong>symmetric</strong> distribution with no strong skew. (If the distribution were skewed right, the mean would usually get pulled above the median.)</p></details>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>Mean:</strong> 912 ÷ 12 = <strong>76 points</strong>. <strong>Median:</strong> sorted, the 6th and 7th scores are 74 and 78, so (74 + 78) ÷ 2 = <strong>76 points</strong>. Mean = median suggests a roughly <strong>symmetric</strong> distribution. Hold on to that 76. It comes back in a big way.</p></details>
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">2. Byte missed! By how much?</div>
-                <p class="question-text">Byte guesses that everyone will score <strong>70</strong>. Then Iggy walks up and scores <strong>82</strong>. Oops! How far off was Byte? Take the real score minus Byte’s guess. You know that gap: it’s the <strong>residual</strong>, actual − predicted (or y − ŷ).</p>
-                <p class="question-text"><span class="exam-tag">Exam-style</span> After you check your number, interpret the residual in context, in one sentence.</p>
-                <label for="stats-answer-residual">Residual (arcade points)</label>
+                <div class="question-number">2. Byte’s guess and its squares</div>
+                <p class="question-text">Byte predicts that <strong>every</strong> player will score <strong>70</strong>. Iggy actually scored <strong>82</strong>. What is Iggy’s <strong>residual</strong> (actual − predicted)?</p>
+                <label for="stats-answer-residual">Iggy’s residual (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-residual" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="residual">Check</button></div>
                 <p id="stats-feedback-residual" class="stats-feedback" aria-live="polite"></p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>82 − 70 = 12 points</strong>. A positive residual means the prediction was too low, just like in class, so Byte underestimated Iggy by 12 points. Exam-ready sentence: <em>Iggy’s actual score was 12 points higher than Byte predicted.</em> Here’s a handy trick: if you square every miss, guessing too high and guessing too low both count as positive error, so they can’t cancel each other out. Byte’s whole goal is to make the average of those squared misses as small as possible.</p></details>
+                <p class="question-text">Some residuals are positive and some are negative, so they cancel if you just add them up. Byte’s fix is to <strong>square</strong> each one. In the picture below, every residual becomes an actual square whose sides are as long as the miss. Its <strong>area</strong> is the squared residual. Big misses make big squares.</p>
+                <div class="stats-control-grid stats-control-single">
+                    <label for="stats-guess">Byte’s guess: <output id="stats-guess-value">70</output> points
+                        <input id="stats-guess" type="range" min="50" max="100" value="70" step="0.5">
+                    </label>
+                </div>
+                <canvas id="stats-square-chart" width="760" height="400" role="img" aria-label="Each player's score with Byte's flat guess line. Each residual is drawn as a square whose side is the residual."></canvas>
+                <p id="stats-square-summary" class="stats-state" aria-live="polite"></p>
+                <p class="question-text">With the guess at 70, what is the <strong>average squared residual</strong> (the average square area)? Then slide the guess. Which guess makes the total square area as small as possible?</p>
+                <label for="stats-answer-msr">Average squared residual at a guess of 70 (points²)</label>
+                <div class="stats-answer-row"><input id="stats-answer-msr" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="msr">Check</button></div>
+                <p id="stats-feedback-msr" class="stats-feedback" aria-live="polite"></p>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>Iggy:</strong> 82 − 70 = <strong>12 points</strong>. Byte underestimated Iggy by 12.</p><p><strong>Squares at 70:</strong> the residuals are −8, −2, −10, 2, 0, 8, 4, 14, 12, 10, 20, 22. Their squares add to 1576, and 1576 ÷ 12 ≈ <strong>131.3 points²</strong>. Squaring does two jobs: misses above and below can’t cancel, and a miss of 20 costs four times as much as a miss of 10. The smallest total area happens at a guess of <strong>76</strong>, the mean.</p></details>
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">3. Give Byte a small nudge</div>
-                <p class="question-text">Byte starts at <strong>60</strong> points and peeks at Jinx’s scorecard: <strong>80</strong> points. Byte shouldn’t leap all the way to 80 just because of one person, so it moves only one quarter of the way from 60 toward 80. Where does Byte’s new guess land?</p>
-                <p class="stats-formula">new estimate = old estimate + step fraction × (selected score − old estimate)</p>
-                <label for="stats-answer-step">New estimate (arcade points)</label>
+                <div class="question-number">3. The squares make a parabola</div>
+                <p class="question-text">Now try <em>every</em> possible guess g and plot the average square area for each one. Your Algebra II parabola shows up:</p>
+                <p class="stats-formula">average squared residual = g² − 152g + 5871.3</p>
+                <div class="stats-control-grid stats-control-single">
+                    <label for="stats-guess-2">Byte’s guess g: <output id="stats-guess-2-value">70</output> points <small>(linked to Question 2)</small>
+                        <input id="stats-guess-2" type="range" min="50" max="100" value="70" step="0.5">
+                    </label>
+                </div>
+                <canvas id="stats-parabola-chart" width="760" height="340" role="img" aria-label="Parabola of average squared residual against Byte's guess, with the current guess and the slope of the curve there."></canvas>
+                <p id="stats-parabola-summary" class="stats-state" aria-live="polite"></p>
+                <p class="question-text">Use the vertex formula <strong>g = −b ÷ (2a)</strong> to find the guess at the bottom.</p>
+                <label for="stats-answer-vertex">Guess at the vertex (points)</label>
+                <div class="stats-answer-row"><input id="stats-answer-vertex" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="vertex">Check</button></div>
+                <p id="stats-feedback-vertex" class="stats-feedback" aria-live="polite"></p>
+                <div class="stats-key-idea">
+                    <p class="stats-key-label">The big idea</p>
+                    <p>The bottom of the parabola is at <strong>g = 152 ÷ 2 = 76</strong>, exactly the <strong>mean</strong> from Question 1. At the bottom the residuals balance out (their average is 0), so the curve is flat: <strong>slope = 0</strong>, the same vertex idea from Algebra II. <strong>Bottom of the curve = smallest squares = the mean.</strong></p>
+                </div>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Here a = 1 and b = −152, so g = −(−152) ÷ (2 · 1) = <strong>76</strong>. The height at the bottom, about 95.3 points², is the average squared deviation from the mean. Its square root, about 9.76, is the σ your calculator shows in 1-Var Stats.</p><p>Watch the readout as you slide: the curve’s slope is always <strong>−2 × (average residual)</strong>. If the residuals are mostly positive, the guess is too low, the curve slopes down to the right, and the bottom is to the right. Byte uses exactly that clue next. <em>(Calculus peek: this is the derivative, 2g − 152.)</em></p></details>
+            </div>
+
+            <div class="question stats-question">
+                <div class="question-number">4. Nudge downhill, one random handful at a time</div>
+                <p class="question-text">Byte can’t see the whole parabola. It’s like walking blindfolded in a valley. It only peeks at a few scorecards, checks their residuals, and takes a small step in that direction. Byte is at 70 and peeks at Iggy (82). If Byte moves 25% of the way toward Iggy’s score, where does it land?</p>
+                <p class="stats-formula">new guess = old guess + step fraction × (average of the picked scores − old guess)</p>
+                <label for="stats-answer-step">New guess (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-step" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="step">Check</button></div>
                 <p id="stats-feedback-step" class="stats-feedback" aria-live="polite"></p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>60 + 0.25 × (80 − 60) = 65.</strong> That 25% decides how big of a step Byte takes, and in AI it’s called the <em>learning rate</em>. A bigger learning rate means bigger jumps each time Byte updates its guess.</p></details>
-            </div>
-
-            <div class="question stats-question">
-                <div class="question-number">4. Pick a random scorecard</div>
-                <p class="question-text">If Byte looks at all 12 scores at once, it always gets pulled toward the same spot: their average, 76. But what if Byte only grabs <em>one random scorecard</em> each time? Why might two of those one-card steps point in different directions?</p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Because people scored differently! Astro got 62, Iggy got 82, and Jinx got 80. The table never changes, but which card Byte happens to grab does. That random grab is the <em>stochastic</em> part of stochastic gradient descent (SGD). “Stochastic” is just a fancy word for random. Notice we aren’t shaking the graph around; we’re only picking random rows.</p></details>
-            </div>
-
-            <div class="question stats-question">
-                <div class="question-number">5. Train the arcade score bot</div>
-                <p class="question-text">Make a guess first: will Byte’s path look smoother if it uses 1 scorecard per step, or all 12? Now try both and see if you were right. Every step really grabs rows from the table above and nudges Byte toward their average.</p>
+                <p class="question-text">Now let Byte train. <strong>Predict first:</strong> will the path be smoother with 1 random scorecard per step or with all 12? Try both.</p>
                 <div class="stats-control-grid">
-                    <label for="stats-batch-size">How many scores per step? <small>(batch size)</small>
+                    <label for="stats-batch-size">Scorecards per step <small>(batch size)</small>
                         <select id="stats-batch-size"><option value="1">1 score</option><option value="4" selected>4 scores</option><option value="12">All 12 scores</option></select>
                     </label>
-                    <label for="stats-step-size">How big is each step? <small>(learning rate)</small>
+                    <label for="stats-step-size">Step fraction <small>(learning rate)</small>
                         <select id="stats-step-size"><option value="0.1">10%</option><option value="0.25" selected>25%</option><option value="0.5">50%</option><option value="1.25">125% (challenge)</option></select>
                     </label>
                 </div>
@@ -1276,140 +1295,137 @@
                     <button type="button" id="stats-step-once">Take one step</button>
                     <button type="button" id="stats-auto-run">Run steps</button>
                     <button type="button" id="stats-reset" class="reset">Reset</button>
-                    <button type="button" id="stats-new-sequence" class="reset">Try a new random sequence</button>
+                    <button type="button" id="stats-new-sequence" class="reset">New random sequence</button>
                 </div>
                 <p id="stats-selected" class="stats-state" aria-live="polite">Take a step to see which players were selected.</p>
-                <p id="stats-mean-summary" class="stats-state">Starting estimate: 60 points. The full-sample mean is 76.</p>
-                <canvas id="stats-loss-chart" width="760" height="330" role="img" aria-label="Average squared error by candidate estimate, showing the current estimate and the full-sample mean"></canvas>
-                <p class="stats-chart-note">The curve shows <strong>Byte’s average squared miss across all 12 players</strong> for every possible guess. Watch closely: a step based on a few random cards (a <em>mini-batch</em>) can sometimes push that error <em>up</em> for a moment before later steps bring it back down.</p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Using all 12 cards gives the exact same direction every time, so the path is smooth. Using just a few cards is quicker per step, but the path wobbles because each random group points somewhere a little different. And more wobble doesn’t mean a better answer, just a bumpier ride.</p><p>Here’s a cool connection: the bottom of this curve sits exactly at the mean, 76. That’s no accident. The mean is the one number that makes the squared deviations as small as possible. The height at the bottom (about 95.3) is the average squared deviation, and its square root, about 9.76, is the σx your calculator shows in 1-Var Stats. Byte is basically rediscovering the mean and standard deviation by trial and error!</p></details>
+                <p id="stats-mean-summary" class="stats-state">Starting guess: 70 points. The mean is 76.</p>
+                <canvas id="stats-loss-chart" width="760" height="330" role="img" aria-label="Byte's training path on the parabola of average squared residual"></canvas>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>70 + 0.25 × (82 − 70) = 73.</strong> The 25% is the <em>learning rate</em>.</p><p>With all 12 cards, every step points straight at 76, so the path is smooth. With a few random cards, each handful points somewhere slightly different, so the path wobbles. That random pick is the <strong>stochastic</strong> in <strong>stochastic gradient descent</strong>. Either way the steps shrink near 76, because the residuals balance out there and the slope is flat. Try 125%: Byte jumps <em>past</em> the bottom.</p></details>
+            </div>
+
+            <div class="stats-intro stats-finale-intro">
+                <h2>From a parabola to a bowl</h2>
+                <p>One knob (Byte’s guess) gave us a parabola. Give Byte a second knob and the parabola becomes a 3D bowl, just like the parabola-to-paraboloid jump in Algebra II.</p>
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">6. Does practice help predict the score?</div>
-                <p class="question-text">Did a few warm-up rounds help people get the hang of Meteor Munch? Time for a scatterplot like the ones from class, with x = practice rounds and y = score. Byte’s prediction line is ŷ = a + bx. Drag the sliders until the line passes close to the dots. Each little vertical segment is a <strong>residual</strong>: the gap between a player’s real score and the line’s prediction. Once it looks good, interpret the y-intercept and slope in context, the way you would on a test.</p>
+                <div class="question-number">5. Tilt the guess into a line</div>
+                <p class="question-text">Surprise: the table is already sorted by practice rounds. That means Byte’s flat guess of 70 was really a <strong>line with slope 0</strong>. Now Byte gets two knobs: the line’s <strong>height</strong> and its <strong>slope</strong>. Tilt the line and watch the squares shrink. The <strong>least-squares regression line (LSRL)</strong> is the line with the smallest total square area.</p>
                 <div class="stats-control-grid">
-                    <label for="stats-intercept">y-intercept a: <output id="stats-intercept-value">55</output> points at 0 practice rounds
-                        <input id="stats-intercept" type="range" min="30" max="90" value="55" step="1">
+                    <label for="stats-height">Height: predicted score at 5.5 rounds <small>(middle of the data)</small> <output id="stats-height-value">70</output>
+                        <input id="stats-height" type="range" min="50" max="100" value="70" step="0.5">
                     </label>
-                    <label for="stats-slope">Slope b: <output id="stats-slope-value">2.0</output> points per practice round
-                        <input id="stats-slope" type="range" min="-2" max="8" value="2" step="0.1">
+                    <label for="stats-slope">Slope b: <output id="stats-slope-value">0.00</output> points per practice round
+                        <input id="stats-slope" type="range" min="-2" max="8" value="0" step="0.05">
                     </label>
                 </div>
-                <div class="stats-control-grid"><label for="stats-line-batch">Rows used per fitting step
+                <div class="stats-control-grid"><label for="stats-line-batch">Players per fitting step
                     <select id="stats-line-batch"><option value="1">1 player</option><option value="4" selected>4 players</option><option value="12">All 12 players</option></select>
                 </label></div>
                 <div class="stats-buttons">
                     <button type="button" id="stats-line-step">Fit one step</button>
                     <button type="button" id="stats-line-run">Fit 30 steps</button>
-                    <button type="button" id="stats-line-reset" class="reset">Reset line</button>
-                    <button type="button" id="stats-line-reference" class="reset" aria-pressed="false">Show best-fit reference</button>
+                    <button type="button" id="stats-line-reset" class="reset">Reset to the flat line</button>
+                    <button type="button" id="stats-line-reference" class="reset" aria-pressed="false">Show LSRL</button>
                 </div>
+                <canvas id="stats-regression-chart" width="760" height="400" role="img" aria-label="Scatterplot of practice rounds and arcade scores with Byte's line. Each residual is drawn as a square."></canvas>
                 <p id="stats-line-summary" class="stats-state" aria-live="polite"></p>
-                <canvas id="stats-regression-chart" width="760" height="370" role="img" aria-label="Scatterplot of practice rounds and arcade scores with a fitted line and residuals"></canvas>
-                <p class="question-text"><span class="exam-tag">Exam-style</span> Turn on the best-fit reference. Its equation is <strong>ŷ = 61.46 + 2.64x</strong>, with <strong>r ≈ 0.935</strong>. Use it for three classic final-exam questions.</p>
-                <p class="question-text">(a) Predict the score for a player with 6 practice rounds.</p>
+
+                <p class="question-text"><strong>Two knobs → a bowl.</strong> Freeze one knob and slide the other, and you get a parabola. Those two parabolas are slices through the 3D bowl below.</p>
+                <canvas id="stats-slice-chart" width="760" height="300" role="img" aria-label="Two parabola slices of the error bowl: error against line height with slope held fixed, and error against slope with height held fixed."></canvas>
+                <p class="stats-chart-note">Red dot: your line. Gold dot: each slice’s vertex. The blue and pink curves are the same blue and pink curves drawn on the 3D bowl. Left: hold the slope where it is and slide the height. Right: hold the height and slide the slope. The faint dashed curve on the left is <strong>Question 3’s parabola</strong>, the slice where slope = 0. Both slices bottom out at height 76 and slope 2.64.</p>
+                <div id="stats-bowl-slot"></div>
+
+                <div class="stats-key-idea">
+                    <p class="stats-key-label">The big idea, now in 3D</p>
+                    <p>Every slice of the bowl is a parabola, and the slope-0 slice is exactly Question 3’s curve. The bottom of the bowl is where both slices hit their vertex: height <strong>76</strong> (the mean again) and slope <strong>2.64</strong>. That line is <strong>ŷ = 61.46 + 2.64x</strong>, the LSRL your calculator’s LinReg(a+bx) gives you. <strong>Bottom of the bowl = smallest squares = the LSRL.</strong></p>
+                </div>
+
+                <p class="question-text">Use the LSRL (r ≈ 0.935). (a) Predict the score for a player with 6 practice rounds.</p>
                 <label for="stats-answer-predict">Predicted score ŷ (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-predict" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="predict">Check</button></div>
                 <p id="stats-feedback-predict" class="stats-feedback" aria-live="polite"></p>
-                <p class="question-text">(b) Gizmo had 6 practice rounds and scored 74. What is Gizmo’s residual?</p>
-                <label for="stats-answer-gizmo">Gizmo’s residual (points)</label>
-                <div class="stats-answer-row"><input id="stats-answer-gizmo" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="gizmo">Check</button></div>
-                <p id="stats-feedback-gizmo" class="stats-feedback" aria-live="polite"></p>
-                <p class="question-text">(c) What is r²? Then interpret it in context.</p>
+                <p class="question-text">(b) What is r²? Compare the square area at the flat line (height 76, slope 0) with the area at the LSRL. What fraction of the area disappeared?</p>
                 <label for="stats-answer-rsq">r² (as a decimal)</label>
                 <div class="stats-answer-row"><input id="stats-answer-rsq" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="rsq">Check</button></div>
                 <p id="stats-feedback-rsq" class="stats-feedback" aria-live="polite"></p>
-                <p class="stats-chart-note">When you press Fit, Byte adjusts the line’s height and tilt using the misses of the players it picked. Don’t worry, you don’t have to calculate those adjustments by hand. That’s the computer’s job! The dashed line (when you turn it on) is the <strong>least-squares regression line (LSRL)</strong>, the same line LinReg(a+bx) gives you on a graphing calculator. Byte finds it by taking small steps instead of using the formula.</p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>The LSRL is about <strong>ŷ = 61.46 + 2.64x</strong> (r ≈ 0.93, a strong, positive, linear association). In context: <em>for each additional practice round, the predicted score increases by about 2.64 points</em>, and <em>a player with 0 practice rounds has a predicted score of about 61.5 points</em>. Remember, though: this shows that practice and scores go together in our sample. It doesn’t prove practice is what caused the higher scores.</p><p><strong>(a)</strong> ŷ = 61.46 + 2.64(6) = <strong>77.3 points</strong>. <strong>(b)</strong> Residual = 74 − 77.3 = <strong>−3.3 points</strong>: Gizmo scored about 3.3 points <em>lower</em> than the line predicted, so the line overpredicted. <strong>(c)</strong> r² = 0.935² ≈ <strong>0.87</strong>. In context: <em>about 87% of the variation in arcade scores is accounted for by the linear relationship with practice rounds.</em></p></details>
-            </div>
-
-            <div class="question stats-question">
-                <div class="question-number">7. New training run or new arcade crowd?</div>
-                <p class="question-text">There are two kinds of “random” hiding here, and they’re easy to mix up. First, rerun a short training with the <strong>same 12 scores</strong> but different random cards. Then invite brand-new groups of 12 from a bigger (made-up) arcade crowd. Which results change because Byte’s steps changed, and which change because the data changed? (Hint: one of these is the sampling variability you studied with sampling distributions.)</p>
-                <p class="question-text"><span class="exam-tag">Exam-style</span> One more classic. Players chose how many practice rounds to play. Is this an observational study or an experiment? Can we conclude that practice <em>causes</em> higher scores? How would you design a study that could?</p>
-                <div class="stats-buttons">
-                    <button type="button" id="stats-repeat-optimizer">Same data, new random steps</button>
-                    <button type="button" id="stats-new-sample">Invite a new arcade crowd</button>
-                </div>
-                <div class="stats-variation-grid">
-                    <div><h3>Same data (mean = 76)</h3><ol id="stats-optimizer-results" aria-live="polite"></ol></div>
-                    <div><h3>New crowd of 12</h3><ol id="stats-sample-results" aria-live="polite"></ol></div>
-                </div>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Same data, different random cards: short runs can stop at slightly different spots just because Byte grabbed different rows. New crowd: x̄ itself changes, because these are different people. That’s <em>sampling variability</em>, the same idea behind a sampling distribution. Don’t mix the two up! The wobble from Byte’s random steps doesn’t tell you how sure you can be about <em>everyone</em> at the arcade. (So it isn’t a confidence interval.)</p><p><strong>Study design:</strong> this is an <strong>observational study</strong>, because nobody assigned the practice rounds; players picked them. So we can’t conclude cause and effect. To test causation, run an <strong>experiment</strong>: randomly assign players to different numbers of practice rounds, then compare their scores. Random assignment balances out lurking variables like gaming experience.</p></details>
-            </div>
-
-            <div class="question stats-question">
-                <div class="question-number">8. Ready for opening night?</div>
-                <p class="question-text">Byte’s guesses have finally calmed down. So is it ready to predict scores for every player on opening night? Explain where SGD’s randomness came from, and what you’d want to check before you trust Byte.</p>
-                <label for="stats-final-response">Your explanation</label>
-                <textarea id="stats-final-response" placeholder="Think about which rows were chosen, the scatterplot, and the players we did not observe."></textarea>
-                <p class="question-text"><span class="exam-tag">Exam-style</span> Use ŷ = 61.46 + 2.64x to predict the score for someone who plays 30 practice rounds. Should you trust that prediction? Why or why not?</p>
-                <label for="stats-answer-extrap">Predicted score for 30 practice rounds</label>
-                <div class="stats-answer-row"><input id="stats-answer-extrap" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="extrap">Check</button></div>
-                <p id="stats-feedback-extrap" class="stats-feedback" aria-live="polite"></p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>SGD’s randomness came from picking different players’ scorecards to decide each step. A settled answer only means the math has calmed down for <em>this</em> data. Before trusting Byte, I’d ask the same questions you ask in class: Does a residual plot show a pattern, meaning a line isn’t the right shape? Were these 12 players a random sample, or just whoever showed up? Am I extrapolating, say to someone with 30 practice rounds? And could a lurking variable, like gaming experience, explain the pattern?</p><p><strong>Extrapolation:</strong> ŷ = 61.46 + 2.64(30) ≈ <strong>140.7 points</strong>. But our data only covers 0 to 11 practice rounds, so 30 is far outside it. Nobody scored above 92, and scores probably level off eventually. Predicting far outside the x-values in your data is <strong>extrapolation</strong>, and it’s unreliable.</p></details>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>(a)</strong> ŷ = 61.46 + 2.64(6) ≈ <strong>77.3 points</strong>.</p><p><strong>(b)</strong> r² = 0.935² ≈ <strong>0.87</strong>. The squares show you why. At the flat line through the mean, the average square area is 95.3. At the LSRL it is only 12.1. And 1 − 12.1 ÷ 95.3 ≈ 0.87, so tilting the line removed about <strong>87% of the square area</strong>. In context: <em>about 87% of the variation in arcade scores is accounted for by the linear relationship with practice rounds.</em></p><p>Byte found the LSRL by rolling downhill in small, random-handful steps, not by using the formula. Every step only used a few players’ residuals.</p></details>
             </div>
 
             <div class="stats-intro stats-finale-intro">
-                <h2>From the arcade to bowls to AI</h2>
-                <p>You have already used prediction errors to improve an estimate. Now picture that same idea as a marble moving through a bowl, and follow it into the familiar word and AI animations.</p>
-            </div>
-
-            <div class="question stats-question">
-                <div class="question-number">9. Put our estimates in a bowl</div>
-                <p class="question-text">The error curve in Question 5 was a bowl seen from the side. For the fitted line, we can move in two directions: change its starting height or change its slope. Imagine a bowl whose height measures the error for each possible line.</p>
+                <h2>One idea, three pictures</h2>
                 <table class="stats-analogy-table">
-                    <caption>Translate the bowl into statistics</caption>
-                    <thead><tr><th scope="col">In the picture</th><th scope="col">In our arcade-score model</th></tr></thead>
+                    <caption>The bottom always means “smallest squared error”</caption>
+                    <thead><tr><th scope="col"></th><th scope="col">Algebra II</th><th scope="col">Meteor Munch</th><th scope="col">Marble bowl / AI</th></tr></thead>
                     <tbody>
-                        <tr><th scope="row">A marble's position</th><td>One candidate line, with a particular starting height and slope</td></tr>
-                        <tr><th scope="row">Height above the bottom</th><td>How much prediction error that line makes</td></tr>
-                        <tr><th scope="row">A small move downhill</th><td>An update aimed at reducing prediction error</td></tr>
-                        <tr><th scope="row">The bottom</th><td>The best-fit reference for the data we have</td></tr>
+                        <tr><th scope="row">One knob</th><td>Parabola</td><td>Average squared residual vs. Byte’s guess</td><td>A side view of the bowl</td></tr>
+                        <tr><th scope="row">Bottom (slope 0)</th><td>Vertex, −b ÷ 2a</td><td>The mean, 76</td><td>The lowest point</td></tr>
+                        <tr><th scope="row">Two knobs</th><td>Paraboloid</td><td>Error for every (height, slope) line</td><td>The 3D bowl</td></tr>
+                        <tr><th scope="row">Bottom in 3D</th><td>Lowest point of the paraboloid</td><td>The LSRL, ŷ = 61.46 + 2.64x</td><td>Global minimum</td></tr>
+                        <tr><th scope="row">Getting there</th><td>Walking downhill blindfolded</td><td>Nudges from random scorecards</td><td>Stochastic gradient descent</td></tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div class="question stats-question">
+                <div class="question-number">6. Millions of knobs, one rule</div>
+                <p class="question-text">An AI model like ChatGPT has billions of knobs instead of two, so we can’t draw its bowl. The rule doesn’t change, though: every spot in the bowl is one setting of the knobs, height is the average error, and training rolls downhill using random handfuls of examples. Our arcade bowl had one smooth bottom. Huge models can have dents (local minima), like this illustration.</p>
                 <div id="stats-marble-bowl-slot"></div>
-                <p class="stats-chart-note">This animated bowl illustrates a more complicated error landscape, with several dents. Our sample-mean and straight-line problems each have one best solution. Their bowls stay fixed while we change the estimate. In real SGD, varying directions come from randomly selected rows, as you saw in Question 5.</p>
-                <p class="question-text">Try little shaking, then lots. What does a marble that keeps bouncing remind you of in our small-batch estimator? Does a bouncy path prove the final answer is more accurate?</p>
-                <label for="stats-bowl-response">Connect the bowl to our data</label>
-                <textarea id="stats-bowl-response" placeholder="Describe what the marble, bowl height, and changing direction represent."></textarea>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>The marble represents a candidate fit, and its height represents prediction error. Bouncing resembles the varying updates made from different small groups. More movement does not guarantee a better estimate. Our actual simulator calculates steps from selected players; the shaking slider here controls the physical analogy.</p></details>
+                <p class="question-text">Try a little shaking, then a lot. What in Question 4 is like the shaking? Can too much of it be a problem?</p>
+                <label for="stats-bowl-response">Connect the bowl to Byte</label>
+                <textarea id="stats-bowl-response" placeholder="Marble = ?  Height = ?  Shaking = ?"></textarea>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>A marble is one candidate model, like one line. Height is its average squared error. The shaking is like the wobble from picking random handfuls of scorecards: it can help a marble escape a shallow dent, but too much (like the 125% step) keeps it from settling. This bowl is an illustration. Question 4 calculated real steps.</p></details>
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">10. From two numbers to many</div>
-                <p class="question-text">Our arcade scorecards represented each person using numbers: practice rounds and arcade score. AI language models also work with numerical representations, including lists of numbers called <strong>vectors</strong>. This playful diagram uses a few made-up features to show how words can be placed near words with related features.</p>
+                <div class="question-number">7. Words as lists of numbers</div>
+                <p class="question-text">Each player was two numbers: practice rounds and score. AI stores each <em>word</em> as a list of numbers, called a <strong>vector</strong>, so that related words land near each other. This toy map uses made-up features.</p>
                 <div id="stats-word-vectors-slot"></div>
-                <p class="stats-chart-note">These axes and word positions are invented for the illustration. Changing the lens or scanner changes what you see; it does not train a model. Actual language models learn many numerical features rather than using this small hand-labeled map.</p>
-                <p class="question-text">Change the lens and move the scanner. Why might two numbers be too few to describe all the patterns in language?</p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Two numbers were enough to record our arcade example. Language has many patterns, such as meanings, context, and relationships among words. More numerical features let a model represent more of those patterns. We can draw a few directions on screen even when the model uses many more.</p></details>
+                <p class="question-text">Change the lens and move the scanner. Why might two numbers be too few to describe a word?</p>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Two numbers were enough for a scorecard, but a word has meaning, tone, grammar, and context. Real models use thousands of numbers per word, and every one of them is a knob tuned by rolling down the error bowl.</p></details>
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">11. Watch a model learn</div>
-                <p class="question-text">Think back to the line slowly fitting our scatterplot. A language model also makes predictions, measures its misses, and updates its learned numbers. Watch the words move into place and the bowl take shape: both pictures tell the story of learning patterns from examples.</p>
+                <div class="question-number">8. Training: shaping the knobs</div>
+                <p class="question-text">A language model guesses the next word, checks how wrong it was, and nudges its numbers, just like Byte. Watch the words organize and the bowl take shape.</p>
                 <div id="stats-training-slot"></div>
-                <p class="stats-chart-note">The shaping bowl is a visual story about a model becoming organized through learning. In our actual fixed-data error plot, training moves the estimate across a fixed surface. The moving words and changing bowl are illustrations, not calculations from the 12 players.</p>
-                <p class="question-text">What plays the role of arcade-score prediction error when a language model is learning to predict the next piece of text?</p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>The model assigns probabilities to possible next pieces of text. Training compares those predictions with what actually followed in the example, then adjusts the learned numbers. It uses a different error measure from our squared arcade-score errors, but the idea of predicting, measuring error, and updating carries over.</p></details>
+                <p class="question-text">For Byte, the error was the squared residual. What plays that role when a model is learning to predict the next word?</p>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>The model gives a probability to every possible next word. The error is large when it gave the real next word a low probability. It’s a different error measure from squared residuals, but the loop is the same: guess, measure the miss, nudge downhill, repeat.</p></details>
             </div>
 
             <div class="question stats-question">
-                <div class="question-number">12. Training is finished—now choose an output</div>
-                <p class="question-text">Once a model is trained, it can use what it learned to make a new prediction. In this animation, the model assigns probabilities to possible next words. <strong>Temperature</strong> changes how concentrated those choices are. Predict what will happen to the probability bars when you turn it up, then try it.</p>
+                <div class="question-number">9. Training is done. Now pick a word.</div>
+                <p class="question-text">After training, the model offers next words with probabilities. <strong>Temperature</strong> controls how spread out those choices are. Predict what happens to the bars when you turn it up, then try it.</p>
                 <div id="stats-output-slot"></div>
-                <p class="stats-chart-note">The bars show probabilities for this toy word example. Lower temperature concentrates the choices; higher temperature spreads them out. The moving marbles illustrate that variety. Choosing an output does not refit our arcade-score line or train the language model again.</p>
                 <label for="stats-ai-response">Your final connection</label>
-                <textarea id="stats-ai-response" placeholder="Connect one idea from our player data to the bowl or word animations. Then explain how random training rows differ from random output choices."></textarea>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Our line and a language model both learn by using prediction errors to update numbers. During SGD training, randomness comes from choosing examples for an update. During output generation, randomness can come from sampling a possible next piece of text. Temperature affects those output probabilities; it is not our learning rate or batch size. A fluent output, like a stable fitted line, still needs checking.</p></details>
+                <textarea id="stats-ai-response" placeholder="Connect one idea from class (mean, residuals, LSRL, r²) to one AI idea from today."></textarea>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>Example: the LSRL is the bottom of a squared-residual bowl, and training an AI model is rolling down a much bigger error bowl. Note the two kinds of randomness: random scorecards during <em>training</em> (SGD), and random word choices during <em>output</em> (temperature). Temperature doesn’t retrain anything.</p></details>
             </div>
 
-            <div class="question stats-question stats-challenge">
-                <div class="question-number">Optional challenge</div>
-                <p>Surprise guest Nova shows up and hits a jackpot score of 100 points! What happens to x̄? Could Nova be an outlier, or even an influential point that drags the regression line? Then go back to Question 5 and try a 125% step. Does every step make the full-data error smaller?</p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p>x̄ goes up from 76 to about 77.85, because 100 is above the old mean. (The mean isn’t resistant, remember? The median would barely move.) A high score can pull the LSRL toward it, especially if Nova’s practice rounds are far from everyone else’s. That’s what makes a point influential. And a 125% step jumps <em>past</em> the target, so the error doesn’t always go down. Byte can overshoot!</p></details>
-            </div>
+            <details class="stats-exam-extras">
+                <summary>Optional: final-exam review corner</summary>
+                <div class="question stats-question">
+                    <div class="question-number">Residual from the LSRL</div>
+                    <p class="question-text">Gizmo had 6 practice rounds and scored 74. Using ŷ = 61.46 + 2.64x, what is Gizmo’s residual? Interpret it.</p>
+                    <label for="stats-answer-gizmo">Gizmo’s residual (points)</label>
+                    <div class="stats-answer-row"><input id="stats-answer-gizmo" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="gizmo">Check</button></div>
+                    <p id="stats-feedback-gizmo" class="stats-feedback" aria-live="polite"></p>
+                    <details class="stats-explanation"><summary>Compare with an explanation</summary><p>74 − 77.3 = <strong>−3.3 points</strong>. Gizmo scored about 3.3 points lower than the line predicted.</p></details>
+                </div>
+                <div class="question stats-question">
+                    <div class="question-number">Extrapolation</div>
+                    <p class="question-text">Predict the score for 30 practice rounds. Should you trust it?</p>
+                    <label for="stats-answer-extrap">Predicted score for 30 rounds</label>
+                    <div class="stats-answer-row"><input id="stats-answer-extrap" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="extrap">Check</button></div>
+                    <p id="stats-feedback-extrap" class="stats-feedback" aria-live="polite"></p>
+                    <details class="stats-explanation"><summary>Compare with an explanation</summary><p>61.46 + 2.64(30) ≈ <strong>140.7 points</strong>. Don’t trust it: our data only covers 0–11 rounds, and nobody scored above 92. That’s extrapolation.</p></details>
+                </div>
+                <div class="question stats-question stats-challenge">
+                    <div class="question-number">Study design and outliers</div>
+                    <p>Players chose their own practice rounds. Can we say practice <em>causes</em> higher scores? And if surprise guest Nova scores 100, what happens to the mean?</p>
+                    <details class="stats-explanation"><summary>Compare with an explanation</summary><p>This is an <strong>observational study</strong>, so no cause and effect. A lurking variable like gaming experience could explain it. To test causation, randomly assign practice rounds (an experiment). With Nova, the mean rises from 76 to about 77.85, and the bottom of the parabola moves with it. The mean isn’t resistant, and neither is the LSRL.</p></details>
+                </div>
+            </details>
         </section>
 
         <section id="modeling-worksheet" class="worksheet-panel" aria-labelledby="modeling-title" hidden>
@@ -1744,7 +1760,7 @@
                 ? 'Statistics at the Meteor Munch Arcade'
                 : isAttention ? 'Bonus lecture: rage bait, brain rot, and the attention machine' : isDimensions ? 'Bonus: a visual expedition beyond three dimensions' : isModeling ? 'Mathematical Modeling: the Pop-Up Café Challenge' : 'The Math Behind ChatGPT and AI';
             document.getElementById('worksheet-intro').textContent = isStatistics
-                ? 'Help Byte turn arcade scorecards into smarter guesses—then follow the same ideas into AI. No calculus needed.'
+                ? 'Squared residuals make a parabola, the parabola becomes a bowl, and the bottom of the bowl is how AI learns. No calculus needed.'
                 : isAttention ? 'Follow the bowl from language-model training to feeds, feedback, and choosing what success means.' : isDimensions ? 'A playful tour through slices, shadows, tesseracts, and hidden coordinates. No calculus required.' : isModeling ? 'Build a model. Test a plot twist. Pitch your café plan—then connect your predictions to AI.' : originalIntro;
 
             window.syncWorksheetAnimations(currentMode);

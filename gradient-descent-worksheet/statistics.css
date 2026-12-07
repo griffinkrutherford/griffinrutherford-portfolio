@@ -475,3 +475,56 @@
 
 .model-question .exam-tag, .model-intro .exam-tag { border-color: #61c7ff; color: #61c7ff; }
 .model-intro .exam-note { border-left-color: #61c7ff; background: rgba(97, 199, 255, 0.08); }
+
+.stats-key-idea {
+    margin: 20px 0;
+    padding: 16px 18px;
+    border: 2px solid #ffd166;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #1d2a14, #10200f);
+}
+
+.stats-key-idea p + p {
+    margin-top: 6px;
+}
+
+.stats-key-label {
+    color: #ffd166;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.8em;
+}
+
+.stats-control-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.stats-exam-extras {
+    margin-top: 30px;
+}
+
+.stats-exam-extras > summary {
+    cursor: pointer;
+    padding: 12px 16px;
+    border: 1px solid #578567;
+    border-radius: 6px;
+    color: #adf9ce;
+    font-weight: bold;
+}
+
+.stats-analogy-table thead th:empty {
+    border-top-color: transparent;
+    border-left-color: transparent;
+}
+
+@media (max-width: 640px) {
+    .stats-analogy-table {
+        font-size: 0.78em;
+    }
+
+    .stats-analogy-table th,
+    .stats-analogy-table td {
+        padding: 6px;
+    }
+}

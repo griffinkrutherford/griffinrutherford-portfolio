@@ -18,7 +18,7 @@
     const captions = [
         ['#shared-marble-bowl > h3', 'The Marble Bowl: prediction error'],
         ['#shared-marble-bowl > p:first-of-type', 'Each marble pictures a candidate model. Lower places picture smaller prediction errors. Green marks the global minimum; gold marks local traps. Drag to orbit.'],
-        ['#shared-marble-bowl > p:nth-of-type(2)', 'Shaking illustrates wandering and settling. Actual SGD uses randomly selected player rows. Question 5 calculates those updates.'],
+        ['#shared-marble-bowl > p:nth-of-type(2)', 'Shaking illustrates wandering and settling. Actual SGD uses random handfuls of scorecards. Question 4 calculates those updates.'],
         ['label[for="sgdNoise"]', 'Shaking in the bowl illustration'],
         ['#shared-training > .wordvec-title', 'Learning from examples: two visual stories'],
         ['#shared-training > .wordvec-note', 'Words becoming organized and a bowl taking shape are two ways to picture learning patterns. Connect them to our line improving its predictions step by step.'],

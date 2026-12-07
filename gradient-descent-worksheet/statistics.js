@@ -9,17 +9,24 @@
     const scores = rows.map(row => row.score);
     const sampleMean = core.mean(scores);
     const bestLine = core.leastSquaresLine(rows);
+    const xMean = core.mean(rows.map(row => row.practiceRounds));
+    const flatAtMeanError = core.meanSquaredError(rows, sampleMean);
+    const bestLineError = core.lineMeanSquaredError(rows, bestLine.intercept, bestLine.slope);
+    const START_GUESS = 70;
     const get = id => document.getElementById(id);
-    const format = (value, digits = 1) => Number(value).toFixed(digits).replace(/\.0$/, '');
+    const format = (value, digits = 1) => Number(value).toFixed(digits).replace(/\.0+$/, '');
     const playerName = index => rows[index].name;
+    const COLORS = { above: '#49a7ff', below: '#ff908d', dot: '#64f4ac', line: '#ffd166', text: '#d7eadc', grid: '#2c4734' };
+
+    const guessState = { guess: START_GUESS };
 
     const meanState = {
-        estimate: 60,
+        estimate: START_GUESS,
         steps: 0,
         seen: 0,
         sequence: 1,
         random: core.makeRandom(2026),
-        history: [60],
+        history: [START_GUESS],
         selected: [],
         selectedMean: null,
         previousEstimate: null,
@@ -28,9 +35,9 @@
     };
 
     const lineState = {
-        intercept: 55,
-        slope: 2,
-        path: [{ intercept: 55, slope: 2 }],
+        intercept: START_GUESS,
+        slope: 0,
+        path: [{ intercept: START_GUESS, slope: 0 }],
         steps: 0,
         random: core.makeRandom(2048),
         selected: [],
@@ -61,16 +68,199 @@
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(left, baseline); ctx.lineTo(right, baseline); ctx.stroke();
         for (const tick of [60, 70, 80, 90]) {
-            ctx.fillStyle = '#d7eadc';
+            ctx.fillStyle = COLORS.text;
             ctx.textAlign = 'center';
             ctx.fillText(String(tick), x(tick), baseline + 28);
         }
         for (const score of scores) {
-            ctx.fillStyle = '#64f4ac';
+            ctx.fillStyle = COLORS.dot;
             ctx.beginPath(); ctx.arc(x(score), baseline - 16, 7, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.fillStyle = '#d7eadc';
+        ctx.fillStyle = COLORS.text;
         ctx.fillText('Arcade score (points)', canvas.width / 2, canvas.height - 18);
+    }
+
+    // A horizontal meter: how much square area the current guess or line leaves, versus the best possible.
+    function drawAreaMeter(ctx, x, y, width, value, best, max, bestLabel) {
+        const fraction = Math.min(1, value / max);
+        ctx.fillStyle = '#13261a';
+        ctx.fillRect(x, y, width, 14);
+        ctx.fillStyle = 'rgba(255, 144, 141, 0.75)';
+        ctx.fillRect(x, y, width * fraction, 14);
+        const bestX = x + width * Math.min(1, best / max);
+        ctx.strokeStyle = COLORS.line;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bestX, y - 4); ctx.lineTo(bestX, y + 18); ctx.stroke();
+        ctx.font = '13px STIX Two Text, Georgia, serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = COLORS.text;
+        ctx.fillText(`Average square area: ${format(value, 1)}`, x, y - 12);
+        ctx.fillStyle = COLORS.line;
+        ctx.textAlign = 'right';
+        ctx.fillText(bestLabel, x + width, y - 12);
+        ctx.font = '15px STIX Two Text, Georgia, serif';
+    }
+
+    // Scatterplot with a line, where every residual is drawn as a true square (same pixels per point on both sides).
+    function drawResidualSquares(canvasId, intercept, slope, options) {
+        const canvas = get(canvasId);
+        const ctx = canvas.getContext('2d');
+        styleChart(ctx, canvas.width, canvas.height);
+        const left = 62, right = canvas.width - 70, top = 62, bottom = canvas.height - 58;
+        const low = 45, high = 105;
+        const x = rounds => left + rounds / 11 * (right - left);
+        const pxPerPoint = (bottom - top) / (high - low);
+        const y = score => bottom - (score - low) * pxPerPoint;
+        const predict = rounds => intercept + slope * rounds;
+
+        ctx.strokeStyle = COLORS.grid;
+        ctx.fillStyle = COLORS.text;
+        ctx.textAlign = 'right';
+        for (const tick of [50, 60, 70, 80, 90, 100]) {
+            ctx.beginPath(); ctx.moveTo(left, y(tick)); ctx.lineTo(right, y(tick)); ctx.stroke();
+            ctx.fillText(String(tick), left - 8, y(tick));
+        }
+        ctx.textAlign = 'center';
+        if (options.playerLabels) {
+            ctx.font = '12px STIX Two Text, Georgia, serif';
+            rows.forEach(row => ctx.fillText(row.name, x(row.practiceRounds), bottom + 18));
+            ctx.font = '15px STIX Two Text, Georgia, serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('Players (in table order)', right, canvas.height - 14);
+        } else {
+            for (const tick of [0, 2, 4, 6, 8, 10]) {
+                ctx.beginPath(); ctx.moveTo(x(tick), top); ctx.lineTo(x(tick), bottom); ctx.stroke();
+                ctx.fillText(String(tick), x(tick), bottom + 18);
+            }
+            ctx.textAlign = 'right';
+            ctx.fillText('Practice rounds', right, canvas.height - 14);
+        }
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(left, top, right - left + 60, bottom - top); ctx.clip();
+        for (const row of rows) {
+            const residual = row.score - predict(row.practiceRounds);
+            const side = Math.abs(residual) * pxPerPoint;
+            const px = x(row.practiceRounds);
+            const squareLeft = px + side > right + 55 ? px - side : px;
+            const yTop = Math.min(y(row.score), y(predict(row.practiceRounds)));
+            const color = residual >= 0 ? COLORS.above : COLORS.below;
+            ctx.globalAlpha = 0.2;
+            ctx.fillStyle = color;
+            ctx.fillRect(squareLeft, yTop, side, side);
+            ctx.globalAlpha = 0.75;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(squareLeft, yTop, side, side);
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(px, y(row.score)); ctx.lineTo(px, y(predict(row.practiceRounds))); ctx.stroke();
+        }
+        if (options.showReference) {
+            ctx.strokeStyle = COLORS.line;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([7, 6]);
+            ctx.beginPath();
+            ctx.moveTo(x(0), y(bestLine.intercept));
+            ctx.lineTo(x(11), y(bestLine.intercept + bestLine.slope * 11));
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x(0) - 10, y(predict(-10 / (x(1) - x(0))))); ctx.lineTo(x(11) + 10, y(predict(11 + 10 / (x(1) - x(0))))); ctx.stroke();
+        ctx.restore();
+
+        for (const row of rows) {
+            ctx.fillStyle = COLORS.dot;
+            ctx.beginPath(); ctx.arc(x(row.practiceRounds), y(row.score), 6, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const error = options.error;
+        drawAreaMeter(ctx, left, 30, right - left, error, options.best, options.meterMax, options.bestLabel);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = COLORS.above;
+        ctx.fillText('■ score above the line', left, canvas.height - 14);
+        ctx.fillStyle = COLORS.below;
+        ctx.fillText('■ below the line', left + 175, canvas.height - 14);
+    }
+
+    function drawParabola() {
+        const canvas = get('stats-parabola-chart');
+        const ctx = canvas.getContext('2d');
+        styleChart(ctx, canvas.width, canvas.height);
+        const left = 65, right = canvas.width - 30, top = 30, bottom = canvas.height - 55;
+        const low = 50, high = 100, maxLoss = 800;
+        const x = g => left + (g - low) / (high - low) * (right - left);
+        const y = loss => bottom - loss / maxLoss * (bottom - top);
+        ctx.strokeStyle = COLORS.grid;
+        ctx.fillStyle = COLORS.text;
+        ctx.textAlign = 'center';
+        for (let tick = 50; tick <= 100; tick += 10) {
+            ctx.beginPath(); ctx.moveTo(x(tick), top); ctx.lineTo(x(tick), bottom); ctx.stroke();
+            ctx.fillText(String(tick), x(tick), bottom + 20);
+        }
+        ctx.textAlign = 'right';
+        for (let tick = 0; tick <= maxLoss; tick += 200) {
+            ctx.beginPath(); ctx.moveTo(left, y(tick)); ctx.lineTo(right, y(tick)); ctx.stroke();
+            ctx.fillText(String(tick), left - 8, y(tick));
+        }
+        ctx.strokeStyle = COLORS.dot;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let g = low; g <= high; g += 0.5) {
+            const px = x(g), py = y(core.meanSquaredError(rows, g));
+            if (g === low) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const g = guessState.guess, loss = core.meanSquaredError(rows, g), slope = 2 * (g - sampleMean);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+        ctx.strokeStyle = COLORS.line;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x(g - 7), y(loss - 7 * slope));
+        ctx.lineTo(x(g + 7), y(loss + 7 * slope));
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#ff6c69';
+        ctx.beginPath(); ctx.arc(x(g), y(loss), 8, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = COLORS.text;
+        ctx.textAlign = 'center';
+        ctx.fillText('Byte’s guess g (points)', (left + right) / 2, canvas.height - 14);
+        ctx.textAlign = 'left';
+        ctx.fillText('Average squared residual', left, 14);
+        ctx.fillStyle = COLORS.line;
+        ctx.textAlign = 'right';
+        ctx.fillText('Gold: slope of the curve at your guess', right, 14);
+    }
+
+    function renderGuess() {
+        const g = guessState.guess;
+        const residuals = scores.map(score => score - g);
+        const totalArea = residuals.reduce((sum, r) => sum + r * r, 0);
+        const averageArea = totalArea / rows.length;
+        const averageResidual = core.mean(residuals);
+        const curveSlope = 2 * (g - sampleMean);
+        for (const id of ['stats-guess', 'stats-guess-2']) get(id).value = String(g);
+        writeText('stats-guess-value', format(g, 1));
+        writeText('stats-guess-2-value', format(g, 1));
+        drawResidualSquares('stats-square-chart', g, 0, {
+            playerLabels: true, error: averageArea, best: flatAtMeanError,
+            meterMax: Math.max(core.meanSquaredError(rows, 50), core.meanSquaredError(rows, 100)),
+            bestLabel: `Gold tick: smallest possible (${format(flatAtMeanError, 1)})`
+        });
+        writeText('stats-square-summary', `Guess ${format(g, 1)}: total square area ${format(totalArea, 0)} points², so the average square area is ${format(averageArea, 1)} points². Blue squares: Byte guessed too low. Pink squares: too high.`);
+        const flat = Math.abs(curveSlope) < 0.5;
+        writeText('stats-parabola-summary', `Guess ${format(g, 1)} → average squared residual ${format(averageArea, 1)}. Average residual: ${format(averageResidual, 2)}. Slope of the curve here: ${format(curveSlope, 1)} (that’s −2 × ${format(averageResidual, 2)}).${flat ? ' Flat: the residuals balance, and you’re at the bottom!' : curveSlope < 0 ? ' Sloping down to the right, so the bottom is to the right.' : ' Sloping up to the right, so the bottom is to the left.'}`);
+        drawParabola();
+    }
+
+    function setGuess(value) {
+        guessState.guess = Math.max(50, Math.min(100, value));
+        renderGuess();
     }
 
     function drawMeanLoss() {
@@ -82,8 +272,8 @@
         const maxLoss = Math.ceil(Math.max(core.meanSquaredError(rows, low), core.meanSquaredError(rows, high)) / 100) * 100;
         const x = estimate => left + (estimate - low) / (high - low) * (right - left);
         const y = loss => bottom - loss / maxLoss * (bottom - top);
-        ctx.strokeStyle = '#42634c';
-        ctx.fillStyle = '#d7eadc';
+        ctx.strokeStyle = COLORS.grid;
+        ctx.fillStyle = COLORS.text;
         ctx.textAlign = 'center';
         for (const tick of [50, 60, 70, 80, 90, 100]) {
             const px = x(tick);
@@ -96,7 +286,7 @@
             ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke();
             ctx.fillText(String(tick), left - 9, py);
         }
-        ctx.strokeStyle = '#64f4ac';
+        ctx.strokeStyle = COLORS.dot;
         ctx.lineWidth = 3;
         ctx.beginPath();
         for (let value = low; value <= high; value += 0.5) {
@@ -104,12 +294,12 @@
             if (value === low) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
         ctx.stroke();
-        ctx.strokeStyle = '#ffd166';
+        ctx.strokeStyle = COLORS.line;
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 5]);
         ctx.beginPath(); ctx.moveTo(x(sampleMean), top); ctx.lineTo(x(sampleMean), bottom); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.strokeStyle = '#49a7ff';
+        ctx.strokeStyle = COLORS.above;
         ctx.lineWidth = 2;
         ctx.beginPath();
         meanState.history.forEach((estimate, index) => {
@@ -120,13 +310,14 @@
         const px = x(meanState.estimate), py = y(core.meanSquaredError(rows, meanState.estimate));
         ctx.fillStyle = '#ff6c69';
         ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#d7eadc';
+        ctx.fillStyle = COLORS.text;
         ctx.textAlign = 'center';
-        ctx.fillText('Candidate average score', canvas.width / 2, canvas.height - 16);
+        ctx.fillText('Byte’s guess (points)', canvas.width / 2, canvas.height - 16);
         ctx.textAlign = 'left';
-        ctx.fillText('Average squared error', left, 16);
-        ctx.fillStyle = '#ffd166';
-        ctx.fillText('Dashed: sample mean', right - 165, 16);
+        ctx.fillText('Average squared residual', left, 16);
+        ctx.fillStyle = COLORS.line;
+        ctx.textAlign = 'right';
+        ctx.fillText('Dashed: the mean (bottom)', right, 16);
     }
 
     function renderMean() {
@@ -134,7 +325,7 @@
             row.classList.toggle('stats-selected', meanState.selected.includes(Number(row.dataset.statsRow)));
         });
         const error = core.meanSquaredError(rows, meanState.estimate);
-        writeText('stats-mean-summary', `Byte's estimate: ${format(meanState.estimate, 2)} points · Full-sample mean: ${format(sampleMean)} · Average squared error: ${format(error, 1)} · Steps: ${meanState.steps} · Scores inspected: ${meanState.seen}.`);
+        writeText('stats-mean-summary', `Byte's guess: ${format(meanState.estimate, 2)} points · Mean (the bottom): ${format(sampleMean)} · Average squared residual: ${format(error, 1)} · Steps: ${meanState.steps} · Scorecards looked at: ${meanState.seen}.`);
         if (meanState.selected.length) {
             const selectedNames = meanState.selected.map(playerName).join(', ');
             writeText('stats-selected', `Byte picked: ${selectedNames}. Their average: ${format(meanState.selectedMean, 2)}. Update: ${format(meanState.previousEstimate, 2)} + ${format(meanState.lastRate, 2)} × (${format(meanState.selectedMean, 2)} − ${format(meanState.previousEstimate, 2)}) = ${format(meanState.estimate, 2)}.`);
@@ -168,10 +359,10 @@
 
     function resetMean() {
         pauseMean();
-        meanState.estimate = 60;
+        meanState.estimate = START_GUESS;
         meanState.steps = 0;
         meanState.seen = 0;
-        meanState.history = [60];
+        meanState.history = [START_GUESS];
         meanState.selected = [];
         meanState.selectedMean = null;
         meanState.previousEstimate = null;
@@ -180,73 +371,81 @@
         renderMean();
     }
 
-    function drawRegression() {
-        const canvas = get('stats-regression-chart');
+    const lineHeight = line => line.intercept + line.slope * xMean;
+
+    // Two parabola slices through the line-error bowl: vary height (slope fixed) and vary slope (height fixed).
+    function drawSlices() {
+        const canvas = get('stats-slice-chart');
         const ctx = canvas.getContext('2d');
         styleChart(ctx, canvas.width, canvas.height);
-        const left = 62, right = canvas.width - 35, top = 30, bottom = canvas.height - 55;
-        const x = rounds => left + rounds / 11 * (right - left);
-        const y = score => bottom - (score - 45) / 60 * (bottom - top);
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#42634c';
-        ctx.fillStyle = '#d7eadc';
-        for (const tick of [0, 2, 4, 6, 8, 10]) {
-            ctx.beginPath(); ctx.moveTo(x(tick), top); ctx.lineTo(x(tick), bottom); ctx.stroke();
-            ctx.fillText(String(tick), x(tick), bottom + 22);
+        const height = lineHeight(lineState), slope = lineState.slope;
+        const lossAt = (c, b) => core.lineMeanSquaredError(rows, c - b * xMean, b);
+        const maxLoss = 800, gap = 40, panelWidth = (canvas.width - 70 - gap) / 2;
+        const panels = [
+            { left: 55, title: `Slide the height (slope held at ${format(slope, 2)})`, low: 50, high: 100, ticks: [50, 60, 70, 80, 90, 100], axis: 'Height (score at 5.5 rounds)',
+              color: '#61c7ff', fn: c => lossAt(c, slope), current: height, vertex: sampleMean, ghost: c => lossAt(c, 0) },
+            { left: 55 + panelWidth + gap, title: `Slide the slope (height held at ${format(height, 1)})`, low: -2, high: 8, ticks: [-2, 0, 2, 4, 6, 8], axis: 'Slope (points per round)',
+              color: '#ff8c9f', fn: b => lossAt(height, b), current: slope, vertex: bestLine.slope }
+        ];
+        const top = 40, bottom = canvas.height - 55;
+        const y = loss => bottom - Math.min(loss, maxLoss) / maxLoss * (bottom - top);
+        for (const panel of panels) {
+            const right = panel.left + panelWidth;
+            const x = v => panel.left + (v - panel.low) / (panel.high - panel.low) * panelWidth;
+            ctx.strokeStyle = COLORS.grid;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(panel.left, top, panelWidth, bottom - top);
+            ctx.fillStyle = COLORS.text;
+            ctx.textAlign = 'center';
+            ctx.font = '13px STIX Two Text, Georgia, serif';
+            for (const tick of panel.ticks) ctx.fillText(String(tick), x(tick), bottom + 15);
+            ctx.fillText(panel.axis, panel.left + panelWidth / 2, bottom + 36);
+            ctx.font = '14px STIX Two Text, Georgia, serif';
+            ctx.fillText(panel.title, panel.left + panelWidth / 2, top - 18);
+            ctx.save();
+            ctx.beginPath(); ctx.rect(panel.left, top, panelWidth, bottom - top); ctx.clip();
+            const trace = (fn, color, width, dash) => {
+                ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+                ctx.beginPath();
+                for (let i = 0; i <= 120; i++) {
+                    const v = panel.low + (panel.high - panel.low) * i / 120;
+                    if (i === 0) ctx.moveTo(x(v), y(fn(v))); else ctx.lineTo(x(v), y(fn(v)));
+                }
+                ctx.stroke(); ctx.setLineDash([]);
+            };
+            if (panel.ghost) trace(panel.ghost, 'rgba(215, 234, 220, 0.45)', 1.5, [5, 5]);
+            trace(panel.fn, panel.color, 3, []);
+            ctx.fillStyle = COLORS.line;
+            ctx.beginPath(); ctx.arc(x(panel.vertex), y(panel.fn(panel.vertex)), 5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = '#ff6c69';
+            ctx.beginPath(); ctx.arc(x(Math.max(panel.low, Math.min(panel.high, panel.current))), y(panel.fn(panel.current)), 7, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.textAlign = 'right';
-        for (const tick of [50, 60, 70, 80, 90, 100]) {
-            ctx.beginPath(); ctx.moveTo(left, y(tick)); ctx.lineTo(right, y(tick)); ctx.stroke();
-            ctx.fillText(String(tick), left - 8, y(tick));
-        }
-        if (lineState.showReference) {
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([7, 6]);
-            ctx.beginPath();
-            ctx.moveTo(x(0), y(bestLine.intercept));
-            ctx.lineTo(x(11), y(bestLine.intercept + bestLine.slope * 11));
-            ctx.stroke();
-            ctx.setLineDash([]);
-        }
-        ctx.strokeStyle = '#49a7ff';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(x(0), y(lineState.intercept));
-        ctx.lineTo(x(11), y(lineState.intercept + lineState.slope * 11));
-        ctx.stroke();
-        for (const row of rows) {
-            const px = x(row.practiceRounds), predicted = lineState.intercept + lineState.slope * row.practiceRounds;
-            ctx.strokeStyle = '#ff908d';
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(px, y(row.score)); ctx.lineTo(px, y(predicted)); ctx.stroke();
-            ctx.fillStyle = '#64f4ac';
-            ctx.beginPath(); ctx.arc(px, y(row.score), 6, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.fillStyle = '#d7eadc';
-        ctx.textAlign = 'center';
-        ctx.fillText('Practice rounds', canvas.width / 2, canvas.height - 15);
-        ctx.textAlign = 'left';
-        ctx.fillText('Arcade score', left, 14);
-        if (lineState.showReference) {
-            ctx.fillStyle = '#ffd166';
-            ctx.fillText('Dashed: best-fit reference', right - 180, 14);
-        }
+        ctx.font = '15px STIX Two Text, Georgia, serif';
     }
 
     function syncLineControls() {
-        get('stats-intercept').value = String(Math.max(30, Math.min(90, lineState.intercept)));
+        get('stats-height').value = String(Math.max(50, Math.min(100, lineHeight(lineState))));
         get('stats-slope').value = String(Math.max(-2, Math.min(8, lineState.slope)));
-        writeText('stats-intercept-value', format(lineState.intercept, 1));
-        writeText('stats-slope-value', format(lineState.slope, 2));
+        writeText('stats-height-value', format(lineHeight(lineState), 1));
+        writeText('stats-slope-value', lineState.slope.toFixed(2));
     }
 
     function renderLine() {
         syncLineControls();
         const error = core.lineMeanSquaredError(rows, lineState.intercept, lineState.slope);
-        const selected = lineState.selected.length ? ` Last step used players ${lineState.selected.map(playerName).join(', ')}.` : '';
-        writeText('stats-line-summary', `Current line: predicted score = ${format(lineState.intercept, 1)} + ${format(lineState.slope, 2)} × practice rounds. Average squared error: ${format(error, 1)}. Fitting steps: ${lineState.steps}.${selected}`);
-        drawRegression();
+        drawResidualSquares('stats-regression-chart', lineState.intercept, lineState.slope, {
+            playerLabels: false, showReference: lineState.showReference, error, best: bestLineError,
+            meterMax: 400, bestLabel: `Gold tick: the LSRL (${format(bestLineError, 1)})`
+        });
+        const removed = 1 - error / flatAtMeanError;
+        const comparison = removed >= 0
+            ? `${format(removed * 100, 0)}% less square area than the flat line at the mean`
+            : `${format(-removed * 100, 0)}% more square area than the flat line at the mean`;
+        const selected = lineState.selected.length ? ` Last step used ${lineState.selected.map(playerName).join(', ')}.` : '';
+        const sign = lineState.slope < 0 ? '−' : '+';
+        writeText('stats-line-summary', `Byte’s line: ŷ = ${format(lineState.intercept, 2)} ${sign} ${Math.abs(lineState.slope).toFixed(2)}x. Average square area: ${format(error, 1)} (${comparison}). Fitting steps: ${lineState.steps}.${selected}`);
+        drawSlices();
     }
 
     function pauseLine() {
@@ -269,53 +468,25 @@
 
     function resetLine() {
         pauseLine();
-        lineState.intercept = 55;
-        lineState.slope = 2;
+        lineState.intercept = START_GUESS;
+        lineState.slope = 0;
         lineState.steps = 0;
-        lineState.path = [{ intercept: 55, slope: 2 }];
+        lineState.path = [{ intercept: START_GUESS, slope: 0 }];
         lineState.selected = [];
         lineState.random = core.makeRandom(2048);
         renderLine();
     }
 
-    function appendResult(list, text) {
-        const item = document.createElement('li');
-        item.textContent = text;
-        list.appendChild(item);
-        if (list.children.length > 5) list.firstElementChild.remove();
-    }
-
-    let optimizerTrial = 0;
-    let sampleTrial = 0;
-    const arcadeCrowdScores = [...scores, 58, 63, 66, 69, 71, 73, 75, 77, 79, 81, 83, 85, 87, 89, 91, 93, 95, 97];
-
-    function repeatOptimizer() {
-        optimizerTrial++;
-        const random = core.makeRandom(7000 + optimizerTrial * 31);
-        let estimate = 60;
-        for (let step = 0; step < 12; step++) {
-            const selected = core.sampleIndices(rows.length, 1, random);
-            estimate = core.meanUpdate(estimate, rows, selected, 0.25).estimate;
-        }
-        appendResult(get('stats-optimizer-results'), `12 short steps: ${format(estimate, 1)} points`);
-    }
-
-    function drawNewSample() {
-        sampleTrial++;
-        const random = core.makeRandom(9000 + sampleTrial * 47);
-        const selected = core.sampleIndices(arcadeCrowdScores.length, 12, random);
-        const sample = selected.map(index => arcadeCrowdScores[index]);
-        appendResult(get('stats-sample-results'), `New arcade crowd's exact mean: ${format(core.mean(sample), 1)} points`);
-    }
-
     const checks = {
         mean: { answer: sampleMean, hint: 'Add the 12 scores, then divide by 12.' },
-        residual: { answer: 12, hint: 'Subtract the prediction of 70 from the observed score of 82.' },
-        step: { answer: 65, hint: 'Find one quarter of the gap between 60 and 80.' },
         median: { answer: 76, hint: 'Sort the 12 scores, then average the 6th and 7th values.' },
+        residual: { answer: 12, hint: 'Actual − predicted: 82 − 70.' },
+        msr: { answer: core.meanSquaredError(rows, 70), tolerance: 0.2, hint: 'Square each score minus 70, add the 12 squares, then divide by 12. The summary under the picture shows the total.' },
+        vertex: { answer: 76, hint: 'Here a = 1 and b = −152. Compute −b ÷ (2a).' },
+        step: { answer: 73, hint: 'Find one quarter of the gap between 70 and 82, then add it to 70.' },
         predict: { answer: 77.3, tolerance: 0.1, hint: 'Plug x = 6 into ŷ = 61.46 + 2.64x.' },
+        rsq: { answer: 0.874, tolerance: 0.01, hint: 'Square r = 0.935, or compute 1 − 12.1 ÷ 95.3. Enter a decimal.' },
         gizmo: { answer: -3.3, tolerance: 0.1, hint: 'Residual = actual − predicted: 74 minus your prediction for 6 rounds.' },
-        rsq: { answer: 0.874, tolerance: 0.01, hint: 'Square r = 0.935. Enter a decimal, like 0.50.' },
         extrap: { answer: 140.7, tolerance: 0.2, hint: 'Plug x = 30 into ŷ = 61.46 + 2.64x.' }
     };
 
@@ -344,6 +515,10 @@
         });
     }
 
+    for (const id of ['stats-guess', 'stats-guess-2']) {
+        get(id).addEventListener('input', () => setGuess(Number(get(id).value)));
+    }
+
     get('stats-step-once').addEventListener('click', () => { pauseMean(); stepMean(); });
     get('stats-auto-run').addEventListener('click', () => {
         if (meanState.timer) { pauseMean(); return; }
@@ -357,11 +532,12 @@
     get('stats-reset').addEventListener('click', resetMean);
     get('stats-new-sequence').addEventListener('click', () => { meanState.sequence++; resetMean(); });
 
-    for (const id of ['stats-intercept', 'stats-slope']) {
+    for (const id of ['stats-height', 'stats-slope']) {
         get(id).addEventListener('input', () => {
             pauseLine();
-            lineState.intercept = Number(get('stats-intercept').value);
+            const height = Number(get('stats-height').value);
             lineState.slope = Number(get('stats-slope').value);
+            lineState.intercept = height - lineState.slope * xMean;
             lineState.selected = [];
             lineState.steps = 0;
             lineState.path = [{ intercept: lineState.intercept, slope: lineState.slope }];
@@ -382,14 +558,12 @@
     get('stats-line-reference').addEventListener('click', () => {
         lineState.showReference = !lineState.showReference;
         get('stats-line-reference').setAttribute('aria-pressed', String(lineState.showReference));
-        writeText('stats-line-reference', lineState.showReference ? 'Hide best-fit reference' : 'Show best-fit reference');
+        writeText('stats-line-reference', lineState.showReference ? 'Hide LSRL' : 'Show LSRL');
         renderLine();
     });
-    get('stats-repeat-optimizer').addEventListener('click', repeatOptimizer);
-    get('stats-new-sample').addEventListener('click', drawNewSample);
 
     window.pauseStatisticsWorksheet = () => { pauseMean(); pauseLine(); };
     window.getStatisticsLine = () => ({ intercept: lineState.intercept, slope: lineState.slope, steps: lineState.steps, path: lineState.path.map(point => ({ ...point })) });
-    window.renderStatisticsWorksheet = () => { drawDotPlot(); renderMean(); renderLine(); };
+    window.renderStatisticsWorksheet = () => { drawDotPlot(); renderGuess(); renderMean(); renderLine(); };
     window.renderStatisticsWorksheet();
 })();

@@ -208,22 +208,9 @@
         keys.forEach(key => { scene.state[`${key}Input`].value = scene.state[key]; scene.state[`${key}Output`].textContent = fmt(scene.state[key], 1); });
     }
 
-    const skyline = lab('statistics', 'skyline', 'Walk through the arcade score skyline',
-        'Each glowing tower is one player’s score, and the floating platform is Byte’s guess. Slide the platform up and down. The colored gaps between the platform and each tower are the misses (residuals). Can you find the height that makes all those squared gaps add up to the smallest total?',
-        'Where the towers sit on the floor is just for looks. Only their height matters, measured in arcade points (starting at 40). Gold caps are the real scores; the green platform is Byte’s current guess. On a phone, the towers are numbered in the same order as the table, so pick a player to check their miss.', $('stats-dot-plot'), true);
-    slider(skyline, 'estimate', 'Candidate average (points)', 45, 100, .1, 60);
-    skyline.state.player = 0;
-    const playerLabel = document.createElement('label'), playerSelect = document.createElement('select');
-    playerSelect.id = 'lab-statistics-skyline-player'; playerLabel.htmlFor = playerSelect.id;
-    playerSelect.innerHTML = S.PLAYERS.map((row, i) => `<option value="${i}">${i + 1}. ${row.name}</option>`).join('');
-    playerLabel.append('Inspect one player: ', playerSelect); skyline.controls.append(playerLabel);
-    playerSelect.addEventListener('change', () => { skyline.state.player = Number(playerSelect.value); });
-    button(skyline, 'Move 25% toward the mean', () => { skyline.state.estimate += .25 * (76 - skyline.state.estimate); syncSliders(skyline, ['estimate']); }).dataset.labAction = 'step';
-    button(skyline, 'Reset to 60', () => { skyline.state.estimate = 60; syncSliders(skyline, ['estimate']); }, true);
-
-    const statsFit = lab('statistics', 'fit', 'Orbit the real prediction-error bowl',
-        'This bowl is real math, built from all 12 scorecards. Every spot in it is a different possible line, and the bright marble is the line you’re using below. Take a fitting step and watch the marble roll across the bowl. Its path is the actual one Byte calculated.',
-        'On the floor: the line’s predicted score at 5.5 practice rounds, and its slope (points per round). Height: the average squared miss across all 12 players, squished to fit the screen. The gold ring is the best possible line. Heads-up: this bowl has just one bottom, unlike the bumpy pretend bowl you’ll see later.', $('stats-intercept').closest('.stats-control-grid'), true);
+    const statsFit = lab('statistics', 'fit', 'The squared-residual bowl, in 3D',
+        'Every spot on the floor is one possible line (its height and its slope). The bowl’s height there is that line’s average square area. The bright marble is Byte’s line from above; the two glowing curves are the two parabola slices you just saw. Fit a few steps and watch the marble roll toward the bottom.',
+        'Floor: the line’s height (predicted score at 5.5 rounds) and its slope. Height: average squared residual, squished to fit. Blue curve: the height slice. Pink curve: the slope slice. Gold ring: the bottom, which is the LSRL.', $('stats-bowl-slot'));
     button(statsFit, 'Take the selected-batch step', () => $('stats-line-step').click()).dataset.labAction = 'step';
     button(statsFit, 'Reset fit', () => $('stats-line-reset').click(), true);
 
@@ -339,6 +326,11 @@
         const ring = Array.from({ length: 65 }, (_, i) => { const t = i * Math.PI * 2 / 64; return [.26 * Math.cos(t), .24, .26 * Math.sin(t)]; });
         r.line(ring, '#ffd166', 2.5);
         const inside = Math.abs(u) <= 4 && Math.abs(v) <= 4;
+        if (stats && inside) {
+            const steps = Array.from({ length: 41 }, (_, i) => -4 + i * .2);
+            r.line(steps.map(a => [a, surface(a, v) + .04, v]), '#61c7ff', 2.5, false, true);
+            r.line(steps.map(b => [u, surface(u, b) + .04, b]), '#ff8c9f', 2.5, false, true);
+        }
         if (inside) {
             r.line([[u, 0, v], [u, surface(u, v), v]], '#fff8', 1, true);
             r.orb([u, surface(u, v) + .12, v], colors[scene.version], 10, true);

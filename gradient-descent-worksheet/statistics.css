@@ -605,3 +605,39 @@
         animation: none;
     }
 }
+
+.stats-train-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 16px;
+    align-items: start;
+    margin: 16px 0;
+}
+
+.stats-train-panel canvas {
+    width: 100%;
+    height: auto;
+}
+
+.stats-train-panel .training-loop-panel-title {
+    margin-bottom: 8px;
+}
+
+.stats-test-history {
+    margin: 10px 0 14px 22px;
+    font-variant-numeric: tabular-nums;
+}
+
+.shaping-footnote {
+    margin-top: 12px;
+    font-size: 0.82em;
+    color: #b9c9be;
+    font-style: italic;
+    line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+    .stats-train-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

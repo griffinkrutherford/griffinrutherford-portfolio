@@ -1093,7 +1093,7 @@
                 We are working with functions in THOUSAND-PLUS DIMENSIONAL SPACE!!!!
                 <img class="question-asset" src="assets/q13-million-dimension-space.png" alt="Illustration of high-dimensional space">
                 <br><br>
-                What does it mean to "train AI"? We are using two analogies. One analogy is words coming into place. Another analogy is a bowl being shaped.
+                What does it mean to "train AI"? We are using two analogies. One analogy is words coming into place. Another analogy is a bowl being shaped.*
                 <br><br>
                 Both visuals are simplified ways to imagine training: the model is gradually learning patterns from data.
 
@@ -1110,12 +1110,13 @@
                             </div>
                         </div>
                         <div class="training-loop-panel">
-                            <div class="training-loop-panel-title">The Bowl Being Shaped</div>
+                            <div class="training-loop-panel-title">The Bowl Being Shaped*</div>
                             <div class="wordvec-stage">
                                 <canvas id="bowlMorphCanvas" width="400" height="360"></canvas>
                             </div>
                         </div>
                     </div>
+                    <p class="shaping-footnote">* A simplification. Strictly, the training data decides the bowl’s shape, and training moves the model’s numbers downhill across it, just like Byte’s line rolling to the bottom of a fixed paraboloid. We picture the two as one step because big models like ChatGPT see most of their training text only about once, so new examples keep arriving and reshaping the bowl while the model learns. Each random batch of examples also makes its own slightly different bowl, so from the model’s point of view the ground shifts a little at every step.</p>
                 </div>
             </div>
             <div class="question-text" style="margin-top: 20px;">
@@ -1383,6 +1384,19 @@
             </div>
 
             <div class="stats-intro stats-finale-intro">
+                <h2>Key words: gradient, gradient descent, stochastic</h2>
+                <table class="stats-analogy-table">
+                    <caption>Three words behind “stochastic gradient descent”</caption>
+                    <thead><tr><th scope="col">Word</th><th scope="col">What it means</th><th scope="col">In Byte’s lesson</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row">Gradient</th><td>The direction and steepness of uphill at the spot where you’re standing. With one knob, it’s just the slope of the curve. With more knobs, it combines the tilt in every direction into one “this way is uphill” arrow.</td><td>The tilt of the error bowl at Byte’s current line: one tilt along the height knob and one along the slope knob, both found from the residuals.</td></tr>
+                        <tr><th scope="row">Gradient descent</th><td>Finding the lowest point by repeatedly taking a small step opposite the gradient (downhill), until the ground is flat. <em>Descent</em> means going down. The step size is called the <em>learning rate</em>.</td><td>The blindfolded walk: check the residuals, nudge the line downhill, repeat until it settles at the bottom of the bowl (the LSRL).</td></tr>
+                        <tr><th scope="row">Stochastic</th><td>A fancy word for random.</td><td>Byte checks a random handful of scorecards each step instead of all 12. That’s <strong>stochastic gradient descent (SGD)</strong>, and it’s why Byte’s path wobbles.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="stats-intro stats-finale-intro">
                 <h2>One idea, three pictures</h2>
                 <table class="stats-analogy-table">
                     <caption>The bottom always means “smallest squared error”</caption>
@@ -1419,9 +1433,46 @@
             <div class="question stats-question">
                 <div class="question-number">8. Training: shaping the knobs</div>
                 <p class="question-text">A language model guesses the next word, checks how wrong it was, and nudges its numbers, just like Byte. Watch the words organize and the bowl take shape.</p>
-                <div id="stats-training-slot"></div>
+                <p class="stats-chart-note">Side by side: on the left, Byte’s line learns from the 12 scorecards (real math, 2 knobs). On the right, an AI learns from examples (an illustration, billions of knobs). Same loop: guess, measure the misses, nudge the numbers, repeat.</p>
+                <div class="stats-train-grid">
+                    <div class="stats-train-panel">
+                        <div class="training-loop-panel-title">Byte’s line learning (2 knobs, real math)</div>
+                        <canvas id="stats-train-chart" width="560" height="400" role="img" aria-label="Byte's line fitting the scatterplot step by step, with each residual drawn as a square."></canvas>
+                        <div class="stats-buttons">
+                            <button type="button" id="stats-train-step">Train one step</button>
+                            <button type="button" id="stats-train-run">Train 30 steps</button>
+                            <button type="button" id="stats-train-reset" class="reset">Start over</button>
+                        </div>
+                        <p id="stats-train-summary" class="stats-state" aria-live="polite"></p>
+                    </div>
+                    <div class="stats-train-panel" id="stats-training-slot"></div>
+                </div>
+                <table class="stats-analogy-table">
+                    <caption>Same loop, different size</caption>
+                    <thead><tr><th scope="col"></th><th scope="col">Byte’s line</th><th scope="col">An AI like ChatGPT</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row">Knobs</th><td>2: height and slope</td><td>Billions</td></tr>
+                        <tr><th scope="row">Learns from</th><td>12 scorecards</td><td>Huge amounts of text</td></tr>
+                        <tr><th scope="row">Error</th><td>Squared residual</td><td>How wrong its next-word guess was</td></tr>
+                        <tr><th scope="row">One training step</th><td>Nudge the line using a random handful of residuals</td><td>Nudge the numbers using a random batch of examples</td></tr>
+                        <tr><th scope="row">The bowl</th><td>The 3D paraboloid from Question 5</td><td>A bowl in billions of dimensions*</td></tr>
+                    </tbody>
+                </table>
                 <p class="question-text">For Byte, the error was the squared residual. What plays that role when a model is learning to predict the next word?</p>
                 <details class="stats-explanation"><summary>Compare with an explanation</summary><p>The model gives a probability to every possible next word. The error is large when it gave the real next word a low probability. It’s a different error measure from squared residuals, but the loop is the same: guess, measure the miss, nudge downhill, repeat.</p></details>
+            </div>
+
+            <div class="question stats-question stats-challenge">
+                <div class="question-number">Demo: testing Byte’s line on a new crowd</div>
+                <p class="question-text">An AI is tested on examples it <strong>never trained on</strong>. Let’s test Byte the same way. Byte’s line (the LSRL, ŷ = 61.46 + 2.64x) learned from our 12 players, and on them its r² is <strong>0.87</strong>. Now a brand-new crowd of 12 shows up at the same arcade. Keep the line <strong>exactly as it is</strong> (no refitting!) and see how well it predicts them.</p>
+                <div class="stats-buttons">
+                    <button type="button" id="stats-test-new">Invite a new crowd of 12</button>
+                    <button type="button" id="stats-test-reset" class="reset">Clear results</button>
+                </div>
+                <canvas id="stats-test-chart" width="760" height="400" role="img" aria-label="A new crowd of players with Byte's fixed line and each residual drawn as a square."></canvas>
+                <p id="stats-test-summary" class="stats-state" aria-live="polite"></p>
+                <ol id="stats-test-history" class="stats-test-history" aria-live="polite"></ol>
+                <details class="stats-explanation"><summary>What’s going on?</summary><p>Test r² works just like Question 5: compare two bottoms. For the new crowd, it’s 1 − (average square area using Byte’s line) ÷ (average square area from guessing the new crowd’s own mean).</p><p>It’s usually a bit lower than 0.87 because Byte’s line was tuned to the first 12 players, quirks and all. A new crowd has different quirks, so the line misses them a little more. Each new crowd gives a slightly different answer, which is <strong>sampling variability</strong>. If the test r² were <em>much</em> lower than the training r², the model would be memorizing its training data instead of learning the real pattern. That’s called <strong>overfitting</strong>. A test r² can even be negative, which means the line predicts the new crowd worse than just guessing their average.</p><p>This is exactly how AI is checked: train on one set of examples, then test on examples it has never seen.</p></details>
             </div>
 
             <div class="question stats-question">

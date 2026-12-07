@@ -112,6 +112,7 @@
         const pxPerPoint = (bottom - top) / (high - low);
         const y = score => bottom - (score - low) * pxPerPoint;
         const predict = rounds => intercept + slope * rounds;
+        const data = options.data || rows;
 
         ctx.strokeStyle = COLORS.grid;
         ctx.fillStyle = COLORS.text;
@@ -123,7 +124,7 @@
         ctx.textAlign = 'center';
         if (options.playerLabels) {
             ctx.font = '12px STIX Two Text, Georgia, serif';
-            rows.forEach(row => ctx.fillText(row.name, x(row.practiceRounds), bottom + 18));
+            data.forEach(row => ctx.fillText(row.name, x(row.practiceRounds), bottom + 18));
             ctx.font = '15px STIX Two Text, Georgia, serif';
             ctx.textAlign = 'right';
             ctx.fillText('Players (in table order)', right, canvas.height - 14);
@@ -138,7 +139,7 @@
 
         ctx.save();
         ctx.beginPath(); ctx.rect(left, top, right - left + 60, bottom - top); ctx.clip();
-        for (const row of rows) {
+        for (const row of data) {
             const residual = row.score - predict(row.practiceRounds);
             const side = Math.abs(residual) * pxPerPoint;
             const px = x(row.practiceRounds);
@@ -171,8 +172,8 @@
         ctx.beginPath(); ctx.moveTo(x(0) - 10, y(predict(-10 / (x(1) - x(0))))); ctx.lineTo(x(11) + 10, y(predict(11 + 10 / (x(1) - x(0))))); ctx.stroke();
         ctx.restore();
 
-        for (const row of rows) {
-            ctx.fillStyle = COLORS.dot;
+        for (const row of data) {
+            ctx.fillStyle = options.dotColor || COLORS.dot;
             ctx.beginPath(); ctx.arc(x(row.practiceRounds), y(row.score), 6, 0, Math.PI * 2); ctx.fill();
         }
 
@@ -550,6 +551,59 @@
             : `With slope ${slope.toFixed(2)}, the slice’s bottom is ${format(currentBottom, 1)}, which is higher than Question 3’s bottom (95.3). This slope makes things worse than ignoring practice entirely!`);
     }
 
+    function drawTrainPanel() {
+        if (!get('stats-train-chart')) return;
+        const error = core.lineMeanSquaredError(rows, lineState.intercept, lineState.slope);
+        drawResidualSquares('stats-train-chart', lineState.intercept, lineState.slope, {
+            playerLabels: false, error, best: bestLineError, meterMax: 400, bestLabel: `Gold: LSRL (${format(bestLineError, 1)})`
+        });
+        const sign = lineState.slope < 0 ? '−' : '+';
+        writeText('stats-train-summary', `Step ${lineState.steps}: ŷ = ${format(lineState.intercept, 2)} ${sign} ${Math.abs(lineState.slope).toFixed(2)}x · average square area ${format(error, 1)}. Same line as Question 5.`);
+    }
+
+    // Testing: new crowds from the same made-up arcade (LSRL pattern plus random noise); Byte's line stays fixed.
+    const testState = { trial: 0, random: core.makeRandom(4242), crowd: null, history: [] };
+    function gaussian(random) {
+        const u = Math.max(1e-9, random()), v = random();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+    function newCrowd() {
+        return Array.from({ length: 12 }, () => {
+            const practiceRounds = Math.floor(testState.random() * 12);
+            const score = Math.round(bestLine.intercept + bestLine.slope * practiceRounds + 3.8 * gaussian(testState.random));
+            return { name: '', practiceRounds, score };
+        });
+    }
+    function testScore(crowd) {
+        const testError = core.lineMeanSquaredError(crowd, bestLine.intercept, bestLine.slope);
+        const spread = core.meanSquaredError(crowd, core.mean(crowd.map(row => row.score)));
+        return { testError, spread, r2: 1 - testError / spread };
+    }
+    function renderTest() {
+        if (!get('stats-test-chart')) return;
+        const trainingR2 = 1 - bestLineError / flatAtMeanError;
+        const crowd = testState.crowd || rows;
+        const { testError } = testState.crowd ? testScore(crowd) : { testError: bestLineError };
+        drawResidualSquares('stats-test-chart', bestLine.intercept, bestLine.slope, {
+            data: crowd, dotColor: testState.crowd ? '#ffd166' : undefined, playerLabels: false, error: testError, best: bestLineError, meterMax: 400,
+            bestLabel: `Gold tick: training players (${format(bestLineError, 1)})`
+        });
+        if (!testState.crowd) {
+            writeText('stats-test-summary', `Showing Byte’s line on its own 12 training players: r² = ${trainingR2.toFixed(2)}. Make your prediction, then invite a new crowd to test it.`);
+        } else {
+            const latest = testState.history[testState.history.length - 1];
+            writeText('stats-test-summary', `New crowd ${testState.trial}: test r² = ${latest.toFixed(2)} (training r² = ${trainingR2.toFixed(2)}). Average square area on the new crowd: ${format(testError, 1)}, versus ${format(bestLineError, 1)} on the training players.${latest < 0 ? ' Negative! The line predicted this crowd worse than just guessing their average.' : ''}`);
+        }
+        const list = get('stats-test-history');
+        list.replaceChildren(...testState.history.slice(-8).map((r2, index, shown) => {
+            const item = document.createElement('li');
+            item.value = testState.history.length - shown.length + index + 1;
+            const gap = Number(r2.toFixed(2)) - Number(trainingR2.toFixed(2));
+            item.textContent = `Crowd ${item.value}: test r² = ${r2.toFixed(2)} ${gap < 0 ? '(lower than training)' : gap > 0 ? '(higher than training)' : '(same as training)'}`;
+            return item;
+        }));
+    }
+
     function syncLineControls() {
         get('stats-height').value = String(Math.max(50, Math.min(100, lineHeight(lineState))));
         get('stats-slope').value = String(Math.max(-2, Math.min(8, lineState.slope)));
@@ -573,6 +627,7 @@
         writeText('stats-line-summary', `Byte’s line: ŷ = ${format(lineState.intercept, 2)} ${sign} ${Math.abs(lineState.slope).toFixed(2)}x. Average square area: ${format(error, 1)} (${comparison}). Fitting steps: ${lineState.steps}.${selected}`);
         drawSlices();
         drawR2();
+        drawTrainPanel();
     }
 
     function pauseLine() {
@@ -689,9 +744,23 @@
         renderLine();
     });
 
+    get('stats-train-step')?.addEventListener('click', () => get('stats-line-step').click());
+    get('stats-train-run')?.addEventListener('click', () => get('stats-line-run').click());
+    get('stats-train-reset')?.addEventListener('click', resetLine);
+    get('stats-test-new')?.addEventListener('click', () => {
+        testState.trial++;
+        testState.crowd = newCrowd();
+        testState.history.push(testScore(testState.crowd).r2);
+        renderTest();
+    });
+    get('stats-test-reset')?.addEventListener('click', () => {
+        testState.trial = 0; testState.crowd = null; testState.history = []; testState.random = core.makeRandom(4242);
+        renderTest();
+    });
+
     window.pauseStatisticsWorksheet = () => { pauseMean(); pauseLine(); };
     window.getStatisticsLine = () => ({ intercept: lineState.intercept, slope: lineState.slope, steps: lineState.steps, path: lineState.path.map(point => ({ ...point })) });
-    window.renderStatisticsWorksheet = () => { drawDotPlot(); renderGuess(); renderMean(); renderLine(); };
+    window.renderStatisticsWorksheet = () => { drawDotPlot(); renderGuess(); renderMean(); renderLine(); renderTest(); };
     window.renderStatisticsWorksheet();
 })();
 

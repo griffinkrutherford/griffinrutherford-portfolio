@@ -86,9 +86,10 @@
         question = Number(question);
         if (question === 1) {
             if (mode === 'calculus') {
-                const derivative = /f\s*'\s*\(\s*x\s*\)|dy\s*\/\s*dx|d\s*\/\s*dx\s*\(?f\s*\(x\)|derivative|instantaneous rate/.test(text);
+                const derivative = /f\s*'\s*\(\s*x\s*\)|dy\s*\/\s*dx|d\s*\/\s*dx\s*\(?f\s*\(x\)|derivative|instantaneous rate/.test(text) ||
+                    (/\blim/.test(text) && /f\s*\(\s*x\s*\+\s*h\s*\)/.test(text) && /\/\s*\(?\s*h\b/.test(text));
                 if (derivative && !/not (?:the |a )?derivative|isn't (?:the |a )?derivative|=\s*[-\d]|always (?:zero|0)/.test(text)) {
-                    return result('correct', 'You identified the derivative: it gives the slope at a point. Common notation is f′(x) or dy/dx.');
+                    return result('correct', 'You identified the derivative: it gives the slope at a point. Common notation is f′(x) or dy/dx, defined as lim h→0 of (f(x + h) − f(x)) / h.');
                 }
                 return result('retry', 'For a slope at one point, use derivative notation such as f′(x) or dy/dx. Rise over run describes the slope between two points.');
             }

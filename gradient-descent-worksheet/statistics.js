@@ -487,6 +487,69 @@
         ctx.font = '15px STIX Two Text, Georgia, serif';
     }
 
+    // Close-up of the height slice: Question 3's parabola (slope 0) versus the slice at the current slope.
+    // The drop between their bottoms, as a fraction of 95.3, is r² when the slope is the LSRL's.
+    function drawR2() {
+        const canvas = get('stats-r2-chart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        styleChart(ctx, canvas.width, canvas.height);
+        const left = 70, right = canvas.width - 190, top = 30, bottom = canvas.height - 50;
+        const low = 64, high = 88, maxLoss = 130;
+        const x = c => left + (c - low) / (high - low) * (right - left);
+        const y = loss => bottom - Math.min(loss, maxLoss + 20) / maxLoss * (bottom - top);
+        const lossAt = (c, b) => core.lineMeanSquaredError(rows, c - b * xMean, b);
+        const slope = lineState.slope, currentBottom = lossAt(sampleMean, slope);
+        ctx.strokeStyle = COLORS.grid; ctx.fillStyle = COLORS.text; ctx.textAlign = 'right';
+        for (let tick = 0; tick <= 120; tick += 20) {
+            ctx.beginPath(); ctx.moveTo(left, y(tick)); ctx.lineTo(right, y(tick)); ctx.stroke();
+            ctx.fillText(String(tick), left - 8, y(tick));
+        }
+        ctx.textAlign = 'center';
+        for (let tick = 64; tick <= 88; tick += 4) ctx.fillText(String(tick), x(tick), bottom + 18);
+        ctx.fillText('Line height (score at 5.5 rounds)', (left + right) / 2, canvas.height - 10);
+        ctx.save(); ctx.beginPath(); ctx.rect(left, top - 10, right - left, bottom - top + 10); ctx.clip();
+        const trace = (b, color, width, dash) => {
+            ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.beginPath();
+            for (let i = 0; i <= 160; i++) { const c = low + (high - low) * i / 160; if (i === 0) ctx.moveTo(x(c), y(lossAt(c, b))); else ctx.lineTo(x(c), y(lossAt(c, b))); }
+            ctx.stroke(); ctx.setLineDash([]);
+        };
+        trace(0, 'rgba(215, 234, 220, 0.6)', 2, [6, 5]);
+        trace(slope, '#61c7ff', 3, []);
+        ctx.restore();
+        // Reference levels: Question 3's bottom and the bowl's bottom.
+        for (const [level, color, text] of [[flatAtMeanError, 'rgba(215, 234, 220, 0.8)', `Q3 parabola’s bottom: ${format(flatAtMeanError, 1)}`], [bestLineError, COLORS.line, `Bowl’s bottom (LSRL): ${format(bestLineError, 1)}`]]) {
+            ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+            ctx.beginPath(); ctx.moveTo(left, y(level)); ctx.lineTo(right + 8, y(level)); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.font = '13px STIX Two Text, Georgia, serif';
+            ctx.fillText(text, right + 12, y(level));
+        }
+        // Bracket: how far your slope has dropped below Question 3's bottom.
+        const bracketX = x(sampleMean) + 2;
+        if (currentBottom < flatAtMeanError - 0.5) {
+            ctx.strokeStyle = '#ff908d'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(bracketX, y(flatAtMeanError)); ctx.lineTo(bracketX, y(Math.min(currentBottom, maxLoss))); ctx.stroke();
+            ctx.fillStyle = '#ff908d'; ctx.textAlign = 'left'; ctx.font = '700 14px STIX Two Text, Georgia, serif';
+            ctx.fillText(`drop = ${format(flatAtMeanError - currentBottom, 1)}`, bracketX + 8, (y(flatAtMeanError) + y(Math.min(currentBottom, maxLoss))) / 2);
+        }
+        if (currentBottom <= maxLoss) {
+            ctx.fillStyle = '#61c7ff';
+            ctx.beginPath(); ctx.arc(x(sampleMean), y(currentBottom), 6, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillStyle = '#ff908d'; ctx.textAlign = 'center'; ctx.font = '700 14px STIX Two Text, Georgia, serif';
+            ctx.fillText(`↑ your slice’s bottom (${format(currentBottom, 0)}) is above this view`, (left + right) / 2, y(60));
+        }
+        ctx.font = '15px STIX Two Text, Georgia, serif'; ctx.textAlign = 'left';
+        ctx.fillStyle = COLORS.text; ctx.fillText('Average squared residual', left, 12);
+        ctx.fillStyle = '#61c7ff'; ctx.textAlign = 'right';
+        ctx.fillText(`Solid: your slope (${slope.toFixed(2)}) · Dashed: slope 0`, right, 12);
+        const fraction = (flatAtMeanError - currentBottom) / flatAtMeanError;
+        const atBest = Math.abs(slope - bestLine.slope) < 0.03;
+        writeText('stats-r2-summary', fraction >= 0
+            ? `With slope ${slope.toFixed(2)}, the slice’s bottom is ${format(currentBottom, 1)}. That’s ${format(flatAtMeanError - currentBottom, 1)} below Question 3’s bottom: ${format(fraction * 100, 0)}% of the way from 95.3 down to 0.${atBest ? ' You’re at the LSRL, so this is r² ≈ 0.87!' : ` At the LSRL’s slope (${bestLine.slope.toFixed(2)}) it would be ${format((1 - bestLineError / flatAtMeanError) * 100, 0)}% = r².`}`
+            : `With slope ${slope.toFixed(2)}, the slice’s bottom is ${format(currentBottom, 1)}, which is higher than Question 3’s bottom (95.3). This slope makes things worse than ignoring practice entirely!`);
+    }
+
     function syncLineControls() {
         get('stats-height').value = String(Math.max(50, Math.min(100, lineHeight(lineState))));
         get('stats-slope').value = String(Math.max(-2, Math.min(8, lineState.slope)));
@@ -509,6 +572,7 @@
         const sign = lineState.slope < 0 ? '−' : '+';
         writeText('stats-line-summary', `Byte’s line: ŷ = ${format(lineState.intercept, 2)} ${sign} ${Math.abs(lineState.slope).toFixed(2)}x. Average square area: ${format(error, 1)} (${comparison}). Fitting steps: ${lineState.steps}.${selected}`);
         drawSlices();
+        drawR2();
     }
 
     function pauseLine() {

@@ -712,6 +712,14 @@
         <!-- Question 1 -->
         <div class="question">
             <div class="question-number">1.</div>
+            <div class="info-box is-hidden" id="derivative-definition">
+                <p style="margin-bottom: 12px;"><strong>Start with the slope you already know:</strong> rise over run, <span class="math-inline">m = (y₂ − y₁) / (x₂ − x₁)</span>. It needs <em>two</em> points.</p>
+                <p style="margin-bottom: 12px;">On a curve <span class="math-inline">y = f(x)</span>, pick a point at <span class="math-inline">x</span> and a second point a little to the right, at <span class="math-inline">x + h</span>. The run is <span class="math-inline">h</span> and the rise is <span class="math-inline">f(x + h) − f(x)</span>, so the line through them (a <strong>secant line</strong>) has slope</p>
+                <p class="formula" style="margin-bottom: 12px;">secant slope = (f(x + h) − f(x)) / h</p>
+                <p style="margin-bottom: 12px;">Now slide the second point toward the first. As <span class="math-inline">h</span> shrinks to 0, the secant line turns into the <strong>tangent line</strong>, which touches the curve at just one point. That limit is the traditional definition of the <strong>derivative</strong>:</p>
+                <p class="formula" style="font-size: 1.15em;">f′(x) = lim<sub>h→0</sub> (f(x + h) − f(x)) / h</p>
+                <p style="margin-top: 12px;">So the derivative is still rise over run. It’s just the slope you get when the two points are squeezed together. Try it with the slider under the graph.</p>
+            </div>
             <div class="question-text" id="q1-question-text">
                 What expression gives the slope between two points?
             </div>
@@ -720,6 +728,13 @@
             <div class="answer" id="answer-1"></div>
             <div class="canvas-container">
                 <canvas id="slopeCanvas" width="800" height="360"></canvas>
+            </div>
+            <div class="controls is-hidden" id="derivative-h-controls">
+                <label for="derivative-h" style="display: block; font-weight: bold; margin-bottom: 6px;">Shrink h (the run between the two points)</label>
+                <input type="range" id="derivative-h" min="0.01" max="2" step="0.01" value="1.5" style="width: 100%; max-width: 520px;">
+                <p id="derivative-h-readout" class="wordvec-note" aria-live="polite" style="margin-top: 8px;"></p>
+                <button type="button" id="derivative-h-animate">Slide h → 0</button>
+                <button type="button" class="reset" id="derivative-h-reset">Reset h</button>
             </div>
         </div>
 
@@ -1357,11 +1372,14 @@
                 <label for="stats-answer-predict">Predicted score ŷ (points)</label>
                 <div class="stats-answer-row"><input id="stats-answer-predict" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="predict">Check</button></div>
                 <p id="stats-feedback-predict" class="stats-feedback" aria-live="polite"></p>
-                <p class="question-text">(b) What is r²? Compare the square area at the flat line (height 76, slope 0) with the area at the LSRL. What fraction of the area disappeared?</p>
+                <p class="question-text"><strong>Where r² lives in the pictures.</strong> Below is a close-up of the bowl’s height slice. The dashed parabola is Question 3’s curve (slope 0, no practice info), and its bottom sits at <strong>95.3</strong>. The solid parabola uses <em>your</em> slope. Tilt the line, or press Fit, and watch the solid parabola’s bottom sink. The lowest it can go is the bowl’s bottom, <strong>12.1</strong>, at the LSRL.</p>
+                <canvas id="stats-r2-chart" width="760" height="330" role="img" aria-label="Close-up of two parabolas: Question 3's curve with bottom at 95.3, and the slice at the current slope, whose bottom sinks toward 12.1. The fraction of the drop is r squared."></canvas>
+                <p id="stats-r2-summary" class="stats-state" aria-live="polite"></p>
+                <p class="question-text">(b) What is r²? Use the two bottoms: r² = (95.3 − 12.1) ÷ 95.3. It’s also the fraction of the square area that disappeared when Byte tilted the flat line into the LSRL.</p>
                 <label for="stats-answer-rsq">r² (as a decimal)</label>
                 <div class="stats-answer-row"><input id="stats-answer-rsq" type="number" inputmode="decimal" step="any"><button type="button" class="stats-check" data-stats-check="rsq">Check</button></div>
                 <p id="stats-feedback-rsq" class="stats-feedback" aria-live="polite"></p>
-                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>(a)</strong> ŷ = 61.46 + 2.64(6) ≈ <strong>77.3 points</strong>.</p><p><strong>(b)</strong> r² = 0.935² ≈ <strong>0.87</strong>. The squares show you why. At the flat line through the mean, the average square area is 95.3. At the LSRL it is only 12.1. And 1 − 12.1 ÷ 95.3 ≈ 0.87, so tilting the line removed about <strong>87% of the square area</strong>. In context: <em>about 87% of the variation in arcade scores is accounted for by the linear relationship with practice rounds.</em></p><p>Byte found the LSRL by rolling downhill in small, random-handful steps, not by using the formula. Every step only used a few players’ residuals.</p></details>
+                <details class="stats-explanation"><summary>Compare with an explanation</summary><p><strong>(a)</strong> ŷ = 61.46 + 2.64(6) ≈ <strong>77.3 points</strong>.</p><p><strong>(b)</strong> r² = (95.3 − 12.1) ÷ 95.3 ≈ <strong>0.87</strong>, which matches 0.935² ≈ 0.87.</p><p><strong>Why the two bottoms?</strong> The bottom of Question 3’s parabola (95.3) is the best Byte can do <em>ignoring</em> practice rounds: guess the mean. The bottom of the 3D bowl (12.1) is the best Byte can do <em>using</em> practice rounds: the LSRL. r² is the fraction of the way down the slope knob took Byte. In squares: tilting the line erased 87% of the square area. In context: <em>about 87% of the variation in arcade scores is accounted for by the linear relationship with practice rounds.</em></p><p><strong>Check the extremes:</strong> if practice told us nothing, the best slope would be 0, the two bottoms would match, and r² = 0. If practice predicted scores perfectly, the bowl’s bottom would be 0 (no squares at all), and r² = 1. Bonus: √95.3 ≈ 9.8 is the typical spread of scores around the mean, and √12.1 ≈ 3.5 is the LSRL’s typical miss.</p><p>Byte found the LSRL by rolling downhill in small, random-handful steps, not by using the formula. Every step only used a few players’ residuals.</p></details>
             </div>
 
             <div class="stats-intro stats-finale-intro">
@@ -1374,6 +1392,7 @@
                         <tr><th scope="row">Bottom (slope 0)</th><td>Vertex, −b ÷ 2a</td><td>The mean, 76</td><td>The lowest point</td></tr>
                         <tr><th scope="row">Two knobs</th><td>Paraboloid</td><td>Error for every (height, slope) line</td><td>The 3D bowl</td></tr>
                         <tr><th scope="row">Bottom in 3D</th><td>Lowest point of the paraboloid</td><td>The LSRL, ŷ = 61.46 + 2.64x</td><td>Global minimum</td></tr>
+                        <tr><th scope="row">How much lower?</th><td>—</td><td>r² = (95.3 − 12.1) ÷ 95.3 ≈ 0.87</td><td>How far the extra knob lets you go below the one-knob bottom</td></tr>
                         <tr><th scope="row">Getting there</th><td>Walking downhill blindfolded</td><td>Nudges from random scorecards</td><td>Stochastic gradient descent</td></tr>
                     </tbody>
                 </table>
@@ -1721,7 +1740,7 @@
                 14: "Example: We learned slope/derivatives, and today we used them to find minima, which is how AI optimizes its predictions."
             },
             calculus: {
-                1: `Slope at a point is the derivative: ${mi("f'(x)")} or ${mi('dy/dx')}.`,
+                1: `Slope at a point is the derivative: ${mi("f'(x)")} or ${mi('dy/dx')}. By definition, ${mi("f'(x) = lim_(h→0) (f(x + h) − f(x)) / h")}: the slope between two points (rise over run) as the run ${mi('h')} shrinks to 0.`,
                 2: `A zero slope means a horizontal tangent, often a local max or min (${mi("f'(x) = 0")}).`,
                 3: `For ${mi('ax² + bx + c')}, the vertex x-coordinate is ${mi('x = -b / (2a)')}. In Calculus, we find this by taking the derivative, ${mi("f'(x) = 2ax + b")}, setting it equal to ${mi('0')}, and rearranging to solve for ${mi('x')}.`,
                 4: `The tangent line at the vertex is horizontal, so the slope is ${mi('0')}. The vertex is a local minimum where ${mi("f'(x) = 0")}.`,
@@ -1799,6 +1818,7 @@
             updateGradientDescentSlopeNote();
             updateQuestion4Prompt();
             updateQuarticCalculusNote();
+            updateDerivativeDefinition();
             drawSlopeVisual();
             drawSlopeChangeVisual();
             drawParabola();
@@ -1843,6 +1863,12 @@
                 prompt.innerHTML = 'If you connect two dots that are equidistant from the vertex with a line, what is the slope of that line?';
                 if (button) button.textContent = 'Show Vertex Line';
             }
+        }
+
+        function updateDerivativeDefinition() {
+            const isCalculus = currentMode === 'calculus';
+            document.getElementById('derivative-definition')?.classList.toggle('is-hidden', !isCalculus);
+            document.getElementById('derivative-h-controls')?.classList.toggle('is-hidden', !isCalculus);
         }
 
         function updateQuarticCalculusNote() {
@@ -1951,6 +1977,25 @@
             ctx.stroke();
         }
 
+        let derivativeH = 1.5, derivativeTimer = null;
+        function setDerivativeH(value) {
+            derivativeH = Math.max(0.01, Math.min(2, value));
+            const slider = document.getElementById('derivative-h');
+            if (slider) slider.value = String(derivativeH);
+            drawSlopeVisual();
+        }
+        document.getElementById('derivative-h')?.addEventListener('input', event => {
+            clearInterval(derivativeTimer); setDerivativeH(Number(event.target.value));
+        });
+        document.getElementById('derivative-h-animate')?.addEventListener('click', () => {
+            clearInterval(derivativeTimer);
+            derivativeTimer = setInterval(() => {
+                setDerivativeH(derivativeH * 0.9);
+                if (derivativeH <= 0.011) clearInterval(derivativeTimer);
+            }, 60);
+        });
+        document.getElementById('derivative-h-reset')?.addEventListener('click', () => { clearInterval(derivativeTimer); setDerivativeH(1.5); });
+
         function drawSlopeVisual() {
             slopeCtx.clearRect(0, 0, slopeCanvas.width, slopeCanvas.height);
             slopeCtx.fillStyle = '#050505';
@@ -1958,51 +2003,44 @@
             drawSlopeAxes(slopeCtx, slopeCanvas);
 
             if (currentMode === 'calculus') {
-                const centerX = slopeCanvas.width / 2;
-                const centerY = slopeCanvas.height / 2 + 34;
-                const scale = 68;
-                const pointX = 1.1;
-                const pointY = 0.12 * pointX * pointX;
-                const slope = 0.24 * pointX;
-
-                slopeCtx.strokeStyle = worksheetAccent;
-                slopeCtx.lineWidth = 4;
+                // Limit definition: secant through (1, 1) and (1 + h, (1 + h)²) on f(x) = x², approaching the tangent.
+                const f = x => x * x, a = 1, h = derivativeH;
+                const X = x => 70 + x * 215, Y = y => slopeCanvas.height - 56 - y * 29;
+                const secantSlope = (f(a + h) - f(a)) / h, tangentSlope = 2 * a;
+                slopeCtx.save();
+                slopeCtx.beginPath(); slopeCtx.rect(70, 20, slopeCanvas.width - 90, slopeCanvas.height - 76); slopeCtx.clip();
+                slopeCtx.strokeStyle = worksheetAccent; slopeCtx.lineWidth = 4;
                 slopeCtx.beginPath();
-                for (let x = -4; x <= 4; x += 0.04) {
-                    const y = 0.12 * x * x;
-                    const canvasX = centerX + x * scale;
-                    const canvasY = centerY - y * scale;
-                    if (x === -4) slopeCtx.moveTo(canvasX, canvasY); else slopeCtx.lineTo(canvasX, canvasY);
-                }
+                for (let x = 0; x <= 3.2; x += 0.02) { if (x === 0) slopeCtx.moveTo(X(x), Y(f(x))); else slopeCtx.lineTo(X(x), Y(f(x))); }
                 slopeCtx.stroke();
-
-                const tangentX1 = -4.35;
-                const tangentX2 = 4.35;
-                const tangentY1 = pointY + slope * (tangentX1 - pointX);
-                const tangentY2 = pointY + slope * (tangentX2 - pointX);
-                drawDoubleArrow(
-                    slopeCtx,
-                    centerX + tangentX1 * scale,
-                    centerY - tangentY1 * scale,
-                    centerX + tangentX2 * scale,
-                    centerY - tangentY2 * scale,
-                    '#64f4ac',
-                    4
-                );
-
-                const px = centerX + pointX * scale;
-                const py = centerY - pointY * scale;
+                slopeCtx.setLineDash([8, 7]); slopeCtx.strokeStyle = '#64f4ac'; slopeCtx.lineWidth = 2.5;
+                slopeCtx.beginPath(); slopeCtx.moveTo(X(0), Y(f(a) - tangentSlope * a)); slopeCtx.lineTo(X(3.2), Y(f(a) + tangentSlope * (3.2 - a))); slopeCtx.stroke();
+                slopeCtx.setLineDash([]); slopeCtx.strokeStyle = '#49a7ff'; slopeCtx.lineWidth = 3.5;
+                slopeCtx.beginPath(); slopeCtx.moveTo(X(0), Y(f(a) - secantSlope * a)); slopeCtx.lineTo(X(3.2), Y(f(a) + secantSlope * (3.2 - a))); slopeCtx.stroke();
+                slopeCtx.restore();
+                if (h > 0.12) {
+                    slopeCtx.strokeStyle = 'rgba(255, 255, 255, 0.6)'; slopeCtx.lineWidth = 2;
+                    slopeCtx.beginPath(); slopeCtx.moveTo(X(a), Y(f(a))); slopeCtx.lineTo(X(a + h), Y(f(a))); slopeCtx.lineTo(X(a + h), Y(f(a + h))); slopeCtx.stroke();
+                    slopeCtx.font = '700 19px STIX Two Text, Times New Roman, serif';
+                    slopeCtx.fillStyle = '#ffd166'; slopeCtx.textAlign = 'center';
+                    slopeCtx.fillText('run = h', (X(a) + X(a + h)) / 2, Y(f(a)) + 24);
+                    slopeCtx.textAlign = 'left';
+                    slopeCtx.fillText('rise = f(x+h) − f(x)', X(a + h) + 10, (Y(f(a)) + Y(f(a + h))) / 2);
+                }
                 slopeCtx.fillStyle = '#ffffff';
-                slopeCtx.beginPath();
-                slopeCtx.arc(px, py, 7, 0, Math.PI * 2);
-                slopeCtx.fill();
-
+                slopeCtx.beginPath(); slopeCtx.arc(X(a), Y(f(a)), 7, 0, Math.PI * 2); slopeCtx.fill();
+                slopeCtx.fillStyle = '#ffd166';
+                slopeCtx.beginPath(); slopeCtx.arc(X(a + h), Y(f(a + h)), 7, 0, Math.PI * 2); slopeCtx.fill();
+                slopeCtx.textAlign = 'left';
+                slopeCtx.font = '700 22px STIX Two Text, Times New Roman, serif';
                 slopeCtx.fillStyle = '#ffffff';
-                slopeCtx.font = '700 24px STIX Two Text, Times New Roman, serif';
-                slopeCtx.fillText('Tangent line', px + 22, py - 24);
-                slopeCtx.font = '600 20px STIX Two Text, Times New Roman, serif';
-                slopeCtx.fillStyle = '#cfcfcf';
-                slopeCtx.fillText('slope at one point', px + 22, py);
+                slopeCtx.fillText('f(x) = x² at x = 1', 90, 46);
+                slopeCtx.fillStyle = '#49a7ff';
+                slopeCtx.fillText(`Secant slope = ((1 + h)² − 1²) / h = 2 + h = ${secantSlope.toFixed(2)}`, 90, 76);
+                slopeCtx.fillStyle = '#64f4ac';
+                slopeCtx.fillText('Dashed tangent: f′(1) = 2', 90, 104);
+                const readout = document.getElementById('derivative-h-readout');
+                if (readout) readout.textContent = `h = ${h.toFixed(2)} → secant slope = ${secantSlope.toFixed(2)}. As h → 0, the secant slope → 2, the tangent slope f′(1).`;
             } else {
                 const x1 = 330;
                 const y1 = 230;

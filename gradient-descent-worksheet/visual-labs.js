@@ -186,7 +186,7 @@
     const fifthQuestion = $('answer-5').closest('.question');
     for (const version of ['algebra', 'calculus']) {
         const bridge = lab(version, 'bridge', version === 'algebra' ? 'Build a secant skybridge' : 'Watch a secant become a tangent',
-            version === 'algebra' ? 'Two glowing points sit on y = x². Move either end of the bridge: its rise divided by its run is the slope.' : 'Bring the second point closer to the first on y = x². The yellow tangent has slope 2x; the secant slope approaches it as the gap shrinks.',
+            version === 'algebra' ? 'Two glowing points sit on y = x². Move either end of the bridge: its rise divided by its run is the slope.' : 'Now in 3D: the “positive x gap” is the h from the limit definition. Bring the second point closer to the first on y = x². The yellow tangent has slope 2x; the secant slope approaches it as h shrinks to 0.',
             'Glowing guides stay visible through the surface. The ribbon is y = x² extruded for a 3D view; its depth is decorative, not another input. The plotted height is scaled to fit the screen.', firstQuestion);
         slider(bridge, 'x', 'First x', -3, 2, .1, -2);
         slider(bridge, 'gap', 'Positive x gap', .05, 2, .05, 1.5);

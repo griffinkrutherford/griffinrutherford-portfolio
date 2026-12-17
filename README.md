@@ -6,6 +6,8 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-17 — Updated the Lune Synth codebase figure to 2.3+ million lines on the main and legacy portfolio pages.
+
 - 2026-11-11: Removed public Lune Synth line counts and the code breakdown. Updated leadership titles to Founder & CEO of Lune Synth and Coherascent Labs across portfolio pages, retro themes, and business cards, including the downloadable contact card.
 
 ## Table of Contents

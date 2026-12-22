@@ -1,8 +1,12 @@
 /*
- * Liquid glass for the homepage. The look lives in css/home-glass.css; this file adds
+ * Liquid glass for the homepage. The optics come from vendor/liquid-glass, the look from css/home-glass.css.
+ * This file adds
  *  - readable shades of the chosen theme colours,
- *  - the contour lines behind the page (something for the glass to bend),
- *  - refraction at the edges in Chromium, for a limited number of surfaces on screen,
+ *  - the contour map behind the page (something for the glass to bend),
+ *  - real refraction for a limited number of surfaces on screen. Everything that lies on the page is bent by
+ *    the library's WebGL shader, in every browser. Controls and panels that float over the page use its SVG
+ *    engine in desktop Chromium and frosted glass elsewhere, because WebGL cannot see the page under them.
+ *    (The SVG engine on the large cards made one scroll frame in five late.)
  *  - highlights that follow the pointer.
  */
 (function () {
@@ -15,7 +19,7 @@
     const media = query => matchMedia(query);
     const reducedMotion = media('(prefers-reduced-motion: reduce)');
     const reducedGlass = media('(prefers-reduced-transparency: reduce)');
-    const light = media('(max-width: 768px), (pointer: coarse)'); // phones and tablets: painted glass only
+    const light = media('(max-width: 768px), (pointer: coarse)'); // phones and tablets: no live backdrop filters
     // Safari and Firefox accept an SVG backdrop filter but draw nothing, so ask for Chromium by name.
     const refracts = /Chrome\//.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#a)');
 
@@ -42,26 +46,54 @@
         set('--glow-primary', css(dimmed(p, 0.045)));
         set('--glow-secondary', css(dimmed(s, 0.034)));
         set('--glass-base', css(dimmed(p, 0.007)));
+        glow = [dimmed(p, 0.045), dimmed(s, 0.034)];
+        redraw(120);
     }
+    let glow = [parse('#5713cf'), parse('#840a24')];
     window.addEventListener('portfolio:theme', event => applyTheme(event.detail.primary, event.detail.secondary));
 
-    /* ---------- Contour lines ---------- */
+    /* ---------- Contour map ---------- */
 
-    const lines = content.querySelector('.ambient canvas');
-    function drawContours() {
-        const w = lines.clientWidth, h = lines.clientHeight, cell = 9;
+    const map = content.querySelector('.ambient canvas');
+    const heightAt = (x, y) => {
+        const u = x / 330, v = y / 330;
+        return Math.sin(u * 1.3 + Math.sin(v * 1.1) * 1.4) + Math.cos(v * 1.7 - Math.cos(u * 0.8) * 1.6) + 0.45 * Math.sin(u * 2.9 + v * 2.3);
+    };
+    const LOWEST = -2.45, RISE = 0.35, STEPS = 15;
+    /* Which glow colour fills each step of the map, and how strongly. No fill is brighter than the glow itself, so text stays readable. */
+    const FILLS = [[0, 0], [0, 0.34], [0, 0.06], [1, 0.4], [0, 0.1], [0, 0.5], [0, 0], [0, 0.24]];
+
+    function drawMap() {
+        const w = map.clientWidth, h = map.clientHeight, cell = 9;
         if (!w || !h) return;
         const ratio = Math.min(devicePixelRatio || 1, 2);
-        lines.width = w * ratio; lines.height = h * ratio;
-        const ctx = lines.getContext('2d'), cols = Math.ceil(w / cell) + 1, rows = Math.ceil(h / cell) + 1;
+        map.width = w * ratio; map.height = h * ratio;
+        const ctx = map.getContext('2d');
         ctx.scale(ratio, ratio);
-        const height = new Float32Array(cols * rows);
-        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-            const u = x * cell / 330, v = y * cell / 330;
-            height[y * cols + x] = Math.sin(u * 1.3 + Math.sin(v * 1.1) * 1.4) + Math.cos(v * 1.7 - Math.cos(u * 0.8) * 1.6) + 0.45 * Math.sin(u * 2.9 + v * 2.3);
+        const shade = (index, alpha) => `rgba(${css(glow[index])}, ${alpha})`;
+        if (lens) {
+            // The shader bends this picture, so everything behind the glass has to be in it.
+            ctx.fillStyle = getComputedStyle(content).backgroundColor; ctx.fillRect(0, 0, w, h);
+            const size = Math.max(w, h);
+            for (const [index, x, y] of [[0, 0.15, 0.05], [1, 0.95, 0.45], [0, 0.5, 0.95]]) {
+                const light = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, size * 0.45);
+                light.addColorStop(0, shade(index, 0.9)); light.addColorStop(0.45, shade(index, 0.45)); light.addColorStop(1, shade(index, 0));
+                ctx.fillStyle = light; ctx.fillRect(0, 0, w, h);
+            }
         }
-        for (let step = 0; step < 13; step++) {
-            const level = -2.1 + step * 0.35;
+        const fw = Math.ceil(w / 2), fh = Math.ceil(h / 2), fill = document.createElement('canvas');
+        fill.width = fw; fill.height = fh;
+        const fctx = fill.getContext('2d'), image = fctx.createImageData(fw, fh), inks = FILLS.map(([index, alpha]) => [...glow[index].map(encoded), alpha * 255]);
+        for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+            image.data.set(inks[Math.max(0, Math.floor((heightAt(x * 2 + 1, y * 2 + 1) - LOWEST) / RISE)) % inks.length], (y * fw + x) * 4);
+        }
+        fctx.putImageData(image, 0, 0);
+        ctx.drawImage(fill, 0, 0, fw * 2, fh * 2);
+
+        const cols = Math.ceil(w / cell) + 1, rows = Math.ceil(h / cell) + 1, height = new Float32Array(cols * rows);
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) height[y * cols + x] = heightAt(x * cell, y * cell);
+        for (let step = 0; step < STEPS; step++) {
+            const level = LOWEST + step * RISE;
             ctx.beginPath();
             for (let y = 0; y < rows - 1; y++) for (let x = 0; x < cols - 1; x++) {
                 const i = y * cols + x, a = height[i] - level, b = height[i + 1] - level, c = height[i + cols + 1] - level, d = height[i + cols] - level;
@@ -73,116 +105,137 @@
                 for (let k = 0; k + 1 < hits.length; k += 2) { ctx.moveTo(hits[k][0] * cell, hits[k][1] * cell); ctx.lineTo(hits[k + 1][0] * cell, hits[k + 1][1] * cell); }
             }
             const strong = step % 4 === 1;
-            ctx.strokeStyle = `rgba(255,255,255,${strong ? 0.17 : 0.09})`; ctx.lineWidth = strong ? 1.4 : 1;
+            ctx.strokeStyle = `rgba(255,255,255,${strong ? 0.34 : 0.15})`; ctx.lineWidth = strong ? 1.6 : 1;
             ctx.stroke();
         }
+        if (lens) { lens.background(map, w, h); measure(); }
     }
     const whenIdle = window.requestIdleCallback ? work => requestIdleCallback(work, {timeout: 600}) : work => setTimeout(work, 60);
-    let contourTimer = 0, contourWidth = 0;
+    let mapTimer = 0, mapWidth = 0;
+    function redraw(wait) { clearTimeout(mapTimer); mapTimer = setTimeout(() => whenIdle(drawMap), wait); }
     new ResizeObserver(() => {
-        // Phone toolbars change the height all the time; only a new width needs new lines.
-        if (lines.clientWidth === contourWidth) return;
-        contourWidth = lines.clientWidth;
-        clearTimeout(contourTimer);
-        contourTimer = setTimeout(() => whenIdle(drawContours), 80);
-    }).observe(lines);
+        // Phone toolbars change the height all the time; only a new width needs a new map.
+        if (map.clientWidth === mapWidth) return;
+        mapWidth = map.clientWidth;
+        redraw(80);
+    }).observe(map);
 
     /* ---------- Refraction ---------- */
 
-    /* How far a ray is bent at each point of a rounded glass edge (Snell's law on a squircle profile). */
-    const profile = (() => {
-        const samples = 128, out = new Float32Array(samples), shape = x => (1 - (1 - x) ** 4) ** 0.25, eta = 1 / 1.5;
-        for (let i = 0; i < samples; i++) {
-            const x = (i + 0.5) / samples, slope = (shape(Math.min(1, x + 0.001)) - shape(x)) / 0.001;
-            const size = Math.hypot(slope, 1), nx = -slope / size, ny = -1 / size;
-            const k = 1 - eta * eta * (1 - ny * ny), bend = eta * ny + Math.sqrt(Math.max(0, k));
-            out[i] = -bend * nx / (eta - bend * ny) * (shape(x) + 1.2);
-        }
-        const most = Math.max(...out.map(Math.abs));
-        return out.map(v => Math.abs(v) / most);
-    })();
+    const surfaces = new Map();
+    let queued = false;
 
-    /* Red and green hold the horizontal and vertical shift; 128 means none. Large maps are drawn small and stretched. */
-    function shiftMap(width, height, radius, bezel) {
-        const scale = Math.min(1, 380 / Math.max(width, height));
-        const w = Math.max(8, Math.round(width * scale)), h = Math.max(8, Math.round(height * scale)), r = radius * scale, z = bezel * scale;
-        const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d'), image = ctx.createImageData(w, h), data = image.data;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const i = (y * w + x) * 4, px = x + 0.5, py = y + 0.5;
-            let nx = 0, ny = 0, inside;
-            const cx = px < r ? r : px > w - r ? w - r : px, cy = py < r ? r : py > h - r ? h - r : py;
-            if (cx !== px && cy !== py) {
-                const d = Math.hypot(px - cx, py - cy) || 1;
-                nx = (px - cx) / d; ny = (py - cy) / d; inside = r - d;
-            } else {
-                const sides = [px, w - px, py, h - py], near = Math.min(...sides), side = sides.indexOf(near);
-                inside = near; nx = side === 0 ? -1 : side === 1 ? 1 : 0; ny = side === 2 ? -1 : side === 3 ? 1 : 0;
+    /* Floating controls in Chromium: the library's SVG filters, shared by surfaces of equal size. */
+    let filters = 0;
+    const made = new Map(); // size -> promise of a filter id
+    function refraction(width, height, radius, blur) {
+        const key = [width, height, radius, blur].join();
+        if (!made.has(key)) {
+            const id = `home-glass-${++filters}`;
+            made.set(key, LiquidGlass.createFilter(id, {width, height, radius, blur, specularOpacity: 0.8}).then(filter => {
+                if (!filter) return '';
+                defs.insertAdjacentHTML('beforeend', filter.markup);
+                Object.assign(defs.lastElementChild, {urls: filter.urls});
+                return id;
+            }));
+            if (made.size > 60) {
+                // Resizing the window makes many sizes; forget those nothing uses any more.
+                const used = new Set([...surfaces.values()].map(s => s.key));
+                for (const [old, promise] of made) if (old !== key && !used.has(old)) {
+                    made.delete(old);
+                    promise.then(gone => { const node = gone && document.getElementById(gone); if (node) { node.urls.forEach(url => URL.revokeObjectURL(url)); node.remove(); } });
+                }
             }
-            const bend = inside >= z || inside < 0 ? 0 : profile[Math.min(127, (inside / z * 128) | 0)];
-            data[i] = 128 - nx * bend * 127; data[i + 1] = 128 - ny * bend * 127; data[i + 2] = 128; data[i + 3] = 255;
         }
-        ctx.putImageData(image, 0, 0);
-        return canvas.toDataURL();
+        return made.get(key);
     }
 
-    let filters = 0;
-    const made = new Map(); // size -> filter id, shared by equal surfaces
-    function refraction(width, height, radius, small) {
-        const key = `${width}x${height}x${radius}${small}`;
-        if (made.has(key)) return made.get(key);
-        if (made.size > 60) { made.clear(); defs.replaceChildren(); surfaces.forEach(s => { s.key = ''; }); }
-        const id = `home-glass-${++filters}`, bezel = Math.min(small ? 16 : 26, width / 2, height / 2), reach = small ? 34 : 54;
-        const image = `<feImage href="${shiftMap(width, height, Math.min(radius, width / 2, height / 2), bezel)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none" result="map"/>`;
-        const bend = (scale, result) => `<feDisplacementMap in="soft" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="${result}"/>`;
-        const only = (channel, from, result) => `<feColorMatrix in="${from}" values="${[0, 1, 2].map(row => [0, 1, 2, 3, 4].map(col => row === channel && col === row ? 1 : 0).join(' ')).join(' ')} 0 0 0 1 0" result="${result}"/>`;
-        // Small controls also split colours a little at the rim, like a real lens. It costs three passes, so cards do without.
-        const body = small
-            ? bend(reach, 'a') + bend(reach * 0.9, 'b') + bend(reach * 0.8, 'c') + only(0, 'a', 'r') + only(1, 'b', 'g') + only(2, 'c', 'bl') + '<feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="bl" mode="screen" result="bent"/>'
-            : bend(reach, 'bent');
-        defs.insertAdjacentHTML('beforeend', `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="${small ? 1.2 : 0.9}" result="soft"/>${image}${body}<feColorMatrix in="bent" type="saturate" values="1.55"/></filter>`);
-        made.set(key, id);
-        return id;
+    /* On the page: the library's shader draws the bent edge into a canvas inside each surface. */
+    const lens = !reducedGlass.matches && window.LiquidGlassWebGL
+        ? LiquidGlassWebGL.create({onLost: () => { lensLost = true; queue(); }}) : null;
+    let lensLost = false, contentTop = 0, contentBottom = 0, viewHeight = 0, drawing = 0, swayX = 0, swayY = 0;
+    const MARGIN = light.matches ? 0 : 44; // the map is this much larger on each side, so it can sway
+    if (lens) root.classList.add('glass-webgl');
+    /* Layout is read here only: after a resize or when the page changes height, never while scrolling. */
+    function measure() {
+        const box = content.getBoundingClientRect(), y = scrollY;
+        contentTop = box.top + y; contentBottom = box.bottom + y; viewHeight = map.parentElement.clientHeight;
+        for (const s of surfaces.values()) if (s.lens) { const b = s.element.getBoundingClientRect(); s.x = b.left; s.y = b.top + y; }
+        redrawLenses();
+    }
+    function drawLenses() {
+        drawing = 0;
+        const y = scrollY, view = Math.max(contentTop - y, Math.min(0, contentBottom - y - viewHeight));
+        for (const s of surfaces.values()) if (s.lens) lens.render(s.lens, {x: s.x + MARGIN - swayX, y: s.y - y - view + MARGIN - swayY, width: s.width, height: s.height, radius: s.radius, ratio: s.ratio});
+    }
+    function redrawLenses() { if (!drawing) drawing = requestAnimationFrame(drawLenses); }
+    function setLens(s, on) {
+        if (!on) { if (s.lens) { s.lens.canvas.nextSibling.remove(); s.lens.canvas.remove(); s.lens = null; s.element.classList.remove('has-lens'); } return false; }
+        const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(s.width * ratio), h = Math.round(s.height * ratio);
+        if (s.lens && s.lens.canvas.width === w && s.lens.canvas.height === h) return false;
+        if (!s.lens) {
+            const canvas = document.createElement('canvas');
+            canvas.className = 'glass-lens'; canvas.setAttribute('aria-hidden', 'true');
+            // The tint has to lie over the bent light, so it moves from the background to a layer of its own.
+            const tint = document.createElement('span');
+            tint.className = 'glass-tint'; tint.setAttribute('aria-hidden', 'true');
+            s.element.prepend(canvas, tint); s.element.classList.add('has-lens'); s.lens = canvas.getContext('2d');
+        }
+        s.lens.canvas.width = w; s.lens.canvas.height = h; s.ratio = ratio;
+        return true;
+    }
+    if (lens) {
+        addEventListener('scroll', redrawLenses, {passive: true});
+        new ResizeObserver(() => { if (!lensLost) requestAnimationFrame(measure); }).observe(content);
+        map.style.inset = `${-MARGIN}px`; map.style.width = map.style.height = `calc(100% + ${MARGIN * 2}px)`;
+        // The map sways slowly and the glass bends the same position in the same frame. Twenty steps a second are plenty at this speed.
+        if (MARGIN) setInterval(() => {
+            if (document.hidden || reducedMotion.matches || content.classList.contains('is-offscreen') || root.matches('.maze-open, .glass-lite') || lensLost) return;
+            const now = performance.now() / 1000;
+            swayX = Math.sin(now / 9) * 38; swayY = Math.cos(now / 13) * 34;
+            requestAnimationFrame(() => { map.style.transform = `translate3d(${swayX}px, ${swayY}px, 0)`; drawLenses(); });
+        }, 50);
     }
 
     const CARDS = '.lune-section, .experience-item, .education-item, .skills-section, .calendar-section, .maze-card';
     const SMALL = '.social-links a, .glass-btn, .lune-learn-more, .scroll-arrow, .quick-links-button, .theme-picker-button';
-    const BUDGET = {card: 5, small: 9};
-    const surfaces = new Map();
-    let queued = false;
-    const add = (element, small) => surfaces.set(element, {element, small, seen: false, live: false, key: '', width: 0, height: 0});
-    document.querySelectorAll(CARDS).forEach(el => add(el, false));
-    document.querySelectorAll(SMALL).forEach(el => add(el, true));
+    const PANELS = '.quick-links-nav, .theme-picker-panel';
+    const FIXED = '.scroll-arrow, .quick-links-button, .theme-picker-button'; // these float over the page itself, which WebGL cannot see
+    // Live backdrop filters at once.
+    const BUDGET = {small: 3, panel: 1};
+    // Panes the shader draws at once.
+    const LENSES = light.matches ? {card: 3, small: 4} : {card: 5, small: 8};
 
-    /* Live filters go only to surfaces on screen, up to the budget. The others keep the painted glass, which looks alike. */
+    /* Refraction goes only to surfaces on screen, up to the budget. The others keep the painted glass, which looks alike. */
     function assign() {
         queued = false;
-        const allowed = !light.matches && !reducedGlass.matches && !root.classList.contains('glass-lite');
-        const left = {...BUDGET};
+        const calm = reducedGlass.matches || root.classList.contains('glass-lite'), allowed = !light.matches && !calm;
+        const left = {...BUDGET}, lenses = {...LENSES};
+        let changed = false;
         for (const s of surfaces.values()) {
-            const kind = s.small ? 'small' : 'card';
-            const live = allowed && s.seen && s.width > 0 && left[kind]-- > 0;
+            const seen = s.seen && s.width > 0;
+            const live = allowed && seen && (s.fixed || s.kind === 'panel') && left[s.kind]-- > 0;
             if (live !== s.live) { s.live = live; s.element.classList.toggle('glass-live', live); }
             if (live && refracts) {
-                const key = `${s.width}x${s.height}`;
+                const blur = s.kind === 'panel' ? 5 : 1.5, key = [s.width, s.height, s.radius, blur].join();
                 if (s.key !== key) {
                     s.key = key;
-                    whenIdle(() => { if (s.key === key) s.element.style.setProperty('--refraction', `url(#${refraction(s.width, s.height, s.radius, s.small)})`); });
+                    whenIdle(() => { if (s.key === key) refraction(s.width, s.height, s.radius, blur).then(id => { if (id && s.key === key) s.element.style.setProperty('--refraction', `url(#${id})`); }); });
                 }
             }
-            const idle = light.matches && !s.small && s.seen && !reducedMotion.matches && !reducedGlass.matches;
+            if (lens) changed = setLens(s, !lensLost && !calm && seen && !live && !s.fixed && s.kind in lenses && lenses[s.kind]-- > 0) || changed;
+            const idle = light.matches && s.kind === 'card' && s.seen && !reducedMotion.matches && !reducedGlass.matches;
             if (idle) addSheen(s.element);
             s.element.classList.toggle('glass-idle', idle);
         }
+        if (changed) measure();
     }
     const queue = () => { if (!queued) { queued = true; requestAnimationFrame(assign); } };
     const sizes = new ResizeObserver(entries => {
         for (const {target, borderBoxSize} of entries) {
             const s = surfaces.get(target), box = borderBoxSize[0];
             s.width = Math.round(box.inlineSize); s.height = Math.round(box.blockSize);
-            s.radius = s.radius || parseFloat(getComputedStyle(target).borderTopLeftRadius) || 20;
-            if (s.small) s.radius = Math.min(s.width, s.height) / 2;
+            s.radius = s.kind === 'small' ? Math.min(s.width, s.height) / 2 : parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
         }
         queue();
     });
@@ -190,7 +243,12 @@
         for (const entry of entries) surfaces.get(entry.target).seen = entry.isIntersecting;
         queue();
     }, {rootMargin: '60px'});
-    for (const element of surfaces.keys()) { sizes.observe(element); watch.observe(element); }
+    function add(element, kind) {
+        surfaces.set(element, {element, kind, fixed: element.matches(FIXED), seen: false, live: false, key: '', lens: null, width: 0, height: 0});
+        sizes.observe(element); watch.observe(element);
+    }
+    for (const [kind, selector] of [['card', CARDS], ['small', SMALL], ['panel', PANELS]]) document.querySelectorAll(selector).forEach(el => add(el, kind));
+    window.HomeGlass = {add}; // the game's dialog is built later
     for (const query of [light, reducedGlass, reducedMotion]) query.addEventListener('change', queue);
 
     /* Everything that moves by itself rests while it is off screen. */
@@ -228,7 +286,7 @@
         // The only layout read: once, as the pointer arrives.
         const box = target.getBoundingClientRect();
         left = box.left + scrollX; top = box.top + scrollY;
-        if (target.matches('.scroll-arrow, .quick-links-button, .theme-picker-button')) { left = box.left; top = box.top; target.dataset.fixed = ''; }
+        if (target.matches(FIXED)) { left = box.left; top = box.top; target.dataset.fixed = ''; }
         active = target; spots = addSheen(target).querySelectorAll('i');
         target.classList.add('glass-lit');
     }, {passive: true});

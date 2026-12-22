@@ -1,0 +1,123 @@
+/*!
+ * Liquid Glass, WebGL engine. Copyright (c) 2026 Archis Vaze, MIT license (see LICENSE).
+ * https://github.com/archisvaze/liquid-glass (webgl.html). What was changed is listed in README.md.
+ *
+ * WebGL cannot read the page, so the caller hands over a canvas with whatever lies behind the glass.
+ */
+(function () {
+    'use strict';
+
+    const VERTEX = 'attribute vec2 position; void main() { gl_Position = vec4(position, 0.0, 1.0); }';
+    const FRAGMENT = `
+precision highp float;
+uniform vec2 uCanvas;      // drawing size in device pixels
+uniform float uRatio;      // device pixels per CSS pixel
+uniform vec2 uGlassSize;
+uniform vec2 uOffset;      // the pane's top left corner on the background
+uniform vec2 uBackground;  // the background's size
+uniform float uRadius;
+uniform float uBezel;
+uniform float uThickness;
+uniform float uIOR;
+uniform float uSpecular;
+uniform float uTint;
+uniform sampler2D uBgTex;
+
+float sdRoundedRect(vec2 p, vec2 halfSize, float r) {
+  vec2 q = abs(p) - halfSize + r;
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+float surfaceHeight(float t) {
+  float s = 1.0 - t;
+  return pow(1.0 - s*s*s*s, 0.25);
+}
+void main() {
+  vec2 local = vec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y) / uRatio;
+  vec2 halfSize = uGlassSize * 0.5, p = local - halfSize;
+  float sd = sdRoundedRect(p, halfSize, uRadius), distFromEdge = -sd;
+  if (sd > 0.0 || distFromEdge > uBezel) discard;
+  float t = clamp(distFromEdge / uBezel, 0.0, 1.0);
+
+  float h = surfaceHeight(t), dt = 0.001;
+  float dh = (surfaceHeight(min(t + dt, 1.0)) - h) / dt;
+  float slopeAngle = atan(dh * (uThickness / uBezel));
+  float thetaR = asin(clamp(sin(slopeAngle) / uIOR, -1.0, 1.0));
+  float displacement = min(h * uThickness * (tan(slopeAngle) - tan(thetaR)), 220.0);
+
+  float eps = 0.5;
+  vec2 grad = normalize(vec2(
+    sdRoundedRect(p + vec2(eps, 0.0), halfSize, uRadius) - sd,
+    sdRoundedRect(p + vec2(0.0, eps), halfSize, uRadius) - sd) + 1e-5);
+
+  vec2 at = (uOffset + local - grad * displacement) / uBackground;
+  at = 1.0 - abs(1.0 - mod(at, 2.0));   // mirror past the edges instead of smearing them
+  vec3 color = texture2D(uBgTex, at).rgb;
+
+  vec2 lightDir = normalize(vec2(0.5, -0.7));
+  float rimDot = abs(dot(grad, lightDir));
+  float rimFalloff = 1.0 - smoothstep(0.0, uBezel * 0.4, distFromEdge);
+  color += vec3(pow(rimDot * rimFalloff, 1.5) * uSpecular);
+  float innerShadow = 1.0 - smoothstep(0.0, uBezel * 0.6, distFromEdge);
+  color *= mix(1.0, 0.7, innerShadow * 0.3);
+  float innerRim = smoothstep(0.0, 2.0, distFromEdge) * (1.0 - smoothstep(2.0, 5.0, distFromEdge));
+  color += vec3(innerRim * 0.15 * uSpecular);
+  color = mix(color, vec3(1.0), uTint);
+
+  float alpha = smoothstep(0.0, 1.5, distFromEdge) * (1.0 - smoothstep(0.75, 1.0, t));
+  gl_FragColor = vec4(color * alpha, alpha);
+}`;
+
+    /* Returns null when WebGL is missing. */
+    function create({onLost} = {}) {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false});
+        if (!gl) return null;
+        const program = gl.createProgram();
+        for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(program, shader);
+        }
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const position = gl.getAttribLocation(program, 'position');
+        gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        for (const [name, value] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) {
+            gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+        }
+        const at = {};
+        const uniform = name => at[name] || (at[name] = gl.getUniformLocation(program, name));
+        let lost = false, background = null;
+        canvas.addEventListener('webglcontextlost', () => { lost = true; onLost?.(); });
+        return {
+            background(source, width, height) {
+                if (lost) return;
+                background = [width, height];
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+            },
+            /* Draws one pane into its own 2D canvas; x and y are its place on the background in CSS pixels. */
+            render(target, {x, y, width, height, radius, ratio = 1, ior = 3, specular = 0.55, tint = 0.02}) {
+                if (lost || !background) return;
+                const w = target.canvas.width, h = target.canvas.height, minDim = Math.min(width, height);
+                if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
+                gl.viewport(0, 0, w, h);
+                gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+                const r = Math.min(radius, minDim / 2);
+                gl.uniform2f(uniform('uCanvas'), w, h); gl.uniform1f(uniform('uRatio'), ratio);
+                gl.uniform2f(uniform('uGlassSize'), width, height); gl.uniform2f(uniform('uOffset'), x, y);
+                gl.uniform2f(uniform('uBackground'), background[0], background[1]);
+                gl.uniform1f(uniform('uRadius'), r); gl.uniform1f(uniform('uBezel'), Math.max(2, Math.min(60, minDim * 0.3, r - 1)));
+                gl.uniform1f(uniform('uThickness'), 50); gl.uniform1f(uniform('uIOR'), ior);
+                gl.uniform1f(uniform('uSpecular'), specular); gl.uniform1f(uniform('uTint'), tint);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+                target.clearRect(0, 0, w, h);
+                target.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+            }
+        };
+    }
+
+    window.LiquidGlassWebGL = {create};
+})();

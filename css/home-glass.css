@@ -144,7 +144,7 @@
 .skills-list li:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06)); border-color: rgba(255, 255, 255, .4); }
 .course-item.highlight-course { color: color-mix(in srgb, var(--ink-secondary) 50%, #fff); border-color: rgba(var(--primary-red-rgb), .55); }
 
-.show-more-btn { padding: .5rem 1rem; border-radius: 999px; background: rgba(var(--glass-base), .82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 1px 1px rgba(255, 255, 255, .3); }
+.show-more-btn { padding: .5rem 1rem; border-radius: 999px; background: rgba(var(--glass-base), .92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 1px 1px rgba(255, 255, 255, .3); }
 
 /* Room between sections. */
 #ventures, .section-wrapper, .instagram-section { margin-top: 2.4rem; }

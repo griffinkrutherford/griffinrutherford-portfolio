@@ -1,14 +1,14 @@
 {
-  "total": 232360766899,
-  "asOf": "2026-12-21T22:52:38Z",
-  "ratePerSec": 9028.1,
+  "total": 233095594353,
+  "asOf": "2026-12-22T00:20:46Z",
+  "ratePerSec": 13472.5,
   "firstSession": "2026-07-25",
   "counting": "Historical dashboard baselines; Claude dashboard totals; measured Codex input+output deltas, including cached input and reasoning output once",
   "rateSource": "Claude Code (this Mac) historical average only; no Codex extrapolation",
   "sources": [
     {
       "name": "Claude Code (this Mac)",
-      "total": 195978395426,
+      "total": 196673573192,
       "live": true
     },
     {
@@ -18,17 +18,17 @@
     },
     {
       "name": "ChatGPT / Codex",
-      "total": 25382371473,
+      "total": 25422021161,
       "live": true,
       "baselineTotal": 10500000000,
       "observedSince": "2026-10-27T04:31:31.499945+00:00",
-      "observedTokens": 14882371473,
-      "inputTokens": 14851642752,
-      "outputTokens": 30728721,
-      "cachedInputTokens": 14670402285,
+      "observedTokens": 14922021161,
+      "inputTokens": 14891207451,
+      "outputTokens": 30813710,
+      "cachedInputTokens": 14709632706,
       "cacheWriteInputTokens": 0,
-      "reasoningOutputTokens": 12989925,
-      "lastObservedAt": "2026-12-21T22:52:32.488000+00:00",
+      "reasoningOutputTokens": 12995180,
+      "lastObservedAt": "2026-12-22T00:20:42.294000+00:00",
       "newSessionAnchors": 255,
       "counterResets": 0,
       "coverage": "Local Codex cumulative deltas only; first snapshots of new/restored sessions anchor without backfill"

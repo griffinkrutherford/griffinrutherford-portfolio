@@ -65,7 +65,7 @@
     border-radius: 30px;
     transition: transform .45s cubic-bezier(.2, .9, .3, 1.15);
 }
-.experience-item, .education-item { padding: 1.35rem; }
+.experience-item, .education-item { --body: .5; padding: 1.35rem; }
 
 /* The lit rim: bright where the light comes in and leaves, quiet along the sides. */
 .lune-section::before, .experience-item::before, .education-item::before, .skills-section::before, .calendar-section::before, .maze-card::before,

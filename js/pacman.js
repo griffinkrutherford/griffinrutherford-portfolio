@@ -409,9 +409,10 @@
         event.stopPropagation(); // the page has its own key sequences
         if (key === 'tab') {
             const stops = [...ui.dialog.querySelectorAll('button, [tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null);
-            const first = stops[0], last = stops[stops.length - 1];
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+            // Safari skips buttons by default, so every step is made here.
+            const at = stops.indexOf(document.activeElement), step = event.shiftKey ? -1 : 1;
+            event.preventDefault();
+            stops[at < 0 ? 0 : (at + step + stops.length) % stops.length].focus();
             return;
         }
         if (event.ctrlKey || event.metaKey || event.altKey) return;

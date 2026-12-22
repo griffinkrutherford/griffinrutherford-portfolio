@@ -54,14 +54,14 @@ test('ghosts only turn back when a phase changes or a power pellet is eaten', ()
         const last = game.ghosts.map(() => null);
         let legal = 0;
         while (game.time < 60 && game.state !== 'over') {
-            const lives = game.lives, level = game.level;
+            const playing = game.state === 'play'; // ghosts are put back at the start after a life or a level
             game.step();
             const allowed = new Set(game.events.filter(e => e.type === 'ghost-turn').map(e => e.i));
             legal += allowed.size;
             game.events.length = 0;
             game.ghosts.forEach((g, i) => {
                 const was = last[i];
-                if (was && lives === game.lives && level === game.level && was.state === 'hunt' && g.state === 'hunt' && was.d === core.reverse(g.d)) {
+                if (was && playing && was.state === 'hunt' && g.state === 'hunt' && was.d === core.reverse(g.d)) {
                     assert(allowed.has(i), `${name} seed ${seed}: ghost ${i} turned back at ${game.time.toFixed(2)}s`);
                 }
                 last[i] = {d: g.d, state: g.state};

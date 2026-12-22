@@ -133,7 +133,7 @@
 .course-item.highlight-course { color: color-mix(in srgb, var(--ink-secondary) 72%, #fff); border-color: rgba(var(--primary-red-rgb), .55); }
 
 /* Room between sections. */
-#ventures, .section-wrapper { margin-top: 2.4rem; }
+#ventures, .section-wrapper, .instagram-section { margin-top: 2.4rem; }
 
 /* ---------- Buttons ---------- */
 .glass-btn, .lune-learn-more, .social-links a {

@@ -39,8 +39,8 @@
         set('--ink-secondary', `rgb(${css(lifted(s, 0.42))})`);
         set('--tint-primary', css(dimmed(p, 0.11)));
         set('--tint-secondary', css(dimmed(s, 0.11)));
-        set('--glow-primary', css(dimmed(p, 0.055)));
-        set('--glow-secondary', css(dimmed(s, 0.036)));
+        set('--glow-primary', css(dimmed(p, 0.045)));
+        set('--glow-secondary', css(dimmed(s, 0.034)));
         set('--glass-base', css(dimmed(p, 0.007)));
     }
     window.addEventListener('portfolio:theme', event => applyTheme(event.detail.primary, event.detail.secondary));

@@ -1,0 +1,134 @@
+/* The homepage maze game, its controls and the glass around it. Serve the site, then: node tests/homepage-game.browser.cjs */
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+(async()=>{
+ const engine=process.env.BROWSER==='webkit'?webkit:chromium;
+ const browser=await engine.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ const root=process.env.SITE_URL||'http://127.0.0.1:8796/';
+ const out=process.env.SCREENSHOT_DIR||'/tmp/homepage-game-review';fs.mkdirSync(out,{recursive:true});
+ const errors=[];
+ const open=async(options={},setup)=>{
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options});
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control/.test(m.text()))errors.push(m.text());});
+  page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
+  await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
+  if(setup)await page.addInitScript(setup);
+  await page.goto(new URL('index.html',root).href);
+  return {context,page};
+ };
+ const state=page=>page.locator('.maze-dialog').getAttribute('data-state');
+ const picture=page=>page.locator('.maze-stage canvas').evaluate(c=>c.toDataURL());
+ const score=page=>page.locator('.maze-dialog').getAttribute('data-score').then(Number);
+ const settle=page=>page.waitForFunction(()=>document.querySelector('.maze-ready').hidden);
+ try{
+  // Desktop: the demo runs only while it is on screen.
+  let {context,page}=await open();
+  const demo=page.locator('#pacman-maze'),play=page.locator('#play-game');
+  assert.equal(await demo.getAttribute('data-running'),'false','the demo rests off screen');
+  await play.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
+  await page.waitForTimeout(2200);const one=await demo.evaluate(c=>c.toDataURL());await page.waitForTimeout(400);assert.notEqual(await demo.evaluate(c=>c.toDataURL()),one,'the demo plays itself');
+  const retro=page.locator('#retro-link');assert.equal((await retro.textContent()).trim(),'Retro Mode');assert.equal(await retro.getAttribute('href'),'90s.html');
+
+  // Play opens the dialog and moves focus into it.
+  const scrolled=await page.evaluate(()=>scrollY);
+  await play.focus();await page.keyboard.press('Enter');
+  assert(await page.locator('.maze-dialog').isVisible());assert.equal(await state(page),'playing');
+  assert(await page.locator('.maze-stage').evaluate(el=>document.activeElement===el));
+  assert.equal(await demo.getAttribute('data-running'),'false','the demo rests during the game');
+  await settle(page);
+
+  // Arrows and WASD both steer: left along the start row eats pellets, then D goes back through empty tiles.
+  await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=20);
+  await page.keyboard.press('d');await page.waitForTimeout(900);
+  await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=50);
+  for(const key of ['ArrowDown','ArrowUp',' ','PageDown','End'])await page.keyboard.press(key);
+  await page.mouse.wheel(0,500);await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(()=>scrollY),scrolled,'the page stays still behind the game');
+  await page.screenshot({path:`${out}/game-desktop.png`});
+
+  // Pause with P, with Escape, and by hiding the tab; the picture must stop.
+  const live=await picture(page);await page.waitForTimeout(200);
+  if(await state(page)==='playing'){assert.notEqual(await picture(page),live);}
+  await page.keyboard.press('p');assert.equal(await state(page),'paused');
+  const frozen=await picture(page);await page.waitForTimeout(250);assert.equal(await picture(page),frozen,'pause stops the game');
+  assert(await page.locator('[data-act="resume"]').evaluate(el=>document.activeElement===el));
+  for(let i=0;i<8;i++){await page.keyboard.press('Tab');assert(await page.locator('.maze-dialog').evaluate(el=>el.contains(document.activeElement)),'focus stays in the game');}
+  for(let i=0;i<8;i++){await page.keyboard.press('Shift+Tab');assert(await page.locator('.maze-dialog').evaluate(el=>el.contains(document.activeElement)),'focus stays in the game backwards');}
+  await page.keyboard.press('p');assert.equal(await state(page),'playing');
+  await page.keyboard.press('Escape');assert.equal(await state(page),'paused','the first Escape pauses');
+  await page.locator('[data-act="resume"]').click();assert.equal(await state(page),'playing');
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;});
+  assert.equal(await state(page),'paused','a hidden tab pauses the game');
+  await page.locator('[data-act="mute"]').click();assert.equal(await page.locator('[data-act="mute"]').getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>localStorage.getItem('mazeMuted')),'true');
+  await page.locator('[data-act="restart"]').click();assert.equal(await state(page),'playing');assert.equal(await score(page),0);
+  assert(Number(await page.evaluate(()=>localStorage.getItem('mazeHighScore')))>=0);
+  await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
+  assert(await play.evaluate(el=>document.activeElement===el),'focus returns to Play');
+  await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
+  assert.equal(await page.evaluate(()=>scrollY),scrolled,'closing does not move the page');
+
+  // Left alone, the game ends, offers another go and keeps the best score.
+  await play.click();await settle(page);await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:90000});
+  assert.match(await page.locator('.maze-overlay').innerText(),/Game over[\s\S]*Play again/);
+  assert(Number(await page.evaluate(()=>localStorage.getItem('mazeHighScore')))>0);
+  await page.screenshot({path:`${out}/game-over.png`});
+  await page.keyboard.press('Enter');assert.equal(await state(page),'playing','Enter plays again');
+  await page.locator('[data-act="close"]').click();
+
+  // The other route on the card still opens Retro Mode.
+  await retro.click();await page.waitForURL(/90s\.html$/);await context.close();
+
+  // Touch: the pad and swipes both steer.
+  ({context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true}));
+  await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await settle(page);
+  assert(await page.locator('.maze-pad').isVisible());
+  for(const box of await page.locator('.maze-pad button, .maze-tools button').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390&&box.bottom<=844,'comfortable touch targets on screen');
+  await page.locator('[data-dir="1"]').tap();await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=20);
+  const before=await score(page);
+  await page.locator('.maze-stage').evaluate(el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:400,bubbles:true}));go('pointerdown',120);go('pointermove',150);go('pointerup',150);});
+  await page.waitForFunction(n=>Number(document.querySelector('.maze-dialog').dataset.score)>=n+20,before);
+  await page.screenshot({path:`${out}/game-phone.png`});
+  await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);
+  for(const box of await page.locator('.maze-pad button, .maze-tools button, .maze-stage canvas').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=845&&box.top>=0&&box.bottom<=391,'fits a phone on its side');
+  await page.screenshot({path:`${out}/game-phone-landscape.png`});await context.close();
+
+  // Blocked storage never stops the page or the game.
+  ({context,page}=await open({},()=>{const real=window.localStorage;const deny=()=>{throw new DOMException('blocked','SecurityError');};Object.defineProperty(window,'localStorage',{get:()=>new Proxy(real,{get:(t,k)=>/^maze/.test(String(k))?undefined:k==='getItem'?key=>/^maze/.test(key)?deny():t.getItem(key):k==='setItem'?(key,v)=>/^maze/.test(key)?deny():t.setItem(key,v):Reflect.get(t,k)})});}));
+  await page.locator('#play-game').click();await settle(page);await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);
+  await page.locator('[data-act="close"]').click();await page.locator('#play-game').click();
+  assert.notEqual(await page.locator('[data-hud="best"]').textContent(),'0','the best score lasts for the visit');await context.close();
+
+  // Layout, and glass within its budget, at every width.
+  for(const width of [320,390,768,1440]){
+   ({context,page}=await open({viewport:{width,height:900},hasTouch:width<=768}));
+   const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth);
+   assert(await fits(),`no horizontal overflow at ${width}`);
+   const height=await page.evaluate(()=>document.documentElement.scrollHeight);
+   for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count();assert(live<=(width<=768?0:14),`${live} live filters at ${width}`);}
+   await page.locator('#play-game').click();assert(await fits());
+   assert(await page.locator('.maze-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+.5&&b.top>=0&&b.bottom<=innerHeight+.5;}),`the game fits ${width}`);
+   await page.screenshot({path:`${out}/game-${width}.png`});await context.close();
+  }
+
+  // Reduced motion: the demo and backdrop hold still, but the game can still be played.
+  ({context,page}=await open({reducedMotion:'reduce'}));
+  await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForTimeout(200);assert.equal(await page.locator('#pacman-maze').getAttribute('data-running'),'false');
+  assert.equal(await page.locator('.ambient-view > i').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.locator('#play-game').click();await settle(page);await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);await context.close();
+
+  // The archived page shares the demo inside its Retro Mode link.
+  context=await browser.newContext();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
+  await page.goto(new URL('legacy/index.html',root).href);await page.locator('#pacman-maze').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
+  await page.locator('#pacman-maze').click({position:{x:8,y:8}});await page.waitForURL(/\/90s\.html$/);await context.close();
+
+  assert.deepEqual(errors,[]);
+  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, 320-1440px layouts, live-filter budget, reduced motion, archived page.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

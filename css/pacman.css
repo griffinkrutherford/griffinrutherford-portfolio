@@ -1,0 +1,106 @@
+/* The homepage maze card and the playable game (js/pacman.js). */
+.maze-card { max-width: 640px; margin: 0 auto; padding: 14px; text-align: center; }
+.maze-screen {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; aspect-ratio: 27 / 16; overflow: hidden;
+    border-radius: 14px; background: #07040f;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 8px 24px rgba(0, 0, 0, .7);
+}
+.maze-screen canvas { display: block; cursor: pointer; }
+.maze-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 16px 0 4px; }
+.maze-actions .glass-btn { min-width: 150px; }
+.nineties-button-container:has(.maze-card) { overflow: visible; padding: 10px 0; }
+
+html.maze-open { overflow: hidden; }
+html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
+
+.maze-dialog {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+    border: 0; background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none;
+    font-family: Arial, sans-serif; -webkit-user-select: none; user-select: none;
+}
+.maze-dialog:not([open]) { display: none; }
+.maze-dialog[open] { display: grid; place-items: center; }
+.maze-dialog::backdrop { background: rgba(5, 2, 12, .62); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+.maze-panel {
+    position: relative; isolation: isolate;
+    display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 14px;
+    width: min(1240px, calc(100vw - 48px), calc((100dvh - 160px) * 27 / 16 + 36px)); padding: 18px;
+    border-radius: 32px;
+    background: linear-gradient(155deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 32%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .09)), rgba(var(--glass-base), .72);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .3), 0 40px 90px -20px rgba(0, 0, 0, .9);
+    animation: glass-open .36s cubic-bezier(.2, 1.1, .4, 1);
+}
+.maze-hud { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.maze-stats { display: flex; gap: 26px; margin: 0 0 0 8px; }
+.maze-stats dt { font-size: .78rem; font-weight: 700; color: rgba(255, 255, 255, .78); }
+.maze-stats dd { margin: 0; min-height: 1.5rem; font-size: 1.25rem; line-height: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.maze-stats [data-hud="score"] { display: inline-block; min-width: 4.2ch; }
+.maze-lives [data-hud="pips"] { display: inline-flex; gap: 5px; height: 1.5rem; align-items: center; }
+.maze-lives i { width: 17px; height: 17px; border-radius: 50%; background: conic-gradient(from 125deg, #ffd93d 0 290deg, transparent 290deg); }
+.maze-tools { display: flex; gap: 8px; }
+.maze-tools .glass-btn { min-height: 44px; padding: .5rem 1rem; font-size: .92rem; }
+.maze-tools [data-act="pause"] { min-width: 92px; }
+.maze-tools [data-act="mute"] { min-width: 108px; }
+
+.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 18px; background: #07040f; outline: none; touch-action: none; }
+@media (min-width: 769px) and (min-height: 561px) { .maze-stage { aspect-ratio: 27 / 16; } }
+.maze-stage canvas { position: absolute; inset: 0; margin: auto; }
+.maze-stage:focus-visible { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.maze-ready {
+    position: absolute; margin: 0; padding: .5rem 1.4rem; border-radius: 999px; color: #fff; font-size: 1.2rem; font-weight: 800;
+    background: rgba(var(--tint-secondary), .9); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 12px 30px rgba(0, 0, 0, .6);
+}
+.maze-ready[hidden], .maze-overlay[hidden], .maze-overlay [hidden] { display: none; }
+.maze-overlay {
+    position: absolute; display: grid; justify-items: center; gap: 10px;
+    width: min(420px, calc(100% - 24px)); padding: 26px 22px; border-radius: 26px; text-align: center;
+    background: linear-gradient(155deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .04) 45%, rgba(255, 255, 255, .1)), rgba(var(--glass-base), .82);
+    -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .26), 0 30px 60px -12px #000;
+}
+.maze-overlay p { margin: 0; line-height: 1.5; }
+.maze-overlay-title { font-size: 1.7rem; font-weight: 800; }
+.maze-overlay-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+
+/* The pad appears for fingers only. */
+.maze-pad { display: none; }
+@media (pointer: coarse) {
+    .maze-pad {
+        display: grid; justify-content: center; gap: 8px;
+        grid-template: 'up up' 58px 'left right' 58px 'down down' 58px / 92px 92px; justify-items: center;
+    }
+    .maze-pad .glass-btn { width: 92px; height: 58px; min-height: 0; padding: 0; border-radius: 20px; touch-action: none; }
+    .maze-pad [data-dir="0"] { grid-area: up; }
+    .maze-pad [data-dir="1"] { grid-area: left; }
+    .maze-pad [data-dir="3"] { grid-area: right; }
+    .maze-pad [data-dir="2"] { grid-area: down; }
+    .maze-pad .glass-btn.is-down { transform: scale(.92); --body: .9; transition-duration: .06s; }
+    /* A phone on its side: the pad goes next to the maze. */
+    @media (max-height: 560px) and (orientation: landscape) {
+        .maze-panel { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+        .maze-hud { grid-column: 1 / -1; }
+        .maze-pad { align-content: center; }
+        .maze-stats { gap: 18px; }
+    }
+}
+@media (max-width: 768px), (max-height: 560px) {
+    .maze-panel {
+        width: 100%; height: 100%; gap: 10px; border-radius: 0;
+        padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+        background: linear-gradient(155deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 40%), rgba(var(--glass-base), .94);
+    }
+    .maze-panel::before { display: none; }
+    .maze-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: #07040f; }
+}
+@media (max-width: 640px) {
+    .maze-hud { flex-direction: column; align-items: stretch; }
+    .maze-stats { justify-content: space-between; gap: 10px; margin: 0 4px; }
+    .maze-tools .glass-btn { flex: 1; min-width: 0; padding: .5rem; }
+    .maze-actions .glass-btn { flex: 1; min-width: 130px; }
+}
+@media (prefers-reduced-motion: reduce) { .maze-panel { animation: none; } }
+@media (prefers-reduced-transparency: reduce) {
+    .maze-panel, .maze-overlay { background: rgb(var(--glass-base)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .maze-dialog::backdrop { background: #07040f; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

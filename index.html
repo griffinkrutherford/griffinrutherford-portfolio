@@ -6,7 +6,9 @@
     <title>Griffin Rutherford - Portfolio</title>
     <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=6">
+    <link rel="stylesheet" href="css/styles.css?v=7">
+    <link rel="stylesheet" href="css/home-glass.css?v=1">
+    <link rel="stylesheet" href="css/pacman.css?v=1">
     <link rel="icon" href="images/favicon.png" type="image/png">
 </head>
 <body>
@@ -205,6 +207,7 @@
 
     <!-- Content Section -->
     <section class="content-section">
+        <div class="ambient" aria-hidden="true"><div class="ambient-view"><i></i><i></i><i></i><canvas></canvas></div></div>
         <div class="main-content">
             <!-- LinkedIn Section -->
             <section class="linkedin-section">
@@ -826,7 +829,7 @@
 <div class="section-wrapper collapsible">
   <div class="collapsible-content projects-content">
       <div class="projects-section" id="labs">
-          <h3>Labs <span style="font-size: 0.8em; font-weight: normal; color: var(--accent-purple);">(R&amp;D and live demos)</span></h3>
+          <h3>Labs <span style="font-size: 0.8em; font-weight: normal;">(R&amp;D and live demos)</span></h3>
           <div class="experience-item">
             <a href="gradient-descent-worksheet" target="_blank" class="project-link">
                 <img src="images/marbowl2.png" alt="Stochastic Gradient Descent Made Fun artwork" class="grid-image sgd-project-image">
@@ -1138,10 +1141,13 @@
 
             <!-- Retro Mode Button with Pac-Man Game -->
             <div class="nineties-button-container">
-                <a href="90s.html" class="pacman-button-wrapper">
-                    <canvas id="pacman-maze"></canvas>
-                    <div class="nineties-text-overlay">Retro Mode</div>
-                </a>
+                <section class="maze-card" aria-label="Maze game and Retro Mode">
+                    <div class="maze-screen"><canvas id="pacman-maze" role="img" aria-label="A maze game playing itself"></canvas></div>
+                    <div class="maze-actions">
+                        <button type="button" class="glass-btn glass-btn-primary" id="play-game">Play game</button>
+                        <a href="90s.html" class="glass-btn" id="retro-link">Retro Mode</a>
+                    </div>
+                </section>
             </div>
             <p class="ai-token-counter" id="ai-token-counter" hidden>
                 <span class="ai-token-counter-value" id="ai-token-counter-value" aria-hidden="true"></span>
@@ -1153,10 +1159,13 @@
     </section>
 
     <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="liquid-glass-defs" aria-hidden="true">
-      <defs id="portfolio-liquid-glass-defs"></defs>
+      <defs id="home-glass-defs"></defs>
     </svg>
     <script src="https://assets.calendly.com/assets/external/widget.js" async></script>
-    <script src="js/script.js"></script>
+    <script src="js/home-glass.js?v=1"></script>
+    <script src="js/script.js?v=7"></script>
+    <script src="js/pacman-core.js?v=1"></script>
+    <script src="js/pacman.js?v=1"></script>
     <script src="js/ai-token-counter.js" defer></script>
 </body>
 </html>

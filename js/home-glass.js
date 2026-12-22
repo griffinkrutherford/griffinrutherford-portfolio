@@ -108,7 +108,7 @@
             ctx.strokeStyle = `rgba(255,255,255,${strong ? 0.34 : 0.15})`; ctx.lineWidth = strong ? 1.6 : 1;
             ctx.stroke();
         }
-        if (lens) { lens.background(map, w, h); measure(); }
+        if (lens) { mapVersion++; if (direct) stock(); else lens.background(map, w, h); measure(); }
     }
     const whenIdle = window.requestIdleCallback ? work => requestIdleCallback(work, {timeout: 600}) : work => setTimeout(work, 60);
     let mapTimer = 0, mapWidth = 0;
@@ -150,39 +150,96 @@
         return made.get(key);
     }
 
-    /* On the page: the library's shader draws the bent edge into a canvas inside each surface. */
+    /* On the page: the library's shader draws the bent edge into a canvas inside each surface. One renderer draws them all
+       in Chromium. Safari and Firefox are slow to copy from it, so there each surface borrows a renderer of its own. */
+    const direct = !refracts, spare = [];
+    let mapVersion = 0, smallMap = null;
     const lens = !reducedGlass.matches && window.LiquidGlassWebGL
-        ? LiquidGlassWebGL.create({onLost: () => { lensLost = true; queue(); }}) : null;
-    let lensLost = false, contentTop = 0, contentBottom = 0, viewHeight = 0, drawing = 0, swayX = 0, swayY = 0;
+        ? LiquidGlassWebGL.create({onLost: () => lose()}) : null;
+    const lose = () => { lensLost = true; queue(); };
+    let lensLost = false, contentTop = 0, contentBottom = 0, viewHeight = 0, viewWidth = 0, drawing = 0, swayX = 0, swayY = 0;
     const MARGIN = light.matches ? 0 : 44; // the map is this much larger on each side, so it can sway
     if (lens) root.classList.add('glass-webgl');
     /* Layout is read here only: after a resize or when the page changes height, never while scrolling. */
     function measure() {
         const box = content.getBoundingClientRect(), y = scrollY;
-        contentTop = box.top + y; contentBottom = box.bottom + y; viewHeight = map.parentElement.clientHeight;
-        for (const s of surfaces.values()) if (s.lens) { const b = s.element.getBoundingClientRect(); s.x = b.left; s.y = b.top + y; }
+        contentTop = box.top + y; contentBottom = box.bottom + y; viewHeight = map.parentElement.clientHeight; viewWidth = root.clientWidth;
+        for (const s of surfaces.values()) if (s.lens) {
+            // The game's dialog stays still over a page that cannot scroll; offsets ignore its opening animation.
+            if (s.kind === 'dialog') { s.x = s.element.offsetLeft; s.y = s.element.offsetTop + y; continue; }
+            const b = s.element.getBoundingClientRect(); s.x = b.left; s.y = b.top + y;
+        }
         redrawLenses();
     }
     function drawLenses() {
         drawing = 0;
         const y = scrollY, view = Math.max(contentTop - y, Math.min(0, contentBottom - y - viewHeight));
-        for (const s of surfaces.values()) if (s.lens) lens.render(s.lens, {x: s.x + MARGIN - swayX, y: s.y - y - view + MARGIN - swayY, width: s.width, height: s.height, radius: s.radius, ratio: s.ratio});
+        const panes = [], ratio = Math.min(devicePixelRatio || 1, 2);
+        for (const s of surfaces.values()) if (s.lens) {
+            if (direct) {
+                if (!mapVersion || s.y - y > viewHeight * 1.2 || s.y - y + s.height < 0) continue;
+                if (s.lens.version !== mapVersion) { s.lens.version = mapVersion; s.lens.background(smallerMap(), map.clientWidth, map.clientHeight); }
+                s.lens.render([{left: 0, top: 0, x: s.x + MARGIN - swayX, y: s.y - y - view + MARGIN - swayY, width: s.width, height: s.height, radius: s.radius}], {width: s.width, height: s.height, ratio});
+                continue;
+            }
+            panes.push({target: s.lens, left: s.x, top: s.y - y, x: s.x + MARGIN - swayX, y: s.y - y - view + MARGIN - swayY, width: s.width, height: s.height, radius: s.radius});
+        }
+        // viewHeight is 100vh: on phones the tallest the window gets, with its toolbars away.
+        if (panes.length) lens.render(panes, {width: viewWidth, height: viewHeight, ratio});
+    }
+    /* Every renderer holds its own copy of the map, so large screens get it at half size. */
+    function smallerMap() {
+        if (light.matches || map.width <= map.clientWidth) return map;
+        if (smallMap?.version === mapVersion) return smallMap;
+        smallMap = document.createElement('canvas'); smallMap.version = mapVersion;
+        smallMap.width = map.clientWidth; smallMap.height = map.clientHeight;
+        smallMap.getContext('2d').drawImage(map, 0, 0, smallMap.width, smallMap.height);
+        return smallMap;
     }
     function redrawLenses() { if (!drawing) drawing = requestAnimationFrame(drawLenses); }
     function setLens(s, on) {
-        if (!on) { if (s.lens) { s.lens.canvas.nextSibling.remove(); s.lens.canvas.remove(); s.lens = null; s.element.classList.remove('has-lens'); } return false; }
-        const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(s.width * ratio), h = Math.round(s.height * ratio);
-        if (s.lens && s.lens.canvas.width === w && s.lens.canvas.height === h) return false;
-        if (!s.lens) {
-            const canvas = document.createElement('canvas');
-            canvas.className = 'glass-lens'; canvas.setAttribute('aria-hidden', 'true');
-            // The tint has to lie over the bent light, so it moves from the background to a layer of its own.
-            const tint = document.createElement('span');
-            tint.className = 'glass-tint'; tint.setAttribute('aria-hidden', 'true');
-            s.element.prepend(canvas, tint); s.element.classList.add('has-lens'); s.lens = canvas.getContext('2d');
+        if (!on) {
+            if (s.lens) {
+                if (direct) spare.push(s.lens);
+                s.lens.canvas.nextSibling.remove(); s.lens.canvas.remove(); s.lens = null; s.element.classList.remove('has-lens');
+            }
+            return false;
         }
-        s.lens.canvas.width = w; s.lens.canvas.height = h; s.ratio = ratio;
+        const size = `${s.width}x${s.height}`, old = s.lensSize;
+        s.lensSize = size;
+        if (s.lens) {
+            if (!direct && size !== old) sizeLens(s);
+            return size !== old;
+        }
+        s.lens = direct ? spare.pop() : document.createElement('canvas').getContext('2d');
+        if (!s.lens) return false; // still being made, see stock()
+        if (!direct) sizeLens(s);
+        s.lens.canvas.className = 'glass-lens'; s.lens.canvas.setAttribute('aria-hidden', 'true');
+        // The tint has to lie over the bent light, so it moves from the background to a layer of its own.
+        const tint = document.createElement('span');
+        tint.className = 'glass-tint'; tint.setAttribute('aria-hidden', 'true');
+        s.element.prepend(s.lens.canvas, tint); s.element.classList.add('has-lens');
         return true;
+    }
+    /* Making a renderer takes a moment, so they are all made one by one while the browser is idle, never during a scroll. */
+    let stocked = 0, stocking = false;
+    function stock() {
+        if (stocking || stocked >= Object.values(LENSES).reduce((a, b) => a + b)) return;
+        stocking = true;
+        whenIdle(() => {
+            stocking = false;
+            const made = LiquidGlassWebGL.create({onLost: lose});
+            if (!made) { lose(); return; }
+            stocked++;
+            made.version = mapVersion; made.background(smallerMap(), map.clientWidth, map.clientHeight);
+            made.render([{left: 0, top: 0, x: 0, y: 0, width: 40, height: 40, radius: 10}], {width: 40, height: 40});
+            spare.push(made); queue();
+            setTimeout(stock, 40);
+        });
+    }
+    function sizeLens(s) {
+        const ratio = Math.min(devicePixelRatio || 1, 2);
+        s.lens.canvas.width = Math.round(s.width * ratio); s.lens.canvas.height = Math.round(s.height * ratio);
     }
     if (lens) {
         addEventListener('scroll', redrawLenses, {passive: true});
@@ -204,7 +261,7 @@
     // Live backdrop filters at once.
     const BUDGET = {small: 3, panel: 1};
     // Panes the shader draws at once.
-    const LENSES = light.matches ? {card: 3, small: 4} : {card: 5, small: 8};
+    const LENSES = light.matches ? {card: 3, small: direct ? 2 : 4, dialog: 1} : {card: 5, small: direct ? 4 : 8, dialog: 1};
 
     /* Refraction goes only to surfaces on screen, up to the budget. The others keep the painted glass, which looks alike. */
     function assign() {
@@ -212,8 +269,10 @@
         const calm = reducedGlass.matches || root.classList.contains('glass-lite'), allowed = !light.matches && !calm;
         const left = {...BUDGET}, lenses = {...LENSES};
         let changed = false;
+        // Give back what has left the screen first, so it can be used again below.
+        if (lens) for (const s of surfaces.values()) if (s.lens && !s.seen) setLens(s, false);
         for (const s of surfaces.values()) {
-            const seen = s.seen && s.width > 0;
+            const seen = s.seen && s.width > 0 && (s.kind !== 'dialog' || s.radius > 2);
             const live = allowed && seen && (s.fixed || s.kind === 'panel') && left[s.kind]-- > 0;
             if (live !== s.live) { s.live = live; s.element.classList.toggle('glass-live', live); }
             if (live && refracts) {

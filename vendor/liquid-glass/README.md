@@ -12,5 +12,5 @@ Changes made here:
 
 - Only the engines are included, without the demo pages, controls, photos and analytics.
 - SVG maps are computed for the corners and stretched along the edges, so a large card takes about as long as a small one, and encoded off the main thread.
-- The shader runs on plain WebGL instead of three.js, draws only the glass edge (the middle does not bend light), and one context serves every pane on the page.
+- The shader runs on plain WebGL instead of three.js and draws only the glass edge (the middle does not bend light). One context draws every pane on the screen in one pass; in Safari and Firefox, where copying from it is slow, each pane has its own.
 - Which surfaces get glass, which engine draws it, and how many at once, is decided in `js/home-glass.js`: the shader bends the light in everything that lies on the page, and the SVG engine serves the few controls and panels that float over it.

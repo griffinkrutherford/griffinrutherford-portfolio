@@ -259,7 +259,7 @@
         // The screen hugs the maze, because a whole-number size rarely fills the width.
         const card = demoBox.matches('.maze-screen');
         demoView.fit(entry.contentRect.width, card ? Infinity : entry.contentRect.height, demoMaze);
-        if (card) demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`;
+        if (card) requestAnimationFrame(() => { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; });
         if (!demoLoop.running) demoView.draw(demo, 0);
     }).observe(demoBox);
     new IntersectionObserver(entries => { demoVisible = entries[entries.length - 1].isIntersecting; updateDemo(); }).observe(demoCanvas);
@@ -367,7 +367,7 @@
             </div>`;
         document.body.append(dialog);
         dialog.style.setProperty('--life', `url(${art.pac[RIGHT][2].toDataURL()})`);
-        window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'panel');
+        window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {
             dialog, stage: find('.maze-stage'), ready: find('.maze-ready'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),

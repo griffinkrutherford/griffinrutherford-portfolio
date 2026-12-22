@@ -10,7 +10,8 @@
     const VERTEX = 'attribute vec2 position; void main() { gl_Position = vec4(position, 0.0, 1.0); }';
     const FRAGMENT = `
 precision highp float;
-uniform vec2 uCanvas;      // drawing size in device pixels
+uniform vec2 uPane;        // the pane's top left corner on the canvas, in device pixels from the top
+uniform float uHeight;     // canvas height in device pixels
 uniform float uRatio;      // device pixels per CSS pixel
 uniform vec2 uGlassSize;
 uniform vec2 uOffset;      // the pane's top left corner on the background
@@ -32,7 +33,7 @@ float surfaceHeight(float t) {
   return pow(1.0 - s*s*s*s, 0.25);
 }
 void main() {
-  vec2 local = vec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y) / uRatio;
+  vec2 local = (vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) - uPane) / uRatio;
   vec2 halfSize = uGlassSize * 0.5, p = local - halfSize;
   float sd = sdRoundedRect(p, halfSize, uRadius), distFromEdge = -sd;
   if (sd > 0.0 || distFromEdge > uBezel) discard;
@@ -93,28 +94,47 @@ void main() {
         let lost = false, background = null;
         canvas.addEventListener('webglcontextlost', () => { lost = true; onLost?.(); });
         return {
+            canvas,
             background(source, width, height) {
                 if (lost) return;
                 background = [width, height];
                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
             },
-            /* Draws one pane into its own 2D canvas; x and y are its place on the background in CSS pixels. */
-            render(target, {x, y, width, height, radius, ratio = 1, ior = 3, specular = 0.55, tint = 0.02}) {
+            /*
+             * Draws every pane where it is on the screen, in one picture, then copies each into its own 2D canvas.
+             * Leave target out to show this renderer's own canvas instead: Safari's copies wait for the GPU, so there each
+             * pane has a renderer of its own.
+             * A pane is {target, left, top, x, y, width, height, radius}: left and top on the screen, x and y on the background.
+             */
+            render(panes, {width: viewWidth, height: viewHeight, ratio = 1, ior = 3, specular = 0.55, tint = 0.02}) {
                 if (lost || !background) return;
-                const w = target.canvas.width, h = target.canvas.height, minDim = Math.min(width, height);
-                if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
-                gl.viewport(0, 0, w, h);
+                const W = Math.round(viewWidth * ratio), H = Math.round(viewHeight * ratio), shown = [];
+                if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+                gl.viewport(0, 0, W, H);
+                gl.disable(gl.SCISSOR_TEST);
                 gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-                const r = Math.min(radius, minDim / 2);
-                gl.uniform2f(uniform('uCanvas'), w, h); gl.uniform1f(uniform('uRatio'), ratio);
-                gl.uniform2f(uniform('uGlassSize'), width, height); gl.uniform2f(uniform('uOffset'), x, y);
+                gl.enable(gl.SCISSOR_TEST);
+                gl.uniform1f(uniform('uHeight'), H); gl.uniform1f(uniform('uRatio'), ratio);
                 gl.uniform2f(uniform('uBackground'), background[0], background[1]);
-                gl.uniform1f(uniform('uRadius'), r); gl.uniform1f(uniform('uBezel'), Math.max(2, Math.min(60, minDim * 0.3, r - 1)));
                 gl.uniform1f(uniform('uThickness'), 50); gl.uniform1f(uniform('uIOR'), ior);
                 gl.uniform1f(uniform('uSpecular'), specular); gl.uniform1f(uniform('uTint'), tint);
-                gl.drawArrays(gl.TRIANGLES, 0, 3);
-                target.clearRect(0, 0, w, h);
-                target.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+                for (const pane of panes) {
+                    const {target, width, height} = pane, w = Math.round(width * ratio), h = Math.round(height * ratio), minDim = Math.min(width, height);
+                    const px = Math.round(pane.left * ratio), py = Math.round(pane.top * ratio);
+                    const x0 = Math.max(0, px), y0 = Math.max(0, py), x1 = Math.min(W, px + w), y1 = Math.min(H, py + h);
+                    if (x1 <= x0 || y1 <= y0) continue;
+                    const r = Math.min(pane.radius, minDim / 2);
+                    gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
+                    gl.uniform2f(uniform('uPane'), px, py);
+                    gl.uniform2f(uniform('uGlassSize'), width, height); gl.uniform2f(uniform('uOffset'), pane.x, pane.y);
+                    gl.uniform1f(uniform('uRadius'), r); gl.uniform1f(uniform('uBezel'), Math.max(2, Math.min(60, minDim * 0.3, r - 1)));
+                    gl.drawArrays(gl.TRIANGLES, 0, 3);
+                    if (target) shown.push([target, x0, y0, x1 - x0, y1 - y0, x0 - px, y0 - py]);
+                }
+                for (const [target, x, y, w, h, tx, ty] of shown) {
+                    target.clearRect(0, 0, target.canvas.width, target.canvas.height);
+                    target.drawImage(canvas, x, y, w, h, tx, ty, w, h);
+                }
             }
         };
     }

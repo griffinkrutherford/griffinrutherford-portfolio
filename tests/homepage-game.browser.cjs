@@ -124,8 +124,10 @@ const fs=require('node:fs');
   ({context,page}=await open());
   await page.evaluate(()=>document.querySelector('.lune-section').scrollIntoView({block:'center',behavior:'instant'}));
   if(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl'))){
-   await page.waitForFunction(()=>{const c=document.querySelector('.lune-section > .glass-lens');if(!c)return false;const at=(x,y)=>c.getContext('2d').getImageData(x,y,1,1).data[3];return at(c.width>>1,8)>200&&at(c.width>>1,c.height>>1)===0;});
-   const edge=()=>page.locator('.lune-section > .glass-lens').evaluate(c=>c.toDataURL());
+   await page.waitForFunction(()=>{const c=document.querySelector('.lune-section > .glass-lens');if(!c)return false;return c.width>100;});await page.waitForTimeout(500);
+   // A screenshot, because a WebGL canvas cannot be read back later. Text and tint are hidden so only the bent light is left.
+   await page.addStyleTag({content:'.lune-section>:not(.glass-lens){visibility:hidden!important}.lune-section::before{display:none}'});
+   const edge=()=>page.locator('.lune-section').screenshot({clip:undefined}).then(b=>b.toString('base64'));
    const before=await edge();await page.evaluate(()=>scrollBy({top:40,behavior:'instant'}));await page.waitForTimeout(200);assert.notEqual(await edge(),before,'the backdrop moves behind the glass');
   }else console.log('NOTE: no WebGL here, painted glass only');
   await context.close();

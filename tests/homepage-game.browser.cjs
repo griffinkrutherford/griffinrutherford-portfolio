@@ -31,6 +31,10 @@ const fs=require('node:fs');
   await play.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
   await page.waitForTimeout(2200);const one=await demo.evaluate(c=>c.toDataURL());await page.waitForTimeout(400);assert.notEqual(await demo.evaluate(c=>c.toDataURL()),one,'the demo plays itself');
+  // Pixel art: one canvas pixel per maze pixel, enlarged by a whole number without smoothing.
+  const grid=sel=>page.locator(sel).evaluate(c=>({w:c.width,h:c.height,scale:c.getBoundingClientRect().width*devicePixelRatio/c.width,render:getComputedStyle(c).imageRendering}));
+  const crisp=(g,label)=>{assert(g.w%10===0&&g.w<=270&&g.h<=210,`${label} is drawn small`);assert(g.scale>=1&&Math.abs(g.scale-Math.round(g.scale))<.02,`${label} has a whole-number scale, not ${g.scale}`);assert.match(g.render,/pixelated|crisp-edges/);};
+  crisp(await grid('#pacman-maze'),'the demo');
   const retro=page.locator('#retro-link');assert.equal((await retro.textContent()).trim(),'Retro Mode');assert.equal(await retro.getAttribute('href'),'90s.html');
 
   // Play opens the dialog and moves focus into it.
@@ -39,7 +43,7 @@ const fs=require('node:fs');
   assert(await page.locator('.maze-dialog').isVisible());assert.equal(await state(page),'playing');
   assert(await page.locator('.maze-stage').evaluate(el=>document.activeElement===el));
   assert.equal(await demo.getAttribute('data-running'),'false','the demo rests during the game');
-  await settle(page);
+  await settle(page);await page.waitForTimeout(400);crisp(await grid('.maze-stage canvas'),'the game');
 
   // Arrows and WASD both steer: left along the start row eats pellets, then D goes back through empty tiles.
   await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=20);
@@ -51,8 +55,8 @@ const fs=require('node:fs');
   await page.screenshot({path:`${out}/game-desktop.png`});
 
   // Pause with P, with Escape, and by hiding the tab; the picture must stop.
-  const live=await picture(page);await page.waitForTimeout(200);
-  if(await state(page)==='playing'){assert.notEqual(await picture(page),live);}
+  const live=await picture(page);
+  await page.waitForFunction(old=>document.querySelector('.maze-stage canvas').toDataURL()!==old,live,{timeout:3000});
   await page.keyboard.press('p');assert.equal(await state(page),'paused');
   const frozen=await picture(page);await page.waitForTimeout(250);assert.equal(await picture(page),frozen,'pause stops the game');
   assert(await page.locator('[data-act="resume"]').evaluate(el=>document.activeElement===el));
@@ -75,7 +79,7 @@ const fs=require('node:fs');
   // Left alone, the game ends, offers another go and keeps the best score.
   await play.click();await settle(page);await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:90000});
-  assert.match(await page.locator('.maze-overlay').innerText(),/Game over[\s\S]*Play again/);
+  assert.match(await page.locator('.maze-overlay').innerText(),/Game over[\s\S]*Play again/i);
   assert(Number(await page.evaluate(()=>localStorage.getItem('mazeHighScore')))>0);
   await page.screenshot({path:`${out}/game-over.png`});
   await page.keyboard.press('Enter');assert.equal(await state(page),'playing','Enter plays again');
@@ -110,11 +114,21 @@ const fs=require('node:fs');
    const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth);
    assert(await fits(),`no horizontal overflow at ${width}`);
    const height=await page.evaluate(()=>document.documentElement.scrollHeight);
-   for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count();assert(live<=(width<=768?0:14),`${live} live filters at ${width}`);}
+   for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count(),panes=await page.locator('.glass-lens').count();assert(live<=(width<=768?0:4),`${live} live filters at ${width}`);assert(panes<=(width<=768?7:13),`${panes} glass panes at ${width}`);}
    await page.locator('#play-game').click();assert(await fits());
    assert(await page.locator('.maze-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+.5&&b.top>=0&&b.bottom<=innerHeight+.5;}),`the game fits ${width}`);
    await page.screenshot({path:`${out}/game-${width}.png`});await context.close();
   }
+
+  // The library's shader bends light in every browser that has WebGL: the edge of the pane is drawn, the middle stays clear.
+  ({context,page}=await open());
+  await page.evaluate(()=>document.querySelector('.lune-section').scrollIntoView({block:'center',behavior:'instant'}));
+  if(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl'))){
+   await page.waitForFunction(()=>{const c=document.querySelector('.lune-section > .glass-lens');if(!c)return false;const at=(x,y)=>c.getContext('2d').getImageData(x,y,1,1).data[3];return at(c.width>>1,8)>200&&at(c.width>>1,c.height>>1)===0;});
+   const edge=()=>page.locator('.lune-section > .glass-lens').evaluate(c=>c.toDataURL());
+   const before=await edge();await page.evaluate(()=>scrollBy({top:40,behavior:'instant'}));await page.waitForTimeout(200);assert.notEqual(await edge(),before,'the backdrop moves behind the glass');
+  }else console.log('NOTE: no WebGL here, painted glass only');
+  await context.close();
 
   // Reduced motion: the demo and backdrop hold still, but the game can still be played.
   ({context,page}=await open({reducedMotion:'reduce'}));
@@ -129,6 +143,6 @@ const fs=require('node:fs');
   await page.locator('#pacman-maze').click({position:{x:8,y:8}});await page.waitForURL(/\/90s\.html$/);await context.close();
 
   assert.deepEqual(errors,[]);
-  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, 320-1440px layouts, live-filter budget, reduced motion, archived page.');
+  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, whole-number pixel scale, refracting glass, 320-1440px layouts, glass budget, reduced motion, archived page.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

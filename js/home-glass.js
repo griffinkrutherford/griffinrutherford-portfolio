@@ -217,7 +217,7 @@
             const live = allowed && seen && (s.fixed || s.kind === 'panel') && left[s.kind]-- > 0;
             if (live !== s.live) { s.live = live; s.element.classList.toggle('glass-live', live); }
             if (live && refracts) {
-                const blur = s.kind === 'panel' ? 5 : 1.5, key = [s.width, s.height, s.radius, blur].join();
+                const blur = s.kind === 'panel' ? 3 : 1.5, key = [s.width, s.height, s.radius, blur].join();
                 if (s.key !== key) {
                     s.key = key;
                     whenIdle(() => { if (s.key === key) refraction(s.width, s.height, s.radius, blur).then(id => { if (id && s.key === key) s.element.style.setProperty('--refraction', `url(#${id})`); }); });

@@ -36,9 +36,9 @@
 .ambient-view > i:nth-child(3) { --glow: var(--glow-primary); --x: -14vw; --y: 16vh; left: 8vmax; bottom: -62vmax; animation-duration: 74s; }
 @keyframes ambient-drift { to { transform: translate3d(var(--x), var(--y), 0) scale(1.12); } }
 @keyframes ambient-sway { from { transform: translate3d(-2.5%, 1.5%, 0); } to { transform: translate3d(2.5%, -2%, 0); } }
-.is-offscreen .ambient-view > *,
-.maze-open .ambient-view > *,
-.glass-lite .ambient-view > * { animation-play-state: paused; }
+.is-offscreen .ambient-view > :is(i, canvas),
+.maze-open .ambient-view > :is(i, canvas),
+.glass-lite .ambient-view > :is(i, canvas) { animation-play-state: paused; }
 .adventure-carousel-3d.is-offscreen .carousel-ring,
 .courses-container.is-offscreen .courses-row { animation-play-state: paused; }
 
@@ -119,8 +119,8 @@
 
 /* Ventures and education keep their inverted colour. */
 #ventures .experience-item, #education .education-item { --tint: var(--tint-secondary); --body: .56; background: var(--surface); --surface:
-        linear-gradient(155deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .03) 36%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, .06)),
-        linear-gradient(35deg, rgba(var(--tint), .5), rgba(var(--tint), .2)); }
+        linear-gradient(155deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 36%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, .06)),
+        linear-gradient(35deg, rgba(var(--tint), .46), rgba(var(--tint), .2)); }
 
 .skills-section { padding: 1.5rem; --body: .4; }
 .courses-container {
@@ -142,7 +142,9 @@
 .course-item { padding: .5rem 1rem; }
 .skills-list li { transition: transform .3s var(--spring); }
 .skills-list li:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06)); border-color: rgba(255, 255, 255, .4); }
-.course-item.highlight-course { color: color-mix(in srgb, var(--ink-secondary) 72%, #fff); border-color: rgba(var(--primary-red-rgb), .55); }
+.course-item.highlight-course { color: color-mix(in srgb, var(--ink-secondary) 50%, #fff); border-color: rgba(var(--primary-red-rgb), .55); }
+
+.show-more-btn { padding: .5rem 1rem; border-radius: 999px; background: rgba(var(--glass-base), .82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 1px 1px rgba(255, 255, 255, .3); }
 
 /* Room between sections. */
 #ventures, .section-wrapper, .instagram-section { margin-top: 2.4rem; }
@@ -189,10 +191,10 @@
 .quick-links-nav, .theme-picker-panel {
     isolation: isolate;
     border: 0; border-radius: 26px;
-    background: linear-gradient(160deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 40%, rgba(255, 255, 255, .05)), rgba(var(--glass-base), .66);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 40%, rgba(255, 255, 255, .05)), rgba(var(--glass-base), .74);
     -webkit-backdrop-filter: blur(18px) saturate(1.7);
     backdrop-filter: var(--refraction, blur(18px) saturate(1.7));
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .25), 0 30px 70px -18px rgba(0, 0, 0, .85);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .4), inset 0 0 22px -3px rgba(255, 255, 255, .3), 0 30px 70px -18px rgba(0, 0, 0, .85);
     transform-origin: top right;
     animation: glass-open .32s cubic-bezier(.2, 1.2, .4, 1);
 }
@@ -242,13 +244,13 @@ h3 { border-bottom-color: rgba(var(--primary-red-rgb), .8); }
 
 /* ---------- Preferences ---------- */
 @media (max-width: 768px), (pointer: coarse) {
-    .ambient-view > * { animation: none; will-change: auto; }
+    .ambient-view > :is(i, canvas) { animation: none; will-change: auto; }
     .quick-links-button, .theme-picker-button, .scroll-arrow { --body: .78; }
 }
 @media (prefers-reduced-motion: reduce) {
     .courses-row { animation: none; }
     .courses-container { overflow-x: auto; }
-    .ambient-view > *, .quick-links-nav, .theme-picker-panel, .scroll-arrow { animation: none; }
+    .ambient-view > :is(i, canvas), .quick-links-nav, .theme-picker-panel, .scroll-arrow { animation: none; }
     .lune-section, .experience-item, .education-item, .glass-btn, .lune-learn-more, .social-links a, .quick-links-button, .theme-picker-button { transition: none; }
     .experience-item:hover, .education-item:hover, .glass-btn:hover, .lune-learn-more:hover, .social-links a:hover, .quick-links-button:hover, .theme-picker-button:hover { transform: none; }
 }

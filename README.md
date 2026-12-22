@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-22: The homepage glass now comes from the Liquid Glass library (MIT, vendored in `vendor/liquid-glass`), the same one as on the Coherascent Labs site. Its WebGL shader refracts in Chrome, Safari, Firefox, and on phones. The maze game is redrawn as pixel art with hand-made sprites, a pixel font, flying pixels, and faint scanlines.
 - 2026-12-22: Rebuilt the homepage glass (edge refraction in Chromium, a painted fallback elsewhere, pointer highlights, a slow contour-line backdrop, and theme colors that stay readable). The maze is now a playable game with its own Play game button, four distinct ghosts, and a self-playing demo that plans ahead. Retro Mode has its own button beside it.
 
 - 2026-12-17 — Updated the Lune Synth codebase figure to 2.3+ million lines on the main and legacy portfolio pages.
@@ -46,7 +47,7 @@ To run this portfolio locally:
    git clone https://github.com/griffinkrutherford/griffinrutherford-portfolio.git
    ```
 
-The homepage maze lives in `js/pacman-core.js` (mazes, rules, ghosts, and the self-playing pilot, without any DOM) and `js/pacman.js` (drawing, sound, and controls). Run `node --test tests/pacman-core.test.cjs` for the rules, `node tests/pacman-sim.cjs 200` to compare the old and new self-playing AI on the same seeds, and `node tests/homepage-game.browser.cjs` with Playwright (`SITE_URL` set to the served folder, `BROWSER=webkit` for Safari's engine) for the page itself. Homepage glass is in `css/home-glass.css` and `js/home-glass.js`.
+The homepage maze lives in `js/pacman-core.js` (mazes, rules, ghosts, and the self-playing pilot, without any DOM), `js/pacman-art.js` (hand-drawn sprites, one character per pixel), and `js/pacman.js` (drawing, sound, and controls). Run `node --test tests/pacman-core.test.cjs tests/pacman-art.test.cjs` for the rules and sprites, `node tests/pacman-sim.cjs 200` to compare the old and new self-playing AI on the same seeds, and `node tests/homepage-game.browser.cjs` with Playwright (`SITE_URL` set to the served folder, `BROWSER=webkit` for Safari's engine) for the page itself. Homepage glass is in `css/home-glass.css` and `js/home-glass.js`.
 
 To check the retro theme picker and Vista interactions, serve the site locally and run `node tests/vista-aero.browser.cjs` with Playwright installed. Set `PAGE_URL` to the served `90s.html` route and `CHROME_PATH` to an installed Chrome executable if needed. The check exercises keyboard navigation, real Start-menu shortcuts, window minimize/restore/expand, project search and empty results, theme cleanup, reduced motion, and 320/390/768-pixel layouts, and saves screenshots to `/tmp/vista-aero-review` (or `SCREENSHOT_DIR`).
 

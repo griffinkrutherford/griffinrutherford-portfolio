@@ -1,75 +1,112 @@
 /*
  * The homepage maze: a self-playing demo in #pacman-maze and a playable game in a dialog.
- * Rules and AI live in pacman-core.js. All shapes and sounds here are drawn and synthesised in code.
+ * Rules and AI live in pacman-core.js, the hand-drawn sprites in pacman-art.js. Sounds are synthesised here.
  */
 (function () {
     'use strict';
-    const core = window.PacmanCore;
+    const core = window.PacmanCore, pixels = window.PacmanArt;
     const demoCanvas = document.getElementById('pacman-maze');
-    if (!core || !demoCanvas) return;
+    if (!core || !pixels || !demoCanvas) return;
 
     const {UP, LEFT, DOWN, RIGHT, STEP} = core;
     const base = location.pathname.includes('/legacy/') ? '../' : '';
     const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const GHOSTS = ['#ff6f61', '#d493ff', '#4fe0d2', '#ffbf57'];
-    const TAU = Math.PI * 2;
-    const FACING = [-Math.PI / 2, Math.PI, Math.PI / 2, 0];
+    const TILE = pixels.TILE;
 
     /* ---------- Drawing ---------- */
 
+    /* Turns rows of characters into a small picture. */
+    function sprite(rows, palette) {
+        const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+        canvas.width = rows[0].length; canvas.height = rows.length;
+        rows.forEach((row, y) => [...row].forEach((key, x) => {
+            if (key === '.') return;
+            ctx.fillStyle = palette[key]; ctx.fillRect(x, y, 1, 1);
+        }));
+        return canvas;
+    }
+    /* A quarter turn or a mirror keeps every pixel whole. */
+    function turned(source, dir) {
+        if (dir === RIGHT) return source;
+        const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), size = source.width;
+        canvas.width = canvas.height = size;
+        if (dir === LEFT) { ctx.translate(size, 0); ctx.scale(-1, 1); }
+        if (dir === UP) { ctx.translate(0, size); ctx.rotate(-Math.PI / 2); }
+        if (dir === DOWN) { ctx.translate(size, 0); ctx.rotate(Math.PI / 2); }
+        ctx.drawImage(source, 0, 0);
+        return canvas;
+    }
+    const body = (rows, colours) => sprite(rows, {W: colours.L, ...colours});
+    const art = {
+        pac: [UP, LEFT, DOWN, RIGHT].map(dir => pixels.PAC.map(rows => turned(sprite(rows, pixels.PALETTE), dir))),
+        death: pixels.DEATH.map(rows => sprite(rows, pixels.PALETTE)),
+        ghosts: pixels.GHOSTS.map((frames, i) => frames.map(rows => body(rows, pixels.BODIES[i]))),
+        scared: pixels.GHOSTS.map(frames => frames.map(rows => body(rows, pixels.SCARED))),
+        ending: pixels.GHOSTS.map(frames => frames.map(rows => body(rows, pixels.ENDING))),
+        eyes: pixels.EYES.map(rows => sprite(rows, pixels.EYE_COLOURS)),
+        scaredFace: sprite(pixels.SCARED_FACE, pixels.SCARED),
+        endingFace: sprite(pixels.SCARED_FACE, pixels.ENDING),
+        fruit: Object.fromEntries(Object.entries(pixels.FRUIT).map(([name, rows]) => [name, sprite(rows, pixels.PALETTE)]))
+    };
+
+    /* Everything is drawn at 10 pixels per tile; the browser enlarges the canvas by a whole number without smoothing. */
     function createView(canvas) {
         const ctx = canvas.getContext('2d');
-        const walls = document.createElement('canvas');
-        let maze = null, size = 0, before = [], popups = [], colours = {};
+        let maze = null, walls = null, wallsLit = null, before = [], popups = [], sparks = [], colours = {}, lastTime = 0;
 
         function readColours() {
             const style = getComputedStyle(document.documentElement);
-            const read = (names, fallback) => names.map(n => style.getPropertyValue(n).trim()).find(Boolean) || fallback;
-            colours = {wall: read(['--ink-primary', '--accent-purple'], '#9D4DFF'), dot: read(['--ink-secondary', '--accent-red'], '#FF4D7D')};
+            const read = (names, fallback) => {
+                ctx.fillStyle = fallback; ctx.fillStyle = names.map(n => style.getPropertyValue(n).trim()).find(Boolean) || fallback;
+                return [1, 3, 5].map(i => parseInt(ctx.fillStyle.slice(i, i + 2), 16));
+            };
+            const shade = (c, k) => `rgb(${c.map(v => Math.round(v * k)).join()})`;
+            const wall = read(['--ink-primary', '--accent-purple'], '#9d4dff'), dot = read(['--ink-secondary', '--accent-red'], '#ff4d7d');
+            // The theme's own strong colour fills the walls; its readable shade lights their edges.
+            const deep = style.getPropertyValue('--tint-primary').trim().split(',').map(Number), fill = deep.length === 3 ? deep : wall.map(v => v * 0.5);
+            colours = {light: shade(wall, 1), body: shade(fill, 0.82), speck: shade(fill, 1.1), dark: shade(fill, 0.4), dot: shade(dot, 1), dotDark: shade(dot, 0.6)};
         }
 
-        function drawWalls() {
-            walls.width = canvas.width; walls.height = canvas.height;
-            const c = walls.getContext('2d'), s = size, solid = (x, y) => x >= 0 && y >= 0 && x < maze.W && y < maze.H && maze.rows[y][x] === '#';
-            const shape = new Path2D(), fill = new Path2D();
+        function drawWalls(palette) {
+            const W = maze.W * TILE, H = maze.H * TILE, solid = (x, y) => x >= 0 && y >= 0 && x < maze.W && y < maze.H && maze.rows[y][x] === '#';
+            const mask = new Uint8Array(W * H), block = (x, y, w, h) => { for (let j = y; j < y + h; j++) mask.fill(1, j * W + x, j * W + x + w); };
             for (let y = 0; y < maze.H; y++) for (let x = 0; x < maze.W; x++) {
                 if (!solid(x, y)) continue;
-                const cx = (x + 0.5) * s, cy = (y + 0.5) * s;
-                shape.moveTo(cx, cy); shape.lineTo(cx + 0.01, cy);
-                if (solid(x + 1, y)) { shape.moveTo(cx, cy); shape.lineTo(cx + s, cy); }
-                if (solid(x, y + 1)) { shape.moveTo(cx, cy); shape.lineTo(cx, cy + s); }
-                if (solid(x + 1, y) && solid(x, y + 1) && solid(x + 1, y + 1)) fill.rect(cx, cy, s, s);
+                const px = x * TILE + 2, py = y * TILE + 2; // walls are 6 pixels thick, centred on their tiles
+                block(px, py, 6, 6);
+                if (solid(x + 1, y)) block(px, py, 6 + TILE, 6);
+                if (solid(x, y + 1)) block(px, py, 6, 6 + TILE);
+                if (solid(x + 1, y) && solid(x, y + 1) && solid(x + 1, y + 1)) block(px, py, 6 + TILE, 6 + TILE);
             }
-            c.lineCap = c.lineJoin = 'round';
-            const layer = (width, colour, glow) => {
-                c.shadowBlur = glow || 0; c.shadowColor = colour;
-                c.strokeStyle = c.fillStyle = colour; c.lineWidth = width;
-                c.stroke(shape); if (!glow) c.fill(fill);
-            };
-            // A lit rim around a dark glass body.
-            layer(s * 0.58, colours.wall, s * 0.45);
-            layer(s * 0.58, colours.wall);
-            layer(s * 0.58 - Math.max(2, s * 0.13), '#0c0818');
-            c.globalCompositeOperation = 'source-atop';
-            const sheen = c.createLinearGradient(0, 0, walls.width, walls.height);
-            sheen.addColorStop(0, 'rgba(255,255,255,.2)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(255,255,255,.1)');
-            c.fillStyle = sheen; c.fillRect(0, 0, walls.width, walls.height);
-            c.globalCompositeOperation = 'source-over';
-            const dx = maze.door % maze.W, dy = (maze.door / maze.W) | 0;
-            c.fillStyle = 'rgba(255,255,255,.75)';
-            c.fillRect(dx * s - s * 0.2, dy * s + s * 0.42, s * 1.4, Math.max(2, s * 0.14));
+            const picture = document.createElement('canvas'), c = picture.getContext('2d');
+            picture.width = W; picture.height = H;
+            const at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[y * W + x];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                if (!at(x, y)) continue;
+                const up = at(x, y - 1), down = at(x, y + 1), left = at(x - 1, y), right = at(x + 1, y);
+                if ((!up || !down) && (!left || !right)) continue; // corners lose a pixel
+                c.fillStyle = !up || !left ? palette.light : !down || !right ? palette.dark : (x + y * 2) % 5 === 0 && y % 2 ? palette.speck : palette.body;
+                c.fillRect(x, y, 1, 1);
+            }
+            const dx = (maze.door % maze.W) * TILE, dy = ((maze.door / maze.W) | 0) * TILE;
+            for (let k = -2; k < TILE + 2; k += 2) { c.fillStyle = k % 4 ? colours.dotDark : '#fff'; c.fillRect(dx + k, dy + 4, 2, 2); }
+            return picture;
+        }
+        function paint() {
+            readColours();
+            walls = drawWalls(colours);
+            wallsLit = drawWalls({light: '#fff', body: colours.light, speck: colours.light, dark: colours.body});
         }
 
-        /* Text and lines stay crisp because a tile is a whole number of device pixels. */
         function fit(width, height, nextMaze) {
             maze = nextMaze || maze;
-            const ratio = Math.min(window.devicePixelRatio || 1, 2);
-            const wanted = Math.max(6, Math.floor(Math.min(width / maze.W, height / maze.H) * ratio));
-            if (wanted === size && canvas.width === wanted * maze.W && canvas.height === wanted * maze.H) return;
-            size = wanted;
-            canvas.width = size * maze.W; canvas.height = size * maze.H;
-            canvas.style.width = canvas.width / ratio + 'px'; canvas.style.height = canvas.height / ratio + 'px';
-            readColours(); drawWalls();
+            const ratio = window.devicePixelRatio || 1, W = maze.W * TILE, H = maze.H * TILE;
+            const room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
+            canvas.width = W; canvas.height = H;
+            canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
+            canvas.style.imageRendering = 'pixelated';
+            canvas.parentElement.style.setProperty('--pixel', scale + 'px');
+            paint();
         }
 
         function remember(game) {
@@ -82,132 +119,99 @@
             return {x: was.x + (now.x - was.x) * blend, y: was.y + (now.y - was.y) * blend};
         }
 
-        function twice(x, draw) {
-            draw(x);
-            if (x > maze.W - 1.5) draw(x - maze.W);
-            if (x < 0.5) draw(x + maze.W);
+        /* Places a picture on the middle of a tile, and again on the other side while it passes a tunnel. */
+        function place(picture, at, dx = 0, dy = 0) {
+            const x = Math.round((at.x + 0.5) * TILE - picture.width / 2 + dx), y = Math.round((at.y + 0.5) * TILE - picture.height / 2 + dy), W = maze.W * TILE;
+            ctx.drawImage(picture, x, y);
+            if (x + picture.width > W) ctx.drawImage(picture, x - W, y);
+            if (x < 0) ctx.drawImage(picture, x + W, y);
         }
 
         function drawPac(game, at, time) {
-            const r = size * 0.44;
-            let mouth = game.pac.moving && game.state === 'play' ? 0.08 + 0.24 * Math.abs(Math.sin(time * 11)) : 0.14;
-            if (game.state === 'dying') mouth = Math.min(0.995, 0.15 + (1.5 - game.timer) * 0.75);
-            if (mouth > 0.98) return;
-            twice(at.x, x => {
-                ctx.save();
-                ctx.translate((x + 0.5) * size, (at.y + 0.5) * size);
-                if (game.pac.d === LEFT) ctx.scale(-1, 1); else ctx.rotate(FACING[game.pac.d]);
-                const skin = ctx.createRadialGradient(-r * 0.3, -r * 0.45, r * 0.1, 0, 0, r);
-                skin.addColorStop(0, '#fff6b8'); skin.addColorStop(0.4, '#ffdf45'); skin.addColorStop(1, '#f5a91f');
-                ctx.fillStyle = skin;
-                ctx.beginPath(); ctx.moveTo(-r * 0.15, 0); ctx.arc(0, 0, r, mouth * Math.PI, TAU - mouth * Math.PI); ctx.closePath(); ctx.fill();
-                if (game.state !== 'dying') {
-                    ctx.fillStyle = '#2a1500'; ctx.beginPath(); ctx.arc(r * 0.08, -r * 0.55, r * 0.14, 0, TAU); ctx.fill();
-                    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(-r * 0.42, -r * 0.52, r * 0.2, r * 0.1, -0.7, 0, TAU); ctx.fill();
-                }
-                ctx.restore();
-            });
-        }
-
-        function drawGhost(game, g, at, time) {
-            const r = size * 0.42, eyes = g.state === 'eyes';
-            const ending = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1;
-            const bob = g.state === 'house' ? Math.sin(time * 5 + g.i * 2) * size * 0.08 : 0;
-            twice(at.x, x => {
-                ctx.save();
-                ctx.translate((x + 0.5) * size, (at.y + 0.5) * size + bob);
-                if (!eyes) {
-                    const colour = g.scared ? (ending ? '#eef2ff' : '#3a4be0') : GHOSTS[g.i];
-                    ctx.fillStyle = ctx.strokeStyle = colour; ctx.lineWidth = Math.max(1.5, r * 0.17); ctx.lineCap = 'round';
-                    // Each one is recognisable by its outline as well as its colour.
-                    ctx.beginPath();
-                    if (g.i === 0) { ctx.moveTo(-r * 0.6, -r * 0.6); ctx.lineTo(-r * 0.75, -r * 1.12); ctx.moveTo(r * 0.6, -r * 0.6); ctx.lineTo(r * 0.75, -r * 1.12); }
-                    if (g.i === 1) { ctx.moveTo(0, -r * 0.8); ctx.lineTo(0, -r * 1.12); }
-                    if (g.i === 2) { ctx.moveTo(-r * 0.85, 0); ctx.lineTo(-r * 1.15, -r * 0.35); ctx.moveTo(r * 0.85, 0); ctx.lineTo(r * 1.15, -r * 0.35); }
-                    if (g.i === 3) { ctx.moveTo(-r * 0.05, -r * 0.85); ctx.quadraticCurveTo(r * 0.1, -r * 1.25, r * 0.4, -r * 1.05); }
-                    ctx.stroke();
-                    if (g.i === 1) { ctx.beginPath(); ctx.arc(0, -r * 1.12, r * 0.16, 0, TAU); ctx.fill(); }
-                    ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 0.88, Math.PI, 0);
-                    const foot = r * 0.72, wave = Math.sin(time * 9 + g.i) * r * 0.1;
-                    for (let k = 0; k < 3; k++) {
-                        const right = r * 0.88 - k * r * 0.587;
-                        ctx.lineTo(right, foot);
-                        ctx.quadraticCurveTo(right - r * 0.29, foot + r * 0.34 + (k % 2 ? -wave : wave), right - r * 0.587, foot);
-                    }
-                    ctx.closePath(); ctx.fill();
-                    const gloss = ctx.createLinearGradient(0, -r, 0, r);
-                    gloss.addColorStop(0, 'rgba(255,255,255,.5)'); gloss.addColorStop(0.45, 'rgba(255,255,255,0)'); gloss.addColorStop(1, 'rgba(20,0,60,.28)');
-                    ctx.fillStyle = gloss; ctx.fill();
-                }
-                if (g.scared) {
-                    ctx.fillStyle = ending ? '#c02648' : '#fff';
-                    ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.2, r * 0.13, 0, TAU); ctx.arc(r * 0.3, -r * 0.2, r * 0.13, 0, TAU); ctx.fill();
-                    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(1, r * 0.11);
-                    ctx.beginPath(); ctx.moveTo(-r * 0.42, r * 0.34);
-                    for (let k = 1; k <= 4; k++) ctx.lineTo(-r * 0.42 + k * r * 0.21, r * (k % 2 ? 0.18 : 0.34));
-                    ctx.stroke();
-                } else {
-                    const lx = [0, -1, 0, 1][g.d] * r * 0.1, ly = [-1, 0, 1, 0][g.d] * r * 0.12;
-                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.18, r * 0.23, r * 0.29, 0, 0, TAU); ctx.ellipse(r * 0.32, -r * 0.18, r * 0.23, r * 0.29, 0, 0, TAU); ctx.fill();
-                    ctx.fillStyle = '#1b1140'; ctx.beginPath(); ctx.arc(-r * 0.32 + lx, -r * 0.18 + ly, r * 0.13, 0, TAU); ctx.arc(r * 0.32 + lx, -r * 0.18 + ly, r * 0.13, 0, TAU); ctx.fill();
-                }
-                ctx.restore();
-            });
-        }
-
-        function drawFruit(fruit) {
-            const r = size * 0.4;
-            ctx.save();
-            ctx.translate((fruit.t % maze.W + 0.5) * size, (((fruit.t / maze.W) | 0) + 0.5) * size);
-            const dot = (x, y, q, colour) => { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x * r, y * r, q * r, 0, TAU); ctx.fill(); };
-            const leaf = () => { ctx.fillStyle = '#6fdc7c'; ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 0.8, r * 0.36, r * 0.16, -0.5, 0, TAU); ctx.fill(); };
-            if (fruit.name === 'berry') { [[-0.35, -0.2], [0.35, -0.2], [0, 0.35], [0, -0.35]].forEach(([x, y]) => dot(x, y, 0.42, '#7f6bff')); leaf(); }
-            else if (fruit.name === 'orange') { dot(0, 0.1, 0.82, '#ff9f3d'); dot(-0.28, -0.18, 0.18, '#ffd9a8'); leaf(); }
-            else if (fruit.name === 'pear') { dot(0, 0.3, 0.68, '#c9e265'); dot(0, -0.35, 0.42, '#c9e265'); leaf(); }
-            else if (fruit.name === 'melon') {
-                ctx.beginPath(); ctx.arc(0, -r * 0.35, r, 0, Math.PI); ctx.fillStyle = '#4fbf6a'; ctx.fill();
-                ctx.beginPath(); ctx.arc(0, -r * 0.35, r * 0.78, 0, Math.PI); ctx.fillStyle = '#ff6b7d'; ctx.fill();
-                dot(-0.3, 0, 0.08, '#40101c'); dot(0.3, 0, 0.08, '#40101c'); dot(0, 0.2, 0.08, '#40101c');
-            } else {
-                const points = fruit.name === 'star' ? 10 : 6;
-                ctx.beginPath();
-                for (let k = 0; k < points; k++) { const q = r * (points === 10 && k % 2 ? 0.45 : 0.95), a = k / points * TAU - Math.PI / 2; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
-                ctx.closePath(); ctx.fillStyle = points === 10 ? '#ffe36b' : '#7be9ff'; ctx.fill(); dot(-0.2, -0.25, 0.16, 'rgba(255,255,255,.8)');
+            if (game.state === 'over') return;
+            if (game.state === 'dying') {
+                const frame = Math.floor((1.3 - game.timer) / 0.15);
+                if (frame < 0) place(art.pac[game.pac.d][1], at);
+                else if (frame < art.death.length) place(art.death[frame], at);
+                return;
             }
-            ctx.restore();
+            const step = game.pac.moving && game.state === 'play' ? [0, 1, 2, 1][Math.floor(time * 18) % 4] : 1;
+            place(art.pac[game.pac.d][step], at);
+        }
+
+        function drawGhost(g, game, at, time) {
+            const bob = g.state === 'house' ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0;
+            if (g.state === 'eyes') { place(art.eyes[g.d], at, 0, -1); return; }
+            const ending = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1;
+            const walk = Math.floor(time * 7 + g.i * 0.5) % 2;
+            place((g.scared ? ending ? art.ending : art.scared : art.ghosts)[g.i][walk], at, 0, bob);
+            if (g.scared) place(ending ? art.endingFace : art.scaredFace, at, 0, bob + 1);
+            else place(art.eyes[g.d], at, 0, bob - 1);
+        }
+
+        function drawPoints(points, x, y) {
+            const digits = [...String(points)], left = Math.max(1, Math.min(maze.W * TILE - digits.length * 4, x - digits.length * 2));
+            for (const [colour, ox, oy] of [['#07040f', 1, 1], ['#07040f', -1, 0], ['#07040f', 0, -1], ['#fff', 0, 0]]) {
+                ctx.fillStyle = colour;
+                digits.forEach((digit, i) => pixels.DIGITS[digit].forEach((row, j) => [...row].forEach((on, k) => { if (on === '#') ctx.fillRect(left + i * 4 + k + ox, y + j + oy, 1, 1); })));
+            }
         }
 
         function draw(game, time, blend = 1) {
-            ctx.fillStyle = '#07040f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.globalAlpha = game.state === 'clear' ? 0.65 + 0.35 * Math.cos(game.timer * 7) : 1;
-            ctx.drawImage(walls, 0, 0);
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = colours.dot;
-            const small = Math.max(1.3, size * 0.1), big = size * (0.26 + 0.05 * Math.sin(time * 5));
-            ctx.beginPath();
+            const W = maze.W * TILE, H = maze.H * TILE;
+            ctx.fillStyle = '#07040f'; ctx.fillRect(0, 0, W, H);
+            ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 5) % 2 ? wallsLit : walls, 0, 0);
+            const big = Math.floor(time * 4) % 2;
             for (let t = 0; t < maze.N; t++) {
                 const kind = game.pellets[t];
                 if (!kind) continue;
-                const x = (t % maze.W + 0.5) * size, y = (((t / maze.W) | 0) + 0.5) * size, r = kind === 2 ? big : small;
-                ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+                const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5;
+                ctx.fillStyle = colours.dot;
+                if (kind !== 2) { ctx.fillRect(x - 1, y - 1, 2, 2); continue; }
+                // A power pellet: a chunky round button that blinks between two sizes.
+                const r = big ? 4 : 3;
+                ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+                ctx.fillStyle = colours.dotDark; ctx.fillRect(x - r + 1, y + r - 1, r * 2 - 2, 1); ctx.fillRect(x + r - 1, y - r + 1, 1, r * 2 - 2);
+                ctx.fillStyle = '#fff'; ctx.fillRect(x - r + 1, y - r + 1, 2, 1); ctx.fillRect(x - r + 1, y - r + 2, 1, 1);
             }
-            ctx.fill();
-            if (game.fruit) drawFruit(game.fruit);
+            if (game.fruit) place(art.fruit[game.fruit.name], {x: game.fruit.t % maze.W, y: (game.fruit.t / maze.W) | 0}, 0, Math.floor(time * 3) % 2 ? -1 : 0);
             const pac = between(game, game.pac, 0, blend);
             drawPac(game, pac, time);
             if (game.state !== 'clear' && !(game.state === 'dying' && game.timer < 1.2)) {
-                game.ghosts.forEach((g, i) => { if (!(game.freeze > 0 && g.state === 'eyes' && g.t === popups[popups.length - 1]?.t)) drawGhost(game, g, between(game, g, i + 1, blend), time); });
+                game.ghosts.forEach((g, i) => { if (!(game.freeze > 0 && g.state === 'eyes' && g.t === popups[popups.length - 1]?.t)) drawGhost(g, game, between(game, g, i + 1, blend), time); });
+            }
+            const passed = Math.min(0.05, Math.max(0, time - lastTime)); lastTime = time;
+            sparks = sparks.filter(s => (s.life -= passed) > 0);
+            for (const s of sparks) {
+                s.x += s.vx * passed; s.y += s.vy * passed; s.vy += 60 * passed;
+                ctx.fillStyle = s.colour; ctx.fillRect(Math.round(s.x), Math.round(s.y), s.life > 0.2 ? s.size : 1, s.life > 0.2 ? s.size : 1);
             }
             popups = popups.filter(p => time - p.time < 0.9);
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
-            ctx.font = `700 ${Math.round(size * 0.62)}px Arial, sans-serif`;
-            for (const p of popups) ctx.fillText(p.points, (p.t % maze.W + 0.5) * size, (((p.t / maze.W) | 0) + 0.5) * size - (time - p.time) * size * 0.5);
+            for (const p of popups) drawPoints(p.points, (p.t % maze.W) * TILE + 5, Math.max(1, ((p.t / maze.W) | 0) * TILE - 6 - Math.floor((time - p.time) * 7)));
+        }
+
+        /* Pixels that fly off when something is eaten or caught. */
+        const BURSTS = {pellet: [2, 26, 1], power: [14, 60, 2], ghost: [16, 70, 2], fruit: [12, 55, 2], death: [18, 60, 2]};
+        function burst(event, game) {
+            if (!(event.type in BURSTS) || stillMotion.matches || sparks.length > 90) return;
+            const [count, speed, size] = BURSTS[event.type], at = event.t === undefined ? game.position(game.pac) : {x: event.t % maze.W, y: (event.t / maze.W) | 0};
+            const colour = event.type === 'ghost' ? pixels.BODIES[event.i].B : event.type === 'death' ? pixels.PALETTE.Y : colours.dot;
+            const light = event.type === 'ghost' ? pixels.BODIES[event.i].L : '#fff';
+            for (let i = 0; i < count; i++) {
+                const angle = (i + Math.random()) / count * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
+                sparks.push({x: (at.x + 0.5) * TILE, y: (at.y + 0.5) * TILE, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v - 15, life: 0.25 + Math.random() * (size > 1 ? 0.35 : 0.05), size, colour: i % 3 ? colour : light});
+            }
         }
 
         return {
             fit, draw, remember,
-            popup: (points, t, time) => popups.push({points, t, time}),
-            recolour() { if (maze && size) { readColours(); drawWalls(); } },
+            /* Shows what happened in the rules: rising points and flying pixels. */
+            show(event, game, time) {
+                if (event.type === 'ghost' || event.type === 'fruit') popups.push({points: event.points, t: event.t, time});
+                burst(event, game);
+            },
+            clear() { popups = []; sparks = []; },
+            recolour() { if (maze) paint(); },
             hits(game, clientX, clientY) {
                 const box = canvas.getBoundingClientRect(), at = game.position(game.pac), tile = box.width / maze.W;
                 return Math.hypot(clientX - box.left - (at.x + 0.5) * tile, clientY - box.top - (at.y + 0.5) * tile) <= Math.max(tile, 12);
@@ -240,7 +244,7 @@
     newDemo();
     const demoLoop = createLoop((steps, blend, time) => {
         for (let i = 0; i < steps; i++) { demoView.remember(demo); demo.step(); }
-        for (const event of demo.events) if (event.type === 'ghost' || event.type === 'fruit') demoView.popup(event.points, event.t, time);
+        for (const event of demo.events) demoView.show(event, demo, time);
         demo.events.length = 0;
         if (demo.state === 'over') { overSince = overSince || time; if (time - overSince > 1.5) { overSince = 0; newDemo(); } }
         demoView.draw(demo, time, blend);
@@ -252,7 +256,10 @@
     }
     const demoBox = demoCanvas.parentElement;
     new ResizeObserver(([entry]) => {
-        demoView.fit(entry.contentRect.width, entry.contentRect.height, demoMaze);
+        // The screen hugs the maze, because a whole-number size rarely fills the width.
+        const card = demoBox.matches('.maze-screen');
+        demoView.fit(entry.contentRect.width, card ? Infinity : entry.contentRect.height, demoMaze);
+        if (card) demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`;
         if (!demoLoop.running) demoView.draw(demo, 0);
     }).observe(demoBox);
     new IntersectionObserver(entries => { demoVisible = entries[entries.length - 1].isIntersecting; updateDemo(); }).observe(demoCanvas);
@@ -314,7 +321,8 @@
     /* ---------- The playable game ---------- */
 
     const best = core.createStore(() => window.localStorage, 'mazeHighScore');
-    const arrow = turn => `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="transform:rotate(${turn}deg)"><path d="M12 5l7 9H5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+    const blocks = pixels.ARROW.flatMap((row, y) => [...row].map((on, x) => on === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('');
+    const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
     let ui = null, view, game, maze, loop, paused = false, shownBest = 0, hud = '';
 
     function build() {
@@ -339,7 +347,7 @@
                 </div>
                 <div class="maze-stage" tabindex="0" role="application" aria-label="Maze. Use the arrow keys or W, A, S and D to move, and P to pause.">
                     <canvas aria-hidden="true"></canvas>
-                    <p class="maze-ready" hidden>Ready</p>
+                    <p class="maze-ready" hidden>Ready!</p>
                     <div class="maze-overlay" hidden>
                         <p class="maze-overlay-title"></p>
                         <p class="maze-overlay-text"></p>
@@ -358,6 +366,8 @@
                 <p class="visually-hidden" role="status" data-hud="status"></p>
             </div>`;
         document.body.append(dialog);
+        dialog.style.setProperty('--life', `url(${art.pac[RIGHT][2].toDataURL()})`);
+        window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'panel');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {
             dialog, stage: find('.maze-stage'), ready: find('.maze-ready'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
@@ -442,7 +452,8 @@
         ui.dialog.dataset.state = 'playing';
         ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause';
         ui.status.textContent = '';
-        fitGame(); view.remember(game); showHud(); showMute();
+        ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);
+        view.clear(); fitGame(); view.remember(game); showHud(); showMute();
         ui.stage.focus({preventScroll: true});
         sound.play('start');
         loop.start();
@@ -460,7 +471,7 @@
         if (!gameOpen || paused || game.state === 'over') return;
         paused = true; loop.stop(); sound.rest();
         ui.dialog.dataset.state = 'paused'; ui.pause.textContent = 'Resume';
-        showOverlay('Paused', matchMedia('(pointer: coarse)').matches ? 'Swipe the maze or use the pad to move.' : 'Move with the arrow keys or W A S D. Press P to carry on, Esc to close.', true);
+        showOverlay('Paused', matchMedia('(pointer: coarse)').matches ? 'Swipe the maze or use the pad to move.' : 'Move with the arrow keys or W\u00a0A\u00a0S\u00a0D. Press P to carry on, Esc to close.', true);
     }
 
     function resume() {
@@ -496,7 +507,7 @@
         for (let i = 0; i < steps; i++) { view.remember(game); game.step(); }
         for (const event of game.events) {
             sound.play(event.type, event.points);
-            if (event.type === 'ghost' || event.type === 'fruit') view.popup(event.points, event.t, time);
+            view.show(event, game, time);
             if (event.type === 'death') { best.set(game.score); ui.status.textContent = `Caught. ${game.lives} ${game.lives === 1 ? 'life' : 'lives'} left.`; }
             if (event.type === 'level') ui.status.textContent = `Level ${game.level}.`;
         }

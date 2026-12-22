@@ -1,6 +1,6 @@
 {
-  "total": 234971050269,
-  "asOf": "2026-12-22T08:05:21Z",
+  "total": 234984885225,
+  "asOf": "2026-12-22T09:05:25Z",
   "ratePerSec": 13472.5,
   "firstSession": "2026-07-25",
   "counting": "Historical dashboard baselines; Claude dashboard totals; measured Codex input+output deltas, including cached input and reasoning output once",
@@ -8,7 +8,7 @@
   "sources": [
     {
       "name": "Claude Code (this Mac)",
-      "total": 198324181540,
+      "total": 198338016496,
       "live": true
     },
     {

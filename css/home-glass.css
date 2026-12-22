@@ -1,0 +1,252 @@
+/* Liquid glass for the homepage only. Shades marked --ink, --tint and --glow are derived in js/home-glass.js. */
+:root {
+    --ink-primary: rgb(183, 157, 255);
+    --ink-secondary: rgb(255, 122, 146);
+    --tint-primary: 108, 26, 255;
+    --tint-secondary: 188, 17, 54;
+    --glow-primary: 87, 19, 207;
+    --glow-secondary: 132, 10, 36;
+    --glass-base: 22, 5, 58;
+    --spring: cubic-bezier(.3, 1.5, .5, 1);
+}
+
+/* The backdrop below has to be sticky, which needs the document (not the body) to be the scroller. */
+@supports (overflow: clip) {
+    body { overflow-x: clip; }
+}
+
+/* ---------- Backdrop ---------- */
+.content-section { isolation: isolate; }
+.main-content { position: relative; z-index: 1; }
+.ambient { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.ambient-view { position: sticky; top: 0; height: 100vh; overflow: hidden; contain: strict; }
+.ambient-view > * { position: absolute; }
+.ambient-view > canvas { inset: 0; width: 100%; height: 100%; }
+.ambient-view > i {
+    width: 90vmax; height: 90vmax; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(var(--glow), .95), rgba(var(--glow), .5) 45%, rgba(var(--glow), 0));
+    animation: ambient-drift 48s ease-in-out infinite alternate;
+    will-change: transform;
+}
+.ambient-view > i:nth-child(1) { --glow: var(--glow-primary); --x: 22vw; --y: 26vh; left: -30vmax; top: -45vmax; }
+.ambient-view > i:nth-child(2) { --glow: var(--glow-secondary); --x: -20vw; --y: -24vh; right: -38vmax; top: -8vmax; animation-duration: 61s; }
+.ambient-view > i:nth-child(3) { --glow: var(--glow-primary); --x: -14vw; --y: 16vh; left: 8vmax; bottom: -62vmax; animation-duration: 74s; }
+@keyframes ambient-drift { to { transform: translate3d(var(--x), var(--y), 0) scale(1.12); } }
+.is-offscreen .ambient-view > i,
+.glass-lite .ambient-view > i { animation-play-state: paused; }
+.adventure-carousel-3d.is-offscreen .carousel-ring,
+.courses-container.is-offscreen .courses-row { animation-play-state: paused; }
+
+/* ---------- Glass ---------- */
+.lune-section, .experience-item, .education-item, .skills-section, .calendar-section, .maze-card,
+.social-links a, .glass-btn, .lune-learn-more, .scroll-arrow, .quick-links-button, .theme-picker-button {
+    --tint: var(--glass-base);
+    --body: .5;
+    position: relative;
+    isolation: isolate;
+    border: 0;
+    background:
+        linear-gradient(155deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 34%, rgba(255, 255, 255, .015) 66%, rgba(255, 255, 255, .07)),
+        rgba(var(--tint), var(--body));
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, .22),
+        inset 0 -10px 24px -14px rgba(255, 255, 255, .16),
+        0 1px 2px rgba(0, 0, 0, .3),
+        0 22px 44px -22px rgba(0, 0, 0, .75);
+}
+.lune-section, .experience-item, .education-item, .skills-section, .calendar-section, .maze-card {
+    border-radius: 24px;
+    transition: transform .45s cubic-bezier(.2, .9, .3, 1.15);
+}
+.experience-item, .education-item { padding: 1.35rem; }
+
+/* The lit rim: bright where the light comes in and leaves, quiet along the sides. */
+.lune-section::before, .experience-item::before, .education-item::before, .skills-section::before, .calendar-section::before, .maze-card::before,
+.social-links a::before, .glass-btn::before, .lune-learn-more::before, .scroll-arrow::before, .quick-links-button::before, .theme-picker-button::before,
+.quick-links-nav::before, .theme-picker-panel::before, .maze-panel::before {
+    content: '';
+    position: absolute; inset: 0; z-index: -1;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: linear-gradient(150deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .16) 24%, rgba(255, 255, 255, .07) 58%, rgba(255, 255, 255, .5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+}
+
+.glass-live { -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: var(--refraction, blur(10px) saturate(1.6)); }
+
+/* Highlight under the pointer. It moves with transform only and sits below the text. */
+.glass-sheen, .glass-sheen > b { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.glass-sheen { z-index: -1; opacity: 0; transition: opacity .35s ease; }
+.glass-lit > .glass-sheen, .glass-idle > .glass-sheen { opacity: 1; }
+.glass-sheen i {
+    position: absolute; left: -260px; top: -260px; width: 520px; height: 520px; margin: 0; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .13), rgba(255, 255, 255, .05) 45%, transparent);
+}
+.glass-sheen > b {
+    padding: 2px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glass-sheen > b i { background: radial-gradient(closest-side, #fff, rgba(255, 255, 255, .5) 35%, transparent 75%); }
+.glass-idle > .glass-sheen > i { animation: glass-idle 11s ease-in-out infinite alternate; }
+.glass-idle > .glass-sheen > b { display: none; }
+@keyframes glass-idle { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(90vw, 160px, 0); } }
+
+/* Cards lean towards the pointer a little, and give under a press. */
+@media (hover: hover) {
+    .experience-item:hover, .education-item:hover { transform: translateY(-4px) scale(1.008); }
+}
+.experience-item:active, .education-item:active { transform: scale(.992); transition-duration: .12s; }
+
+.experience-section, .projects-section, .organizations-section { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+#ventures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+
+/* Ventures and education keep their inverted colour. */
+#ventures .experience-item, #education .education-item { --tint: var(--tint-secondary); --body: .56; background:
+        linear-gradient(155deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .03) 36%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, .06)),
+        linear-gradient(35deg, rgba(var(--tint), .72), rgba(var(--tint), .4)); }
+
+.skills-section { padding: 1.5rem; --body: .62; }
+.courses-container {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+.courses-container:last-child { margin-bottom: 0; }
+.calendar-section { border-radius: 28px; padding: 1rem; }
+.calendly-inline-widget { border-radius: 18px; }
+.lune-section { --body: .42; border-radius: 28px; }
+
+/* Chips are painted, never filtered: there are too many of them. */
+.lune-flow span, .skills-list li, .course-item {
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-top-color: rgba(255, 255, 255, .34);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03));
+}
+.course-item { padding: .5rem 1rem; }
+.skills-list li { transition: transform .3s var(--spring); }
+.skills-list li:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06)); border-color: rgba(255, 255, 255, .4); }
+.course-item.highlight-course { color: color-mix(in srgb, var(--ink-secondary) 72%, #fff); border-color: rgba(var(--primary-red-rgb), .55); }
+
+/* Room between sections. */
+#ventures, .section-wrapper { margin-top: 2.4rem; }
+
+/* ---------- Buttons ---------- */
+.glass-btn, .lune-learn-more, .social-links a {
+    --tint: var(--tint-primary);
+    --body: .42;
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 46px; padding: .7rem 1.35rem;
+    border-radius: 999px;
+    color: #fff; font: 700 1rem/1.2 Arial, sans-serif; text-decoration: none;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: transform .4s var(--spring);
+}
+.social-links a { background:
+        linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .03) 50%, rgba(255, 255, 255, .08)),
+        linear-gradient(45deg, rgba(var(--tint-secondary), .62), rgba(var(--tint-primary), .62)); }
+.social-links a i { margin-right: 0; }
+.glass-btn-primary { --tint: var(--tint-secondary); --body: .82; }
+.glass-btn:hover, .lune-learn-more:hover, .social-links a:hover { transform: translateY(-2px) scale(1.045); }
+.lune-learn-more:hover, .lune-learn-more:focus-visible { background:
+        linear-gradient(155deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .04) 40%, rgba(255, 255, 255, .1)), rgba(var(--tint-primary), .6); }
+.social-links a:hover { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .3), 0 14px 30px -12px rgba(var(--tint-secondary), .9); }
+.glass-btn:active, .lune-learn-more:active, .social-links a:active { transform: scale(.955, .93); transition-duration: .1s; }
+.glass-btn:disabled { opacity: .45; cursor: default; transform: none; }
+
+.quick-links-button, .theme-picker-button { width: 52px; height: 52px; }
+.quick-links-button, .scroll-arrow { --tint: var(--tint-secondary); --body: .55; }
+.theme-picker-button { --tint: var(--tint-primary); --body: .55; }
+.scroll-arrow { position: fixed; opacity: 1; }
+.quick-links-button { border-radius: 50%; }
+.theme-picker-button { border-radius: 50%; }
+.quick-links-button:hover, .theme-picker-button:hover { transform: scale(1.09); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .35), 0 16px 30px -14px rgba(0, 0, 0, .8); }
+.quick-links-button:active, .theme-picker-button:active { transform: scale(.92); }
+.quick-links-button, .theme-picker-button { transition: transform .4s var(--spring); }
+
+:is(.glass-btn, .lune-learn-more, .social-links a, .scroll-arrow, .quick-links-button, .theme-picker-button, .show-more-btn, .theme-action-btn):focus-visible {
+    outline: 3px solid #fff; outline-offset: 3px;
+}
+
+/* ---------- Floating panels: darker, because anything can be behind them ---------- */
+.quick-links-menu.active { z-index: 1002; }
+.quick-links-nav, .theme-picker-panel {
+    isolation: isolate;
+    border: 0; border-radius: 26px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 40%, rgba(255, 255, 255, .05)), rgba(var(--glass-base), .8);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .25), 0 30px 70px -18px rgba(0, 0, 0, .85);
+    transform-origin: top right;
+    animation: glass-open .32s cubic-bezier(.2, 1.2, .4, 1);
+}
+@keyframes glass-open { from { opacity: 0; transform: scale(.9) translateY(-8px); } }
+.quick-links-nav a { opacity: 1; border-radius: 14px; }
+.quick-links-nav a:hover, .quick-links-nav .submenu a:hover { color: #fff; background: rgba(255, 255, 255, .13); }
+.quick-links-nav .social-divider { background: rgba(255, 255, 255, .22); }
+.quick-links-nav .submenu { border: 0; border-radius: 20px; background: rgb(var(--glass-base)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 24px 50px -16px rgba(0, 0, 0, .85); }
+@media (max-width: 768px) {
+    .quick-links-nav .submenu { background: none; box-shadow: none; border-left: 2px solid rgba(255, 255, 255, .3); border-radius: 0; }
+}
+@media (min-width: 769px) {
+    .quick-links-nav { padding: 12px; }
+    .quick-links-nav a { padding: 9px 14px; }
+    .quick-links-nav .social-divider { margin: 9px 0; }
+}
+.theme-picker-panel h3 { border: 0; padding: 0; }
+.color-picker-group input[type="color"] { border: 1px solid rgba(255, 255, 255, .35); border-radius: 12px; }
+.theme-action-btn { border-radius: 999px; background: rgba(var(--tint-primary), .75); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .35); transition: transform .3s var(--spring); }
+.reset-theme-btn { background: rgba(var(--tint-secondary), .8); }
+.rainbow-theme-btn { background: linear-gradient(90deg, #a80000, #8a4300, #735300, #007000, #0000cc, #330066, #660099, #a80000); background-size: 200% 100%; animation: none; }
+
+/* ---------- Readable text in every theme ---------- */
+h2, h3, .lune-section-kicker, .lune-section h3 { color: var(--ink-primary); }
+h3 { border-bottom-color: rgba(var(--primary-red-rgb), .8); }
+.lune-section h3, .calendar-section h3 { border-bottom: 0; }
+.profile-header h1, .profile-subheading, .show-more-btn, .skill-category h4,
+.projects-section .experience-item h4 .project-link, .projects-section .experience-item h4 a.project-link,
+.experience-section .experience-item h4 .project-link, .experience-section .experience-item h4 a.project-link,
+.organizations-section .experience-item h4 a.project-link,
+.experience-section .experience-item a.project-link h4 { color: var(--ink-secondary); }
+.projects-section .experience-item h4 .project-link:hover, .projects-section .experience-item h4 a.project-link:hover,
+.experience-section .experience-item h4 .project-link:hover, .experience-section .experience-item h4 a.project-link:hover,
+.organizations-section .experience-item h4 a.project-link:hover,
+.experience-section .experience-item a.project-link:hover h4 { color: #fff; text-shadow: none; }
+/* A steady glow: animating a text shadow repaints on every frame. */
+.lune-text { color: var(--ink-secondary); animation: none; }
+.ai-token-counter-value { background: linear-gradient(90deg, var(--ink-primary), var(--ink-secondary)); -webkit-background-clip: text; background-clip: text; }
+.ai-token-counter-note { color: rgba(255, 255, 255, .72); }
+
+/* Collapsed cards fade out themselves. A mask around them would cut their glass off from the backdrop. */
+.collapsible:not(.expanded) :is(.experience-item, .education-item) {
+    -webkit-mask-image: linear-gradient(#000 135px, transparent 224px);
+    mask-image: linear-gradient(#000 135px, transparent 224px);
+}
+.collapsible-content::after { display: none; }
+
+/* ---------- Preferences ---------- */
+@media (max-width: 768px), (pointer: coarse) {
+    .ambient-view > i { animation: none; will-change: auto; }
+    .quick-links-button, .theme-picker-button, .scroll-arrow { --body: .78; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .courses-row { animation: none; }
+    .courses-container { overflow-x: auto; }
+    .ambient-view > i, .quick-links-nav, .theme-picker-panel, .scroll-arrow { animation: none; }
+    .lune-section, .experience-item, .education-item, .glass-btn, .lune-learn-more, .social-links a, .quick-links-button, .theme-picker-button { transition: none; }
+    .experience-item:hover, .education-item:hover, .glass-btn:hover, .lune-learn-more:hover, .social-links a:hover, .quick-links-button:hover, .theme-picker-button:hover { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .ambient { display: none; }
+    .lune-section, .experience-item, .education-item, .skills-section, .calendar-section, .maze-card,
+    .social-links a, .glass-btn, .lune-learn-more, .scroll-arrow, .quick-links-button, .theme-picker-button { background: rgb(var(--tint)); }
+    #ventures .experience-item, #education .education-item, .social-links a { background: rgb(var(--tint)); }
+    .social-links a, .glass-btn { --tint: var(--tint-primary); }
+    .skills-section { --tint: var(--glass-base); }
+    .quick-links-nav, .theme-picker-panel { background: rgb(var(--glass-base)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .glass-live { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

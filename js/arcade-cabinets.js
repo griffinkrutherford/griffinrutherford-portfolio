@@ -422,7 +422,8 @@ window.ArcadeCabinets = (function () {
                 // Then all the other sides, the ones near the front first, four at a time, so that they never hold up the game.
                 const jobs = [...machines.values()].flatMap(machine => machine.sheet.turn.map((s, i) => [machine, i, s])).filter(([, i]) => i).sort((a, b) => Math.min(a[2].yaw, 360 - a[2].yaw) - Math.min(b[2].yaw, 360 - b[2].yaw));
                 const work = async () => { for (let job; (job = jobs.shift());) { const [machine, i, {file}] = job; machine.files.set(i, await got(at(machine.game.id, file), 'blob')); if (beside(machine, i)) await unpack(machine, i); } };
-                await Promise.all([work(), work(), work(), work()]); stage.dataset.turns = 'ready'; fill();
+                await Promise.all([work(), work(), work(), work()]); while (!dead && painter && !full(current)) { await fill(); await new Promise(requestAnimationFrame); } // again when another game came to the front meanwhile
+                stage.dataset.turns = 'ready';
             } catch (error) { console.warn('The arcade machines cannot turn.', error); } // they still change places with a plain fade
         }
 

@@ -1,6 +1,4 @@
-/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel is set there; the letters take the panels' own, --ui-pixel, once there is one. */
-/* A panel whose own letters are not on that unit yet keeps hers at theirs. Take a panel out of this line when its letters are. */
-.maze-dialog { --ui-pixel: 1.5px; }
+/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel is set there; the letters take the panels' own, --ui-pixel. */
 .luna-card {
     --luna-pixel: 1px; --luna-font: calc(var(--ui-pixel, 1.5px) * 8);
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'face says' 'face about' 'face link'; align-content: center; gap: 8px 16px;
@@ -52,3 +50,5 @@
 .is-narrow .luna-link { justify-self: stretch; justify-content: center; }
 .luna-card.is-slim { grid-template: 'face' 'says' 'about' 'link' / minmax(0, 1fr); justify-items: center; text-align: center; }
 @media (max-width: 359px) { .luna-card.is-title.is-narrow { gap: 4px; padding: 0; } }
+/* Only until the maze's own letters follow --ui-pixel (they do in its art release: take this line out then). */
+.maze-dialog { --ui-pixel: 1.5px; }

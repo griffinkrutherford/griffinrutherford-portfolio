@@ -58,7 +58,7 @@ window.ArcadeCabinets = (function () {
     /*
      * card      the element with the arrows, the stage and the buttons
      * before    the stage goes in front of this element
-     * games     [{id, screen: [w, h], biggest(ratio)}] in the order of the arrows
+     * games     [{id, screen: [w, h]}] in the order of the arrows
      * hostFor   gives the element the game draws in; it lives behind the glass from now on
      * onPick(id, by), onPlay(), say(text)   what the visitor did
      */
@@ -81,34 +81,32 @@ window.ArcadeCabinets = (function () {
 
         /* ---------- How much of the machine fits ---------- */
 
-        /* With room for it the whole machine shows, at the whole-number size nearest to this many pixels per metre. */
-        const TALL = 2.2, SIZE = 520;
-        const whole = metre => { const step = metre / (devicePixelRatio || 1); return Math.max(1, Math.floor(SIZE / step)); };
-        const setHeight = () => { const {screen: [w]} = games[0], metre = 500; stage.style.setProperty('--tall', `${Math.round(TALL * whole(metre) * metre / (devicePixelRatio || 1))}px`); return w; };
+        /* The whole machine shows, from the roof to the feet, at a whole number of the display's pixels per game pixel. A large window
+           takes the size nearest to SIZE pixels per metre; on a phone or a tablet it is the largest that the window's height holds. */
+        const TALL = 2.2, FEET = 2, SIZE = 520, METRE = 500; // METRE: game pixels in a metre, the same for every machine
+        const page = document.documentElement, inHand = matchMedia('(max-width: 900px), (pointer: coarse)'), under = matchMedia('(max-width: 699px)'), BELOW = 150; // BELOW: the name and the buttons under the machine
+        const most = () => { // clientHeight stays the same while a phone's address bar comes and goes
+            const step = METRE / (devicePixelRatio || 1); if (!inHand.matches) return Math.max(1, Math.floor(SIZE / step));
+            const fits = high => Math.max(1, Math.floor(Math.min(high / FEET, stage.clientWidth / .98 || Infinity) / step)), alone = fits(page.clientHeight + 6), together = under.matches ? fits(page.clientHeight - BELOW) : alone;
+            return together > alone * .6 ? together : alone; // with the buttons on the same screen, unless that makes it tiny
+        };
+        const setHeight = () => { stage.style.setProperty('--tall', `${Math.round((inHand.matches ? FEET : TALL) * most() * METRE / (devicePixelRatio || 1))}px`); };
         setHeight();
 
         /* The window onto the plane of the glass for one machine: pixels per metre and the metres at the left and top edge. */
         function windowFor(machine) {
-            const {sheet, game} = machine, W = stage.clientWidth, H = stage.clientHeight, [w, h] = game.screen, step = 1 / ratio, metre = w / sheet.screen[0], unit = k => k * step * metre;
-            const snapped = (size, left, top, k) => { const snap = v => Math.round(v * size * ratio) / ratio / size; return {k, unit: size, left: snap(left + sheet.screen[0] / 2) - sheet.screen[0] / 2, top: snap(top + sheet.screen[1] / 2) - sheet.screen[1] / 2, height: sheet.height}; }; // the game's pixels start on the display's pixels
-            if (W >= 560) {
-                // The buttons of the card may lie over the left of the picture (--aside).
-                const k = whole(metre), size = unit(k), aside = parseFloat(getComputedStyle(stage).getPropertyValue('--aside')) || 0, room = (W - aside) / size;
-                return snapped(size, sheet.edge - aside / size - clamp((room - 1.3) / 2, .02, .16), Math.min(sheet.crown - .04, sheet.spots.floor[1] + .26 - H / size), k);
-            }
-            // A phone stands closer: the largest whole-number size that still shows the marquee and the deck, but never a tiny game.
-            let k = Math.max(1, Math.floor(game.biggest(ratio)));
-            while (k > 1 && (unit(k) * (sheet.screen[0] + .07) > W || H / unit(k) < sheet.screen[1] + .03 || (H / unit(k) < .9 && (k - 1) * step >= 1.3))) k--;
-            const size = unit(k), wide = W / size, tall = H / size, crown = sheet.crown - .02, sign = sheet.spots.sign[1] - .062, deck = .56;
-            const top = tall > deck - crown ? crown - (tall - deck + crown) * .3 : Math.max(clamp(deck - tall, crown, sign), sheet.screen[1] / 2 + .012 - tall); // rather less of the name than less of the game
-            const spare = (wide - sheet.screen[0]) / 2 - .02; // close up, the name reaches further to the left than the glass does
-            return snapped(size, -wide / 2 - clamp(spare, 0, .05), top, k);
+            const {sheet, game} = machine, W = stage.clientWidth, H = stage.clientHeight, step = 1 / ratio, metre = game.screen[0] / sheet.screen[0], k = most(), size = k * step * metre;
+            const snap = v => Math.round(v * size * ratio) / ratio / size, on = (at, half) => snap(at + half) - half; // the game's pixels start on the display's pixels
+            // The buttons of the card may lie over the left of the picture (--aside). The other machine takes the room that is left at the right.
+            const aside = parseFloat(getComputedStyle(stage).getPropertyValue('--aside')) || 0, room = (W - aside) / size, spare = inHand.matches ? clamp((room - 1.6) / 2, .02, 1) : clamp((room - 1.3) / 2, .02, .16);
+            return {k, unit: size, left: on(sheet.edge - aside / size - spare, sheet.screen[0] / 2), top: on(Math.min(sheet.crown - (inHand.matches ? .005 : .04), sheet.spots.floor[1] + .26 - H / size), sheet.screen[1] / 2), height: sheet.height};
         }
         function fitHosts() {
             for (const machine of machines.values()) {
                 if (!machine.sheet) continue;
                 machine.window = windowFor(machine); adopt(machine);
                 const [w, h] = machine.game.screen, size = machine.window.k / ratio, {unit} = machine.window;
+                stage.classList.toggle('is-small', unit < 220); // its buttons are too close together for a finger
                 machine.plate.style.width = `${w * size}px`; machine.plate.style.height = `${h * size}px`;
                 // Half a pixel to spare, so that rounding never costs the game a whole size.
                 machine.plate.style.setProperty('--wide', `${w * size + .5}px`); machine.layer.style.setProperty('--metre', `${unit}px`);
@@ -134,7 +132,8 @@ window.ArcadeCabinets = (function () {
         function look(seen, poses, facing = null) {
             view = seen;
             const {unit, left, top} = seen, [x, y] = ROOM;
-            room.style.transform = `translate(${((x - left) * unit).toFixed(2)}px, ${((y - top) * unit).toFixed(2)}px) scale(${(unit / ROOM_DOTS).toFixed(5)})`;
+            const grow = Math.max(1, stage.clientWidth / unit / 3.1), at = (from, still) => still + (from - still) * grow; // a small machine in a wide window needs more wall
+            room.style.transform = `translate(${((at(x, .2) - left) * unit).toFixed(2)}px, ${((at(y, 1.2) - top) * unit).toFixed(2)}px) scale(${(unit * grow / ROOM_DOTS).toFixed(5)})`;
             const list = [];
             for (const machine of machines.values()) {
                 const pose = poses.find(([m]) => m === machine)?.[1], {layer, plate, sheet, solid} = machine, still = machine === facing;

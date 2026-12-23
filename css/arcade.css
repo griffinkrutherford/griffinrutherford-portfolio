@@ -29,7 +29,7 @@
 /* The rendered machines (js/arcade-cabinets.js): a window into a dark arcade, one layer per machine. */
 .maze-card.has-cabinets { width: min(100%, 1120px); max-width: none; }
 .arcade-stage {
-    position: relative; overflow: hidden; isolation: isolate; height: min(var(--tall, 1100px), max(520px, 100vh - 290px)); border-radius: 18px; contain: strict; touch-action: pan-y; -webkit-user-select: none; user-select: none;
+    position: relative; overflow: hidden; isolation: isolate; height: var(--tall, 1100px); border-radius: 18px; contain: strict; touch-action: pan-y; -webkit-user-select: none; user-select: none;
     background: #07040f radial-gradient(90% 60% at 60% 40%, #1a1038, #07040f); box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
 }
 .arcade-stage::after { content: ''; position: absolute; inset: 0; z-index: 200; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -26px 34px -18px rgba(4, 2, 12, .85), inset 0 0 40px rgba(4, 2, 12, .5); }
@@ -56,6 +56,7 @@
 .arcade-part { background-repeat: no-repeat; }
 .arcade-touch button { position: absolute; width: max(44px, calc(var(--metre) * .09)); height: max(44px, calc(var(--metre) * .09)); padding: 0; border: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .22), transparent); opacity: 0; transform: translate(-50%, -50%); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .arcade-touch [data-part="sign"] { width: calc(var(--metre) * .5); height: calc(var(--metre) * .1); border-radius: 12px; } .arcade-touch [data-part="side"] { width: 44px; height: calc(var(--metre) * .5); border-radius: 22px; }
+.arcade-stage.is-small .arcade-touch { display: none; }
 .arcade-touch button:focus-visible { opacity: 1; outline: 3px solid #fff; outline-offset: 2px; }
 @media (hover: hover) { .arcade-touch button:hover { opacity: 1; } }
 .arcade-coin { width: 24px; height: 24px; margin: -12px; z-index: 3; pointer-events: none; animation: arcade-coin .44s cubic-bezier(.5, 0, .8, .6) both; background: conic-gradient(#ffd93d 0 0) 4px 0 / 16px 24px no-repeat, conic-gradient(#ffd93d 0 0) 0 4px / 24px 16px no-repeat; box-shadow: inset 0 0 0 0 #000; }
@@ -80,27 +81,35 @@
 :is(.maze-games, .kv-cabinet) .arcade-name { grid-template-columns: auto auto; justify-content: center; column-gap: 12px; }
 :is(.maze-games, .kv-cabinet) .arcade-mini { grid-row: 1 / span 3; height: 60px; }
 @media (max-height: 800px), (max-width: 380px) { .kv-cabinet .arcade-mini { display: none; } } /* no room beside the name */
-@media (max-width: 640px) {
-    .arcade-stage { height: clamp(400px, 100vh - 290px, 620px); height: clamp(400px, 100svh - 290px, 620px); margin: 0 -14px; border-radius: 0; }
-    .has-cabinets .arcade-name span { min-height: 4.2em; display: grid; place-items: center; }
-    .arcade-mini { height: 64px; }
-}
-/* Where the menu buttons float over the right edge, the arrows stand under the machine and stay in reach. */
-@media (max-width: 900px) {
-    .maze-card.has-cabinets { display: flex; flex-direction: column; align-items: stretch; }
+@media (max-width: 640px) { .arcade-mini { height: 64px; } }
+/* On a phone the whole machine stands over the card's full width, and under it the name and the buttons take as little height as they can. */
+@media (max-width: 699px) {
+    .maze-card.has-cabinets { display: flex; flex-direction: column; align-items: stretch; padding-top: 0; }
+    .arcade-stage { margin: 0 -14px; border-radius: 18px 18px 0 0; }
     .has-cabinets > :is(.arcade-bar, .maze-caption, .maze-actions) { order: 1; }
-    .has-cabinets .arcade-bar { padding: 12px 0 0; }
+    .has-cabinets > .arcade-bar { padding: 8px 0 0; } .has-cabinets > .arcade-bar .arcade-name span { display: none; }
+    .has-cabinets > .maze-caption { margin: 2px 0 0; }
+    .has-cabinets > .maze-actions { flex-wrap: nowrap; padding: 6px 0 0; } .has-cabinets > .maze-actions #play-game { flex: 1.5 1 0; }
 }
-@media (max-width: 640px) { .maze-card.has-cabinets { padding-top: 0; } .arcade-stage { border-radius: 18px 18px 0 0; } }
-/* On a wide screen the whole machine stands in the card, and the name and the buttons beside it in the dark. */
-@media (min-width: 901px) {
-    .maze-card.has-cabinets { display: grid; grid-template: 180px auto auto auto 1fr / 290px 1fr; padding: 10px; }
-    .arcade-stage { --aside: 290px; grid-area: 1 / 1 / -1 / -1; height: var(--tall, 1100px); }
-    .arcade-stage::before { content: ''; position: absolute; z-index: 150; inset: 0 auto 0 0; width: 340px; pointer-events: none; background: linear-gradient(90deg, rgba(6, 3, 16, .82) 55%, transparent); }
+/* With more width the whole machine stands in the card, and the name and the buttons beside it in the dark. */
+@media (min-width: 700px) {
+    .maze-card.has-cabinets { --beside: 290px; display: grid; grid-template: 180px auto auto auto 1fr / var(--beside) 1fr; padding: 10px; }
+    .arcade-stage { --aside: 290px; grid-area: 1 / 1 / -1 / -1; }
+    .arcade-stage::before { content: ''; position: absolute; z-index: 150; inset: 0 auto 0 0; width: calc(var(--aside) + 50px); pointer-events: none; background: linear-gradient(90deg, rgba(6, 3, 16, .82) 55%, transparent); }
     .has-cabinets > :is(.arcade-bar, .maze-caption, .maze-actions) { grid-column: 1; z-index: 1; margin: 0; padding: 0 0 0 22px; }
     .has-cabinets > .arcade-bar { grid-row: 2; grid-template-columns: 1fr 1fr; gap: 14px; } .has-cabinets > .arcade-bar .arcade-name { grid-area: 1 / 1 / 2 / 3; } .has-cabinets > .arcade-bar .arcade-arrow { justify-self: end; } .has-cabinets > .arcade-bar .is-next { justify-self: start; }
     .has-cabinets > .arcade-bar .arcade-name strong { font-size: 24px; } .has-cabinets > .maze-caption { grid-row: 3; padding: 26px 0 14px 22px; } .has-cabinets > .maze-actions { grid-row: 4; flex-direction: column; align-items: stretch; }
     .has-cabinets .arcade-name span { min-height: 2.8em; }
+}
+@media (min-width: 700px) and (max-width: 900px) {
+    .maze-card.has-cabinets { --beside: 230px; padding: 6px; } .arcade-stage { --aside: 230px; }
+    .has-cabinets > :is(.arcade-bar, .maze-caption, .maze-actions), .has-cabinets > .maze-caption { padding-left: 12px; }
+    .has-cabinets > .arcade-bar .arcade-name strong { font-size: 18px; }
+}
+/* A phone on its side. */
+@media (min-width: 700px) and (max-height: 560px) {
+    .maze-card.has-cabinets { grid-template-rows: 12px auto auto auto 1fr; }
+    .has-cabinets > .arcade-bar { gap: 8px; } .has-cabinets .arcade-name span { min-height: 0; } .has-cabinets > .maze-caption { padding-block: 10px 6px; } .has-cabinets > .maze-actions { padding-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .arcade-light { transition: none; } .arcade-coin, .is-knocked, .is-knocked .arcade-plate > * { animation: none !important; } }
 

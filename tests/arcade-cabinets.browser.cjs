@@ -104,17 +104,30 @@ const fs=require('node:fs'),path=require('node:path');
    await context.close();
   },
   async sizes(){
-   for(const [width,height,deviceScaleFactor] of [[320,640,2],[390,844,3],[390,664,3],[768,1024,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
-    const {context,page}=await open({viewport:{width,height},deviceScaleFactor,...(width<800?{hasTouch:true}:{})});await near(page);await settled(page,'maze');
+   for(const [width,height,deviceScaleFactor] of [[320,640,2],[360,640,3],[384,700,3.75],[412,780,2.625],[390,844,3],[390,664,3],[844,390,3],[768,1024,2],[820,1180,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
+    const {context,page}=await open({viewport:{width,height},deviceScaleFactor,...(Math.min(width,height)<800&&deviceScaleFactor>=2?{hasTouch:true}:{})});await near(page);await settled(page,'maze');
     for(const id of ['maze','shooter']){
      if(id==='shooter'){await page.locator('.arcade-bar .is-next').click();await settled(page,id);await page.waitForSelector('.arcade-screen[data-state="ready"]');}
      const seen=await pinned(page,id,`${id} at ${width}`);assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'no sideways scrolling');
-     if(height===844){await middle(page);const card=await box(page,'.maze-card');for(const s of ['#play-game',SCREEN[id][0]]){const b=await box(page,s);assert(b.top>=0&&b.bottom<=height,`${s} in view on a phone (card ${card.height})`);}}
+     // The whole machine shows, from the roof to the feet; on phones and tablets on one screen, together with its buttons where they fit.
+     const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id),at=`${id} at ${width}x${height}`,[left,top,wide,high]=seen.canvas,[sx,sy,sw,sh]=seen.stage,metre=wide/sheet.screen[0],x=left+wide/2,y=top+high/2;
+     assert(y+sheet.crown*metre>=sy-1&&y+(sheet.spots.floor[1]+.2)*metre<=sy+sh+1,`${at}: from the roof to the feet`);assert(x+sheet.edge*metre>=sx&&x+.44*metre<=sx+sw+1,`${at}: from side to side`);
+     if(width<=900){const card=await box(page,'.maze-card');if(height!==664&&width!==320)assert(card.height<=height,`${at}: machine and buttons on one screen, not ${card.height}`);else assert(sh<=height+6,`${at}: the machine on one screen`);
+      await middle(page);const menu=Math.min(...await page.locator('.theme-picker-button, .quick-links-button').evaluateAll(all=>all.map(el=>el.getBoundingClientRect().left).filter(v=>v>0)));assert(menu<width&&x+(sheet.spots.sign[0]+.27)*metre<=menu+4,`${at}: the menu buttons leave the sign free`);}
      await page.screenshot({path:`${out}/${id}-${width}x${height}.png`});
     }
     await context.close();
    }
+  },
+  async finger(){
+   // One finger, moved up over the machine, scrolls the page; moved sideways it turns the machine. (Only Chromium can be given a finger that scrolls.)
+   if(process.env.BROWSER==='webkit')return;
+   const {context,page}=await open({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});await near(page);await settled(page,'maze');await page.waitForSelector('.arcade-stage[data-turns="ready"]',{timeout:30000});await middle(page);await page.waitForTimeout(400);
+   const client=await context.newCDPSession(page),glass=await box(page,'#pacman-maze'),swipe=(xDistance,yDistance)=>client.send('Input.synthesizeScrollGesture',{x:Math.round(glass.left+glass.width/2),y:Math.round(glass.top+glass.height/2),xDistance,yDistance,gestureSourceType:'touch',speed:900,preventFling:true}),from=await page.evaluate(()=>scrollY);
+   await page.evaluate(()=>{window.turned=0;new MutationObserver(()=>{if(document.querySelector('.arcade-stage').classList.contains('is-turned'))window.turned++;}).observe(document.querySelector('.arcade-stage'),{attributes:true});});
+   await swipe(0,220);await page.waitForTimeout(300);const to=await page.evaluate(()=>scrollY);assert(from-to>120,`the page scrolls under the finger, by ${from-to}`);assert.equal(await page.evaluate(()=>window.turned),0,'and the machine stands still');
+   await middle(page);await page.waitForTimeout(300);const still=await page.evaluate(()=>scrollY);await swipe(-120,0);assert(await page.evaluate(()=>window.turned)>0,'sideways it turns');assert.equal(await page.evaluate(()=>scrollY),still);assert(!await page.locator('.maze-dialog').isVisible());await context.close();
   },
   async calm(){
    const {context,page,asked}=await open({reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});

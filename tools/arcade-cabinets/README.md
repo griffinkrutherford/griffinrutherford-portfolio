@@ -44,4 +44,4 @@ At rest the camera looks straight at the glass and shifts its lens, so the glass
 
 1. Copy `maze.py`, change the shapes, keep the last line. `MIDDLE`, `WIDE` and `HIGH` describe the glass; 2 mm is one game pixel in both machines, so they look equally large.
 2. Add its art to `textures.cjs`, render, and pack into `images/arcade/<game id>/`.
-3. Add the entry to `GAMES` in `js/arcade.js` with `screen` (its picture in game pixels) and `biggest` (the largest size its demo can draw).
+3. Add the entry to `GAMES` in `js/arcade.js` with `screen` (its picture in game pixels).

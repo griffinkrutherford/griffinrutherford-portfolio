@@ -110,6 +110,27 @@
             if (!same) paint();
         }
 
+        /* On a phone the town goes on to the edges of the screen, in the dark: the same streets again, past one more lane.
+           A still picture, painted once for each level and size. */
+        let townKey = '';
+        function surround(town, width, height, left, top) {
+            const pixel = parseFloat(canvas.style.width) / canvas.width, across = Math.ceil(left / pixel / TILE), down = Math.ceil(top / pixel / TILE), x = across * TILE, y = down * TILE;
+            const tw = across + Math.ceil((width - left) / pixel / TILE), th = down + Math.ceil((height - top) / pixel / TILE), name = street.MATERIALS[stage?.art] ? stage.art : 'street', key = `${stage?.id}|${tw}|${th}|${x}|${y}|${maze.H}|${colours.wall}`;
+            Object.assign(town.style, {left: `${left - x * pixel}px`, top: `${top - y * pixel}px`, width: `${tw * TILE * pixel}px`, height: `${th * TILE * pixel}px`});
+            if (key === townKey) return;
+            townKey = key;
+            const board = street.createBoard(tw * TILE, th * TILE), again = (v, n) => ((v < 0 ? v + 1 : v - 1) % n + n) % n, off = (v, n) => v < 0 || v >= n;
+            const solid = (tx, ty) => {
+                const mx = tx - across, my = ty - down, outX = off(mx, maze.W), outY = off(my, maze.H);
+                if (mx < -1 || my < -1 || mx > maze.W || my > maze.H) return maze.rows[outY ? again(my, maze.H) : my][outX ? again(mx, maze.W) : mx] === '#';
+                return false;
+            };
+            street.floor(board.put, board.w, board.h, street.FLOORS[name] ? name : 'street');
+            if (!deep?.ownWalls) street.walls(board.put, solid, tw, th, name, {tint: stage ? stage.theme.primary : colours.wall});
+            town.width = board.w; town.height = board.h;
+            const c = town.getContext('2d'); c.drawImage(picture(board), 0, 0); c.fillStyle = 'rgba(7, 4, 15, .64)'; c.fillRect(0, 0, board.w, board.h);
+        }
+
         /* The maze's corner sits on a whole device pixel, and the lines of the screen on its rows. */
         function settle() {
             const box = canvas.parentElement;
@@ -254,7 +275,7 @@
         }
 
         return {
-            fit, settle, draw, remember,
+            fit, surround, settle, draw, remember,
             /* Shows what happened in the rules: rising points and flying pixels. */
             show(event, game, time) {
                 if (event.points) popups.push({points: event.points, t: event.t, time});
@@ -509,7 +530,7 @@
                     </div>
                 </div>
                 <div class="maze-stage" tabindex="0" role="application" aria-label="aMAZEment. Use the arrow keys or W, A, S and D to move, and P to pause.">
-                    <canvas aria-hidden="true"></canvas>
+                    <canvas aria-hidden="true"></canvas><canvas class="maze-around" aria-hidden="true"></canvas>
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
                     <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>
                     <p class="maze-ready" hidden>Mind the step.</p>
@@ -544,7 +565,7 @@
         window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`), act = n => find(`[data-act="${n}"]`);
         ui = {
-            dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('canvas'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
+            dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
             pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
@@ -587,7 +608,7 @@
     /* Swipes, anywhere on the screen but on a button. Every REACH px set a turn, so one finger can take corner after corner;
        a quick flick needs only FLICK px. Less than that is a tap and turns nothing. */
     const REACH = 14, FLICK = 9, FLICK_MS = 250;
-    let padHidden = setting('mazePad') === 'hidden', swiped = setting('mazeSwiped') === 'true';
+    let padHidden = setting('mazePad') !== 'shown', swiped = setting('mazeSwiped') === 'true';
     function swipes(dialog) {
         const steering = event => dialog.dataset.state === 'playing' && !event.target.closest('button');
         let from = null;
@@ -682,9 +703,13 @@
     const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
     const say = text => { ui.status.textContent = text; };
 
+    let full = false; // a phone or a tablet: the maze has the whole screen, under one line
     /* On large screens the panel hugs the maze at the largest whole-number size that fits, so no part of it stays empty. */
     function sizeStage() {
         if (!gameOpen) return;
+        full = matchMedia('(pointer: coarse)').matches; ui.dialog.toggleAttribute('data-full', full);
+        if (full) { ui.stage.parentElement.style.width = ui.stage.style.height = ''; return; }
+        ui.canvas.style.left = ui.canvas.style.top = '';
         const large = matchMedia('(min-width: 769px) and (min-height: 561px)').matches, {W, H} = core.mazes.wide, panel = ui.stage.parentElement;
         if (!large) { panel.style.width = ui.stage.style.height = ''; return; }
         panel.style.width = ''; // the row above the maze is measured at its full width, or a narrow panel would stay narrow
@@ -693,13 +718,25 @@
         panel.style.width = `${W * TILE * scale + pads}px`; ui.stage.style.height = `${H * TILE * scale}px`;
     }
 
+    /* The largest maze that leaves the score line free: above it on an upright screen, beside it on a wide one. */
+    function fillScreen(width, height) {
+        const upright = height > width, room = ui.stage.getBoundingClientRect(), box = node => node.getBoundingClientRect(), pad = ui.pad.offsetWidth ? box(ui.pad) : null, row = ui.stage.parentElement.querySelector('.maze-hud'), stats = box(row.firstElementChild), end = box(row).right - 48; // where Pause is, 48 px square
+        const above = upright ? row.offsetTop + 48 : 0, below = upright && pad ? room.bottom - pad.top : 0, left = upright ? 0 : stats.right - room.left + 6, right = upright ? 0 : room.right - (pad ? Math.min(pad.left, end) : end);
+        view.fit(width - left - right, height - above - below, maze, stage);
+        const w = parseFloat(ui.canvas.style.width), h = parseFloat(ui.canvas.style.height), ratio = window.devicePixelRatio || 1, whole = v => Math.round(v * ratio) / ratio;
+        const x = whole(Math.max(left, Math.min(width - right - w, (width - w) / 2))), y = whole(above + (height - above - below - h) * (upright ? .4 : .5));
+        ui.canvas.style.left = `${x}px`; ui.canvas.style.top = `${y}px`; ui.canvas.style.translate = '';
+        for (const [name, v] of [['--maze-x', x + w / 2], ['--maze-y', y + h / 2], ['--maze-top', y], ['--line-low', above]]) ui.stage.style.setProperty(name, `${v}px`);
+        view.surround(ui.around, width, height, x, y);
+    }
     /* The panel, its numbers and its plates start on whole device pixels too. */
     function tidy() { const snap = window.Arcade?.pixels?.snap; if (snap) for (const node of [ui.stage.parentElement, ui.stage, ui.stage.parentElement.querySelector('.maze-stats'), ui.ready, ui.boss, ui.overlay]) snap(node); view.settle(); }
     function fitGame() {
         // clientWidth ignores the opening animation's scale.
         const {clientWidth: width, clientHeight: height} = ui.stage;
         if (!width || !maze || ui.dialog.dataset.state === 'scene') return;
-        view.fit(width, height, maze, stage); tidy();
+        if (full) fillScreen(width, height); else view.fit(width, height, maze, stage);
+        tidy();
         view.draw(game, performance.now() / 1000);
     }
 
@@ -781,7 +818,7 @@
 
     function resume() {
         if (!paused) return;
-        paused = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing';
+        paused = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; window.Arcade?.full?.ask();
         sound.wake(); (finale?.naming ? ui.stage.querySelector('[data-erase]') : ui.stage).focus({preventScroll: true}); loop.start();
     }
 
@@ -940,7 +977,7 @@
         document.documentElement.style.setProperty('--scrollbar-gap', `${bar}px`);
         document.documentElement.classList.add('maze-open');
         clearInterval(padTimer); padTimer = setInterval(readPad, 50);
-        ui.dialog.showModal(); sizeStage();
+        window.Arcade?.full?.take(escape, pause); ui.dialog.showModal(); sizeStage();
         if (!skin) {
             ui.dialog.dataset.state = 'loading'; ui.overlay.hidden = true; ui.ready.hidden = false; ui.ready.textContent = 'Loading'; ui.pause.disabled = true;
             ui.stage.focus({preventScroll: true});
@@ -960,7 +997,7 @@
         loop.stop(); finale?.stop(); sound.ambient?.(null); sound.leave?.(); sound.rest(); clearInterval(padTimer); screens?.stop();
         if (game && run && !run.practice) best.set(game.score);
         settle(); gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
-        document.documentElement.classList.remove('maze-open');
+        document.documentElement.classList.remove('maze-open'); window.Arcade?.full?.leave();
         wear(null);
         updateDemo();
         opener.focus({preventScroll: true});

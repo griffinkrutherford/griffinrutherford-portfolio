@@ -21,7 +21,7 @@
 .nineties-button-container:has(.maze-card) { overflow: visible; padding: 10px 0; }
 .retro-line { margin: 22px 0 28px; text-align: center; }
 
-html.maze-open { overflow: hidden; }
+html.maze-open { overflow: hidden; overscroll-behavior: none; }
 html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 
 .maze-dialog {
@@ -151,3 +151,35 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 @media (max-width: 640px) { .maze-actions #play-game { flex: 1 1 100%; } }
 @media (max-width: 350px) { .maze-actions .glass-btn { flex-basis: 100%; } .maze-stats { flex-wrap: wrap; gap: 4px; padding: 8px 4px 4px; } }
 .maze-card[data-game]:not([data-game="maze"]) .maze-caption, .maze-card[data-game]:not([data-game="maze"]) #maze-levels { display: none; } /* another game is up */
+
+/* A phone or a tablet (js/pacman.js, fillScreen): the maze has the whole screen, on its own floor. Over it one line with the score, the
+   lives and a small Pause; the sound, Close and the arrow pad wait in the pause menu. */
+.maze-around { display: none; }
+.maze-dialog[data-full] { height: 100dvh; background: #07040f; }
+.maze-dialog[data-full] .maze-panel { display: block; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.maze-dialog[data-full] .maze-panel::after { display: none; }
+.maze-dialog[data-full] .maze-stage { position: absolute; inset: 0; isolation: isolate; width: auto; height: auto; overflow: hidden; }
+.maze-dialog[data-full] .maze-stage > canvas { inset: auto; margin: 0; z-index: 0; }
+.maze-dialog[data-full] .maze-stage > .maze-around { display: block; z-index: -1; image-rendering: pixelated; }
+.maze-dialog[data-full] .maze-hud { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(10px, env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); display: flex; flex-direction: row; align-items: center; gap: 0; pointer-events: none; }
+.maze-dialog[data-full] .maze-stats { display: flex; flex-wrap: nowrap; align-items: center; justify-content: start; gap: 16px; padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
+.maze-dialog[data-full] .maze-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.maze-dialog[data-full] .maze-stats > div:is(:nth-child(2), :nth-child(3)) { display: none; }
+.maze-dialog[data-full] .maze-stats dd { min-height: 0; line-height: 1; }
+.maze-dialog[data-full] .maze-stats [data-hud="score"] { font-size: calc(var(--u) * 16); }
+.maze-dialog[data-full] .maze-tools { gap: 8px; margin-left: auto; padding: 0; pointer-events: auto; }
+.maze-dialog[data-full] .maze-tools .glass-btn { flex: none; min-width: 44px; min-height: 44px; }
+.maze-dialog[data-full] .maze-tools [data-act="close"] { padding-inline: 12px; }
+.maze-dialog[data-full] .maze-tools [data-act="pause"] { position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: none; font-size: 0; }
+.maze-dialog[data-full] .maze-tools [data-act="pause"]:not(.is-ringing) { box-shadow: none; }
+.maze-dialog[data-full] .maze-tools [data-act="pause"]::after { content: ''; position: absolute; inset: 0; margin: auto; width: calc(var(--u) * 11); height: calc(var(--u) * 12); box-shadow: 0 0 0 var(--u) #170c20; background: linear-gradient(90deg, #f2d9a0 36%, #170c20 0 64%, #f2d9a0 0); }
+.maze-dialog[data-full]:is([data-state="playing"], [data-state="loading"]) .maze-tools :not([data-act="pause"]), .maze-dialog[data-full]:not([data-state="playing"], [data-state="loading"]) .maze-tools [data-act="pause"], .maze-dialog[data-full][data-state="scene"] .maze-hud { display: none; }
+.maze-dialog[data-full]:not([data-state="playing"], [data-state="loading"]) .maze-hud { padding: 8px 10px 0 0; }
+.maze-dialog[data-full] .maze-ready { left: var(--maze-x, 50%); top: var(--maze-y, 50%); width: max-content; transform: translate(-50%, -50%); }
+.maze-dialog[data-full] .maze-title-card { left: 50%; top: calc(var(--maze-top, 60px) + 10px); width: max-content; transform: translateX(-50%); }
+.maze-dialog[data-full] .maze-boss { left: var(--maze-x, 50%); top: max(calc(var(--line-low, 0px) + 6px), calc(var(--maze-top, 60px) - 38px)); }
+.maze-dialog[data-full] .maze-voice { left: var(--maze-x, 50%); top: calc(var(--maze-y, 50%) + var(--pixel, 4px) * var(--voice-y, 0)); }
+.maze-dialog[data-full] .maze-overlay { max-height: calc(100% - 132px); }
+.maze-dialog[data-full] .maze-pad { position: absolute; z-index: 1; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: max-content; }
+.maze-dialog[data-full]:not([data-state="playing"]) .maze-pad { visibility: hidden; }
+@media (orientation: landscape) { .maze-dialog[data-full] .maze-pad { left: auto; right: max(10px, env(safe-area-inset-right, 0px)); } .maze-dialog[data-full] .maze-stats { flex-direction: column; align-items: start; gap: 10px; } .maze-dialog[data-full] .maze-overlay { max-height: calc(100% - 16px); } .maze-dialog[data-full] .maze-hud { align-items: start; } .maze-dialog[data-full] .maze-stats { padding-top: 14px; } }

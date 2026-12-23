@@ -146,5 +146,5 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-caption { margin: 12px 0 0; font: 400 calc(var(--u) * 8)/1.625 var(--pixel-font); color: #e8e3f7; }
 .maze-boss, .maze-title-card, .maze-entry, .maze-screens { display: none; } /* until css/maze-worlds.css arrives */
 @media (max-width: 640px) { .maze-actions #play-game { flex: 1 1 100%; } }
-@media (max-width: 350px) { .maze-actions .glass-btn { flex-basis: 100%; } .maze-stats { gap: 4px; padding: 8px 4px 4px; } }
+@media (max-width: 350px) { .maze-actions .glass-btn { flex-basis: 100%; } .maze-stats { flex-wrap: wrap; gap: 4px; padding: 8px 4px 4px; } }
 .maze-screen[hidden] ~ .maze-caption, .maze-screen[hidden] ~ .maze-actions #maze-levels { display: none; } /* another game is up */

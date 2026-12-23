@@ -172,7 +172,7 @@
             const x = Math.round(at.x), y = Math.round(at.y);
             if (g.state === 'gone' || !maze.house[maze.id(x, y)] || g.boss) return false;
             const middle = maze.home % maze.W, row = (maze.home / maze.W) | 0, side = g.state === 'house' ? x - middle : 0, px = middle * TILE + 5, py = row * TILE + 5;
-            const who = figures.of(g.kind.look > 16 && g.kind.look < 21 ? g.kind.look - 17 : g.kind.look), bob = g.state === 'house' && !stillMotion.matches ? Math.round(Math.sin(time * 3 + g.i * 2) * 0.7) : 0;
+            const who = figures.of(g.kind.look), bob = g.state === 'house' && !stillMotion.matches ? Math.round(Math.sin(time * 3 + g.i * 2) * 0.7) : 0;
             const [left, top, w, h] = side ? [px + side * 15 - 5 - (side < 0 ? 1 : 0), py - 5, 11, 10] : [px - 7, py - 5, 15, 20];
             ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, h); ctx.clip();
             const picture = who.walk[DOWN][side || stillMotion.matches ? 0 : Math.floor(time * 5) % 2];

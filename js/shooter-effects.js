@@ -1,30 +1,109 @@
-/* Explosions and trails of the shooter. STUB by PF3. PF4 replaces this file. */
+/*
+ * What happens when something in the shooter breaks. Each world has its own way: water rings, springs, loose pages,
+ * petals, folded paper, threads, and stars that fall inwards. A hit on the beat opens into a small kaleidoscope.
+ * All pieces live in fixed lists; nothing is allocated while the game runs.
+ */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterEffects = make();
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
+    const DOT = 0, PAGE = 1, PETAL = 2, SQUARE = 3, THREAD = 4, STAR = 5, COG = 6, TAU = Math.PI * 2;
+    const STYLES = {
+        w1: {kind: DOT, ring: 1, drag: 2.6, fall: 26, inks: ['#ffffff', '#8ff5ea', '#ff9fc8', '#ffe07a']},
+        w2: {kind: COG, ring: 0, drag: 1.4, fall: 90, inks: ['#fff0b8', '#ffb63d', '#ff5f57', '#7fe6ff']},
+        w3: {kind: PAGE, ring: 0, drag: 3.2, fall: -22, inks: ['#fffdf2', '#f4e8cf', '#8fd0ff', '#ff8a5a']},
+        w4: {kind: PETAL, ring: 0, drag: 3, fall: 24, inks: ['#ffd1f3', '#ff7fd1', '#c8ff6b', '#ffc05a']},
+        w5: {kind: SQUARE, ring: 0, drag: 1.8, fall: 0, inks: ['#ffffff', '#93aaff', '#ffb35a', '#f0567a']},
+        w6: {kind: THREAD, ring: 1, drag: 2.2, fall: 0, inks: ['#ffffff', '#7dffd6', '#ff9ad0', '#c9a6f5']},
+        w7: {kind: STAR, ring: 1, drag: 0.6, fall: 0, inks: ['#ffffff', '#c4ccff', '#ffe7a3', '#8f86ff']}
+    };
+    const SHIP = {kind: SQUARE, ring: 2, drag: 1.2, fall: 10, inks: ['#ffffff', '#5ff2ff', '#ff5fa2', '#b48cff']}, GIFT = {kind: STAR, ring: 1, drag: 2.4, fall: -30, inks: ['#ffffff', '#7dffb0', '#ffe066', '#5ff2ff']};
+    /* Points of a circle, so a ring costs a fixed number of small squares. */
+    const COS = Float32Array.from({length: 48}, (_, i) => Math.cos(i / 48 * TAU)), SIN = Float32Array.from({length: 48}, (_, i) => Math.sin(i / 48 * TAU));
+
     function create() {
-        const MAX = 160, x = new Float32Array(MAX), y = new Float32Array(MAX), vx = new Float32Array(MAX), vy = new Float32Array(MAX), life = new Float32Array(MAX), ink = new Array(MAX).fill('#fff');
-        let next = 0;
-        const burst = (e, count, speed, colour) => {
-            for (let i = 0; i < count; i++) {
-                const a = i / count * 6.283 + next, v = speed * (0.4 + (next % 7) / 10);
-                x[next] = e.x; y[next] = e.y; vx[next] = Math.cos(a) * v; vy[next] = Math.sin(a) * v; life[next] = 0.25 + (next % 5) * 0.07; ink[next] = i % 3 ? colour : '#fff';
-                next = (next + 1) % MAX;
+        const MAX = 260, f = () => new Float32Array(MAX), x = f(), y = f(), vx = f(), vy = f(), age = f(), life = f(), phase = f(), drag = f(), fall = f(), kind = new Uint8Array(MAX), ink = new Array(MAX).fill('#ffffff');
+        const RINGS = 10, rx = new Float32Array(RINGS), ry = new Float32Array(RINGS), rage = new Float32Array(RINGS).fill(9), rmax = new Float32Array(RINGS), rink = new Array(RINGS).fill('#ffffff');
+        /* Bursts that are still to come while a boss falls apart. */
+        const LATER = 12, lx = new Float32Array(LATER), ly = new Float32Array(LATER), lt = new Float32Array(LATER);
+        let next = 0, ringAt = 0, seed = 1, calm = false, style = STYLES.w1, puff = 0;
+        const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+        function ring(cx, cy, most, colour) { rx[ringAt] = cx; ry[ringAt] = cy; rage[ringAt] = 0; rmax[ringAt] = most; rink[ringAt] = colour; ringAt = (ringAt + 1) % RINGS; }
+        function piece(px, py, angle, speed, s, colour, long) {
+            const i = next; next = (next + 1) % MAX;
+            x[i] = px; y[i] = py; vx[i] = Math.cos(angle) * speed; vy[i] = Math.sin(angle) * speed; age[i] = 0; life[i] = long; phase[i] = chance() * TAU; drag[i] = s.drag; fall[i] = s.fall; kind[i] = s.kind; ink[i] = colour;
+        }
+        /* On the beat every piece has five twins around the middle; off the beat they scatter. */
+        function burst(px, py, count, speed, s, even) {
+            const n = calm ? Math.ceil(count / 3) : count, turn = chance() * TAU;
+            for (let i = 0; i < n; i++) {
+                const a = even ? turn + (i % 6) / 6 * TAU + (i < 6 ? 0 : 0.26) : turn + (i + chance() * 0.7) / n * TAU, v = speed * (even ? 1 - Math.floor(i / 6) * 0.34 : 0.35 + chance() * 0.75);
+                piece(px, py, a, v, s, s.inks[even ? Math.floor(i / 6) % 4 : i % 4], 0.4 + chance() * 0.35);
             }
-        };
+            if (s.ring) ring(px, py, 10 + count * 0.8, s.inks[1]);
+        }
         return {
-            event(e) {
-                if (e.type === 'kill') burst(e, e.role === 'heavy' || e.role === 'captor' ? 14 : 9, 60, '#ffd93d');
-                if (e.type === 'playerHit' || e.type === 'bossPart') burst(e, 24, 80, '#ff5c7a');
-                if (e.type === 'bossDown') burst(e, 70, 120, '#ffd93d');
-                if (e.type === 'item' || e.type === 'capsule') burst(e, 8, 40, '#7dffb0');
+            event(e, game) {
+                style = STYLES[game && game.world && game.world.id] || style;
+                const big = e.role === 'heavy' || e.role === 'captor' || e.role === 'rock';
+                switch (e.type) {
+                    case 'kill': burst(e.x, e.y, e.role === 'mote' ? 6 : big ? 18 : 12, big ? 88 : 70, style, !!e.beat); break;
+                    case 'hit': burst(e.x, e.y, 3, 46, style, false); break;
+                    case 'deflect': piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#dfe9ff', 0.2); piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#9db4e8', 0.2); break;
+                    case 'playerHit': burst(e.x, e.y, 26, 96, SHIP, false); break;
+                    case 'capture': ring(e.x, e.y, 34, '#b48cff'); burst(e.x, e.y, 8, 40, SHIP, true); break;
+                    case 'rescue': case 'extraLife': burst(e.x, e.y, 18, 80, GIFT, true); break;
+                    case 'capsule': case 'item': burst(e.x, e.y, 6, 52, GIFT, true); break;
+                    case 'perfect': for (let i = 0; i < 5; i++) burst(34 + i * 28, 100 + (i & 1) * 26, 12, 74, GIFT, true); break;
+                    case 'combo': ring(e.x, e.y + 12, 16, '#ffe066'); break;
+                    case 'shift': ring(e.x, e.y, 13, e.hue === 1 ? '#ffb03a' : '#4df3ff'); break;
+                    case 'bossPart': burst(e.x, e.y, 24, 100, style, true); break;
+                    case 'bossPhase': ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 24, 120, style, true); break;
+                    case 'bossDown':
+                        for (let i = 0; i < LATER; i++) { lx[i] = e.x + (chance() - 0.5) * 84; ly[i] = e.y + (chance() - 0.5) * 56; lt[i] = 0.05 + i * 0.19; }
+                        ring(e.x, e.y, 120, style.inks[0]); burst(e.x, e.y, 30, 140, style, true); break;
+                }
             },
-            step(dt) { for (let i = 0; i < MAX; i++) if (life[i] > 0) { life[i] -= dt; x[i] += vx[i] * dt; y[i] += vy[i] * dt; } },
-            draw(ctx) { for (let i = 0; i < MAX; i++) if (life[i] > 0) { ctx.fillStyle = ink[i]; const s = life[i] > 0.2 ? 2 : 1; ctx.fillRect(x[i] | 0, y[i] | 0, s, s); } },
-            clear() { life.fill(0); }
+            step(dt, game, still) {
+                calm = !!still;
+                for (let i = 0; i < MAX; i++) {
+                    if (life[i] <= 0) continue;
+                    age[i] += dt; if (age[i] >= life[i]) { life[i] = 0; continue; }
+                    const slow = Math.max(0, 1 - drag[i] * dt); vx[i] *= slow; vy[i] = vy[i] * slow + fall[i] * dt;
+                    if (kind[i] === PAGE || kind[i] === PETAL) x[i] += Math.sin(phase[i] + age[i] * 9) * 22 * dt;
+                    /* In the last world everything that breaks turns round and falls back in. */
+                    if (kind[i] === STAR && drag[i] < 1) { const pull = age[i] / life[i] > 0.4 ? -7 * dt : 0; vx[i] += vx[i] * pull; vy[i] += vy[i] * pull; }
+                    x[i] += vx[i] * dt; y[i] += vy[i] * dt;
+                }
+                for (let i = 0; i < RINGS; i++) if (rage[i] < 1) rage[i] += dt * 1.9;
+                for (let i = 0; i < LATER; i++) if (lt[i] > 0) { lt[i] -= dt; if (lt[i] <= 0) burst(lx[i], ly[i], 16, 84, style, (i & 1) === 0); }
+                const ship = game && game.ship;
+                if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, 255, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
+            },
+            draw(ctx) {
+                for (let i = 0; i < RINGS; i++) {
+                    if (rage[i] >= 1) continue;
+                    const r = rmax[i] * (1 - (1 - rage[i]) * (1 - rage[i])), skip = rage[i] > 0.6 ? 2 : 1; ctx.fillStyle = rink[i];
+                    for (let k = 0; k < 48; k += skip) ctx.fillRect(Math.round(rx[i] + COS[k] * r), Math.round(ry[i] + SIN[k] * r), 1, 1);
+                }
+                for (let i = 0; i < MAX; i++) {
+                    if (life[i] <= 0) continue;
+                    const k = age[i] / life[i], px = Math.round(x[i]), py = Math.round(y[i]), flip = Math.sin(phase[i] + age[i] * 14); ctx.fillStyle = ink[i];
+                    switch (kind[i]) {
+                        case PAGE: if (flip > 0.3) ctx.fillRect(px - 1, py - 1, 3, 4); else if (flip > -0.3) ctx.fillRect(px, py - 1, 1, 4); else ctx.fillRect(px - 2, py, 4, 2); break;
+                        case PETAL: if (k > 0.75) ctx.fillRect(px, py, 1, 1); else if (flip > 0) { ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 2, 3); } else { ctx.fillRect(px - 1, py - 1, 2, 2); ctx.fillRect(px, py, 2, 2); } break;
+                        case SQUARE: { const s = k > 0.6 ? 1 : 3; if (flip > 0 || s === 1) ctx.fillRect(px - (s >> 1), py - (s >> 1), s, s); else { ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 1, 3); } break; }
+                        case THREAD: for (let j = 0; j < 5; j++) ctx.fillRect(Math.round(x[i] - vx[i] * j * 0.022 + Math.sin(phase[i] + j) * 1.2), Math.round(y[i] - vy[i] * j * 0.022), 1, 1); break;
+                        case STAR: { const s = k < 0.5 ? 2 : k < 0.8 ? 1 : 0; ctx.fillRect(px - s, py, s * 2 + 1, 1); ctx.fillRect(px, py - s, 1, s * 2 + 1); break; }
+                        case COG: if (k > 0.7) ctx.fillRect(px, py, 1, 1); else if (flip > 0) { ctx.fillRect(px - 1, py - 1, 3, 3); ctx.fillStyle = '#3a1a10'; ctx.fillRect(px, py, 1, 1); } else { ctx.fillRect(px - 2, py, 5, 1); ctx.fillRect(px, py - 2, 1, 5); } break;
+                        default: { const s = k < 0.45 ? 2 : 1; ctx.fillRect(px, py, s, s); }
+                    }
+                }
+            },
+            clear() { life.fill(0); rage.fill(9); lt.fill(0); }
         };
     }
-    return {create};
+    return {create, STYLES};
 });

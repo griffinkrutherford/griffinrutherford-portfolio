@@ -77,8 +77,9 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
     const calm=await open(game,{reducedMotion:'reduce'}),q=calm.page;await q.locator('#play-game').click();assert.match(await q.locator('#arcade-warning-text').innerText(),/Your device asks for less motion/);await settle(q);await q.locator('[data-warning="go"]').click();await playing(q,game);assert.equal(await calmer(q,game),true);
     await run(q);assert(await q.locator(BOX[game]+' [data-act="calm"]').isDisabled());await calm.context.close();
    }
-   // Blocked storage (the games' own keys: the page's saved colors are not guarded): the warning still comes, once.
-   const {context,page}=await open('maze',{},'index.html',()=>{for(const name of ['getItem','setItem']){const own=Storage.prototype[name];Storage.prototype[name]=function(key,...rest){if(/^(arcade|maze|shooter|kv)/.test(key))throw new DOMException('blocked','SecurityError');return own.call(this,key,...rest);};}});
+   // Blocked storage: the warning still comes, once, and nothing on the page throws.
+   const {context,page}=await open('maze',{},'index.html',()=>{for(const name of ['getItem','setItem'])Storage.prototype[name]=()=>{throw new DOMException('blocked','SecurityError');};});
+   assert.equal(await page.locator('#primary-color').inputValue().catch(()=>''),'#6c1aff','the page wears its own colors');assert.deepEqual(errors,[]);
    await page.locator('#play-game').click();await shown(page);await settle(page);await page.locator('[data-warning="calm"]').click();await playing(page,'maze');assert.equal(await calmer(page,'maze'),true);await leave(page,'maze');await page.locator('#play-game').click();await playing(page,'maze');assert.equal(await up(page),false);await context.close();
   });
   await part('legacy',async()=>{

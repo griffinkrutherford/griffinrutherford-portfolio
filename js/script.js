@@ -164,15 +164,17 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    // Load saved colors from localStorage
-    const savedPrimaryColor = localStorage.getItem('primaryColor') || '#6C1AFF';
-    const savedSecondaryColor = localStorage.getItem('secondaryColor') || '#FF1A4D';
+    // Load saved colors from localStorage. Where storage is blocked, the page simply forgets them.
+    const kept = key => { try { return localStorage.getItem(key); } catch (error) { return null; } };
+    const keep = (key, value) => { try { localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } };
+    const savedPrimaryColor = kept('primaryColor') || '#6C1AFF';
+    const savedSecondaryColor = kept('secondaryColor') || '#FF1A4D';
 
     primaryColorInput.value = savedPrimaryColor;
     secondaryColorInput.value = savedSecondaryColor;
 
     // Apply saved colors
-    applyThemeColors(savedPrimaryColor, savedSecondaryColor, localStorage.getItem('zenTheme') === 'on');
+    applyThemeColors(savedPrimaryColor, savedSecondaryColor, kept('zenTheme') === 'on');
 
     // Primary color change handler
     primaryColorInput.addEventListener('input', (e) => {
@@ -180,7 +182,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const primaryColor = e.target.value;
       const secondaryColor = secondaryColorInput.value;
       applyThemeColors(primaryColor, secondaryColor);
-      localStorage.setItem('primaryColor', primaryColor);
+      keep('primaryColor', primaryColor);
     });
 
     // Secondary color change handler
@@ -189,7 +191,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const primaryColor = primaryColorInput.value;
       const secondaryColor = e.target.value;
       applyThemeColors(primaryColor, secondaryColor);
-      localStorage.setItem('secondaryColor', secondaryColor);
+      keep('secondaryColor', secondaryColor);
     });
 
     // Reset to default colors
@@ -200,8 +202,8 @@ document.addEventListener('DOMContentLoaded', function() {
       primaryColorInput.value = defaultPrimary;
       secondaryColorInput.value = defaultSecondary;
       applyThemeColors(defaultPrimary, defaultSecondary);
-      localStorage.setItem('primaryColor', defaultPrimary);
-      localStorage.setItem('secondaryColor', defaultSecondary);
+      keep('primaryColor', defaultPrimary);
+      keep('secondaryColor', defaultSecondary);
     });
 
     // Random colors
@@ -212,8 +214,8 @@ document.addEventListener('DOMContentLoaded', function() {
       primaryColorInput.value = randomPrimary;
       secondaryColorInput.value = randomSecondary;
       applyThemeColors(randomPrimary, randomSecondary);
-      localStorage.setItem('primaryColor', randomPrimary);
-      localStorage.setItem('secondaryColor', randomSecondary);
+      keep('primaryColor', randomPrimary);
+      keep('secondaryColor', randomSecondary);
     });
 
     // Zen: calm colours and a still garden instead of the moving map. Choosing any other colours leaves it.
@@ -223,8 +225,8 @@ document.addEventListener('DOMContentLoaded', function() {
       primaryColorInput.value = zenPrimary;
       secondaryColorInput.value = zenSecondary;
       applyThemeColors(zenPrimary, zenSecondary, true);
-      localStorage.setItem('primaryColor', zenPrimary);
-      localStorage.setItem('secondaryColor', zenSecondary);
+      keep('primaryColor', zenPrimary);
+      keep('secondaryColor', zenSecondary);
     });
 
     // Rainbow mode
@@ -262,7 +264,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Function to apply theme colors
     function applyThemeColors(primaryColor, secondaryColor, zen = false) {
       const root = document.documentElement;
-      if (zen !== (localStorage.getItem('zenTheme') === 'on')) localStorage.setItem('zenTheme', zen ? 'on' : 'off');
+      if (zen !== (kept('zenTheme') === 'on')) keep('zenTheme', zen ? 'on' : 'off');
       zenThemeBtn?.setAttribute('aria-pressed', String(zen));
 
       // Set primary color (purple) and variations

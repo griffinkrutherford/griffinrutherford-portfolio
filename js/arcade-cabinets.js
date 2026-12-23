@@ -86,16 +86,18 @@ window.ArcadeCabinets = (function () {
         /* The whole machine shows, from the roof to the feet. A large window takes the whole number of the display's pixels per game pixel
            nearest to SIZE pixels per metre. In the hand the machine and its buttons share one screen: a whole number there too, but where that
            would leave much of the height empty, a size in between (see copies). The game itself, once it is played, always has whole pixels. */
-        const TALL = 2.2, FEET = 2, SIZE = 520, METRE = 500; // METRE: game pixels in a metre, the same for every machine
+        const TALL = 2.2, BODY = [.96, 2.08], SIZE = 520, METRE = 500; // METRE: game pixels in a metre, the same for every machine; BODY: metres, wide enough and high enough for any of them
         const inHand = matchMedia('(max-width: 900px), (pointer: coarse)'), under = matchMedia('(max-width: 699px)');
         const ruler = document.createElement('i'); ruler.className = 'arcade-ruler'; stage.append(ruler); // as high as the window with all its bars showing
+        const TOP = 8, air = size => Math.max(12, size * .04); // pixels over the roof, and beside or below the machine
         const most = () => {
             const step = METRE / (devicePixelRatio || 1); if (!inHand.matches) return Math.max(1, Math.floor(SIZE / step));
-            const high = (ruler.offsetHeight || document.documentElement.clientHeight) - (under.matches ? 152 : 22); // what the card needs besides the machine
-            const fits = Math.min(high / FEET, stage.clientWidth / .98 || Infinity) / step, whole = Math.floor(fits + .03);
+            const high = (ruler.offsetHeight || document.documentElement.clientHeight) - (under.matches ? 152 : 22) - TOP; // what the card needs besides the machine
+            const fits = Math.min((high - air(high)) / BODY[1], (stage.clientWidth * .96 - 8) / BODY[0] || Infinity) / step, whole = Math.floor(fits + .03);
             return whole >= fits * .8 ? whole : Math.max(.5, fits);
         };
-        const setHeight = () => { stage.style.setProperty('--tall', `${Math.round((inHand.matches ? FEET : TALL) * most() * METRE / (devicePixelRatio || 1))}px`); };
+        const tall = k => { const body = BODY[1] * k * METRE / (devicePixelRatio || 1) + TOP; return body + air(body); };
+        const setHeight = () => { stage.style.setProperty('--tall', `${Math.round(inHand.matches ? tall(most()) : TALL * most() * METRE / (devicePixelRatio || 1))}px`); };
         addEventListener('resize', setHeight); // before the page is laid out again, so that the observer below finds the height settled
         setHeight();
 
@@ -104,8 +106,9 @@ window.ArcadeCabinets = (function () {
             const {sheet, game} = machine, W = stage.clientWidth, H = stage.clientHeight, step = 1 / ratio, metre = game.screen[0] / sheet.screen[0], k = most(), size = k * step * metre;
             const snap = v => Math.round(v * size * ratio) / ratio / size, on = (at, half) => snap(at + half) - half; // the game's pixels start on the display's pixels
             // The buttons of the card may lie over the left of the picture (--aside). The other machine takes the room that is left at the right.
-            const aside = parseFloat(getComputedStyle(stage).getPropertyValue('--aside')) || 0, room = (W - aside) / size, spare = inHand.matches ? clamp((room - 1.6) / 2, .02, 1) : clamp((room - 1.3) / 2, .02, .16);
-            return {k, unit: size, left: on(sheet.edge - aside / size - spare, sheet.screen[0] / 2), top: on(Math.min(sheet.crown - (inHand.matches ? .005 : .04), sheet.spots.floor[1] + .26 - H / size), sheet.screen[1] / 2), height: sheet.height};
+            const aside = parseFloat(getComputedStyle(stage).getPropertyValue('--aside')) || 0, room = (W - aside) / size, spare = clamp((room - (inHand.matches ? 1.7 : 1.3)) / 2, .02, inHand.matches ? 1 : .16);
+            if (inHand.matches) { const [side, , , foot] = sheet.outline, space = Math.max(spare, air(W - aside) / size); return {k, unit: size, left: on(side - aside / size - space, sheet.screen[0] / 2), top: on(foot + air(H) / size - H / size, sheet.screen[1] / 2), height: sheet.height}; }
+            return {k, unit: size, left: on(sheet.edge - aside / size - spare, sheet.screen[0] / 2), top: on(Math.min(sheet.crown - .04, sheet.outline[3] + .05 - H / size), sheet.screen[1] / 2), height: sheet.height};
         }
         function fitHosts() {
             for (const machine of machines.values()) {

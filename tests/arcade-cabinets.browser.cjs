@@ -32,7 +32,7 @@ const fs=require('node:fs'),path=require('node:path');
    return {canvas:box(document.querySelector(canvas)),front:box(machine.querySelector('.arcade-front')),stage:box(document.querySelector('.arcade-stage')),ratio:devicePixelRatio,plate:box(machine.querySelector('.arcade-plate'))};
   },[canvas,id]);
   const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id);
-  const scale=seen.canvas[2]*seen.ratio/w,tall=seen.stage[3]>=1000;if(between){assert(scale>.75&&scale<2,`${label}: a size in between, not ${scale}`);const copy=await page.evaluate(id=>{const c=document.querySelector(`[data-machine="${id}"] .arcade-copy`),live=c.parentElement.querySelector('canvas:not(.arcade-copy)'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {times:c.width/live.width,shown:!c.hidden,smooth:getComputedStyle(c).imageRendering,lit:a.some((v,i)=>i%4<3&&v>90)};},id);assert.deepEqual(copy,{times:Math.ceil(scale-.001),shown:true,smooth:'auto',lit:true},`${label}: a whole copy, made smaller smoothly`);}
+  const scale=seen.canvas[2]*seen.ratio/w,tall=seen.stage[3]>=1000;if(between){assert(scale>.7&&scale<2,`${label}: a size in between, not ${scale}`);const copy=await page.evaluate(id=>{const c=document.querySelector(`[data-machine="${id}"] .arcade-copy`),live=c.parentElement.querySelector('canvas:not(.arcade-copy)'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {times:c.width/live.width,shown:!c.hidden,smooth:getComputedStyle(c).imageRendering,lit:a.some((v,i)=>i%4<3&&v>90)};},id);assert.deepEqual(copy,{times:Math.ceil(scale-.001),shown:true,smooth:'auto',lit:true},`${label}: a whole copy, made smaller smoothly`);}
   else assert(scale>.98&&Math.abs(scale-Math.round(scale))<.02,`${label}: whole pixels, not ${scale}`);
   if(!between)for(const edge of [0,1]){const at=seen.canvas[edge]*seen.ratio-(edge?seen.stage[1]:seen.stage[0])*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: on the display's pixels, not ${at}`);}
   {const at=seen.stage[0]*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: the stage starts on one too, not ${at}`);}
@@ -45,8 +45,8 @@ const fs=require('node:fs'),path=require('node:path');
  const parts={
   async rest(){
    const {context,page,asked}=await open();
-   assert.deepEqual(asked,[],'nothing is fetched while the card is far away');
-   await near(page);await settled(page,'maze');await pinned(page,'maze','aMAZEment');
+   assert.deepEqual(asked,[],'nothing is fetched while the card is far away');const high=()=>page.locator('.maze-card').evaluate(el=>el.offsetHeight),before=await high();
+   await near(page);await settled(page,'maze');assert.equal(await high(),before,'the card keeps its height when the machines arrive');await pinned(page,'maze','aMAZEment');
    const inView=async(w,h)=>{for(const s of ['#play-game','#maze-levels','#pacman-maze'])if(await page.locator(s).isVisible()){const b=await box(page,s);assert(b.top>=0&&b.bottom<=h&&b.left>=0&&b.right<=w,`${s} is in view together with the rest`);}};
    await inView(1440,900);await page.locator('.maze-card').screenshot({path:`${out}/maze.png`});
    // Clicking the glass starts the game; the pictures over it must not be in the way.
@@ -105,17 +105,19 @@ const fs=require('node:fs'),path=require('node:path');
    await context.close();
   },
   async sizes(){
-   for(const [width,height,deviceScaleFactor] of [[320,640,2],[360,560,3],[360,640,3],[375,553,2],[375,553,3],[384,700,3.75],[412,780,2.625],[390,844,3],[390,664,3],[844,390,3],[768,1024,2],[820,1180,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
+   for(const [width,height,deviceScaleFactor] of [[320,640,2],[320,568,2],[360,560,3],[360,640,3],[375,553,2],[375,553,3],[384,700,3.75],[412,780,2.625],[390,844,3],[390,664,3],[430,932,3],[844,390,3],[768,1024,2],[820,1180,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
     const {context,page}=await open({viewport:{width,height},deviceScaleFactor,...(Math.min(width,height)<800&&deviceScaleFactor>=2?{hasTouch:true}:{})});await near(page);await settled(page,'maze');
     for(const id of ['maze','shooter']){
      if(id==='shooter'){await page.locator('.arcade-bar .is-next').click();await settled(page,id);await page.waitForSelector('.arcade-screen[data-state="ready"]');}
-     const seen=await pinned(page,id,`${id} at ${width}x${height}`,[[360,640,3],[375,553,2],[390,664,3],[412,780,2.625]].some(([w,h,r])=>w===width&&h===height&&r===deviceScaleFactor));assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
+     const seen=await pinned(page,id,`${id} at ${width}x${height}`,[[320,640,2],[320,568,2],[360,640,3],[375,553,2],[384,700,3.75],[390,664,3],[390,844,3],[412,780,2.625],[768,1024,2]].some(([w,h,r])=>w===width&&h===height&&r===deviceScaleFactor));assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'no sideways scrolling');
      // The whole machine shows, from the roof to the feet; on phones and tablets on one screen, together with its buttons.
      const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id),at=`${id} at ${width}x${height}`,[left,top,wide,high]=seen.canvas,[sx,sy,sw,sh]=seen.stage,metre=wide/sheet.screen[0],x=left+wide/2,y=top+high/2;
-     assert(y+sheet.crown*metre>=sy-1&&y+(sheet.spots.floor[1]+.2)*metre<=sy+sh+1,`${at}: from the roof to the feet`);assert(x+sheet.edge*metre>=sx&&x+.44*metre<=sx+sw+1,`${at}: from side to side`);
+     {const [l,t,r,b]=sheet.outline,space=[x+l*metre-sx,y+t*metre-sy,sx+sw-x-r*metre,sy+sh-y-b*metre].map(v=>+v.toFixed(1)),least=width<=900?7.9:0;assert(space.every(v=>v>=least),`${at}: the machine's outline lies inside the picture (left, top, right, bottom: ${space})`);
+      if(width<=430)assert(space[0]>=sw*.035&&space[3]>=sh*.035,`${at}: with air on the left and below (${space})`);}
      if(width<=900){await middle(page);await page.waitForTimeout(150);const card=await box(page,'.maze-card'),play=await box(page,'#play-game'),stage=await box(page,'.arcade-stage'),arrow=await box(page,'.arcade-bar .is-next');
       assert(stage.top>=-6&&[play,arrow].every(b=>b.top>=0&&b.bottom<=height),`${at}: the machine, the arrows and Play on one screen (${stage.top} to ${play.bottom})`);if(width!==320)assert(card.height<=height,`${at}: the whole card on one screen, not ${card.height}`);
+      if(width<700)for(const s of ['#play-game',...(id==='maze'?['#maze-levels']:[])]){const [wide2,text]=await page.locator(s).evaluate(el=>[el.offsetWidth,el.scrollWidth-el.clientWidth]);assert(wide2>=96&&text<=1,`${at}: ${s} has room for its words (${wide2} wide)`);}
       const menu=Math.min(...await page.locator('.theme-picker-button, .quick-links-button').evaluateAll(all=>all.map(el=>el.getBoundingClientRect().left).filter(v=>v>0)));assert(menu<width&&x+(sheet.spots.sign[0]+.27)*metre<=menu+4,`${at}: the menu buttons leave the sign free`);}
      await page.screenshot({path:`${out}/${id}-${width}x${height}.png`});
     }

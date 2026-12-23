@@ -150,12 +150,13 @@ const fs=require('node:fs');
   await page.evaluate(()=>{localStorage.setItem('primaryColor','#123456');localStorage.setItem('secondaryColor','#abcdef');});await page.reload();
   const ink=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--tint-primary')),mine=await ink();
 
-  // Level map: every level is open for practice from the first visit, arrows move between them.
+  // Level map: with the last code every level is open for practice, arrows move between them.
+  await page.evaluate(()=>localStorage.setItem('arcadeCodes.maze','9-3'));
   await page.locator('#maze-levels').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='screen');
   assert.equal(await page.locator('.maze-level').count(),27);assert.equal(await page.locator('[data-level="256"]').count(),0,'the last level is a secret');
   const focused=()=>page.evaluate(()=>document.activeElement.dataset.level);
   assert.equal(await focused(),'1-1');await page.keyboard.press('ArrowRight');assert.equal(await focused(),'1-2');
-  await page.locator('[data-level="6-3"]').focus();await page.keyboard.press('Enter');assert.equal(await state(page),'playing','any level can be practised');assert.equal(await page.locator('[data-hud="level"]').textContent(),'6-3');
+  await page.locator('[data-level="6-3"]').focus();await page.keyboard.press('Enter');assert.equal(await state(page),'playing','any open level can be practised');assert.equal(await page.locator('[data-hud="level"]').textContent(),'6-3');
   await page.keyboard.press('Escape');await page.locator('[data-act="map"]').click();
   for(let i=0;i<30;i++){await page.keyboard.press('Tab');assert(await page.locator('.maze-dialog').evaluate(el=>el.contains(document.activeElement)),'focus stays in the map');}
   assert.match(await page.locator('.maze-start').innerText(),/Practice on any level does not count/i);

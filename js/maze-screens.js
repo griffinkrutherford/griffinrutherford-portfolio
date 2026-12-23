@@ -4,7 +4,7 @@
  */
 window.createMazeScreens = function (game) {
     'use strict';
-    const {kit, skin, ui, board, progress, sound, still, say, wear, close, play, setState} = game;
+    const {kit, skin, ui, board, progress, codes, sound, still, say, wear, close, play, setState} = game;
     const {WORLDS, STAGES, KILL, ALL, DIFFICULTIES, maze: mazeOf} = window.MazeLevels, {art} = kit, {RIGHT, LEFT} = window.PacmanCore;
     const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
     const button = (text, action, className = '') => { const node = el('button', `glass-btn ${className}`, text); node.type = 'button'; node.addEventListener('click', action); return node; };
@@ -20,7 +20,7 @@ window.createMazeScreens = function (game) {
 
     /* ---------- The level map ---------- */
 
-    const isOpen = stage => (stage === KILL && secret) || progress.isOpen(stage.index);
+    const isOpen = stage => stage === KILL ? secret || progress.killOpen() : codes.isOpen(stage.id);
     const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
     /* A world's own maze, three pixels to a tile. */
@@ -48,6 +48,10 @@ window.createMazeScreens = function (game) {
     function stageButton(stage) {
         const node = el('button', 'maze-level'), done = progress.isCleared(stage.index), best = progress.best(stage.index), time = progress.time(stage.index);
         node.type = 'button'; node.dataset.level = stage.id;
+        if (!isOpen(stage)) {
+            node.disabled = true; node.classList.add('is-locked'); node.append(el('b', '', stage.id), el('span', 'maze-level-state', 'Locked'));
+            node.setAttribute('aria-label', `${stage.id}, locked. It needs a code.`); return node;
+        }
         node.classList.add(done ? 'is-cleared' : 'is-open');
         node.append(el('b', '', stage.id), el('span', 'maze-level-state', done ? time ? clock(time) : 'Cleared' : stage.boss ? 'Boss' : 'Open'));
         node.setAttribute('aria-label', `${stage.id}, ${stage.name}${stage.boss ? ', boss' : ''}${done ? `, cleared${time ? ` in ${clock(time)}` : ''}` : ''}${best ? `, practice best ${points(best)}` : ''}`);
@@ -78,6 +82,7 @@ window.createMazeScreens = function (game) {
             badge.addEventListener('click', () => type(String(number))); // the hidden way in, for fingers
             title.append(badge, el('span', '', name)); row.append(...stages.map(stageButton));
             box.style.setProperty('--world', stages[0].theme.primary); box.style.setProperty('--world-2', stages[0].theme.secondary);
+            box.classList.toggle('is-locked', !stages.some(isOpen));
             box.append(planOf(stages[0]), title, row);
             return box;
         };
@@ -104,15 +109,24 @@ window.createMazeScreens = function (game) {
         start.append(modes, act, rule);
         box.append(about, detail.cast, detail.practice);
         base.append(box, start);
-        ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Close', close)), grid, base);
+        ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Close', close)), window.ArcadeCodes.form(unlock).element, grid, base);
         // The arrows that lead to the other games.
         if (window.Arcade) { const games = el('div', 'arcade-bar maze-games'); ui.screens.firstChild.firstChild.after(games); window.Arcade.selector(games, 'maze'); }
-        const first = picked && isOpen(picked) ? picked : ALL[progress.open === KILL.index ? KILL.index - 1 : progress.open];
+        const first = picked && isOpen(picked) ? picked : STAGES.filter(s => isOpen(s) && s.index <= progress.open).at(-1);
         pick(first);
         const node = ui.screens.querySelector(`[data-level="${first.id}"]`);
         const arrow = focus && ui.screens.querySelector(`.maze-games [data-step="${focus === 'previous' ? -1 : 1}"]`);
         if (arrow) { arrow.focus({preventScroll: true}); return; }
         node.focus({preventScroll: true}); node.closest('.maze-world').scrollIntoView({block: 'nearest'});
+    }
+
+    function unlock(text) {
+        if (text.trim() === '256') { picked = KILL; if (isOpen(KILL)) open('map'); else [...'256'].forEach(type); return ''; }
+        const id = codes.enter(text);
+        if (!id) return text.trim() ? 'That code opens nothing.' : 'Type a code first.';
+        picked = STAGES.find(s => s.id === id);
+        sound.play('award'); open('map'); say(`Every level up to ${id} is open.`); note(`Every level up to ${id} is open.`, 'Code accepted');
+        return '';
     }
 
     /* 2, 5, 6: typed, or tapped on the world numbers. */

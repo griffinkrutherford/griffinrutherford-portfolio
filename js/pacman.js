@@ -344,7 +344,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 3 : 1; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 4 : 3; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -354,7 +354,7 @@
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'arcade-codes.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
             'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
@@ -474,7 +474,7 @@
     const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
     let ui = null, view, game, maze, loop, paused = false, shownBest = 0, hud = '';
     /* The run: one try from level 1 that counts, or practice on a chosen level that does not. */
-    let again = null, owed = null, run = null, stage = null, board = null, progress = null, screens = null, entry = null, waiting = 0, finale = null;
+    let again = null, owed = null, run = null, stage = null, board = null, progress = null, codes = null, screens = null, entry = null, waiting = 0, finale = null;
 
     function build() {
         const dialog = document.createElement('dialog');
@@ -499,7 +499,7 @@
                 <div class="maze-stage" tabindex="0" role="application" aria-label="Maze. Use the arrow keys or W, A, S and D to move, and P to pause.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
-                    <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p></div>
+                    <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>
                     <p class="maze-ready" hidden>Ready!</p>
                     <div class="maze-overlay maze-scroll" hidden>
                         <p class="maze-overlay-title"></p>
@@ -534,7 +534,7 @@
             entry: find('.maze-entry'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
             pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
-            bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint')
+            bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
         };
         addEventListener('resize', sizeStage);
         view = createView(ui.canvas);
@@ -680,7 +680,8 @@
             wear(stage.theme); sound.art = stage.art; sound.voice = sound.voices[stage.art] || null;
             ui.cardName.textContent = `${stage.id} ${stage.name}`; ui.cardHint.textContent = stage.hint;
             if (!run.practice) progress.reach(run.index);
-            say(`Level ${stage.id}, ${stage.name}. ${stage.hint}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
+            ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();
+            say(`Level ${stage.id}, ${stage.name}. ${stage.hint} ${codeLine()}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
         } else { stage = null; maze = core.mazes[shape]; game = core.createGame({maze, seed}); sound.art = ''; sound.voice = null; }
         paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
@@ -695,6 +696,9 @@
         ui.stage.focus({preventScroll: true});
         loop.start();
     }
+
+    /* A counted run earns the code of every later level it reaches. */
+    const codeLine = () => { const code = stage && !run.practice && codes.code(stage.id); return code ? `Code for ${stage.id}: ${code}` : ''; };
 
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
@@ -716,7 +720,7 @@
         const someone = finale?.caller();
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : run.practice ? `Practice: this does not count for the high scores. ${how}` : how;
-        showOverlay('Paused', text, ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep'])], 'resume');
+        showOverlay('Paused', codeLine() ? `${codeLine()}. ${text}` : text, ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep'])], 'resume');
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */
@@ -757,7 +761,7 @@
             text = `${record ? 'New practice best' : 'Score'}: ${score.toLocaleString('en-US')}. This was practice, so it does not count for the high scores.`;
         } else {
             record = score > 0 && score >= shownBest; best.set(score);
-            text = `${record ? 'New best score' : 'Score'}: ${score.toLocaleString('en-US')}. You reached level ${where}.`;
+            text = `${record ? 'New best score' : 'Score'}: ${score.toLocaleString('en-US')}. You reached level ${where}.${codeLine() ? ` ${codeLine()}.` : ''}`;
             if (board?.qualifies(score)) {
                 const details = {score, level: where, difficulty: window.MazeLevels.DIFFICULTIES.find(d => d.key === run.difficulty).name};
                 text += ' You made the top ten.';
@@ -785,11 +789,11 @@
         if (run.difficulty === 'eater') award('eater');
         if (kill) { award('byte'); finish('Level 256 cleared'); return; }
         if (run.practice) {
+            const more = following && following !== levels.KILL && codes.isOpen(following.id), locked = following && following !== levels.KILL && !more;
             const record = progress.practise(run.index, game.score);
             ui.dialog.dataset.state = 'cleared'; ui.pause.disabled = true; ui.restart.textContent = 'Again';
-            const text = `${record ? 'New practice best' : 'Score'}: ${game.score.toLocaleString('en-US')}. Practice does not count for the high scores.`;
+            const text = `${record ? 'New practice best' : 'Score'}: ${game.score.toLocaleString('en-US')}. Practice does not count for the high scores.${locked ? ` Level ${following.id} needs a code.` : ''}`;
             say(`Level cleared. ${text}`);
-            const more = following && following !== levels.KILL;
             ui.next.textContent = 'Next level';
             showOverlay('Level clear', text, [...(more ? ['next'] : []), 'restart', 'map', 'keep'], more ? 'next' : 'restart');
             return;
@@ -799,7 +803,7 @@
         const world = stage.world, carry = {score: game.score, lives: game.lives, nextLife: game.nextLife};
         run.index = following.index;
         if (following.world === world) { startStage(carry); return; }
-        ui.dialog.dataset.state = 'scene'; ui.pause.disabled = true; ui.boss.hidden = true; ui.card.hidden = true;
+        ui.dialog.dataset.state = 'scene'; ui.pause.disabled = true; ui.boss.hidden = true; ui.card.hidden = ui.cardCode.hidden = true;
         ui.stage.focus({preventScroll: true});
         finale?.stop(); sound.ambient?.('theme');
         // After the real end the score counts; level 256 is there for whoever wants one more.
@@ -899,7 +903,8 @@
         if (skin && !screens) {
             board = window.ArcadeScores.create({game: 'maze', legacyKey: 'mazeHighScore'});
             progress = window.MazeProgress.create();
-            screens = window.createMazeScreens({kit, skin, ui, board, progress, sound, still: stillMotion, say, wear, fitGame, close: () => ui.dialog.close(), play: begin, setState: state => { ui.dialog.dataset.state = state; }});
+            codes = window.ArcadeCodes.create({game: 'maze', levels: window.MazeLevels.STAGES.map(s => s.id)});
+            screens = window.createMazeScreens({kit, skin, ui, board, progress, codes, sound, still: stillMotion, say, wear, fitGame, close: () => ui.dialog.close(), play: begin, setState: state => { ui.dialog.dataset.state = state; }});
         }
         if (first === 'levels' && screens) openScreen('map', options); else begin();
     }

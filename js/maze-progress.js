@@ -51,8 +51,8 @@
             get open() { return read().open; },
             get difficulty() { return read().difficulty; },
             set difficulty(key) { read().difficulty = key; write(); },
-            // Every level can be practised from the first visit, except the one that should not exist.
-            isOpen: index => index !== KILL || read().open >= KILL,
+            // The level that should not exist. The other levels open with codes: js/arcade-codes.js.
+            killOpen: () => read().open >= KILL,
             isCleared: index => read().cleared.includes(index),
             best: index => read().practice[index] || 0,
             time: index => read().times[index] || 0,

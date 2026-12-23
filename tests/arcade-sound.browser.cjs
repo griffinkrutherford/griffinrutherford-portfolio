@@ -12,6 +12,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   if(route)await page.route('**/audio/arcade/**',route);
   await page.addInitScript(()=>{
+   localStorage.setItem('arcadeCodes.maze','9-3');localStorage.setItem('arcadeCodes.shooter','10-F');
    window.heard={buffers:[],tones:0,gains:[]};const wrap=(proto,name,fn)=>{const was=proto[name];proto[name]=function(...a){fn.call(this,...a);return was.apply(this,a);};};
    wrap(AudioBufferSourceNode.prototype,'start',function(when=0,offset=0,length){heard.buffers.push({at:this.context.currentTime,late:Math.max(0,when-this.context.currentTime),loop:this.loop,span:this.loopEnd-this.loopStart,offset,length,seconds:this.buffer.duration});heard.context=this.context;});
    wrap(OscillatorNode.prototype,'start',()=>{heard.tones++;});

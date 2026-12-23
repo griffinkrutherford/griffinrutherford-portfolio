@@ -73,7 +73,7 @@ const fs=require('node:fs');
    await page.waitForSelector('.arcade-board .is-new');assert.match(await page.locator('.arcade-board .is-new').textContent(),/KVD.*12,3\d0.*Fever/);
    assert.match(await page.locator('.arcade-note').textContent(),/this device only/);await page.screenshot({path:`${out}/board.png`});
 
-   // Practice: every stage is open, says so, and leaves no trace.
+   // Practice: counts for nothing, says so, and leaves no trace.
    await page.locator('[data-act="title"]').click();await page.locator('[data-act="map"]').click();
    assert.equal(await page.locator('.kv-stop').count(),42);assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
    await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);

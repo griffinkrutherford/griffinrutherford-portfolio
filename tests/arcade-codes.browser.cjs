@@ -2,14 +2,14 @@
  * Level codes in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/arcade-codes.browser.cjs
  *   PART=maze|shooter|phone runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[];
  const shot=(page,name)=>shots&&page.screenshot({path:`${shots}/${name}.png`});
  const open=async(options={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);await page.evaluate(()=>localStorage.setItem('mazeMuted','true'));await ready(page);return {context,page};
  };

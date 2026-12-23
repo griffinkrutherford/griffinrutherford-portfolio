@@ -3,7 +3,7 @@
  *   PART=maze|shooter|phone|pixels runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  * Nothing reaches lunesynth.com: every request that leaves the site is caught.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
@@ -12,7 +12,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  const open=async(options={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options});
   await context.route('**/*',r=>{const url=r.request().url();if(/^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin)return r.continue();if(/lunesynth/.test(url)){away.push(url);return r.fulfill({contentType:'text/html',body:'<title>caught</title>'});}return r.abort();});
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
+  const page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await page.goto(new URL('index.html',root).href);
   await page.evaluate(()=>{localStorage.setItem('mazeMuted','true');const make=PacmanCore.createGame;PacmanCore.createGame=o=>{const g=make(o);if(!o.pilot)window.run=g;return g;};});
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.ArcadeLuna);return {context,page};

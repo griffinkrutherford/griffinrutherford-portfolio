@@ -118,7 +118,7 @@ window.createMazeScreens = function (game) {
         start.append(modes, act, rule);
         box.append(about, detail.cast, detail.practice);
         base.append(box, start);
-        ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Close', close)), window.ArcadeCodes.form(unlock).element, grid, base);
+        ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Seizure warning', () => window.ArcadeWarning.read('maze')), button('Close', close)), window.ArcadeCodes.form(unlock).element, grid, base);
         window.ArcadeLuna?.visit(grid, 'amazement', 'map', {columns: 3});
         // The arrows that lead to the other games.
         if (window.Arcade) { const games = el('div', 'arcade-bar maze-games'); ui.screens.firstChild.firstChild.after(games); window.Arcade.selector(games, 'maze'); }

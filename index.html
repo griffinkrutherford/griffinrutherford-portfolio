@@ -1178,7 +1178,13 @@
     <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="liquid-glass-defs" aria-hidden="true">
       <defs id="home-glass-defs"></defs>
     </svg>
-    <script src="https://assets.calendly.com/assets/external/widget.js" async></script>
+    <script>
+        function calendarMissing() {
+            const box = document.querySelector('.calendly-inline-widget'); box.classList.add('is-missing');
+            box.innerHTML = '<a href="https://calendly.com/griffinkrutherford/30min">Schedule a 30-minute meeting on Calendly</a>';
+        }
+    </script>
+    <script src="https://assets.calendly.com/assets/external/widget.js" onerror="calendarMissing()" async></script>
     <script src="vendor/liquid-glass/liquid-glass.js?v=1"></script>
     <script src="vendor/liquid-glass/liquid-glass-webgl.js?v=2"></script>
     <script src="js/home-flow.js?v=2"></script>

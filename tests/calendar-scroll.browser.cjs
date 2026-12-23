@@ -23,6 +23,15 @@ const widget=`{const box=document.querySelector('.calendly-inline-widget'),frame
    await page.evaluate(()=>window.calendarMoves());await page.waitForTimeout(900);assert(Math.abs(await calendar())<120,`${viewport.width}: in use, the calendar still scrolls to its own top (${await calendar()})`);
    await page.close();console.log(`ok ${viewport.width}`);
   }
+  // The page keeps room for the calendar at every width; without Calendly only a link is left, not a gap.
+  for(const [width,height] of [[320,885],[390,832],[768,832],[1440,894]]){
+   const page=await browser.newPage({viewport:{width,height:900}});let blocked=false;
+   await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname==='assets.calendly.com')return blocked?route.abort():route.fulfill({contentType:'text/javascript',body:''});return url.origin===new URL(root).origin||/^(data|blob|about):/.test(url.href)?route.continue():route.abort();});
+   const box=()=>page.locator('.calendly-inline-widget').evaluate(el=>el.offsetHeight);
+   await page.goto(root,{waitUntil:'domcontentloaded'});assert.equal(await box(),height,`room for the calendar at ${width}`);
+   blocked=true;await page.reload({waitUntil:'domcontentloaded'});await page.locator('.calendly-inline-widget a').waitFor();assert(await box()<140,`without Calendly there is no gap at ${width}, not ${await box()}`);
+   assert.equal(await page.locator('.calendly-inline-widget a').getAttribute('href'),'https://calendly.com/griffinkrutherford/30min');await page.close();
+  }
   console.log('PASS: the calendar leaves the page alone');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

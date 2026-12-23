@@ -47,8 +47,10 @@
         set('--glow-secondary', css(dimmed(s, 0.034)));
         set('--glass-base', css(dimmed(p, 0.007)));
         glow = [dimmed(p, 0.045), dimmed(s, 0.034)];
+        awake = performance.now() + 1500; // even behind a game the new colours flow in, then the map rests again
         if (flow) wake(); else redraw(120);
     }
+    let awake = 0;
     let glow = [parse('#5713cf'), parse('#840a24')];
     window.addEventListener('portfolio:theme', event => applyTheme(event.detail.primary, event.detail.secondary));
 
@@ -122,7 +124,7 @@
     const SHARP = light.matches ? [2, 1.25, 0.75] : [1.5, 1, 0.65];
     let sharp = 0;
     const FRAME = light.matches || !refracts ? 1000 / 30 : 1000 / 60;
-    const resting = () => document.hidden || lensLost || content.classList.contains('is-offscreen') || root.matches('.maze-open, .glass-lite, .flow-still');
+    const resting = () => document.hidden || lensLost || content.classList.contains('is-offscreen') || root.matches('.glass-lite, .flow-still') || (root.matches('.maze-open') && performance.now() > awake);
     /* Draws the map and the glass over it in the same frame, from the same state. */
     function paint() {
         if (!state.width) return;
@@ -346,7 +348,15 @@
         sizes.observe(element); watch.observe(element);
     }
     for (const [kind, selector] of [['card', CARDS], ['small', SMALL], ['panel', PANELS]]) document.querySelectorAll(selector).forEach(el => add(el, kind));
-    window.HomeGlass = {add}; // the game's dialog is built later
+    /* For a game's big moment: the lines of the map gather round the middle of the window for a while, then let go. */
+    function gaze(seconds) {
+        if (!flow || reducedMotion.matches) return;
+        const middle = place({clientX: innerWidth / 2, clientY: innerHeight / 2});
+        state.pointer = [...middle, state.pointer[2]]; aim = [...middle, 3]; state.ripple = [...middle, 0];
+        awake = performance.now() + seconds * 1000 + 1500; wake();
+        setTimeout(() => { aim = [aim[0], aim[1], 0]; }, seconds * 1000);
+    }
+    window.HomeGlass = {add, gaze}; // the game's dialog is built later
     for (const query of [light, reducedGlass, reducedMotion]) query.addEventListener('change', queue);
 
     /* Everything that moves by itself rests while it is off screen. */

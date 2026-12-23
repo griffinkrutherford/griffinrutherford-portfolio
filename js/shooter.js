@@ -63,7 +63,7 @@
         function enter(next) {
             world = next;
             const {hues, bullet} = world.palette;
-            if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); }
+            if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); if (prepared.size === 1) window.ShooterBosses.prepare?.(makeCanvas); }
             roles = {};
             for (const role of Object.keys(core.ROLES)) roles[role] = look(SPRITES[world.looks?.[role]] ? world.looks[role] : role, hues);
             ship = look('ship', hues); stolen = look('stolen', hues); echo = look('echo', hues);
@@ -646,6 +646,7 @@
             const e = game.events[i];
             view.show(e, game); sound.play(e.type, e.value);
             if (e.type === 'playerHit' && e.role === 'ship') { navigator.vibrate?.(60); ui.status.textContent = `Ship lost. ${game.lives} left.`; }
+            if (e.type === 'bossPhase' && game.boss.def.pageMoment?.phase === e.value) window.HomeGlass?.gaze(game.boss.def.pageMoment.seconds);
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
             if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }

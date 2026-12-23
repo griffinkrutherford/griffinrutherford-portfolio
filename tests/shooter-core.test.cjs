@@ -1,0 +1,153 @@
+const test = require('node:test'), assert = require('node:assert/strict');
+const {core, data, playStage, playRun} = require('./shooter-sim.cjs');
+const {W, H, STEP, SHIP_Y, DIFFICULTIES, STATES} = core, {STAGES, WORLDS, BOSSES, PATHS, RULES} = data;
+const still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
+const start = (id, more) => { const g = core.createGame({data, seed: 7, start: id, practice: true, ...more}); g.timer = 0; g.step(still); return g; };
+const run = (g, seconds, input = still, watch) => { for (let i = 0; i < seconds / STEP; i++) { g.step(input); watch?.(g); for (let k = 0; k < g.eventCount; k++) seen(g).push({...g.events[k]}); g.drain(); } };
+const log = new WeakMap(), seen = g => { if (!log.has(g)) log.set(g, []); return log.get(g); };
+const types = g => seen(g).map(e => e.type);
+const clearSky = g => { for (const e of g.enemies) e.state = STATES.OFF; for (const b of g.bullets) b.on = false; };
+const enemy = (g, role, x, y, more) => Object.assign(g.enemies.find(e => e.state === STATES.OFF), {state: STATES.FALL, role, x, y, vx: 0, vy: 0, hp: 1, hue: -1, home: false, dancer: false, carry: false, snare: 0, t: 0, hurt: 0, d: 0, ox: 0, oy: 0, ...more});
+const shot = (g, x, y, more) => Object.assign(g.shots.find(s => !s.on), {on: true, x, y, vx: 0, vy: -core.SHOT_SPEED, hue: -1, beat: false, life: 0, volley: 9999, ...more});
+const bullet = (g, x, y, vx, vy) => Object.assign(g.bullets.find(b => !b.on), {on: true, x, y, vx, vy, speed: Math.hypot(vx, vy), accel: 0, turn: 0, wobble: 0, size: 1, hue: -1, t: 0, near: false});
+
+test('the journey: 30 stages, seven worlds, a boss each and a final one, every road leads to the end', () => {
+    assert.equal(STAGES.length, 30); assert.equal(WORLDS.length, 7); assert.equal(new Set(STAGES.map(s => s.id)).size, 30);
+    const byId = Object.fromEntries(STAGES.map(s => [s.id, s])), reached = new Set();
+    const walk = id => { if (!id || reached.has(id)) return; reached.add(id); const {next} = byId[id]; typeof next === 'object' && next ? (walk(next.low), walk(next.high)) : walk(next); };
+    walk('1-1'); assert.equal(reached.size, 30);
+    for (const w of WORLDS) assert(STAGES.some(s => s.world === w.id && s.kind === 'boss'), w.id);
+    assert.equal(byId['7-F'].next, null); assert.equal(Object.keys(BOSSES).length, 8);
+    for (const s of STAGES) {
+        if (s.kind === 'boss') assert(BOSSES[s.boss], s.id);
+        for (const e of s.entries || []) for (const p of [].concat(e.path)) assert(PATHS[p.replace('~', '')], `${s.id} ${p}`);
+        for (const w of s.waves || []) w.role === 'rock' ? assert(w.xs.length) : assert(PATHS[w.path.replace('~', '')], `${s.id} ${w.path}`);
+        for (const r of Object.keys(s.rules || {})) assert(RULES[r], `${r} is explained`);
+    }
+});
+
+test('flight paths are smooth, evenly cut and mirrored exactly', () => {
+    const paths = core.compilePaths(PATHS);
+    for (const [name, p] of Object.entries(paths)) {
+        assert(p.length > 180, name);
+        for (let i = 1; i < p.x.length; i++) { const d = Math.hypot(p.x[i] - p.x[i - 1], p.y[i] - p.y[i - 1]); assert(d > .5 && d < 2.05, `${name} step ${d}`); }
+        if (name[0] !== '~') assert(Math.abs(p.x[20] + paths['~' + name].x[20] - W) < 1e-3);
+        assert(p.x[0] <= 0 || p.x[0] >= W || p.y[0] <= 0 || p.y[0] >= H - 60, `${name} starts off the screen`);
+    }
+});
+
+test('the same seed and input give the same game', () => {
+    assert.deepEqual(playStage('2-2', 'fever', 4), playStage('2-2', 'fever', 4));
+    assert.notDeepEqual(playStage('2-2', 'fever', 4), playStage('2-2', 'fever', 5));
+});
+
+test('enemies settle into the formation, breathe, and dive from it', () => {
+    const g = start('1-1'); g.ship.safe = 1e9;
+    let settled = 0, dived = false, low = Infinity, high = 0;
+    run(g, 14, still, () => { const n = g.enemies.filter(e => e.state === STATES.SLOT); settled = Math.max(settled, n.length); if (g.enemies.some(e => e.state === STATES.DIVE)) dived = true; if (g.grid.joined === 1) for (const e of n) if (e.col === 0) { low = Math.min(low, e.x); high = Math.max(high, e.x); } });
+    assert(settled >= 20, `${settled} settled`); assert(dived); assert(high - low > 4, 'the formation moves');
+});
+
+test('a captor takes a reserve ship; winning it back gives two, then three side by side', () => {
+    const g = start('1-1'); clearSky(g); g.left = 99;
+    for (const want of [2, 3]) {
+        g.ship.safe = 0; g.ship.x = 90; const lives = g.lives;
+        const captor = enemy(g, 'captor', 90, 142, {state: STATES.SNARE, snare: .01, hp: 2, ox: 90, home: true, col: 3, row: 0});
+        for (let i = 0; i < 1000 && !captor.carry; i++) { for (const e of g.enemies) if (e !== captor) e.state = STATES.OFF; run(g, STEP); }
+        assert(captor.carry); assert.equal(g.lives, lives - 1);
+        for (let i = 0; i < 400; i++) { for (const e of g.enemies) if (e !== captor) e.state = STATES.OFF; run(g, STEP); }
+        captor.hp = 1; captor.state = STATES.FALL; captor.x = 60; captor.y = 100; captor.vy = 0; shot(g, 60, 112);
+        for (let i = 0; i < 500; i++) { for (const e of g.enemies) if (e !== captor) e.state = STATES.OFF; run(g, STEP); }
+        assert.equal(g.ship.ships, want);
+    }
+    assert(types(g).includes('capture') && types(g).includes('rescue'));
+    const x = g.ship.x, before = g.lives; g.ship.safe = 0; for (const b of g.bullets) b.on = false; bullet(g, x, SHIP_Y - 1, 0, 40); run(g, .05);
+    assert.equal(g.ship.ships, 2, 'a hit costs one wing'); assert.equal(g.lives, before, 'and no life');
+});
+
+test('the last ship is never taken', () => {
+    const g = start('1-1'); clearSky(g); g.lives = 1;
+    enemy(g, 'captor', 90, 142, {state: STATES.SNARE, snare: .01, hp: 2, ox: 90, home: true, col: 3, row: 0});
+    run(g, 3); assert(!types(g).includes('capture'));
+});
+
+test('hits: a bullet costs a ship, a halo saves it, the hit box is smaller than the ship', () => {
+    const g = start('1-3'); g.ship.safe = 0;
+    bullet(g, g.ship.x + 6, SHIP_Y - 1, 0, 30); run(g, .1); assert.equal(g.lives, 3, 'a near miss is a miss'); assert(types(g).includes('bulletNear'));
+    g.ship.halo = true; bullet(g, g.ship.x, SHIP_Y - 1, 0, 30); run(g, .05); assert.equal(g.lives, 3); assert.equal(g.ship.halo, false);
+    g.ship.safe = 0; bullet(g, g.ship.x, SHIP_Y - 1, 0, 30); run(g, .05); assert.equal(g.lives, 2);
+});
+
+test('scoring: chains multiply, diving doubles, the beat doubles, difficulty scales', () => {
+    const one = (more, setup, options) => { const g = start('2-1', options); clearSky(g); g.chain = 0; g.multiplier = 1; setup?.(g); const before = g.score; enemy(g, 'wing', 60, 80, more); shot(g, 60, 90, {beat: !!setup?.beat}); run(g, .1); return g.score - before; };
+    const plain = one({});
+    assert.equal(plain, 80); assert.equal(one({state: STATES.DIVE, a: 0, speed: 0, t: 1, turn: 1}), 160);
+    const beat = g => {}; beat.beat = true; assert.equal(one({}, beat), 160);
+    assert.equal(one({}, g => { g.chain = 15; g.multiplier = 2; g.chainTime = 2; }), 240);
+    assert.equal(one({}, null, {difficulty: 'abyss'}), 160); assert.equal(one({}, null, {difficulty: 'calm'}), 40);
+});
+
+test('a fresh press on the beat is a beat shot; holding never is', () => {
+    const at = (beat, input) => { const g = start('2-1'); clearSky(g); g.beat = beat; g.ship.cool = 0; g.step({...still, ...input}); return g.shots.find(s => s.on)?.beat; };
+    assert.equal(at(8, {tap: true}), true); assert.equal(at(8.5, {tap: true}), false); assert.equal(at(8, {fire: true}), false);
+});
+
+test('two colors: only the matching shot hurts, except on Calm where the wrong one does half', () => {
+    const hit = (hue, difficulty) => { const g = start('3-1', {difficulty}); clearSky(g); const e = enemy(g, 'grunt', 60, 80, {hue: 0}); shot(g, 60, 90, {hue}); run(g, .1); return e.state === STATES.OFF ? 0 : e.hp; };
+    assert.equal(hit(0), 0); assert.equal(hit(1), 1); assert.equal(hit(1, 'calm'), .5);
+    const g = start('3-1'); g.step({...still, shift: true}); assert.equal(g.ship.hue, 1);
+});
+
+test('wells turn shots but never change their speed', () => {
+    const g = start('4-1'); clearSky(g); g.wells[0].x = g.wells[0].x0 = 90; g.wells[0].sway = 0;
+    const s = shot(g, 74, 200); run(g, .25); assert(s.vx > 20, `bent by ${s.vx}`); assert(Math.abs(Math.hypot(s.vx, s.vy) - core.SHOT_SPEED) < .01);
+});
+
+test('joined edges: the ship leaves on one side and arrives on the other', () => {
+    const g = start('5-1'); g.ship.safe = 1e9; let far = 0; run(g, 1, {...still, move: 1}, () => { far = Math.max(far, g.ship.x); }); assert(far > 175); assert(g.ship.x < 90);
+    const h = start('1-1'); run(h, 2, {...still, move: 1}); assert.equal(h.ship.x, 171);
+});
+
+test('mirror stretches warn for two seconds before they flip the controls', () => {
+    const g = start('6-1'); g.ship.safe = 1e9; let warned = 0, flipped = false;
+    run(g, 9.3, still, () => { if (g.mirrorWarn) warned += STEP; if (g.mirrored) flipped = true; });
+    assert(flipped); assert(warned > 1.9); const x = g.ship.x; run(g, .2, {...still, move: 1}); assert(g.ship.x < x);
+});
+
+test('capsules open the high road once', () => {
+    for (const [capsules, id] of [[1, '1-2'], [2, '1-2+']]) {
+        const g = core.createGame({data, seed: 3}); g.capsules = capsules; g.state = 'clear'; g.timer = 0; g.step(still);
+        assert.equal(g.stage.id, id); assert.equal(g.capsules, capsules % 2);
+    }
+});
+
+test('dances never shoot or hurt, and a perfect one pays 10,000', () => {
+    const g = start('1-3'); let bullets = 0;
+    run(g, 40, still, () => { bullets += g.bullets.some(b => b.on); if (g.state === 'play') for (const e of g.enemies) if (e.state !== STATES.OFF && e.y > 0 && e.y < 200) shot(g, e.x, e.y + 4); });
+    assert.equal(bullets, 0); assert.equal(g.lives, 3); assert(types(g).includes('perfect')); assert.equal(g.bonus, 10000);
+});
+
+test('after the ending the journey starts again, faster', () => {
+    const g = core.createGame({data, seed: 3}); g.state = 'ending'; g.again(); assert.equal(g.loop, 1); assert.equal(g.stage.id, '1-1'); assert.equal(g.state, 'ready');
+});
+
+test('practice stops after its stage', () => { assert(playStage('1-1', 'drift', 2).done); });
+
+test('difficulties get harder in every number', () => {
+    const [calm, drift, fever, abyss] = Object.values(DIFFICULTIES);
+    for (const key of ['speed', 'fire', 'dives', 'divers', 'hp', 'score']) for (const [a, b] of [[calm, drift], [drift, fever], [fever, abyss]]) assert(a[key] <= b[key] && calm[key] < abyss[key], key);
+    assert(calm.lives > drift.lives && drift.lives > abyss.lives);
+});
+
+/* The pilot obeys the player's own speed. It gets endless ships here; what matters is that it wins and how much it costs. */
+for (const difficulty of Object.keys(DIFFICULTIES)) test(`every stage can be beaten on ${difficulty}`, () => {
+    const allowed = {calm: 2, drift: 4, fever: 6, abyss: 8}[difficulty];
+    for (const s of STAGES) {
+        const r = playStage(s.id, difficulty, 11);
+        assert(r.done, `${s.id} after ${r.time} s`); assert(r.hits <= allowed, `${s.id} cost ${r.hits} ships`); assert(r.bullets <= 120);
+        if (s.kind === 'dance') assert(r.danced >= 25, `${s.id}: ${r.danced} of 40`);
+        assert(r.time > 14 && r.time < 200, `${s.id} takes ${r.time} s`);
+    }
+});
+
+test('a whole run on Drift reaches the end', () => { assert([2, 33, 64].map(seed => playRun('drift', seed)).filter(r => r.state === 'ending').length >= 2); });

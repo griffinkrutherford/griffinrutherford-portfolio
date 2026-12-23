@@ -85,7 +85,7 @@
             beams: pool(6, () => ({on: false, x: 0, dx: 0, y: 0, width: 0, t: 0, tell: 0, hold: 0})),
             wells: pool(6, () => ({on: false, x: 0, y: 0, x0: 0, pull: 0, sway: 0, rate: 0, t: 0, left: 0})),
             rescue: {on: false, x: 0, y: 0, t: 0},
-            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0},
+            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90},
             events: pool(64, () => ({type: '', x: 0, y: 0, role: '', hue: -1, value: 0, beat: false})), eventCount: 0,
             grid: {cols: 8, rows: 0, joined: 0, offset: 0, t: 0}
         };
@@ -393,6 +393,7 @@
             const a = boss.attack; a.index = 0; a.state = 'rest'; a.t = 0; a.p = 0; a.id = phase.attacks[0].id;
         }
         function runBoss(dt) {
+            boss.ship = ship.x;
             const def = boss.def, phase = def.phases[boss.phase], a = boss.attack;
             if (boss.hurt > 0) boss.hurt = Math.max(0, boss.hurt - dt * 6);
             if (boss.dying > 0) {

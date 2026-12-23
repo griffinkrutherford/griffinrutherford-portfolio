@@ -98,6 +98,7 @@ const fs=require('node:fs');
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await settle(page);
   assert(await page.locator('.maze-pad').isHidden(),'a phone starts with swipes');
   await page.locator('.maze-tools [data-act="pause"]').tap();for(const box of await page.locator('.maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390);
+  await page.locator('.maze-stats [data-hud="score"]').evaluate(e=>{e.dataset.was=e.textContent;e.textContent='1,234,560';});for(const box of await page.locator('.maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=390,'a long score leaves Close on the screen');await page.locator('.maze-stats [data-hud="score"]').evaluate(e=>{e.textContent=e.dataset.was;});
   await page.locator('.maze-overlay [data-act="pad"]').tap();await page.locator('.maze-overlay [data-act="resume"]').tap();assert(await page.locator('.maze-pad').isVisible());
   for(const box of await page.locator('.maze-pad button, .maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390&&box.bottom<=844,'comfortable touch targets on screen');
   await page.locator('[data-dir="1"]').tap();await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=20);

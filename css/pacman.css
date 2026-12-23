@@ -175,6 +175,9 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-dialog[data-full] .maze-tools [data-act="pause"]::after { content: ''; position: absolute; inset: 0; margin: auto; width: calc(var(--u) * 11); height: calc(var(--u) * 12); box-shadow: 0 0 0 var(--u) #170c20; background: linear-gradient(90deg, #f2d9a0 36%, #170c20 0 64%, #f2d9a0 0); }
 .maze-dialog[data-full]:is([data-state="playing"], [data-state="loading"]) .maze-tools :not([data-act="pause"]), .maze-dialog[data-full]:not([data-state="playing"], [data-state="loading"]) .maze-tools [data-act="pause"], .maze-dialog[data-full][data-state="scene"] .maze-hud { display: none; }
 .maze-dialog[data-full]:not([data-state="playing"], [data-state="loading"]) .maze-hud { padding: 8px 10px 0 0; }
+.maze-dialog[data-full]:not([data-state="playing"], [data-state="loading"]) .maze-hud { flex-wrap: wrap; row-gap: 8px; } /* a long score never pushes Close off the screen */
+.maze-dialog[data-full]:not([data-state="playing"]) .maze-swipe { visibility: hidden; } /* the pause menu says the same */
+@media (max-width: 480px) { .maze-dialog[data-full]:not([data-state="playing"], [data-state="loading"]) .maze-lives { display: none; } }
 .maze-dialog[data-full] .maze-ready { left: var(--maze-x, 50%); top: var(--maze-y, 50%); width: max-content; transform: translate(-50%, -50%); }
 .maze-dialog[data-full] .maze-title-card { left: 50%; top: calc(var(--maze-top, 60px) + 10px); width: max-content; transform: translateX(-50%); }
 .maze-dialog[data-full] .maze-boss { left: var(--maze-x, 50%); top: max(calc(var(--line-low, 0px) + 6px), calc(var(--maze-top, 60px) - 38px)); }

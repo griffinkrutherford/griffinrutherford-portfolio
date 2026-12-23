@@ -448,6 +448,9 @@
 
     const board = window.ArcadeScores.create({game: 'shooter'});
     const cleared = new Set((setting('shooterCleared') || '').split(',').filter(id => STAGES.some(s => s.id === id)));
+    const codes = window.ArcadeCodes.create({game: 'shooter', levels: STAGES.map(s => s.id)});
+    /* A counted run earns the code of every later stage it reaches. */
+    const codeLine = () => { const code = game && !practice && codes.code(game.stage.id); return code ? `Code for ${game.stage.id}: ${code}` : ''; };
     const nameOf = stage => stage.kind === 'boss' ? data.BOSSES[stage.boss].name : stage.name;
     const worldOf = stage => WORLDS.find(w => w.id === stage.world);
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
@@ -557,7 +560,7 @@
         const key = event.key.toLowerCase();
         event.stopPropagation(); // the page has its own key sequences
         if (key === 'tab') {
-            const stops = [...ui.dialog.querySelectorAll('button, [tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null && !(el === ui.stage && !ui.screen.hidden));
+            const stops = [...ui.dialog.querySelectorAll('button, input, [tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null && !(el === ui.stage && !ui.screen.hidden));
             const at = stops.indexOf(document.activeElement), by = event.shiftKey ? -1 : 1;
             event.preventDefault(); stops[at < 0 ? 0 : (at + by + stops.length) % stops.length]?.focus();
             return;
@@ -615,9 +618,9 @@
         loop.start(); sound.cue('title');
     }
 
-    /* The map: a road through ten skies. Every stage is open, because nothing here counts. */
-    function toMap() {
-        const rows = WORLDS.map((world, w) => `<li${w === 7 ? ' class="is-after"' : ''} style="--sky:${world.palette.primary};--glow:${world.palette.secondary}"><span class="kv-sky"><b>${w + 1}</b> ${world.name}</span><span class="kv-road">${STAGES.filter(s => s.world === world.id).map(s =>
+    /* The map: a road through ten skies. Three are open; codes open the rest. */
+    function toMap(news = '') {
+        const rows = WORLDS.map((world, w) => `<li class="${w === 7 ? 'is-after' : ''}${STAGES.some(s => s.world === world.id && codes.isOpen(s.id)) ? '' : ' is-locked'}" style="--sky:${world.palette.primary};--glow:${world.palette.secondary}"><span class="kv-sky"><b>${w + 1}</b> ${world.name}</span><span class="kv-road">${STAGES.filter(s => s.world === world.id).map(s => !codes.isOpen(s.id) ? `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''} is-locked" data-value="${s.id}" disabled aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: locked. It needs a code."><i></i></button>` :
             `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''}${cleared.has(s.id) ? ' is-cleared' : ''}" data-act="stop" data-value="${s.id}" aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: ${nameOf(s)}${cleared.has(s.id) ? ', cleared' : ''}"><i></i></button>`).join('')}</span></li>`).join('');
         showScreen('map', `
             <h3>Level select</h3>
@@ -626,7 +629,15 @@
             <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
             <p class="kv-pick" role="status"></p>
             <div class="kv-actions">${button('practice', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
+        const form = window.ArcadeCodes.form(unlock);
+        ui.screen.querySelector('.kv-map').before(form.element); form.tell(news);
         choose(chosen);
+    }
+    function unlock(text) {
+        const id = codes.enter(text);
+        if (!id) return text.trim() ? 'That code opens nothing.' : 'Type a code first.';
+        chosen = id; sound.play('perfect'); toMap(`Every stage up to ${id} is open.`);
+        return '';
     }
     function choose(id) {
         chosen = id;
@@ -635,7 +646,7 @@
         ui.screen.querySelector('.kv-pick').textContent = `${id} ${nameOf(stage)}`;
     }
     function walkMap(way) {
-        const stops = [...ui.screen.querySelectorAll('.kv-stop')], here = stops.indexOf(document.activeElement), from = here < 0 ? stops.findIndex(s => s.dataset.value === chosen) : here;
+        const stops = [...ui.screen.querySelectorAll('.kv-stop:not(:disabled)')], here = stops.indexOf(document.activeElement), from = here < 0 ? stops.findIndex(s => s.dataset.value === chosen) : here;
         const box = stops[from].getBoundingClientRect();
         let best = null, near = Infinity;
         for (const stop of stops) {
@@ -685,7 +696,7 @@
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
         showAuto();
     }
     const resume = () => { if (state === 'paused') play(); };
@@ -694,13 +705,13 @@
         const {score, stage} = game, reached = `${stage.id}${game.loop ? `, round ${game.loop + 1}` : ''}`;
         letGo(); giveBack();
         if (practice) {
-            const won = game.state === 'done', at = STAGES.indexOf(stage), next = STAGES[at + 1];
-            showScreen('over', `<h3>${won ? 'Stage clear' : 'All ships lost'}</h3><p class="kv-note">Practice. This run is not scored.</p><div class="kv-actions">${won && next ? button('next', `Next: ${next.id}`, `data-value="${next.id}"`, true) : ''}${button('restart', 'Try again', '', !(won && next))}${button('map', 'Level select')}</div>`);
+            const won = game.state === 'done', at = STAGES.indexOf(stage), after = STAGES[at + 1], next = after && codes.isOpen(after.id) ? after : null;
+            showScreen('over', `<h3>${won ? 'Stage clear' : 'All ships lost'}</h3><p class="kv-note">Practice. This run is not scored.${won && after && !next ? ` Stage ${after.id} needs a code.` : ''}</p><div class="kv-actions">${won && next ? button('next', `Next: ${next.id}`, `data-value="${next.id}"`, true) : ''}${button('restart', 'Try again', '', !(won && next))}${button('map', 'Level select')}</div>`);
             sound.play(won ? 'clear' : 'over');
             return;
         }
         const ended = game.state === 'ending', qualifies = board.qualifies(score);
-        const title = ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : 'All ships lost', text = `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[difficulty].name}, stage ${reached}. Longest chain ${game.bestChain}.`;
+        const title = ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : 'All ships lost', text = `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[difficulty].name}, stage ${reached}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`;
         showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${qualifies ? '<p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>' : `<div class="kv-actions">${button('play', 'Play again', '', true)}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`}`);
         ui.status.textContent = `${title}. ${text}`;
         if (!qualifies) return;
@@ -798,6 +809,7 @@
         if (game.state === 'ready') {
             const {stage, world} = game;
             title = nameOf(stage); small = stage.kind === 'boss' ? `Boss of ${world.name}` : `${stage.id} ${world.name}`;
+            if (codeLine()) small += `. ${codeLine()}`;
             const rule = game.newRules[0];
             text = stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => game.newRules.length > 2 ? RULES[r][2] : `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? data.BOSSES[stage.boss].line : '';
         } else if (game.state === 'clear') {

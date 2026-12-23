@@ -173,3 +173,8 @@
     .kv-dialog .kv-pad .glass-btn { min-width: 0; padding-inline: 6px; min-height: 72px; }
 }
 @media (min-width: 700px) and (max-height: 560px) { .kv-banner { top: 14%; } .kv-banner p { font-size: 10px; line-height: 1.5; } }
+
+/* Stages that still need their code */
+.kv-stop.is-locked { cursor: default; }
+.kv-stop.is-locked i { background: #3a3350; }
+.kv-map .is-locked .kv-sky { color: #b9b1cf; }

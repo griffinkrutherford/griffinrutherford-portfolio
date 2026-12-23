@@ -14,11 +14,11 @@
  */
 (function () {
     'use strict';
-    const VERSION = '3';
+    const VERSION = '4';
     const shooter = ['dream-rules', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'Maze', line: 'Eat every dot, mind the ghosts.', builtIn: true},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Seven strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', ...shooter, 'js/shooter.js']}
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Seven strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', ...shooter, 'js/shooter.js']}
     ];
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
     if (!card || !playButton) return;

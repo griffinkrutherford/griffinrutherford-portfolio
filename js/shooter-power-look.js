@@ -16,6 +16,7 @@
         ice: '.......111.......|.....1111122.....|...11111222222...|..1111112222222..|..1112222222332..|.111222211222333.|.112222111122333.|11222221111223333|11222222112223333|.122222222233333.|.122223322233333.|..2222333233333..|..2223333333333..|...22333333333...|.....3333333.....|.......333.......',
         petal: '.112|1122|1223|.23.', leaf: '...11|.1122|11222|12223|.233.', seed: '1..1|.22.|.22.|1..1', frost: '..1..1..|.1.11.1.|1.2112.1|.112211.|.112211.|1.2112.1|.1.11.1.|..1..1..', moth: '11...11|1211121|.22322.|.12321.|11...11'
     };
+    const ROUND = new Set(['comet', 'wisp', 'bud', 'glow', 'firefly']); // drawn without white: a round thing with a white core is an enemy shot
     const PLAIN_EDGE = new Set(['frost', 'seed', 'petal', 'leaf']); // too small for a dark line
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), shade = (hex, k) => `rgb(${rgb(hex).map(v => round(v * k)).join()})`;
 
@@ -24,7 +25,7 @@
         function shape(name, inks) {
             const key = `${name}|${inks}`; let made = cut.get(key);
             if (made) return made;
-            const rows = SHAPES[name].split('|'), w = Math.max(...rows.map(r => r.length)), ink = (x, y) => rows[y]?.[x] > '0' ? inks[rows[y][x] - 1] : '';
+            const rows = SHAPES[name].split('|'), w = Math.max(...rows.map(r => r.length)), ink = (x, y) => rows[y]?.[x] > '0' ? inks[ROUND.has(name) ? Math.max(1, rows[y][x] - 1) : rows[y][x] - 1] : '';
             made = makeCanvas(w + 2, rows.length + 2); const ctx = made.getContext('2d');
             for (let y = -1; y <= rows.length; y++) for (let x = -1; x <= w; x++) {
                 const colour = ink(x, y) || (!PLAIN_EDGE.has(name) && (ink(x - 1, y) || ink(x + 1, y) || ink(x, y - 1) || ink(x, y + 1)) ? DARK : '');

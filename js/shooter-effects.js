@@ -10,18 +10,18 @@
 
     const DOT = 0, PAGE = 1, PETAL = 2, SQUARE = 3, THREAD = 4, STAR = 5, COG = 6, TAU = Math.PI * 2;
     const STYLES = {
-        w1: {kind: DOT, ring: 1, drag: 2.6, fall: 26, inks: ['#ffffff', '#8ff5ea', '#ff9fc8', '#ffe07a']},
-        w2: {kind: COG, ring: 0, drag: 1.4, fall: 90, inks: ['#fff0b8', '#ffb63d', '#ff5f57', '#7fe6ff']},
-        w3: {kind: PAGE, ring: 0, drag: 3.2, fall: -22, inks: ['#fffdf2', '#f4e8cf', '#8fd0ff', '#ff8a5a']},
-        w4: {kind: PETAL, ring: 0, drag: 3, fall: 24, inks: ['#ffd1f3', '#ff7fd1', '#c8ff6b', '#ffc05a']},
-        w5: {kind: SQUARE, ring: 0, drag: 1.8, fall: 0, inks: ['#ffffff', '#93aaff', '#ffb35a', '#f0567a']},
-        w6: {kind: THREAD, ring: 1, drag: 2.2, fall: 0, inks: ['#ffffff', '#7dffd6', '#ff9ad0', '#c9a6f5']},
-        w7: {kind: STAR, ring: 1, drag: 0.6, fall: 0, inks: ['#ffffff', '#c4ccff', '#ffe7a3', '#8f86ff']},
-        w8: {kind: SQUARE, ring: 1, drag: 1, fall: 70, inks: ['#ffffff', '#a8ffd8', '#ffc46a', '#e8788c']},
-        w9: {kind: SQUARE, ring: 1, drag: 2.6, fall: 120, inks: ['#fff2d0', '#ff7a8c', '#8ff0ff', '#d8405c']},
-        w10: {kind: SQUARE, ring: 1, drag: 1.5, fall: 0, inks: ['#ffffff', '#ff8ad0', '#8ff0ff', '#ffe06a']}
+        w1: {kind: DOT, ring: 1, drag: 2.6, fall: 26, inks: ['#5fd8cf', '#8ff5ea', '#ff9fc8', '#ffe07a']},
+        w2: {kind: COG, ring: 0, drag: 1.4, fall: 90, inks: ['#d8a850', '#ffb63d', '#ff5f57', '#7fe6ff']},
+        w3: {kind: PAGE, ring: 0, drag: 3.2, fall: -22, inks: ['#d8c8a0', '#b8a888', '#8fd0ff', '#ff8a5a']},
+        w4: {kind: PETAL, ring: 0, drag: 3, fall: 24, inks: ['#c890f0', '#9a70e0', '#c8ff6b', '#ffc05a']},
+        w5: {kind: SQUARE, ring: 0, drag: 1.8, fall: 0, inks: ['#6f8be8', '#93aaff', '#ffb35a', '#58b8d8']},
+        w6: {kind: THREAD, ring: 1, drag: 2.2, fall: 0, inks: ['#4fcfae', '#7dffd6', '#ff9ad0', '#c9a6f5']},
+        w7: {kind: STAR, ring: 1, drag: 0.6, fall: 0, inks: ['#6f86e8', '#8fa0f0', '#e8c878', '#4f6fd0']},
+        w8: {kind: SQUARE, ring: 1, drag: 1, fall: 70, inks: ['#6fc8b8', '#8fd8c8', '#ffc46a', '#5f98a8']},
+        w9: {kind: SQUARE, ring: 1, drag: 2.6, fall: 120, inks: ['#d8b070', '#a86848', '#8ff0ff', '#885038']},
+        w10: {kind: SQUARE, ring: 1, drag: 1.5, fall: 0, inks: ['#5fc8e0', '#a88af0', '#8ff0ff', '#ffe06a']}
     };
-    const SHIP = {kind: SQUARE, ring: 2, drag: 1.2, fall: 10, inks: ['#ffffff', '#5ff2ff', '#ff5fa2', '#b48cff']}, GIFT = {kind: STAR, ring: 1, drag: 2.4, fall: -30, inks: ['#ffffff', '#7dffb0', '#ffe066', '#5ff2ff']};
+    const SHIP = {kind: SQUARE, ring: 2, drag: 1.2, fall: 10, inks: ['#3f7cff', '#5ff2ff', '#38b6e0', '#4a6ae8']}, GIFT = {kind: STAR, ring: 1, drag: 2.4, fall: -30, inks: ['#ffb83d', '#3fd0ff', '#ffe066', '#5ff2ff']}; // no white squares: a small bullet has a white core
     /* Points of a circle, so a ring costs a fixed number of small squares. */
     const COS = Float32Array.from({length: 48}, (_, i) => Math.cos(i / 48 * TAU)), SIN = Float32Array.from({length: 48}, (_, i) => Math.sin(i / 48 * TAU));
 
@@ -54,8 +54,8 @@
                 switch (e.type) {
                     case 'kill': burst(e.x, e.y, e.role === 'mote' ? 6 : big ? 18 : 12, big ? 88 : 70, style, !!e.beat); break;
                     case 'hit': burst(e.x, e.y, 3, 46, style, false); break;
-                    case 'deflect': piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#dfe9ff', 0.2); piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#9db4e8', 0.2); break;
-                    case 'bulletNear': piece(e.x, e.y, chance() * TAU, 40, SHIP, '#dfe9ff', 0.16); break;
+                    case 'deflect': piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#5ff2ff', 0.2); piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#9db4e8', 0.2); break;
+                    case 'bulletNear': piece(e.x, e.y, chance() * TAU, 40, SHIP, '#5ff2ff', 0.16); break;
                     case 'playerHit': burst(e.x, e.y, 26, 96, SHIP, false); break;
                     case 'capture': ring(e.x, e.y, 34, '#b48cff'); burst(e.x, e.y, 8, 40, SHIP, true); break;
                     case 'rescue': case 'extraLife': burst(e.x, e.y, 18, 80, GIFT, true); break;
@@ -98,15 +98,17 @@
                 const ship = game && game.ship;
                 if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, ship.y + 9, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
             },
-            draw(ctx) {
+            /* Near the ship everything is as faint as `quiet` says. */
+            draw(ctx, ship, quiet = 1) {
+                const faint = (px, py, room) => { ctx.globalAlpha = quiet < 1 && Math.abs(px - ship.x) < room && Math.abs(py - ship.y) < room ? quiet : 1; };
                 for (let i = 0; i < RINGS; i++) {
                     if (rage[i] >= 1) continue;
-                    const r = rmax[i] * (1 - (1 - rage[i]) * (1 - rage[i])), skip = rage[i] > 0.6 ? 2 : 1; ctx.fillStyle = rink[i];
+                    const r = rmax[i] * (1 - (1 - rage[i]) * (1 - rage[i])), skip = rage[i] > 0.6 ? 2 : 1; ctx.fillStyle = rink[i]; faint(rx[i], ry[i], 40);
                     for (let k = 0; k < 48; k += skip) ctx.fillRect(Math.round(rx[i] + COS[k] * r), Math.round(ry[i] + SIN[k] * r), 1, 1);
                 }
                 for (let i = 0; i < MAX; i++) {
                     if (life[i] <= 0) continue;
-                    const k = age[i] / life[i], px = Math.round(x[i]), py = Math.round(y[i]), flip = Math.sin(phase[i] + age[i] * 14); ctx.fillStyle = ink[i];
+                    const k = age[i] / life[i], px = Math.round(x[i]), py = Math.round(y[i]), flip = Math.sin(phase[i] + age[i] * 14); ctx.fillStyle = ink[i]; faint(px, py, 34);
                     switch (kind[i]) {
                         case PAGE: if (flip > 0.3) ctx.fillRect(px - 1, py - 1, 3, 4); else if (flip > -0.3) ctx.fillRect(px, py - 1, 1, 4); else ctx.fillRect(px - 2, py, 4, 2); break;
                         case PETAL: if (k > 0.75) ctx.fillRect(px, py, 1, 1); else if (flip > 0) { ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 2, 3); } else { ctx.fillRect(px - 1, py - 1, 2, 2); ctx.fillRect(px, py, 2, 2); } break;
@@ -117,6 +119,7 @@
                         default: { const s = k < 0.45 ? 2 : 1; ctx.fillRect(px, py, s, s); }
                     }
                 }
+                ctx.globalAlpha = 1;
             },
             clear() { life.fill(0); rage.fill(9); lt.fill(0); }
         };

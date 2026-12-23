@@ -78,6 +78,7 @@
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
+        let quiet = 1; // how strongly the rings and sparks round the ship show: a third while bullets are near, so that the orb stands out
         let world = null, roles = {}, ship, stolen, echo, items = {}, powerLook = null, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
 
         const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
@@ -247,7 +248,7 @@
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
             if (g.state === 'over') return;
             const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1;
-            if (s.dead <= 0) powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
+            if (s.dead <= 0) { ctx.globalAlpha = quiet; powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place); ctx.globalAlpha = 1; }
             for (let i = 0; i < s.ships; i++) if (i !== lead) {
                 const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - lead) * WING;
                 if (kind && kind !== 'own') place(squadLook.beside(g, n, time, sight.calm), x + (i < lead ? -1 : 1) * squadLook.aside(kind), s.y, wrap); else place(me, x, s.y, wrap);
@@ -256,8 +257,9 @@
             place(me, s.x, s.y, wrap); squadLook.covers(ctx, g);
             const x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
-                ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
+                ctx.globalAlpha = quiet; ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
                 for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * 11), Math.round(s.y + Math.sin(a) * 12), 1, 1); }
+                ctx.globalAlpha = 1;
             }
             if (g.rules.beat && g.state !== 'clear') { // two ticks meet under the ship on the beat
                 const off = Math.round((1 - g.beat % 1) * 16), near = off < 3 || off > 14, y = Math.round(s.y) + 16;
@@ -393,7 +395,7 @@
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
-            effects.draw(ctx);
+            effects.draw(ctx, g.ship, quiet);
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
             squadLook.strays(ctx, g, time, sight.calm);
             drawShip(g, time);
@@ -402,12 +404,14 @@
             lunaLook.draw(ctx, g, time, sight.calm);
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
-            if (g.ship.dead <= 0 && g.state !== 'over') squadLook.orb(ctx, g.ship.x, g.ship.y, time, calm); // over everything: the one place that can be hit
             if (note.t < 1.5) drawNote(g);
             if (g.outcome && g.state === 'clear') { ctx.globalAlpha = steps(g.timer / 1.6); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying && !(whole && g.boss.last.off)) drawBossBar(g);
+            const {x, y, dead} = g.ship; if (dead > 0 || g.state === 'over' || g.state === 'clear' && g.outcome) return;
+            squadLook.orb(ctx, x, y, time, calm); // over everything: the one place that can be hit
+            if (g.rules.wrap && (x < 12 || x > W - 12)) squadLook.orb(ctx, x < 12 ? x + W : x - W, y, time, calm);
         }
 
         return {
@@ -432,7 +436,11 @@
                     p.text = String(event.value); p.x = event.x; p.y = event.y - 4; p.t = 0; p.strong = event.beat || event.type !== 'kill';
                 }
             },
-            step(dt, g) { effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; note.t += dt; },
+            step(dt, g) {
+                let near = false; for (const b of g.bullets) if (b.on && Math.abs(b.x - g.ship.x) < 46 && Math.abs(b.y - g.ship.y) < 46) { near = true; break; }
+                quiet += ((near ? 1 / 3 : 1) - quiet) * Math.min(1, dt * 8);
+                effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; note.t += dt;
+            },
             clear() { effects.clear(); for (const p of pops) p.t = 1; note.t = 9; intensity = 0; }
         };
     }

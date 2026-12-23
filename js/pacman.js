@@ -220,6 +220,7 @@
             const prize = game.fruit || game.item;
             if (prize && !(prize.left < 2 && Math.floor(prize.left * 4) % 2)) place(art.fruit[prize.name] || skin.fruit[prize.name], {x: prize.t % maze.W, y: (prize.t / maze.W) | 0}, 0, Math.floor(time * 3) % 2 ? -1 : 0);
             const pac = between(game, game.pac, 0, blend);
+            if (stage) skin.luna.draw(ctx, game, time, place);
             drawPac(game, pac, time);
             if (game.state !== 'clear' && !(game.state === 'dying' && game.timer < 1.2)) {
                 game.ghosts.forEach((g, i) => { if (!(game.freeze > 0 && g.state === 'eyes' && g.t === popups[popups.length - 1]?.t)) drawGhost(g, game, between(game, g, i + 1, blend), time); });
@@ -260,6 +261,7 @@
                 if (event.points) popups.push({points: event.points, t: event.t, time});
                 if (event.type === 'press') { skin.pressed.tiles = game.zone.slice(); skin.pressed.until = time + 0.35; }
                 deep?.hear?.(event, game);
+                skin?.luna.saw(event, maze);
                 burst(event, game);
             },
             clear() { popups = []; sparks = []; },
@@ -353,7 +355,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 11 : 6; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 12 : 7; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -363,12 +365,12 @@
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-treatments.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-luna.js', 'maze-levels.js', 'maze-progress.js',
+            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'luna-sprites.js', 'maze-luna-look.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-treatments.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
-                window.addMazeDreamSound(sound); window.addMazeRecordings(sound); skin = made;
+                window.addMazeDreamSound(sound); window.addMazeRecordings(sound); made.luna = window.createMazeLunaLook(kit, made); skin = made;
                 return true;
             })
             .catch(() => false)); // without them Coin Street still plays
@@ -424,6 +426,8 @@
             if (type === 'clear') run([392, 494, 587, 784, 988], 0.1, 0.24, 'triangle', 0.8);
             if (type === 'start') this.note(power[0], power[1], 0.3, wave, 0.5 * soft); // one slide, not a tune
             if (type === 'chain') run([880, 1175], 0.05, 0.1, 'triangle', 0.5);
+            if (type === 'luna-bark') run([880, 1320], 0.06, 0.07, 'triangle', 0.4);
+            if (type === 'luna-bye') run([784, 988, 1175], 0.09, 0.12, 'triangle', 0.3);
             if (type === 'item') run([523, 784, 1047, 1568], 0.05, 0.12, 'square', 0.25);
             if (type === 'portal') this.note(300, 1200, 0.16, 'sine', 0.6);
             if (type === 'tell') this.note(880, 860, 0.12, 'square', 0.22);
@@ -863,7 +867,7 @@
         bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
         short: 'No coins left, and still not enough. The counter wants its number.', refill: 'More coins.'
     };
-    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: coins come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
+    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: coins come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.', luna: 'Good Girl: Luna from Lune Synth fetches coins for you.'};
     function hear(event) {
         if (event.type === 'death') { if (!run.practice) best.set(game.score); say(`Caught. ${game.lives} ${game.lives === 1 ? 'life' : 'lives'} left.`); }
         if (event.type === 'level') say(`Level ${game.level}.`);

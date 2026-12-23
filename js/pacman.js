@@ -544,15 +544,15 @@
                         <p class="maze-overlay-text"></p>
                         <div class="maze-entry" hidden></div>
                         <div class="maze-overlay-actions">
+                            <button type="button" class="glass-btn" data-act="sign" hidden>Add name</button>
                             <button type="button" class="glass-btn glass-btn-primary" data-act="resume">Resume</button>
                             <button type="button" class="glass-btn glass-btn-primary" data-act="next">Next level</button>
                             <button type="button" class="glass-btn glass-btn-primary maze-call" data-act="call" hidden>Call someone</button>
                             <button type="button" class="glass-btn" data-act="restart">Restart</button>
-                            <button type="button" class="glass-btn" data-act="sign" hidden>Sign</button>
-                            <button type="button" class="glass-btn" data-act="title">Main menu</button>
                             <button type="button" class="glass-btn" data-act="map">Levels</button>
+                            <button type="button" class="glass-btn" data-act="title">Main menu</button>
                             <button type="button" class="glass-btn" data-act="scores">Scores</button>
-                            <button type="button" class="glass-btn" data-act="keep">Keep this look</button>
+                            <button type="button" class="glass-btn" data-act="keep">Page colors</button>
                             <button type="button" class="glass-btn" data-act="pad">Hide pad</button>
                             <button type="button" class="glass-btn" data-act="tube"></button>
                         </div>
@@ -597,7 +597,7 @@
             sign, map() { if (saveEntry()) openScreen('map'); },
             scores() { if (saveEntry()) openScreen('scores'); },
             pad() { const was = howTo(); padHidden = !padHidden; setting('mazePad', padHidden ? 'hidden' : 'shown'); showPad(); ui.text.textContent = ui.text.textContent.replace(was, howTo()); const copy = ui.screens.querySelector('[data-act="pad"]'); if (copy) copy.textContent = ui.padSwitch.textContent; screens?.refresh(); },
-            keep() { keepLook(stage.theme); ui.keep.textContent = 'Look kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.restart : ui.resume).focus(); }
+            keep() { keepLook(stage.theme); ui.keep.textContent = 'Colors kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.restart : ui.resume).focus(); }
         };
         window.Arcade?.tube.button(ui.tube);
         dialog.addEventListener('click', event => { const name = event.target.closest('[data-act]')?.dataset.act; if (!name) return;
@@ -783,7 +783,7 @@
         paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
-        ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Keep this look';
+        ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Page colors';
         ui.boss.hidden = !game.boss; if (game.boss) ui.bossName.textContent = game.boss.name;
         ui.ready.textContent = 'Mind the step.';
         if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();

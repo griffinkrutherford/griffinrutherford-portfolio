@@ -55,7 +55,7 @@ window.createMazeScreens = function (game) {
         detail.hang.hidden = stage === KILL; detail.hang.setAttribute('aria-pressed', String(home.id === stage.id));
     }
     const practise = () => { if (picked && isOpen(picked)) play({practice: true, index: picked.index, difficulty: progress.difficulty}); };
-    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Move here', practice: 'Practice level', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', tube: ''}[act]); node.dataset.act = act; return node; };
+    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', practice: 'Practice level', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', tube: ''}[act]); node.dataset.act = act; return node; };
 
     /* ---------- The start street, and what stands on it ---------- */
 
@@ -65,7 +65,7 @@ window.createMazeScreens = function (game) {
 
     function title({focus} = {}) {
         const games = el('div', 'arcade-bar maze-games'), first = start('play'), street = start('street');
-        street.textContent = `Another street. Now: ${homeName()}`; street.hidden = new Set(STAGES.filter(isOpen).map(s => s.world)).size < 2;
+        street.textContent = `Home street: ${homeName()}`; street.hidden = new Set(STAGES.filter(isOpen).map(s => s.world)).size < 2;
         ui.screens.append(el('h3', '', 'aMAZEment'), games, first, ...['modes', 'map', 'scores', 'more'].map(start), street);
         if (window.Arcade) window.Arcade.selector(games, 'maze'); else games.remove();
         (focus && games.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`) || first).focus({preventScroll: true});
@@ -108,7 +108,7 @@ window.createMazeScreens = function (game) {
         else if (name === 'title') { if (shown === 'awards') open('more'); else open('title'); }
         else if (['modes', 'more', 'awards'].includes(name)) open(name);
         else if (name === 'mode') { progress.difficulty = value; const mode = DIFFICULTIES.find(d => d.key === value); open('title'); say(`${mode.name}. ${mode.note}`); }
-        else if (name === 'street') { home.turn(id => byId(id).world); ui.screens.querySelector('[data-act="street"]').textContent = `Another street. Now: ${homeName()}`; theme(); menu.refresh(); say(homeName()); }
+        else if (name === 'street') { home.turn(id => byId(id).world); ui.screens.querySelector('[data-act="street"]').textContent = `Home street: ${homeName()}`; theme(); menu.refresh(); say(homeName()); }
         else if (name === 'hang') { home.set(picked.id); detail.hang.setAttribute('aria-pressed', 'true'); menu.refresh(); say(`The start screen is now on ${WORLDS[picked.world].name}.`); }
         else if (name === 'practice') practise();
         else if (name === 'stop') { const stage = ALL.find(s => s.id === value), before = aimed || picked; aimed = null; if (stage === before) practise(); else { pick(stage); menu.refresh(); } }

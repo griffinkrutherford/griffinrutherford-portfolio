@@ -195,7 +195,7 @@ window.ShooterMenu = (() => {
                 const low = i === 0 || i === 4, a = wayOf(i), x = HUB.x + Math.cos(a) * (low ? AMID + 4 : HUB.outer + 10), y = low ? HUB.y + 5 : HUB.y + Math.sin(a) * (HUB.outer + 10) - 7;
                 pen.text(NAMES[act], Math.max(25, Math.min(W - 25, x)), y, i === on ? WHITE : PALE, CENTER);
             });
-            pen.text(now === 'sky' ? 'Sky' : all || on < 0 ? 'Play' : NAMES[FAN[on]], HUB.x, HUB.y - 22, WHITE, CENTER);
+            pen.text(now === 'sky' ? 'Home sky' : all || on < 0 ? 'Play' : NAMES[FAN[on]], HUB.x, HUB.y - 22, WHITE, CENTER);
             pen.center(m.info.ship, HUB.x + (on < 0 || m.still ? 0 : (m.cursor.x - HUB.x) * .2), HUB.y - 4);
             if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Push start', MID, 238, SUN, CENTER);
             if (m.info.best) pen.text(`Hi ${count(m.info.best)}`, MID, 254, ICE, CENTER);

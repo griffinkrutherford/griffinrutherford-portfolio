@@ -713,7 +713,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">${LOGO}</p>
             <p class="kv-line">${fingers.matches ? autoFire ? 'Drag one finger anywhere to fly. The ship fires by itself.' : 'Drag one finger anywhere to fly.' : 'One small ship, and more sky than there should be.'}</p>
-            <div class="kv-actions">${button('modes', `Difficulty: ${DIFFICULTIES[difficulty].name}`)}${button('map', 'Level select')}${button('play', 'Play', '', true)}${button('scores', 'High scores')}${button('more', 'More')}${button('sky', `Another sky. Now: ${worldOf(STAGES.find(s => s.id === home.id)).name}`)}</div>`, '[data-act="play"]');
+            <div class="kv-actions">${button('modes', `Difficulty: ${DIFFICULTIES[difficulty].name}`)}${button('map', 'Level select')}${button('play', 'Play', '', true)}${button('scores', 'High scores')}${button('more', 'More')}${button('sky', `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`)}</div>`, '[data-act="play"]');
         if (window.Arcade) { window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter'); window.Arcade.letter?.(ui.screen.querySelector('.kv-logo'), 'shooter', 2.5); }
         if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
         loop.start(); sound.cue('title'); met = true; setting('shooterMet', 'true');
@@ -924,7 +924,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
 if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); toTitle(); }
         if (name === 'modes') toModes();
         if (name === 'more') toMore();
-        if (name === 'sky') { home.turn(id => STAGES.find(s => s.id === id).world); target.textContent = `Another sky. Now: ${worldOf(STAGES.find(s => s.id === home.id)).name}`; }
+        if (name === 'sky') { home.turn(id => STAGES.find(s => s.id === id).world); target.textContent = `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`; }
         if (name === 'hang') { home.set(chosen); choose(chosen); ui.status.textContent = `${worldOf(STAGES.find(s => s.id === chosen)).name} is now the sky of the start screen.`; }
         if (name === 'play') begin();
         if (name === 'map' || name === 'leave' && practice) { giveBack(); ui.practice.hidden = true; game = null; themed = ''; window.Arcade?.theme.restore(); toMap(); loop.start(); sound.wake(); sound.cue('title'); return; }

@@ -15,7 +15,7 @@
     const CAPSULES = 2; // this many open the high road
 
     const DIFFICULTIES = {
-        calm: {name: 'Calm', line: 'Five ships and slow shots. The wrong colour still does half damage.', lives: 5, speed: .7, fire: .5, dives: .65, divers: 2, hp: .7, score: .5, wrong: .5, level: 0},
+        calm: {name: 'Calm', line: 'Five ships and slow shots. The wrong color still does half damage.', lives: 5, speed: .7, fire: .5, dives: .65, divers: 2, hp: .7, score: .5, wrong: .5, level: 0},
         drift: {name: 'Drift', line: 'The journey as it was meant.', lives: 3, speed: 1, fire: 1, dives: 1.15, divers: 4, hp: 1, score: 1, wrong: 0, level: 1},
         fever: {name: 'Fever', line: 'Faster shots, more dives, half as many points again.', lives: 3, speed: 1.12, fire: 1.4, dives: 1.35, divers: 4, hp: 1.2, score: 1.5, wrong: 0, level: 2},
         abyss: {name: 'Abyss', line: 'Two ships. Everything wants you gone. Double points.', lives: 2, speed: 1.25, fire: 1.8, dives: 1.7, divers: 5, hp: 1.4, score: 2, wrong: 0, level: 3}

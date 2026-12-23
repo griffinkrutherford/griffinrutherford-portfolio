@@ -50,7 +50,7 @@
     /* What each rule says before it starts. Shown once per game, and again whenever the stage is tried anew. */
     const RULES = {
         beat: ['Fire on the beat', 'Tap fire with the pulse: hits score double.'],
-        hue: ['Two colours', 'A shot only hurts its own colour. Shift, X or the drop button changes yours.'],
+        hue: ['Two colors', 'A shot only hurts its own color. Press Shift, or the color button, to change yours.'],
         wells: ['Bent space', 'Every shot curves near a well. Yours too.'],
         wrap: ['No edges', 'Leave on the left, come back on the right.'],
         mirror: ['Mirror stretches', 'When the arrows glow, left is right. You get two seconds of warning.'],
@@ -70,7 +70,7 @@
             grid: ['...kc...', '.wwwwww.', 'gggggggg', 'cggggggc'], entries: [e('swoop'), e('~swoop'), e(['side', '~side'], 10)]},
         {id: '1-2', world: 'w1', kind: 'formation', name: 'Soft Current', intensity: .35, dives: .9, fire: .7, next: '1-3',
             grid: ['..k..k..', '.wwhhww.', 'wggggggw', 'gggggggg'], entries: [e(['dive', '~dive']), e('side'), e('~side'), e(['swoop', '~swoop'])]},
-        {id: '1-2+', world: 'w1', kind: 'scroll', name: 'Updraft', intensity: .5, fire: .9, speed: 70, next: '1-3',
+        {id: '1-2+', world: 'w1', kind: 'scroll', name: 'Updraft', intensity: .5, fire: .55, speed: 70, next: '1-3',
             waves: [w(0, 'drifter', 'weave', 6), w(2.5, 'drifter', '~weave', 6), w(5, 'rock', null, 3, .7, {xs: [40, 140, 90]}), w(7, 'wing', 'cross', 6, .24), w(8.5, 'wing', '~cross', 6, .24), w(11, 'courier', 'slide', 2, .8), w(12, 'rock', null, 4, .6, {xs: [30, 70, 110, 150]}), w(14.5, 'drifter', 'plunge', 6), w(17, 'heavy', '~slide', 3, .8), w(19, 'wing', 'hook', 7, .24), w(21, 'wing', '~hook', 7, .24), w(24, 'drifter', 'weave', 6, .3), w(24.2, 'drifter', '~weave', 6, .3)]},
         {id: '1-3', world: 'w1', kind: 'dance', name: 'Paper Lanterns', intensity: .4, next: '1-B', waves: dance(['halo', ['weave', '~weave'], 'eight', ['drop', '~drop'], 'rose'])},
         {id: '1-B', world: 'w1', kind: 'boss', boss: 'b1', name: 'Boss', intensity: 1, next: '2-1'},
@@ -116,7 +116,7 @@
             grid: ['.chkkhc.', 'wwwwwwww', 'sggggggs', 'gggggggg'], entries: [e(['coil', '~coil']), e('orbit'), e('~orbit'), e(['snake', '~snake'])]},
         {id: '6-2', world: 'w6', kind: 'formation', name: 'It Looks Back', intensity: .6, rules: {beat: true, dark: true, mirror: {first: 14, every: 16, lasts: 6}}, dives: 1.1, fire: .9, next: '6-B',
             grid: ['h.hkkh.h', '.wwwwww.', 'ssggggss', '.gggggg.'], entries: [e(['fall', '~fall']), e('coil', 7), e(['side', '~side'], 7), e('~coil')]},
-        {id: '6-2+', world: 'w6', kind: 'scroll', name: 'The Long Throat', intensity: .85, rules: {beat: true, mirror: {first: 8, every: 13, lasts: 6}}, fire: 1.2, speed: 110, next: '6-B',
+        {id: '6-2+', world: 'w6', kind: 'scroll', name: 'The Long Throat', intensity: .85, rules: {beat: true, mirror: {first: 8, every: 13, lasts: 6}}, fire: 1, speed: 110, next: '6-B',
             waves: [w(0, 'splitter', 'weave', 6, .4), w(0.2, 'splitter', '~weave', 6, .4), w(5, 'wing', 'plunge', 8, .22), w(7, 'heavy', 'slide', 4, .6), w(10, 'rock', null, 5, .5, {xs: [30, 150, 60, 120, 90]}), w(13, 'wing', 'arch', 8, .2), w(14.5, 'wing', '~arch', 8, .2), w(17, 'courier', 'cross', 2, .6), w(18, 'heavy', '~plunge', 4, .7), w(21, 'drifter', 'hook', 9, .24), w(22.5, 'drifter', '~hook', 9, .24), w(26, 'splitter', 'arch', 7, .3)]},
         {id: '6-B', world: 'w6', kind: 'boss', boss: 'b6', name: 'Boss', intensity: 1, rules: {beat: true, mirror: {first: 14, every: 18, lasts: 5}}, next: '7-1'},
 

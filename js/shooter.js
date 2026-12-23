@@ -1,0 +1,686 @@
+/*
+ * Kaleidovoid in the browser: drawing, dialog, controls and sound. Loaded by js/arcade.js when somebody picks it.
+ * Rules: shooter-core.js. Journey: shooter-stages.js. Looks and music: shooter-worlds, -bosses, -art, -effects, -music.
+ */
+(function () {
+    'use strict';
+    const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
+    const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES} = data;
+    const SPRITES = window.ShooterArt.SPRITES;
+    const stillMotion = matchMedia('(prefers-reduced-motion: reduce)'), fingers = matchMedia('(pointer: coarse)');
+    const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
+
+    /* ---------- Pictures, baked once ---------- */
+
+    const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join()})`;
+    function bake(rows, colour) {
+        const c = makeCanvas(rows[0].length, rows.length), ctx = c.getContext('2d');
+        rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') { ctx.fillStyle = colour(row[x]); ctx.fillRect(x, y, 1, 1); } });
+        return c;
+    }
+    const looks = new Map();
+    /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
+    function look(name, hues) {
+        const key = `${name}|${hues}`;
+        if (looks.has(key)) return looks.get(key);
+        const sprite = SPRITES[name], {frames, palette, fps = 4} = sprite;
+        const tinted = hues.map(hex => { const c = rgb(hex); return {1: mix(c, [255, 255, 255], .62), 2: hex, 3: mix(c, [10, 4, 24], .58)}; });
+        const made = {
+            fps, plain: frames.map(rows => bake(rows, k => palette[k] || '#fff')),
+            lit: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : '#fff')),
+            hue: tinted.map(tint => frames.map(rows => bake(rows, k => tint[k] || palette[k] || '#fff')))
+        };
+        looks.set(key, made);
+        return made;
+    }
+    /* Bullets are the same in every world: white core, coloured rim, dark outline. Nothing is drawn over them. */
+    const DOT = ['..KKK..', '.KRRRK.', 'KRWWWRK', 'KRWWWRK', 'KRWWWRK', '.KRRRK.', '..KKK..'];
+    const BALL = ['...KKKKK...', '.KKRRRRRKK.', '.KRRWWWRRK.', 'KRRWWWWWRRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRRWWWWWRRK', '.KRRWWWRRK.', '.KKRRRRRKK.', '...KKKKK...'];
+    const DIGITS = ['###|#.#|#.#|#.#|###', '.#.|##.|.#.|.#.|###', '###|..#|###|#..|###', '###|..#|.##|..#|###', '#.#|#.#|###|..#|..#', '###|#..|###|..#|###', '###|#..|###|#.#|###', '###|..#|..#|.#.|.#.', '###|#.#|###|#.#|###', '###|#.#|###|..#|###'].map(d => d.split('|'));
+
+    /* ---------- One screen: the playable game and every demo use it ---------- */
+
+    function createView(canvas) {
+        const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
+        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90};
+        const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
+        const prepared = new Set();
+        let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, dark = null, popAt = 0, intensity = 0;
+
+        const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
+        function darkness() {
+            // A clear circle round the ship, the rest in shade; the edge is dithered like everything else.
+            dark = makeCanvas(W * 2, H);
+            const c = dark.getContext('2d'), image = c.createImageData(W * 2, H), order = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W * 2; x++) {
+                const d = Math.hypot((x - W) * 1.1, (y - SHIP_Y + 8) * .82), k = Math.max(0, Math.min(1, (d - 58) / 74)), step = Math.floor(k * 4 + order[(y % 4) * 4 + x % 4] / 16) / 4;
+                image.data.set([5, 2, 12, step * 205], (y * W * 2 + x) * 4);
+            }
+            c.putImageData(image, 0, 0);
+        }
+        function enter(next) {
+            world = next;
+            const {hues, bullet} = world.palette;
+            if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); }
+            roles = {};
+            for (const role of Object.keys(core.ROLES)) roles[role] = look(SPRITES[world.looks?.[role]] ? world.looks[role] : role, hues);
+            ship = look('ship', hues); stolen = look('stolen', hues); echo = look('echo', hues);
+            for (const kind of ['halo', 'prism', 'slow', 'echo']) items[kind] = look(`item-${kind}`, hues);
+            items.capsule = look('capsule', hues);
+            const ink = k => k === 'K' ? '#07040f' : k === 'W' ? '#fff' : bullet;
+            dot = bake(DOT, ink); ball = bake(BALL, ink);
+            // The two shot colours differ in shape as well: one long bolt, two short ones.
+            shotLooks = [['.W.', '.W.', 'WWW', 'WRW', 'RRR', 'RRR', '.R.', '.R.'], ['.W.', 'WWW', 'RRR', '.R.', '...', '.W.', 'RRR', '.R.']].map((rows, i) => [bake(rows, k => k === 'W' ? '#fff' : hues[i]), bake(['.WWW.', 'WWWWW', ...rows.map(r => `R${r.replace(/\./g, 'R')}R`), '.RRR.'], k => k === 'W' ? '#fff' : hues[i])]);
+            digitsDark = digitsDark || digit('#07040f'); digitsLight = digitsLight || digit('#fff'); digitsGold = digitsGold || digit('#ffd93d');
+        }
+
+        const stamp = (picture, x, y) => ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2));
+        /* On joined edges everything near one side also shows on the other. */
+        function place(picture, x, y, wrap) {
+            stamp(picture, x, y);
+            if (!wrap) return;
+            if (x < 12) stamp(picture, x + W, y); else if (x > W - 12) stamp(picture, x - W, y);
+        }
+        const frameOf = (set, time, shift) => Math.floor(time * set.fps + shift) % set.plain.length;
+
+        function drawWells(g, time) {
+            for (const w of g.wells) {
+                if (!w.on) continue;
+                const x = Math.round(w.x), y = Math.round(w.y);
+                ctx.fillStyle = '#07040f'; ctx.fillRect(x - 3, y - 4, 6, 8); ctx.fillRect(x - 4, y - 3, 8, 6);
+                ctx.fillStyle = world.palette.hues[0];
+                for (let ring = 0; ring < 3; ring++) {
+                    const r = 30 - ((time * (sight.calm ? 2 : 9) + ring * 9) % 27), n = 10 + ring * 3;
+                    ctx.globalAlpha = Math.min(.75, (30 - r) / 14);
+                    for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + time * .5 + 9 / r; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+        function drawSnare(g, e, time) {
+            const reach = Math.min(1, Math.max(0, (e.snare - .5) / .6)) * (e.carry ? 0 : Math.min(1, Math.max(0, (3.4 - e.snare) / .3)));
+            if (reach <= 0) return;
+            const top = e.y + 8, end = top + (SHIP_Y + 8 - top) * reach;
+            for (let y = 0; top + y < end; y++) {
+                const wide = 3 + y * .115, band = Math.floor((y - time * 14) / 5) & 1;
+                ctx.globalAlpha = band ? .5 : .24; ctx.fillStyle = world.palette.hues[band];
+                ctx.fillRect(Math.round(e.x - wide), Math.round(top + y), Math.round(wide * 2), 1);
+            }
+            ctx.globalAlpha = 1;
+        }
+        function drawEnemy(e, g, time) {
+            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain;
+            place(frames[frameOf(set, time, e.n * .37)], e.x, e.y, wrap);
+            if (e.hue >= 0) { // a mark under it says the colour in shape: a bar or two dots
+                ctx.fillStyle = '#fff';
+                const x = Math.round(e.x), y = Math.round(e.y) + 9;
+                if (e.hue) { ctx.fillRect(x - 3, y, 2, 1); ctx.fillRect(x + 1, y, 2, 1); } else ctx.fillRect(x - 2, y, 4, 1);
+            }
+            if (e.carry && g.ship.taken <= 0) stamp(stolen.plain[0], e.x, e.y - 13);
+        }
+        function drawBeams(g) {
+            for (const b of g.beams) {
+                if (!b.on) continue;
+                const x = Math.round(b.x), top = Math.round(b.y), tall = H - top;
+                if (b.t < b.tell) { // the warning: two edges closing in on a dashed line
+                    const k = b.t / b.tell, half = Math.round(b.width / 2 + (1 - k) * 10);
+                    ctx.fillStyle = world.palette.bullet;
+                    for (let y = top; y < H; y += 6) ctx.fillRect(x, y, 1, 3);
+                    ctx.fillRect(x - half, top, 1, tall); ctx.fillRect(x + half, top, 1, tall);
+                } else {
+                    const w = Math.round(b.width);
+                    ctx.fillStyle = '#07040f'; ctx.fillRect(x - (w >> 1) - 1, top, w + 2, tall);
+                    ctx.fillStyle = world.palette.bullet; ctx.fillRect(x - (w >> 1), top, w, tall);
+                    ctx.fillStyle = '#fff'; ctx.fillRect(x - (w >> 1) + 2, top, w - 4, tall);
+                }
+            }
+        }
+        function drawShip(g, time) {
+            const s = g.ship, wrap = g.rules.wrap;
+            if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
+            if (s.dead > 0 || g.state === 'over') return;
+            const set = g.rules.hue ? ship.hue[s.hue] : ship.plain, frame = set.length > 2 ? s.tilt < -.4 ? 1 : s.tilt > .4 ? 2 : 0 : 0;
+            if (s.echo > 0) { ctx.globalAlpha = .55; place(echo.plain[0], s.echoX, SHIP_Y, wrap); }
+            ctx.globalAlpha = s.safe > 0 || s.taken > 0 ? .6 : 1;
+            for (let i = 0; i < s.ships; i++) place(set[frame], s.x + (i - (s.ships - 1) / 2) * WING, SHIP_Y, wrap);
+            ctx.globalAlpha = 1;
+            const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
+            if (s.halo || s.safe > 0) {
+                ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
+                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * half), Math.round(SHIP_Y + Math.sin(a) * 12), 1, 1); }
+            }
+            if (g.rules.beat && g.state !== 'clear') { // two ticks meet under the ship on the beat
+                const off = Math.round((1 - g.beat % 1) * 16), near = off < 3 || off > 14;
+                ctx.fillStyle = '#07040f'; ctx.fillRect(x - 19, 261, 39, 4);
+                ctx.fillStyle = near ? '#ffd93d' : '#cfc8e6'; ctx.fillRect(x - off - 2, 262, 2, 2); ctx.fillRect(x + off + 1, 262, 2, 2);
+                ctx.fillStyle = near ? '#ffd93d' : '#6f6590'; ctx.fillRect(x, 262, 1, 2);
+            }
+            if (g.mirrored || g.mirrorWarn) { // arrows that point the way the ship will really go
+                ctx.fillStyle = g.mirrored ? '#ffd93d' : '#fff';
+                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (half + 9 - k * (g.mirrored ? 1 : -1)), SHIP_Y - k, 1, 1 + k * 2);
+            }
+        }
+        function drawNumber(p) {
+            const width = p.text.length * 4 - 1, x = Math.round(Math.max(1, Math.min(W - width - 1, p.x - width / 2))), y = Math.round(p.y - p.t * 9), set = p.strong ? digitsGold : digitsLight;
+            for (let i = 0; i < p.text.length; i++) {
+                const n = p.text.charCodeAt(i) - 48, dx = x + i * 4;
+                ctx.drawImage(digitsDark[n], dx + 1, y + 1); ctx.drawImage(digitsDark[n], dx - 1, y); ctx.drawImage(digitsDark[n], dx, y - 1);
+                ctx.drawImage(set[n], dx, y);
+            }
+        }
+        function drawBossBar(g) {
+            const b = g.boss, n = b.def.phases.length, wide = Math.floor((W - 20 - (n - 1) * 2) / n);
+            for (let i = 0; i < n; i++) {
+                const x = 10 + i * (wide + 2), full = i > b.phase ? 1 : i < b.phase ? 0 : Math.max(0, b.hp / b.maxHp);
+                ctx.fillStyle = '#07040f'; ctx.fillRect(x - 1, 4, wide + 2, 5);
+                ctx.fillStyle = '#4a4266'; ctx.fillRect(x, 5, wide, 3);
+                ctx.fillStyle = world.palette.bullet; ctx.fillRect(x, 5, Math.ceil(wide * full), 3);
+                ctx.fillStyle = '#fff'; ctx.fillRect(x, 5, Math.ceil(wide * full), 1);
+            }
+        }
+
+        function draw(g, time) {
+            if (g.world !== world) enter(g.world);
+            const calm = stillMotion.matches, aim = g.stage.intensity;
+            intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
+            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x;
+            world.draw(ctx, time, intensity, sight);
+            drawWells(g, time);
+            for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
+            for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
+            if (g.boss.on) g.boss.def.draw(ctx, g.boss, g.boss.t, calm);
+            if (g.rules.dark) { if (!dark) darkness(); ctx.drawImage(dark, Math.round(g.ship.x) - W, 0); }
+            drawBeams(g);
+            effects.draw(ctx);
+            for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
+            if (g.rescue.on) stamp(ship.plain[0], g.rescue.x, g.rescue.y);
+            drawShip(g, time);
+            for (const s of g.shots) if (s.on) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
+            for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
+            for (const p of pops) if (p.t < 1) drawNumber(p);
+            if (g.boss.on && !g.boss.dying) drawBossBar(g);
+        }
+
+        return {
+            draw, prepare: enter,
+            fit(width, height) {
+                const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
+                if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+                canvas.style.width = `${W * scale}px`; canvas.style.height = `${H * scale}px`;
+                canvas.parentElement.style.setProperty('--pixel', `${scale}px`);
+                return scale;
+            },
+            show(event, g) {
+                effects.event(event, g);
+                if (event.type === 'kill' || event.type === 'bossPart') world?.ripple?.(event.x, event.y, event.type === 'kill' ? 1 : 2);
+                if (event.type === 'bossDown') world?.ripple?.(event.x, event.y, 2);
+                if (event.value >= 200 && (event.type === 'kill' || event.type === 'bossPart' || event.type === 'item' || event.type === 'capsule' || event.type === 'rescue' || event.type === 'bossDown')) {
+                    const p = pops[popAt = (popAt + 1) % pops.length];
+                    p.text = String(event.value); p.x = event.x; p.y = event.y - 4; p.t = 0; p.strong = event.beat || event.type !== 'kill';
+                }
+            },
+            step(dt, g) { effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; },
+            clear() { effects.clear(); for (const p of pops) p.t = 1; intensity = 0; }
+        };
+    }
+
+    /* Fixed 120 Hz steps. Frame times close to a whole number of steps are rounded, so 60 and 120 Hz screens stay even. */
+    function createLoop(tick) {
+        let frame = 0, last = 0, spare = 0;
+        const run = now => {
+            frame = requestAnimationFrame(run);
+            let passed = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
+            const whole = Math.round(passed / STEP);
+            if (whole && Math.abs(passed - whole * STEP) < .0016) passed = whole * STEP;
+            spare += passed;
+            let steps = 0;
+            while (spare >= STEP - 1e-6) { spare -= STEP; steps++; }
+            tick(steps, now / 1000);
+        };
+        return {
+            start() { if (!frame) { last = performance.now(); spare = 0; frame = requestAnimationFrame(run); } },
+            stop() { cancelAnimationFrame(frame); frame = 0; },
+            get running() { return frame !== 0; }
+        };
+    }
+
+    /* ---------- The game playing itself ---------- */
+
+    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1'];
+    function createDemo(view) {
+        const pilot = window.ShooterPilot.create();
+        let game, at = Math.floor(Math.random() * REEL.length);
+        const next = () => { game = core.createGame({data, seed: Math.floor(Math.random() * 1e9), start: REEL[at = (at + 1) % REEL.length], practice: true}); game.timer = .6; view.clear(); };
+        next();
+        return {
+            get game() { return game; },
+            run(steps, time) {
+                for (let i = 0; i < steps; i++) { game.step(pilot.fly(game)); if (game.state === 'over' || game.state === 'done') next(); }
+                for (let i = 0; i < game.eventCount; i++) view.show(game.events[i], game);
+                game.drain(); view.step(steps * STEP, game); view.draw(game, time);
+            }
+        };
+    }
+    function attract(host) {
+        host.innerHTML = `<div class="kv-marquee" aria-hidden="true"><b>Kaleido<wbr>void</b><span>Seven skies</span><span>Eight bosses</span><span>Four speeds</span></div><canvas role="img" aria-label="A space shooter playing itself"></canvas>`;
+        const canvas = host.querySelector('canvas'), view = createView(canvas), demo = createDemo(view);
+        const loop = createLoop((steps, time) => demo.run(steps, time));
+        const size = () => {
+            const ratio = devicePixelRatio || 1, width = host.clientWidth;
+            if (!width) return;
+            // The smallest whole-number size that is still a proper picture.
+            let k = Math.ceil(350 / H * ratio); while (k > 1 && W * k / ratio > width) k--;
+            view.fit(W * k / ratio + .5, H * k / ratio + .5); host.style.height = `${Math.ceil(H * k / ratio)}px`;
+            if (!loop.running) view.draw(demo.game, 5);
+        };
+        new ResizeObserver(size).observe(host); size();
+        return {
+            start() { if (stillMotion.matches) { canvas.dataset.running = 'false'; view.draw(demo.game, 5); return; } canvas.dataset.running = 'true'; loop.start(); },
+            stop() { canvas.dataset.running = 'false'; loop.stop(); }
+        };
+    }
+
+    /* ---------- Sound: silent until a gesture, and it shares the maze's switch ---------- */
+
+    const sound = {
+        context: null, music: null, out: null, muted: setting('mazeMuted') === 'true',
+        wake() {
+            const Audio = window.AudioContext || window.webkitAudioContext;
+            if (!Audio) return;
+            if (!this.context) {
+                try { this.context = new Audio(); } catch (error) { return; }
+                this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
+                this.music = window.ShooterMusic.create(this.context, this.out);
+            }
+            if (this.context.state !== 'running') this.context.resume().catch(() => {});
+        },
+        level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
+        rest() { if (this.context?.state === 'running') this.context.suspend().catch(() => {}); },
+        play(type, value) { if (this.music && !this.muted) this.music.sound(type, value); },
+        cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
+    };
+
+    /* ---------- The dialog ---------- */
+
+    const board = window.ArcadeScores.create({game: 'shooter'});
+    const cleared = new Set((setting('shooterCleared') || '').split(',').filter(id => STAGES.some(s => s.id === id)));
+    const nameOf = stage => stage.kind === 'boss' ? data.BOSSES[stage.boss].name : stage.name;
+    const worldOf = stage => WORLDS.find(w => w.id === stage.world);
+    let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
+    let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
+    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false];
+    const input = {move: 0, drag: 0, fire: false, tap: false, shift: false}, held = {left: false, right: false, fire: false, touch: false}, pressed = {tap: false, shift: false};
+
+    const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
+    function build() {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'kv-dialog'; dialog.setAttribute('aria-labelledby', 'kv-title');
+        dialog.innerHTML = `
+            <div class="kv-panel">
+                <h2 id="kv-title" class="visually-hidden">Kaleidovoid</h2>
+                <div class="kv-side">
+                    <dl class="kv-stats">
+                        <div class="kv-wide"><dt>Score</dt><dd data-hud="score">0</dd></div>
+                        <div class="kv-wide"><dt>Best</dt><dd data-hud="best">0</dd></div>
+                        <div><dt>Stage</dt><dd data-hud="stage">1-1</dd></div>
+                        <div><dt>Ships</dt><dd data-hud="lives">3</dd></div>
+                        <div><dt>Chain</dt><dd data-hud="chain">x1</dd></div>
+                        <div><dt>Capsules</dt><dd data-hud="capsules">0/${CAPSULES}</dd></div>
+                    </dl>
+                    <p class="kv-practice" hidden>Practice: not scored</p>
+                    <p class="kv-power" data-hud="power"></p>
+                    <dl class="kv-keys">
+                        <div><dt>Move</dt><dd>Left, Right or A, D</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
+                        <div><dt>Color</dt><dd>Shift or X</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
+                    </dl>
+                    <div class="kv-tools">
+                        <button type="button" class="glass-btn" data-act="pause">Pause</button>
+                        <button type="button" class="glass-btn" data-act="mute" aria-pressed="false">Sound on</button>
+                        <button type="button" class="glass-btn" data-act="close">Close</button>
+                    </div>
+                </div>
+                <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys move, Space fires, Shift changes color, P pauses.">
+                    <canvas aria-hidden="true"></canvas>
+                    <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
+                    <div class="kv-screen" hidden></div>
+                </div>
+                <div class="kv-pad"><p>Drag anywhere to fly. Tap to fire on the beat.</p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button></div>
+                <p class="visually-hidden" role="status" data-hud="status"></p>
+            </div>`;
+        document.body.append(dialog);
+        window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
+        const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
+        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), practice: find('.kv-practice'),
+            score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), status: part('status')};
+        view = createView(find('canvas')); demo = createDemo(view); loop = createLoop(tick);
+        dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
+        dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
+        dialog.addEventListener('close', onClosed);
+        dialog.addEventListener('click', event => { const target = event.target.closest('[data-act]'); if (target) act(target.dataset.act, target.dataset.value, target); });
+        hold(); watch();
+        new ResizeObserver(fit).observe(ui.side);
+        window.addEventListener('resize', () => { if (state !== 'closed') fit(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (state !== 'closed') { loop.stop(); sound.rest(); } } else if (state !== 'closed' && state !== 'paused') loop.start(); });
+        window.addEventListener('blur', pause); window.addEventListener('pagehide', pause);
+    }
+
+    /* Fingers and mouse: drag anywhere on the panel, one to one. A new touch fires at once, so tapping can hit the beat. */
+    function hold() {
+        const fingersDown = new Map();
+        ui.panel.addEventListener('pointerdown', event => {
+            if (state !== 'playing' || event.target.closest('button')) return;
+            fingersDown.set(event.pointerId, event.clientX);
+            ui.panel.setPointerCapture?.(event.pointerId);
+            pressed.tap = true; held.touch = true;
+        });
+        ui.panel.addEventListener('pointermove', event => {
+            const from = fingersDown.get(event.pointerId);
+            if (from === undefined) return;
+            drag += (event.clientX - from) / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2) * 1.15;
+            fingersDown.set(event.pointerId, event.clientX);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
+        ui.stage.addEventListener('contextmenu', event => event.preventDefault());
+        ui.dialog.addEventListener('touchmove', event => { if (state === 'playing') event.preventDefault(); }, {passive: false});
+    }
+    function watch() {
+        window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
+    }
+    /* Any standard pad: stick or cross moves, A fires, B or X changes colour, Start pauses. */
+    function readPad() {
+        const pad = navigator.getGamepads?.().find?.(Boolean);
+        if (!pad) return 0;
+        const on = i => !!pad.buttons[i]?.pressed, fire = on(0) || on(7), shift = on(1) || on(2), start = on(9);
+        if (fire && !padNow[0]) pressed.tap = true;
+        if (shift && !padNow[1]) pressed.shift = true;
+        if (start && !padNow[2]) state === 'paused' ? resume() : pause();
+        padNow[0] = fire; padNow[1] = shift; padNow[2] = start;
+        const x = Math.abs(pad.axes[0]) > .25 ? pad.axes[0] : (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
+        return x;
+    }
+
+    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), FIRES = new Set([' ', 'z', 'j', 'arrowup', 'w']), SHIFTS = new Set(['shift', 'x', 'k']);
+    function onKey(event) {
+        const key = event.key.toLowerCase();
+        event.stopPropagation(); // the page has its own key sequences
+        if (key === 'tab') {
+            const stops = [...ui.dialog.querySelectorAll('button, [tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null && !(el === ui.stage && !ui.screen.hidden));
+            const at = stops.indexOf(document.activeElement), by = event.shiftKey ? -1 : 1;
+            event.preventDefault(); stops[at < 0 ? 0 : (at + by + stops.length) % stops.length]?.focus();
+            return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (key === 'escape') { event.preventDefault(); if (!event.repeat) back(); return; }
+        if (key === 'p' && (state === 'playing' || state === 'paused') && !event.repeat) { event.preventDefault(); state === 'paused' ? resume() : pause(); return; }
+        if (state === 'playing') {
+            if (document.activeElement !== ui.stage && key === ' ') return; // a focused button keeps its own Space
+            if (LEFTS.has(key)) held.left = true; else if (RIGHTS.has(key)) held.right = true;
+            else if (FIRES.has(key)) { held.fire = true; if (!event.repeat) pressed.tap = true; }
+            else if (SHIFTS.has(key)) { if (!event.repeat) pressed.shift = true; }
+            else if (!['pageup', 'pagedown', 'home', 'end', 'arrowdown'].includes(key)) return;
+            event.preventDefault();
+        } else if (state === 'title' && (key === 'arrowleft' || key === 'arrowright') && window.Arcade) {
+            event.preventDefault(); const by = key === 'arrowleft' ? -1 : 1;
+            window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by);
+        } else if (state === 'map' && key.startsWith('arrow')) { event.preventDefault(); walkMap(key.slice(5)); }
+        else if (['pageup', 'pagedown', 'home', 'end'].includes(key)) event.preventDefault();
+    }
+    function onKeyUp(event) {
+        const key = event.key.toLowerCase();
+        if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (FIRES.has(key)) held.fire = false;
+    }
+    const letGo = () => { held.left = held.right = held.fire = held.touch = false; pressed.tap = pressed.shift = false; drag = 0; };
+
+    /* ---------- Screens ---------- */
+
+    function showScreen(name, html, focus) {
+        state = name; ui.dialog.dataset.state = name;
+        ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = true; bannerKey = '';
+        ui.pause.disabled = name !== 'paused'; ui.pause.textContent = name === 'paused' ? 'Resume' : 'Pause';
+        ui.pad.classList.toggle('is-idle', name !== 'paused');
+        ui.screen.scrollTop = 0;
+        const target = ui.screen.querySelector(focus || '[data-act]');
+        target?.focus({preventScroll: true});
+    }
+    const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
+
+    function toTitle(focus) {
+        practice = false; game = null; ui.practice.hidden = true; showBest(); themed = ''; window.Arcade?.theme.restore();
+        showScreen('title', `
+            <div class="arcade-bar kv-cabinet"></div>
+            <p class="kv-logo">${LOGO}</p>
+            <p class="kv-line">Seven strange skies, one small ship.</p>
+            <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
+            <p class="kv-mode-line"></p>
+            <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}</div>`, '[data-act="play"]');
+        if (window.Arcade) window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter');
+        ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[difficulty].line;
+        if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
+        loop.start(); sound.cue('title');
+    }
+
+    /* The map: a road through seven skies. Every stage is open, because nothing here counts. */
+    function toMap() {
+        const rows = WORLDS.map((world, w) => `<li style="--sky:${world.palette.primary};--glow:${world.palette.secondary}"><span class="kv-sky"><b>${w + 1}</b> ${world.name}</span><span class="kv-road">${STAGES.filter(s => s.world === world.id).map(s =>
+            `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''}${cleared.has(s.id) ? ' is-cleared' : ''}" data-act="stop" data-value="${s.id}" aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: ${nameOf(s)}${cleared.has(s.id) ? ', cleared' : ''}"><i></i></button>`).join('')}</span></li>`).join('');
+        showScreen('map', `
+            <h3>Level select</h3>
+            <p class="kv-note">Practice only. Nothing here counts for the high score or marks a stage as cleared.</p>
+            <ol class="kv-map">${rows}</ol>
+            <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
+            <p class="kv-pick" role="status"></p>
+            <div class="kv-actions">${button('practise', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
+        choose(chosen);
+    }
+    function choose(id) {
+        chosen = id;
+        const stage = STAGES.find(s => s.id === id);
+        for (const stop of ui.screen.querySelectorAll('.kv-stop')) stop.toggleAttribute('data-chosen', stop.dataset.value === id);
+        ui.screen.querySelector('.kv-pick').textContent = `${id} ${nameOf(stage)}`;
+    }
+    function walkMap(way) {
+        const stops = [...ui.screen.querySelectorAll('.kv-stop')], here = stops.indexOf(document.activeElement), from = here < 0 ? stops.findIndex(s => s.dataset.value === chosen) : here;
+        const box = stops[from].getBoundingClientRect();
+        let best = null, near = Infinity;
+        for (const stop of stops) {
+            const b = stop.getBoundingClientRect(), dx = b.left - box.left, dy = b.top - box.top;
+            const ahead = way === 'left' ? -dx : way === 'right' ? dx : way === 'up' ? -dy : dy, off = way === 'left' || way === 'right' ? Math.abs(dy) : Math.abs(dx);
+            if (ahead < 5 || ((way === 'left' || way === 'right') && off > 5)) continue;
+            if (ahead * 3 + off < near) { near = ahead * 3 + off; best = stop; }
+        }
+        if (best) { best.focus({preventScroll: true}); best.scrollIntoView({block: 'nearest'}); choose(best.dataset.value); sound.play('menu'); }
+    }
+
+    function toScores(place = 0) {
+        showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${place ? button('play', 'Play again', '', true) : ''}${button('title', 'Back')}</div>`);
+        ui.screen.querySelector('.kv-board').append(window.ArcadeScores.table(board.list(), {place}));
+    }
+    function toHelp() {
+        showScreen('help', `
+            <h3>How to play</h3>
+            <ul class="kv-help">
+                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, left and right.' : 'Left and Right, or A and D. Hold Space to fire.'}</li>
+                <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
+                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
+                <li><b>Snare</b> A captor can pull in one of your ships. Shoot it down and that ship flies beside you, up to three in a row.</li>
+                <li><b>Capsules</b> Two of them open the high road at the next fork: harder, and worth more.</li>
+                <li><b>Dances</b> Nobody shoots. Hit every dancer for 10,000 points.</li>
+            </ul>
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+        showAuto();
+    }
+    const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
+
+    function begin(id = null) {
+        practice = !!id;
+        game = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice});
+        startBest = board.best(); hudKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = '';
+        ui.practice.hidden = !practice;
+        play(); sound.play('start');
+    }
+    function play() {
+        state = 'playing'; ui.dialog.dataset.state = 'playing';
+        ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.pad.classList.remove('is-idle');
+        fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
+    }
+    function pause() {
+        if (state !== 'playing') return;
+        loop.stop(); sound.rest(); letGo();
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showAuto();
+    }
+    const resume = () => { if (state === 'paused') play(); };
+
+    function finish() {
+        const {score, stage} = game, reached = `${stage.id}${game.loop ? `, round ${game.loop + 1}` : ''}`;
+        letGo();
+        if (practice) {
+            const won = game.state === 'done', at = STAGES.indexOf(stage), next = STAGES[at + 1];
+            showScreen('over', `<h3>${won ? 'Stage clear' : 'All ships lost'}</h3><p class="kv-note">Practice. This run is not scored.</p><div class="kv-actions">${won && next ? button('next', `Next: ${next.id}`, `data-value="${next.id}"`, true) : ''}${button('restart', 'Try again', '', !(won && next))}${button('map', 'Level select')}</div>`);
+            sound.play(won ? 'clear' : 'over');
+            return;
+        }
+        const ended = game.state === 'ending', qualifies = board.qualifies(score);
+        const title = ended ? 'You woke up' : 'All ships lost', text = `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[difficulty].name}, stage ${reached}. Longest chain ${game.bestChain}.`;
+        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${qualifies ? '<p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>' : `<div class="kv-actions">${button('play', 'Play again', '', true)}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`}`);
+        ui.status.textContent = `${title}. ${text}`;
+        if (!qualifies) return;
+        const entry = window.ArcadeScores.entry({value: board.initials(), onSave: initials => toScores(board.add({initials, score, level: `${stage.id}${game.loop ? `r${game.loop + 1}` : ''}`, difficulty: DIFFICULTIES[difficulty].name}))});
+        ui.screen.querySelector('.kv-entry').append(entry.element); entry.focus();
+    }
+    function toEnding() {
+        letGo(); sound.cue('ending');
+        showScreen('ending', `<h3>The other side</h3>
+            <p>The last eye closes. The seven skies fold back into one, small enough to hold.</p>
+            <p>It is a marble. It was always a marble. Somebody dropped it, and you caught it.</p>
+            <p class="kv-note">${game.score.toLocaleString('en-US')} points so far.</p>
+            <div class="kv-actions">${button('again', `Fly on: round ${game.loop + 2}, faster`, '', true)}${button('finish', 'Stop here')}</div>`);
+    }
+
+    function act(name, value, target) {
+        if (name === 'pause') state === 'paused' ? resume() : pause();
+        if (name === 'mute') { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); sound.level(); showMute(); if (state === 'playing') ui.stage.focus(); }
+        if (name === 'close') ui.dialog.close();
+        if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); for (const b of ui.screen.querySelectorAll('[data-act="mode"]')) b.setAttribute('aria-pressed', String(b === target)); ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[value].line; }
+        if (name === 'play') begin();
+        if (name === 'map' || name === 'leave' && practice) { ui.practice.hidden = true; game = null; themed = ''; window.Arcade?.theme.restore(); toMap(); loop.start(); sound.wake(); sound.cue('title'); return; }
+        if (name === 'leave' || name === 'title') { sound.wake(); toTitle(); }
+        if (name === 'scores') toScores();
+        if (name === 'help') toHelp();
+        if (name === 'stop') choose(value);
+        if (name === 'practise') begin(chosen);
+        if (name === 'next') { chosen = value; begin(value); }
+        if (name === 'resume') resume();
+        if (name === 'restart') begin(practice ? chosen : null);
+        if (name === 'auto') { autoFire = !autoFire; setting('shooterAutofire', String(autoFire)); showAuto(); }
+        if (name === 'shift' && state === 'playing') { if (fromKeyboard()) pressed.shift = true; ui.stage.focus({preventScroll: true}); }
+        if (name === 'again') { game.again(); sound.last = ''; play(); }
+        if (name === 'finish') finish();
+    }
+    const fromKeyboard = () => document.activeElement === ui.shift && ui.shift.matches(':focus-visible');
+    /* Escape goes one step back. From the game it pauses first, so a slip never loses a run. */
+    function back() {
+        if (state === 'playing') pause();
+        else if (['map', 'scores', 'help'].includes(state)) toTitle();
+        else ui.dialog.close();
+    }
+    const showMute = () => { ui.mute.textContent = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
+    const showBest = () => { ui.best.textContent = board.best().toLocaleString('en-US'); };
+
+    function showHud() {
+        const s = game.ship, power = s.halo ? 1 : 0, prism = Math.ceil(Math.max(0, s.prism)), echoes = Math.ceil(Math.max(0, s.echo)), slow = Math.ceil(Math.max(0, game.slow));
+        const now = `${game.score}|${game.lives}|${game.stage.id}|${game.multiplier}|${game.capsules}|${power}|${prism}|${echoes}|${slow}|${game.highRoad}`;
+        if (now === hudKey) return; // touch the page only when something changed
+        hudKey = now;
+        ui.score.textContent = game.score.toLocaleString('en-US');
+        if (!practice) ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
+        ui.stageName.textContent = game.stage.id; ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${game.capsules}/${CAPSULES}`;
+        ui.power.textContent = [power && 'Halo', prism && `Prism ${prism}`, echoes && `Echo ${echoes}`, slow && `Slow light ${slow}`].filter(Boolean).join('  ');
+        ui.dialog.dataset.score = game.score; ui.dialog.dataset.stage = game.stage.id;
+    }
+    function showBanner() {
+        let title = '', small = '', text = '';
+        if (game.state === 'ready') {
+            const {stage, world} = game;
+            title = nameOf(stage); small = stage.kind === 'boss' ? `Boss of ${world.name}` : `${stage.id} ${world.name}`;
+            const rule = game.newRules[0];
+            text = stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? data.BOSSES[stage.boss].line : '';
+        } else if (game.state === 'clear') {
+            const perfect = game.dancers && game.danced === game.dancers;
+            title = game.stage.kind === 'dance' ? perfect ? 'Perfect' : `${game.danced} of ${game.dancers}` : game.stage.kind === 'boss' ? 'It is gone' : 'Clear';
+            small = game.bonus ? `Bonus ${game.bonus.toLocaleString('en-US')}` : '';
+        } else if (game.mirrorWarn) { title = 'Mirror'; small = `Left is right in ${Math.ceil(game.mirrorLeft)}`; }
+        else if (game.mirrored && game.mirrorLeft > 5) { title = 'Mirror'; small = 'Left is right'; }
+        const key = title + small;
+        if (key === bannerKey) return;
+        bannerKey = key; ui.banner.hidden = !key;
+        const [strong, span, p] = ui.banner.children;
+        strong.textContent = title; span.textContent = small; p.textContent = text; p.hidden = !text;
+        if (game.state === 'ready') ui.status.textContent = `${small}: ${title}. ${text}`;
+    }
+    function dress() {
+        const {world, stage} = game;
+        if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
+        ui.shift.hidden = !game.rules.hue;
+        if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
+        sound.cue(stage.kind === 'boss' ? stage.final ? 'final' : world.bossMusic : world.music);
+        sound.music?.intensity?.(stage.intensity);
+    }
+
+    function tick(steps, time) {
+        if (state !== 'playing') { demo.run(steps, time); sound.music?.sync(demo.game.beat, demo.game.bpm, !sound.muted && state === 'title'); return; }
+        const pad = readPad();
+        if (state !== 'playing') return;
+        input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
+        input.fire = held.fire || autoFire || (held.touch && !autoFire) || padNow[0];
+        const id = game.stage.id;
+        for (let i = 0; i < steps; i++) {
+            const part = Math.max(-2.4, Math.min(2.4, drag));
+            drag -= part; input.drag = part; input.tap = pressed.tap; input.shift = pressed.shift; pressed.tap = pressed.shift = false;
+            game.step(input);
+        }
+        for (let i = 0; i < game.eventCount; i++) {
+            const e = game.events[i];
+            view.show(e, game); sound.play(e.type, e.value);
+            if (e.type === 'playerHit' && e.role === 'ship') { navigator.vibrate?.(60); ui.status.textContent = `Ship lost. ${game.lives} left.`; }
+            if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
+            if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
+            if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
+        }
+        game.drain();
+        dress(); showHud(); showBanner();
+        sound.music?.sync(game.beat, game.bpm, !sound.muted);
+        view.step(steps * STEP, game); view.draw(game, time);
+        if (game.state === 'over' || game.state === 'done') finish();
+        if (game.state === 'ending') toEnding();
+    }
+
+    function fit() {
+        if (!ui || state === 'closed') return;
+        const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
+        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + 32 : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? 32 : 0 : ui.side.offsetHeight + 60 + gap * 2);
+        const scale = view.fit(roomX, roomY);
+        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; ui.stage.style.setProperty('--pixel', `${scale}px`);
+        ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
+        if (!loop.running) view.draw(game || demo.game, 5);
+    }
+
+    function open({focus} = {}) {
+        if (state !== 'closed') return;
+        if (!ui) build();
+        document.documentElement.style.setProperty('--scrollbar-gap', `${innerWidth - document.documentElement.clientWidth}px`);
+        document.documentElement.classList.add('maze-open');
+        state = 'title'; sound.muted = setting('mazeMuted') === null ? sound.muted : setting('mazeMuted') === 'true'; sound.wake(); sound.level(); sound.last = '';
+        ui.dialog.showModal(); showMute(); toTitle(focus); fit();
+    }
+    function onClosed() {
+        loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
+        document.documentElement.classList.remove('maze-open');
+        window.Arcade?.closed();
+    }
+
+    window.ShooterGame = {open, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
+})();

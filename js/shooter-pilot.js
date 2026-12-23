@@ -14,7 +14,7 @@
     function create({every = 5} = {}) {
         const input = {move: 0, drag: 0, fire: true, tap: false, shift: false};
         const cost = new Float32Array(COURSES);
-        let wait = 0, goal = 90, shiftWait = 0;
+        let hold = false, wait = 0, goal = 90, shiftWait = 0;
 
         const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; return d; };
 
@@ -56,7 +56,8 @@
                     }
                 }
             };
-            if (wants && ship.taken <= 0) for (const e of g.enemies) if (e.state === SNARE && !e.carry && e.snare > .01) for (let c = 0; c < COURSES; c++) cost[c] += gap(g, low + span * c / (COURSES - 1), e.x) * 1.5 - 40;
+            hold = false;
+            if (wants && ship.taken <= 0) for (const e of g.enemies) if (e.state === SNARE && !e.carry) { if (gap(g, e.x, ship.x) < 26) hold = true; if (e.y > 100) for (let c = 0; c < COURSES; c++) cost[c] += gap(g, low + span * c / (COURSES - 1), e.x) * 1.5 - 40; }
             const slow = g.slow > 0 ? .5 : 1;
             for (const b of g.bullets) if (b.on && b.y > 90) danger(b.x, b.y, b.vx * slow, b.vy * slow, b.size, b.size, 900);
             for (const e of g.enemies) {
@@ -81,7 +82,8 @@
                 input.move = Math.abs(d) < 1.2 ? 0 : Math.max(-1, Math.min(1, d / 2)) * (g.mirrored ? -1 : 1);
                 // Taps on the beat like a careful player; holds the trigger otherwise.
                 const part = g.beat % 1;
-                input.tap = !!g.rules.beat && part < .06;
+                input.fire = !hold;
+                input.tap = !hold && !!g.rules.beat && part < .06;
                 return input;
             }
         };

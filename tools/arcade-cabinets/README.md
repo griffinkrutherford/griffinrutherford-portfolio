@@ -24,11 +24,21 @@ nice blender -b -P tools/arcade-cabinets/room.py -- out=$WORK/room
 cwebp -q 70 $WORK/room/room.png -o images/arcade/room.webp
 ```
 
-`only=rest samples=24 pixels=800` gives a quick look, `only=-48` one angle, `grey=1` the bare shapes. Raise `VERSION` in `js/arcade-cabinets.js` after new pictures.
+`only=0 samples=24 pixels=800` gives a quick look, `only=play` the close view, `grey=1` the bare shapes. Raise `VERSION` in `js/arcade-cabinets.js` after new pictures.
 
-## Why it lines up
+`textures.cjs` draws the maze's machine from `js/maze-cast.js` and `js/maze-street.js`; set `MAZE_ART` to their folder when they are not in `js/`.
 
-The camera stands to the right of the glass and above it, but looks straight at it and shifts its lens. At rest the glass is therefore an exact rectangle, and the game's canvas keeps whole pixels, while the side and the deck still show depth. For every other angle `kit.py` works out the four corners of the glass, and the page pins the canvas to them.
+## How the pictures become a machine
+
+`kit.py` takes 24 pictures around the machine, each with its distances, and a light net of the shape. `pack.py` turns them into:
+
+| File | Fetched | What it is |
+| --- | --- | --- |
+| `rest.avif`, `still.webp`, `cabinet.json` | near the card | the machine facing the visitor, its screen before the game runs, and all measurements |
+| `turn-NN.avif`, `machine.bin`, `part-*.avif` | after that, while the card is in view | the views around it, its shape, and the stick, buttons and lamp in their other positions |
+| `play.avif`, `play-*.avif` | when somebody plays in the cabinet | the same machine from close by |
+
+At rest the camera looks straight at the glass and shifts its lens, so the glass is an exact rectangle and the game's own canvas lies behind it on whole pixels. While it turns, `js/arcade-machine.js` draws the shape and colors every point from the two nearest pictures, with the game as a texture on the glass.
 
 ## A third game
 

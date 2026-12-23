@@ -24,95 +24,112 @@ async function paint() {
     const text = (g, words, x, y, size, colour, align = 'center') => { g.font = `${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = colour; g.fillText(words, x, y); };
     const line = (g, points, width, colour, join = 'round') => { g.lineWidth = width; g.strokeStyle = colour; g.lineJoin = join; g.miterLimit = 3; g.lineCap = join === 'round' ? 'round' : 'square'; g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
 
-    /* ---------- Maze ---------- */
+    /* ---------- aMAZEment: a street house that is also a purse ---------- */
 
-    const {PAC, GHOSTS, BODIES, EYES, EYE_COLOURS, PALETTE} = window.PacmanArt, YELLOW = '#ffd23a', BLUE = '#2f4dff', NIGHT = '#0b1145';
-    function ghost(g, i, x, y, size, look = 3, extra = false, edge = YELLOW) {
-        sticker(g, GHOSTS[i][0], {W: BODIES[i].L, ...BODIES[i]}, x, y, size, edge);
-        const eyes = EYES[look], left = Math.round((14 - eyes[0].length) / 2) + (look === 1 ? -1 : 1);
-        pixels(g, eyes, EYE_COLOURS, x + left * size, y + 4 * size, size);
-        if (extra) pixels(g, eyes.map(row => row.slice(0, 4)), EYE_COLOURS, x + (left + 3) * size, y + 0.2 * size, size); // one more than the others
-    }
-    /* Rounded walls the way old cabinets drew them: a bright line with a dark middle. */
-    const walls = (g, paths, wide, colour, inside) => { paths.forEach(p => line(g, p, wide, colour)); paths.forEach(p => line(g, p, wide * .56, inside)); };
     const speckle = (g, amount, alpha) => { for (let i = 0; i < amount; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},${alpha})`; g.fillRect(Math.random() * g.canvas.width, Math.random() * g.canvas.height, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
-
-    /* The name: MAZE is made of maze walls, with a small a before it and a small ment behind, so it says two things. It is 1560 wide and 200 high. */
-    const CAPS = [
-        [[[0, 184], [0, 0], [80, 98], [160, 0], [160, 184]]], [[[238, 184], [238, 60], [308, 0], [378, 60], [378, 184]], [[238, 118], [378, 118]]],
-        [[[455, 0], [596, 0], [455, 184], [596, 184]]], [[[812, 0], [674, 0], [674, 184], [812, 184]], [[674, 92], [776, 92]]]].flat().map(p => p.map(([x, y]) => [x + 152, y]));
-    const SMALL = [
-        [[0, 64], [80, 64], [80, 184], [0, 184], [0, 124], [80, 124]],
-        ...[[[0, 184], [0, 64], [120, 64], [120, 184]], [[60, 64], [60, 184]], [[262, 184], [182, 184], [182, 64], [262, 64], [262, 124], [182, 124]], [[324, 184], [324, 64], [404, 64], [404, 184]], [[492, 18], [492, 184], [540, 184]], [[460, 64], [540, 64]]].map(p => p.map(([x, y]) => [x + 1022, y]))];
-    function name(g, x, y, scale, plain = false) {
-        g.save(); g.translate(x, y); g.scale(scale, scale);
-        const passes = plain ? [[0, 0, 40, 30, '#f2e9d2']] : [[12, 13, 74, 52, '#060a34'], [0, 0, 74, 52, '#e2432f'], [0, 0, 56, 0, YELLOW], [0, 0, 0, 34, '#fff6cf']];
-        for (const [dx, dy, big, small, colour] of passes) for (const [paths, wide] of [[CAPS, big], [SMALL, small]]) if (wide) paths.forEach(p => line(g, p.map(([a, b]) => [a + dx, b + dy]), wide, colour, 'miter'));
-        if (!plain) CAPS.forEach(p => { g.setLineDash([.1, 26]); line(g, p, 10, '#7a3b00'); g.setLineDash([]); });
+    const {CLASP, LEATHER, NEIGHBOURS, METAL, COINS, FOUND, TREATS} = window.MazeCast, {home, wordmark, WORD, hash} = window.MazeStreet;
+    const PLUM = '#3a1d4a', DEEP = '#22102e', CREAM = '#fbe9cf', TERRA = '#c2573a', BRASS = '#f2b63c', INK = '#1f1128';
+    const putter = (g, x, y, size) => (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a * size, y + b * size, w * size, h * size); };
+    const wide = rows => rows[0].length, turnedRound = rows => rows.map(row => [...row].reverse().join(''));
+    const figure = (g, rows, colours, x, y, size, edge = CREAM) => sticker(g, rows, colours, x - wide(rows) * size / 2, y - rows.length * size, size, edge, 'rgba(20,8,28,.75)'); // stands on (x, y)
+    /* A seam: cream thread in leather, each stitch lying in its own small dent. */
+    function seam(g, points, size = 5, step = 26) {
+        for (const [dx, dy, colour] of [[2, 3, 'rgba(0,0,0,.45)'], [0, 0, CREAM]]) { g.save(); g.translate(dx, dy); g.setLineDash([step * .6, step * .4]); g.lineCap = 'round'; g.lineWidth = size; g.strokeStyle = colour; g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.restore(); }
+    }
+    const seamed = (g, x, y, w, h, r, size, step) => { const p = []; for (let i = 0; i <= 160; i++) { const t = i / 160; p.push(t); } const path = new Path2D(); path.roundRect(x, y, w, h, r); for (const [d, colour] of [[3, 'rgba(0,0,0,.45)'], [0, CREAM]]) { g.save(); g.translate(d * .7, d); g.setLineDash([step * .6, step * .4]); g.lineCap = 'round'; g.lineWidth = size; g.strokeStyle = colour; g.stroke(path); g.restore(); } };
+    function leather(g, colour, light, dark) {
+        const {width: w, height: h} = g.canvas; g.fillStyle = colour; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < w * h / 260; i++) { const x = Math.random() * w, y = Math.random() * h, r = 3 + Math.random() * 6; g.globalAlpha = .10; g.fillStyle = i % 2 ? light : dark; g.beginPath(); g.ellipse(x, y, r, r * .7, Math.random() * 3, 0, TAU); g.fill(); }
+        g.globalAlpha = 1;
+    }
+    function bricks(g, x, y, w, h, bw, bh, colours, mortar) {
+        g.fillStyle = mortar; g.fillRect(x, y, w, h); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+        for (let j = 0; j * bh < h; j++) for (let i = -1; i * bw < w; i++) {
+            const a = x + i * bw + (j % 2) * bw / 2, b = y + j * bh, n = hash(i, j * 3), m = bh * .09;
+            g.fillStyle = colours[Math.floor(n * colours.length)]; g.fillRect(a + m, b + m, bw - 2 * m, bh - 2 * m);
+            g.fillStyle = 'rgba(255,220,190,.16)'; g.fillRect(a + m, b + m, bw - 2 * m, bh * .12); g.fillStyle = 'rgba(20,4,20,.22)'; g.fillRect(a + m, b + bh - m - bh * .12, bw - 2 * m, bh * .12);
+        }
         g.restore();
     }
-    // The side, seen with the front of the cabinet on the left. The other side is its mirror image, so there the name is painted backwards.
+    const RED = ['#b5523a', '#a94a36', '#c26044', '#9c4334', '#b95a48'];
+
+    // The side, seen with the front of the machine on the left; the other side is its mirror image, so there the name is painted backwards.
     for (const mirrored of [false, true]) {
-        const g = make(1000, 2025), S = 100;
-        g.fillStyle = NIGHT; g.fillRect(0, 0, 1000, 2025);
-        const grid = list => list.map(p => p.map(([x, y]) => [x * S, y * S]));
-        walls(g, grid([
-            [[-1, 1.3], [2.2, 1.3], [2.2, 3]], [[4, -1], [4, 1.4], [6.2, 1.4]], [[8, -1], [8, 3], [6, 3], [6, 4.6]], [[11, 4.6], [8, 4.6]], [[-1, 4.8], [2, 4.8], [2, 6.6]], [[4, 3], [4, 6.6]],
-            [[6, 6.4], [8.2, 6.4], [8.2, 8.4]], [[11, 10.2], [8.2, 10.2]], [[-1, 8.4], [1.8, 8.4]], [[4, 8.4], [6.2, 8.4], [6.2, 10.4]], [[-1, 12], [1.8, 12], [1.8, 10.2]], [[3.8, 10.4], [3.8, 13.8], [6, 13.8]],
-            [[8, 12], [8, 15.6], [11, 15.6]], [[-1, 15.6], [1.8, 15.6], [1.8, 13.8]], [[3.8, 15.8], [6, 15.8], [6, 21]], [[1.8, 17.6], [1.8, 21]], [[3.9, 17.8], [3.9, 21]], [[8, 17.6], [8, 21]]
-        ]), 46, BLUE, '#101a6e');
-        // Three warm stripes sweep up from the kick plate.
-        const sweep = (offset, colour) => { g.strokeStyle = colour; g.lineWidth = 74; g.lineCap = 'butt'; g.beginPath(); g.moveTo(-60, 1900 - offset); g.bezierCurveTo(620, 1880 - offset, 420, 900 - offset, 1080, 720 - offset); g.stroke(); };
-        sweep(-112, '#070a2c'); sweep(-90, '#e2432f'); sweep(0, '#ff8a1f'); sweep(90, YELLOW);
-        for (const [x, y] of [[40, 1395], [140, 1395], [240, 1395]]) { g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(x, y - 260, 21, 0, TAU); g.fill(); }
-        const runner = PAC[2].map(row => [...row].reverse().join(''));
-        sticker(g, runner, PALETTE, 250, 880, 39, '#fff6cf');
-        ghost(g, 0, 560, 330, 25, 1); ghost(g, 2, 130, 240, 22, 1, true); ghost(g, 1, 560, 1330, 24, 1); ghost(g, 3, 180, 1560, 21, 1);
-        g.save(); g.translate(500, 735); if (mirrored) g.scale(-1, 1); g.rotate(-.10); name(g, -446, -52, .572); g.restore();
-        speckle(g, 9000, .05); save(mirrored ? 'maze-side-left' : 'maze-side', g);
+        const w = 1040, h = 2400, g = make(w, h), P = 8, p = putter(g, 0, 0, P), cols = w / P, rows = h / P;
+        // Dusk in flat bands with a dithered edge, as the game would paint it.
+        const bands = ['#241038', '#2d1444', '#3a1a50', '#4b2159', '#642a5e', '#853a5c', '#a94e55', '#cf6b4c', '#ee9450'];
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const t = y / rows * 12.2, b = Math.min(8, Math.floor(t)), f = t - Math.floor(t); p(x, y, 1, 1, bands[Math.min(8, b + (b < 8 && f > .72 && (x + y) % 2 ? 1 : b < 8 && f > .9 ? 1 : 0))]); }
+        for (let i = 0; i < 46; i++) { const x = Math.floor(hash(i, 1) * cols), y = Math.floor(hash(i, 2) * 108); p(x, y, 1, 1, i % 5 ? '#d9b8e8' : CREAM); if (i % 9 === 0) { p(x - 1, y, 3, 1, CREAM); p(x, y - 1, 1, 3, CREAM); } }
+        // The town behind: gables with somebody at home.
+        const town = (base, colour, light, scale, seed) => { for (let i = -1, x = -4; x < cols; i++) { const n = hash(i, seed), wd = Math.floor((12 + n * 10) * scale), hh = Math.floor((16 + hash(i, seed + 1) * 22) * scale), roof = Math.floor(wd / 2);
+            for (let k = 0; k < roof; k++) p(x + k, base - hh - k, wd - k * 2, 1, colour); p(x, base - hh, wd, hh + 40, colour); p(x + Math.floor(wd * .7), base - hh - roof, 3, roof, colour);
+            for (let a = 3; a < wd - 3; a += 6) for (let b = 4; b < hh; b += 8) if (hash(a + i * 7, b + seed) > .42) { p(x + a, base - hh + b, 3, 4, light); p(x + a, base - hh + b + 2, 3, 1, colour); } x += wd + 1; } };
+        town(178, '#4a2358', '#ffb35c', 1.1, 3); town(190, '#341745', '#ffd977', 1.35, 8);
+        // The street comes down the hill in one long bend, and the thread runs along it.
+        const bend = t => [cols * (.52 + .30 * Math.sin(t * 5.2 + .5) * (1 - t * .35)), 176 + t * 128, 8 + t * 34];
+        for (let y = 176; y < rows; y++) p(0, y, cols, 1, y < 178 ? '#2a1238' : '#2f1640');
+        for (let i = 0; i <= 900; i++) { const [x, y, r] = bend(i / 900); p(Math.round(x - r) - 1, Math.round(y), Math.round(2 * r) + 2, 1, INK); }
+        for (let i = 0; i <= 900; i++) { const [x, y, r] = bend(i / 900), yy = Math.round(y); for (let k = -Math.round(r); k < r; k++) { const c = hash(Math.floor((k + (Math.floor(yy / 3) % 2) * 3) / 6), Math.floor(yy / 3)); p(Math.round(x) + k, yy, 1, 1, yy % 3 === 2 || (k + 600 + (Math.floor(yy / 3) % 2) * 3) % 6 === 5 ? '#4a2c5c' : c > .7 ? '#8b6796' : c < .25 ? '#694a7a' : '#7a5888'); } }
+        figure(g, NEIGHBOURS[1].art.front[0], NEIGHBOURS[1].colours, 812, 1690, 17); figure(g, NEIGHBOURS[3].art.front[0], NEIGHBOURS[3].colours, 320, 1840, 18);
+        figure(g, NEIGHBOURS[2].art.front[1], NEIGHBOURS[2].colours, 800, 2085, 21); figure(g, NEIGHBOURS[0].art.front[0], NEIGHBOURS[0].colours, 358, 2310, 23);
+        for (const [i, [x, y]] of [[540, 1640], [560, 1790], [580, 1930], [600, 2150], [690, 2250]].entries()) figure(g, COINS[i % 3], METAL, x, y, 11, INK);
+        // The hero, in front of everything, on the run with its clasp open.
+        figure(g, turnedRound(CLASP.side[2]), LEATHER, 700, 1330, 29, CREAM);
+        for (const [i, [x, y]] of [[330, 1210], [190, 1260], [80, 1230]].entries()) figure(g, COINS[i % 3], METAL, x, y, 15, INK);
+        // The gable, with the name under a lit round window.
+        g.save(); g.translate(677, 215); for (const [r, c] of [[104, INK], [92, BRASS], [76, INK], [68, '#ffd977']]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); } g.fillStyle = '#fff2bd'; g.fillRect(-36, -36, 72, 72); g.fillStyle = INK; g.fillRect(-6, -68, 12, 136); g.fillRect(-68, -6, 136, 12); g.restore();
+        g.save(); if (mirrored) { g.translate(w, 0); g.scale(-1, 1); } wordmark(putter(g, mirrored ? w - 1012 : 356, 392, 4), 0, 0); g.restore();
+        speckle(g, 9000, .04); save(mirrored ? 'maze-side-left' : 'maze-side', g);
     }
-    {   // The name, built like the walls of a maze, with the light of a tube that has slipped.
-        const g = make(1720, 400), w = 1720, h = 400;
-        const back = g.createLinearGradient(0, 0, 0, h); back.addColorStop(0, '#1426a8'); back.addColorStop(.5, '#2b45ff'); back.addColorStop(1, '#101c86');
-        g.fillStyle = back; g.fillRect(0, 0, w, h);
-        g.save(); g.translate(w * .56, h * .5); g.rotate(-.035); const tube = g.createLinearGradient(0, -170, 0, 170); // the lamp behind it, not quite level
-        tube.addColorStop(0, 'rgba(150,175,255,0)'); tube.addColorStop(.5, 'rgba(165,190,255,.62)'); tube.addColorStop(1, 'rgba(150,175,255,0)'); g.fillStyle = tube; g.fillRect(-w, -170, w * 2, 340); g.restore();
-        for (const [x, y] of [[40, 60], [40, 340], [1680, 60], [1680, 340]]) { g.fillStyle = '#ffb7a0'; g.beginPath(); g.arc(x, y, 14, 0, TAU); g.fill(); }
-        line(g, [[90, 28], [1630, 28]], 9, '#7f96ff'); line(g, [[90, 372], [1630, 372]], 9, '#7f96ff');
-        name(g, 112, 138, .96);
-        ghost(g, 0, 104, 48, 7, 3, false, '#fff6cf');
-        sticker(g, PAC[1], PALETTE, 1130, 58, 7, '#fff6cf'); for (const x of [1262, 1310, 1358]) { g.fillStyle = '#ffe9a0'; g.fillRect(x, 94, 13, 13); }
-        ghost(g, 1, 1408, 48, 7, 1, false, '#fff6cf');
+    {   // The name in lamplight, with the two ends of the street.
+        const g = make(1720, 428), p = putter(g, 0, 0, 8);
+        const bands = ['#5a2558', '#7a3158', '#a34552', '#cc6547', '#ef9550'];
+        for (let y = 0; y < 54; y++) for (let x = 0; x < 215; x++) { const t = y / 54 * 5, b = Math.min(4, Math.floor(t)), f = t - b; p(x, y, 1, 1, bands[Math.min(4, b + (f > .6 && (x + y) % 2 ? 1 : 0))]); }
+        for (let i = 0, x = -3; x < 215; i++) { const n = 12 + Math.floor(hash(i, 5) * 9), h = 10 + Math.floor(hash(i, 6) * 13); for (let k = 0; k < n / 2; k++) p(x + k, 50 - h - k, n - 2 * k, 1, '#4b1f4d'); p(x, 50 - h, n, 60, '#4b1f4d'); for (let a = 3; a < n - 3; a += 5) p(x + a, 53 - h, 2, 3, '#ffc66a'); x += n; }
+        const calm = g.createLinearGradient(0, 0, 1720, 0); for (const [at, a] of [[0, 0], [.14, .4], [.86, .4], [1, 0]]) calm.addColorStop(at, `rgba(50,14,52,${a})`); g.fillStyle = calm; g.fillRect(0, 0, 1720, 428);
+        wordmark(putter(g, 204, 34, 8), 0, 0);
+        figure(g, turnedRound(CLASP.side[2]), LEATHER, 104, 402, 9); figure(g, NEIGHBOURS[1].art.front[0], NEIGHBOURS[1].colours, 1622, 402, 9);
         save('maze-marquee', g);
     }
-    {   // Around the glass.
-        const g = make(1640, 1080); g.fillStyle = '#070a26'; g.fillRect(0, 0, 1640, 1080);
-        for (const r of [20, 38]) { g.lineWidth = 7; g.strokeStyle = BLUE; g.beginPath(); g.roundRect(r, r, 1640 - 2 * r, 1080 - 2 * r, 40 - r / 2); g.stroke(); }
-        save('maze-bezel', g);
+    { const g = make(1640, 1080); bricks(g, 0, 0, 1640, 1080, 90, 38, ['#5b2c4c', '#512745', '#673257', '#4a2340'], '#2a1230'); save('maze-bezel', g); }
+    {   // Where the hands go: terracotta leather with a brass-coloured path from the door to the coins. The top edge is next to the glass.
+        const g = make(1640, 868); leather(g, '#b04a34', '#e07a58', '#6a2424'); seamed(g, 38, 38, 1564, 792, 60, 9, 40);
+        for (const [x, r] of [[820, 214], [321, 118], [1358, 132]]) { const y = x === 820 ? 434 : x === 321 ? 365 : 390; g.fillStyle = '#6a2430'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.save(); g.setLineDash([22, 15]); g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = CREAM; g.beginPath(); g.arc(x, y, r - 16, 0, TAU); g.stroke(); g.restore(); }
+        text(g, 'COLLECT EVERY COIN', 370, 150, 27, CREAM); text(g, 'MIND THE NEIGHBORS', 1270, 150, 27, CREAM); text(g, 'START', 321, 545, 46, CREAM); text(g, 'DOORBELL', 1358, 585, 46, CREAM); text(g, 'WALK', 820, 716, 46, CREAM);
+        for (const [i, [x, y]] of [[590, 640], [520, 700], [1050, 640], [1120, 700]].entries()) figure(g, COINS[i % 3], METAL, x, y, 8, '#4a1a24');
+        speckle(g, 5000, .05); save('maze-deck', g);
     }
-    {   // Where the hands go. The top edge is next to the glass.
-        const g = make(1640, 900); g.fillStyle = '#0a0e34'; g.fillRect(0, 0, 1640, 900);
-        for (const [i, colour] of ['#e2432f', '#ff8a1f', YELLOW].entries()) { g.strokeStyle = colour; g.lineWidth = 40; g.beginPath(); g.moveTo(-20, 600 + i * 46); g.bezierCurveTo(500, 600 + i * 46, 480, 820 + i * 30, 1660, 720 + i * 46); g.stroke(); }
-        g.lineWidth = 10; g.strokeStyle = BLUE; g.beginPath(); g.roundRect(28, 28, 1584, 844, 40); g.stroke();
-        g.fillStyle = '#0a0e34'; g.beginPath(); g.arc(820, 450, 245, 0, TAU); g.fill(); g.lineWidth = 12; g.strokeStyle = YELLOW; g.stroke();
-        for (let i = 0; i < 4; i++) { g.save(); g.translate(820, 450); g.rotate(i * Math.PI / 2); g.fillStyle = YELLOW; g.beginPath(); g.moveTo(0, -222); g.lineTo(44, -168); g.lineTo(-44, -168); g.fill(); g.restore(); }
-        text(g, 'EAT EVERY DOT', 330, 110, 32, YELLOW); text(g, 'MIND THE GHOSTS', 1290, 110, 32, YELLOW); text(g, 'START', 300, 500, 44, '#fff');
-        save('maze-deck', g);
+    { const g = make(1300, 1500); leather(g, '#54276a', '#8a50a0', '#26102f'); seamed(g, 44, 44, 1212, 1412, 90, 9, 40); speckle(g, 5000, .04); save('maze-front', g); }
+    { const g = make(1300, 260); bricks(g, 0, 0, 1300, 260, 104, 43, RED, '#5a2a30'); save('maze-plinth', g); }
+    { const g = make(256, 512); for (let y = 0; y < 512; y += 4) { g.fillStyle = `rgb(${150 + Math.sin(y * .09) * 10},${66 + Math.sin(y * .05) * 8},50)`; g.fillRect(0, y, 256, 4); } speckle(g, 2600, .12); save('maze-tile', g); }
+    {   // The front door: teal boards, a lit fan above, and the plate that asks for a coin.
+        const g = make(780, 1300); g.fillStyle = '#1f7a74'; g.fillRect(0, 0, 780, 1300); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#247f79' : '#2b8c84'; g.fillRect(i * 130, 0, 126, 1300); } 
+        for (const y of [560, 930]) { g.lineWidth = 14; g.strokeStyle = '#155450'; g.strokeRect(90, y, 600, 280); g.lineWidth = 5; g.strokeStyle = '#7fd6c4'; g.strokeRect(102, y + 12, 576, 256); } speckle(g, 5000, .06); save('maze-door', g);
     }
-    {   // Below the hands: one big wave of the same stripes, a little of the maze.
-        const g = make(1300, 1700); g.fillStyle = NIGHT; g.fillRect(0, 0, 1300, 1700);
-        walls(g, [[[-50, 200], [260, 200], [260, 520]], [[1350, 200], [1040, 200], [1040, 520]], [[-50, 760], [150, 760], [150, 1250]], [[1350, 760], [1150, 760], [1150, 1250]]], 52, BLUE, '#101a6e');
-        for (const [i, colour] of ['#e2432f', '#ff8a1f', YELLOW].entries()) { g.fillStyle = colour; g.fillRect(0, 1400 + i * 84, 1300, 70); }
-        speckle(g, 7000, .05); save('maze-front', g);
+    { const g = make(768, 384); const glow = g.createRadialGradient(384, 384, 30, 384, 384, 400); glow.addColorStop(0, '#fff2bd'); glow.addColorStop(.6, '#ffd977'); glow.addColorStop(1, '#ee9450'); g.fillStyle = glow; g.fillRect(0, 0, 768, 384); save('maze-fan', g); }
+    { const g = make(700, 220); g.fillStyle = '#e2ad45'; g.fillRect(0, 0, 700, 220); g.lineWidth = 8; g.strokeStyle = '#5a3210'; g.strokeRect(18, 18, 664, 184); text(g, 'ONE COIN', 350, 82, 72, '#4a260c'); text(g, 'PLEASE KNOCK', 350, 156, 36, '#4a260c'); save('maze-coin', g); }
+    {   // A window with curtains, and somebody who has just looked away from it.
+        const g = make(480, 480), p = putter(g, 0, 0, 20); p(0, 0, 24, 24, '#ffd977'); p(5, 6, 14, 18, '#fff2bd'); for (let y = 0; y < 24; y++) { const w = 7 - Math.floor(Math.abs(y - 14) / 5); p(0, y, w, 1, y % 4 ? '#e2694f' : '#c9503f'); p(24 - w, y, w, 1, y % 4 ? '#e2694f' : '#c9503f'); }
+        p(9, 15, 6, 9, '#3a1d4a'); p(8, 17, 8, 7, '#3a1d4a'); save('maze-window', g);
     }
-    {   // The plate over the coin slots. Somebody has scratched one more letter into it.
-        const g = make(1200, 260), scratch = (points, wide) => { line(g, points.map(([x, y]) => [x + 3, y + 3]), wide, 'rgba(0,0,0,.5)'); line(g, points, wide, 'rgba(226,214,190,.75)'); };
-        g.fillStyle = '#0d1450'; g.fillRect(0, 0, 1200, 260); g.lineWidth = 8; g.strokeStyle = YELLOW; g.strokeRect(14, 14, 1172, 232);
-        name(g, 80, 72, .667, true);
-        scratch([[938, 236], [952, 208], [966, 236]], 4); scratch([[966, 24], [944, 22], [936, 40], [948, 52], [964, 44], [967, 26], [968, 54]], 4);
-        save('maze-plate', g);
+    {   // The back of the house: bricks, washing on the line, and a notice.
+        const g = make(1240, 2800); bricks(g, 0, 0, 1240, 2800, 124, 50, ['#7d3b46', '#733543', '#88424a', '#6a303e'], '#3a1a30');
+        line(g, [[40, 1330], [620, 1376], [1200, 1330]], 7, CREAM);
+        const peg = (x, y) => { g.fillStyle = BRASS; g.fillRect(x - 6, y - 16, 12, 34); };
+        const cloth = (x, y, rows, colours, size) => { pixels(g, rows, 'rgba(20,8,28,.5)', x + 12, y + 14, size); pixels(g, rows, colours, x, y, size); peg(x + size * 2, y); peg(x + size * (rows[0].length - 2), y); };
+        const C = {k: INK, a: '#69d9be', b: '#2c9184', c: CREAM, d: '#cfae88', v: '#ab6df2', w: '#e0c2ff', r: '#ea5545', s: '#ff9678'};
+        cloth(110, 1344, ['kkkkkkkkkkkkkk', 'kaaaakkkkaaaak', 'kaacaaaaaacaak', 'kkkaacaacaakkk', '..kaaaaaaaak..', '..kaacaacaak..', '..kaaaaaaaak..', '..kacaaaacak..', '..kaaaaaaaak..', '..kbbbbbbbbk..', '..kkkkkkkkkk..'], C, 18);
+        cloth(440, 1364, ['kkkkkkk', 'kccckk.', 'krrrk..', 'kccck..', 'krrrk..', 'kccckkk', 'krrrrrk', 'kcccrrk', '.kkkkk.'], C, 17); cloth(590, 1368, ['kkkkkkk', 'kccckk.', 'kvvvk..', 'kccck..', 'kvvvk..', 'kccckkk', 'kvvvvvk', 'kcccvvk', '.kkkkk.'], C, 17); // a pair, nearly
+        cloth(790, 1354, ['kkkkkkkkkkkkkkkkkk', 'kccwccwccwccwccwck', 'kcwccwccwccwccwcck', 'kwccwccwccwccwccwk', 'kccwccwccwccwccwck', 'kcwccwccwccwccwcck', 'kwccwccwccwccwccwk', 'kddddddddddddddddk', 'kkkkkkkkkkkkkkkkkk'], C, 18);
+        save('maze-back', g);
     }
-    { const g = make(512, 256); g.fillStyle = '#ff5a22'; g.fillRect(0, 0, 512, 256); text(g, '1 COIN', 256, 134, 74, '#fff4d8'); save('maze-coin', g); }
+    {   // The back door, with a flap for something small.
+        const g = make(760, 1240); g.fillStyle = '#5b3a78'; g.fillRect(0, 0, 760, 1240); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#644184' : '#553570'; g.fillRect(i * 152, 0, 147, 1240); }
+        g.fillStyle = CREAM; g.fillRect(90, 110, 580, 330); g.lineWidth = 8; g.strokeStyle = INK; g.strokeRect(106, 126, 548, 298);
+        text(g, 'THE FRONT DOOR', 380, 200, 32, INK); text(g, 'IS AT THE FRONT.', 380, 256, 32, INK); text(g, 'We checked.', 380, 345, 32, '#a94a36'); g.fillStyle = INK; g.fillRect(220, 830, 320, 300); g.fillStyle = '#7a53a0'; g.fillRect(238, 848, 284, 264); g.fillStyle = CREAM; for (const x of [330, 414]) g.fillRect(x, 1060, 18, 18);
+        speckle(g, 5000, .05); save('maze-backdoor', g);
+    }
+    { const g = make(900, 420); g.fillStyle = '#d9a94a'; g.fillRect(0, 0, 900, 420); g.lineWidth = 8; g.strokeStyle = '#4a260c'; g.strokeRect(40, 40, 820, 340); text(g, 'aMAZEment', 450, 112, 62, '#4a260c'); text(g, 'HOUSE NUMBER ONE', 450, 192, 34, '#4a260c'); text(g, 'WARM IN WINTER', 450, 254, 34, '#4a260c'); text(g, 'THE ATTIC IS EMPTY', 450, 316, 34, '#4a260c'); save('maze-serial', g); }
 
     /* ---------- Kaleidovoid ---------- */
 
@@ -179,6 +196,22 @@ async function paint() {
         text(g, 'FIRE', 860, 672, 50, '#fff'); text(g, 'COLOR', 1130, 592, 50, '#fff'); text(g, 'STEER', 400, 700, 50, '#fff'); save('kaleidovoid-deck', g);
     }
     { const g = make(1100, 1900); g.fillStyle = '#12062e'; g.fillRect(0, 0, 1100, 1900); kaleidoscope(g, sky(4, 3, 3), 550, 560, 1500, 12, .26); eye(g, 550, 560, 210, HUES); save('kaleidovoid-front', g); }
+    {   // The back: one ink on a dark board, the same rose as on the side, and a few words nobody was meant to read.
+        const g = make(1240, 3080), rose = make(1240, 3080); g.fillStyle = '#1a0a44'; g.fillRect(0, 0, 1240, 3080);
+        kaleidoscope(rose, sky(4, 3, 3.2), 620, 1230, 1900, 12, .26); g.globalAlpha = .55; g.drawImage(rose.canvas, 0, 0); g.globalAlpha = 1;
+        for (const [r, wide] of [[560, 10], [520, 4], [330, 6]]) { g.strokeStyle = '#6fe6ff'; g.lineWidth = wide; g.beginPath(); for (let i = 0; i <= 240; i++) { const a = i / 240 * TAU, q = r * (1 + .05 * Math.cos(a * 12)); g.lineTo(620 + Math.cos(a) * q, 1230 + Math.sin(a) * q); } g.closePath(); g.stroke(); }
+        g.fillStyle = 'rgba(16,6,44,.9)'; g.beginPath(); g.arc(620, 1230, 385, 0, TAU); g.fill(); text(g, 'THIS SIDE', 620, 1090, 72, '#ffffff'); text(g, 'IS ALSO', 620, 1190, 72, '#ffffff'); text(g, 'THE FRONT', 620, 1290, 72, '#ffb03a');
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; shipAt(g, 620 + Math.cos(a) * 465, 1230 + Math.sin(a) * 465, i ? 5 : 6, a + Math.PI / 2); }
+        text(g, 'Let the warm air out.', 620, 1385, 24, '#d9c8ff'); text(g, 'Nothing else.', 620, 1430, 24, '#d9c8ff'); speckle(g, 16000, .05); save('kaleidovoid-back', g);
+    }
+    {
+        const g = make(1020, 1260); g.fillStyle = '#0f0530'; g.fillRect(0, 0, 1020, 1260); g.lineWidth = 12; g.strokeStyle = HUES[1]; g.beginPath(); g.roundRect(40, 40, 940, 1180, 50); g.stroke();
+        eye(g, 510, 450, 150, HUES); text(g, 'SERVICE DOOR', 510, 800, 64, '#ffffff'); text(g, 'Knock first.', 510, 910, 42, HUES[0]); text(g, 'If it knocks back,', 510, 985, 42, HUES[0]); text(g, 'wait.', 510, 1060, 42, HUES[0]); speckle(g, 5000, .05); save('kaleidovoid-door', g);
+    }
+    {
+        const g = make(900, 420); g.fillStyle = '#c9c4d6'; g.fillRect(0, 0, 900, 420); g.lineWidth = 8; g.strokeStyle = '#1a1030'; g.strokeRect(40, 40, 820, 340);
+        text(g, 'KALEIDOVOID', 450, 112, 62, '#1a1030'); text(g, 'MODEL ONE OF ONE', 450, 192, 34, '#1a1030'); text(g, 'SERIAL NUMBER: YOURS', 450, 254, 34, '#1a1030'); text(g, 'HANDLE LIKE A MARBLE', 450, 316, 34, '#1a1030'); save('kaleidovoid-serial', g);
+    }
     return made;
 }
 
@@ -188,6 +221,7 @@ async function paint() {
         const page = await browser.newPage();
         page.on('pageerror', error => { throw error; });
         await page.goto(root, {waitUntil: 'domcontentloaded'});
+        for (const name of ['maze-cast', 'maze-street']) await page.addScriptTag({path: path.join(process.env.MAZE_ART || path.join(__dirname, '../../js'), `${name}.js`)});
         for (const name of ['enemies', 'art', 'dream-skies', 'worlds']) {
             if (name === 'enemies') await page.addScriptTag({url: `${root}js/shooter-dream-enemies.js`});
             await page.addScriptTag({url: `${root}js/shooter-${name}.js`});

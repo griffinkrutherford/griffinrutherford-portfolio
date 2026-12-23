@@ -125,7 +125,7 @@
             await cabinets.show(game.id, quick ? 0 : by);
             if (game !== current) return; // somebody was faster
             turning = false; runDemos();
-        } else showPlain(host, by);
+        } else { showPlain(host, by); runDemos(); }
         if (game.builtIn) return;
         try {
             const api = await load(game);
@@ -142,7 +142,7 @@
         if (by) { void host.offsetWidth; host.classList.add(by < 0 ? 'from-left' : 'from-right'); }
     }
     function runDemos() {
-        window.MazeGame?.attract(current.builtIn && !turning);
+        window.MazeGame?.attract(!!current.builtIn && !turning);
         for (const game of GAMES) {
             const demo = demos[game.id];
             if (!demo) continue;
@@ -165,7 +165,7 @@
     /* A quick sideways swipe; anything slower or steeper stays a scroll or a tap. */
     function swipe(el, onSwipe) {
         let from = null;
-        el.addEventListener('pointerdown', event => { from = event.pointerType === 'mouse' ? null : {x: event.clientX, y: event.clientY, t: event.timeStamp}; });
+        el.addEventListener('pointerdown', event => { from = event.pointerType === 'mouse' || event.target.closest('.arcade-stage') ? null : {x: event.clientX, y: event.clientY, t: event.timeStamp}; });
         el.addEventListener('pointerup', event => {
             if (!from) return;
             const dx = event.clientX - from.x, dy = event.clientY - from.y, fast = event.timeStamp - from.t < 600;
@@ -205,7 +205,7 @@
     cabinets = window.ArcadeCabinets?.create({
         card, before: mazeScreen, games: GAMES, folder: base + FOLDER,
         hostFor: id => id === 'maze' ? mazeScreen : card.querySelector(`[data-cabinet="${id}"]`),
-        onPick: id => pick(id, 1),
+        onPick: (id, by = 1) => pick(id, by), onPlay: () => playButton.click(), say: text => { note.textContent = text; },
         fail() { cabinets = null; turning = false; for (const host of card.querySelectorAll('.maze-screen, .arcade-screen')) host.style.height = ''; showPlain(hostFor(current)); }
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));

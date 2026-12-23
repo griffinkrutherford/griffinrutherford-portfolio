@@ -26,37 +26,47 @@
 .maze-card { width: min(100%, 584px); box-sizing: border-box; }
 
 /* The rendered machines (js/arcade-cabinets.js): a window into a dark arcade, one layer per machine. */
-.maze-card.has-cabinets { width: min(100%, 920px); max-width: none; }
+.maze-card.has-cabinets { width: min(100%, 1120px); max-width: none; }
 .arcade-stage {
-    position: relative; overflow: hidden; isolation: isolate; height: clamp(590px, 100vh - 206px, 780px); border-radius: 18px; contain: strict;
+    position: relative; overflow: hidden; isolation: isolate; height: min(var(--tall, 1100px), max(520px, 100vh - 290px)); border-radius: 18px; contain: strict; touch-action: pan-y; -webkit-user-select: none; user-select: none;
     background: #07040f radial-gradient(90% 60% at 60% 40%, #1a1038, #07040f); box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
 }
 .arcade-stage::after { content: ''; position: absolute; inset: 0; z-index: 200; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -26px 34px -18px rgba(4, 2, 12, .85), inset 0 0 40px rgba(4, 2, 12, .5); }
+.arcade-stage.has-turner { cursor: grab; } .arcade-stage.is-held, .arcade-stage.is-held * { cursor: grabbing !important; }
 .arcade-room { position: absolute; left: 0; top: 0; transform-origin: 0 0; background-size: 100% 100%; will-change: transform; }
+/* The machines that turn or stand behind are drawn here, over their screens; the one in front is a picture of its own. */
+.arcade-turn { position: absolute; z-index: 100; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .arcade-machine { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; transition: opacity .18s; opacity: 0; }
 .arcade-stage.is-ready .arcade-machine { opacity: 1; }
-.arcade-stage[data-turning="fade"] .arcade-machine, .arcade-stage.is-ready .arcade-machine.is-gone { opacity: 0; pointer-events: none; }
-.arcade-stage[data-turning="turn"] :is(.arcade-machine, .arcade-plate) { will-change: transform; } /* only on the way: at rest the pixels must be drawn sharp */
+.arcade-stage[data-turning="fade"] :is(.arcade-machine, .arcade-turn), .arcade-stage.is-ready .arcade-machine.is-gone { opacity: 0; pointer-events: none; }
 .arcade-machine > * { position: absolute; left: 0; top: 0; }
-.arcade-turn, .arcade-front, .arcade-light { pointer-events: none; max-width: none; }
-.arcade-front, .is-front .arcade-turn { visibility: hidden; }
-.is-front .arcade-front { visibility: visible; }
+.arcade-front, .arcade-light, .arcade-part { pointer-events: none; max-width: none; }
+.arcade-machine:not(.is-front) > :not(.arcade-plate) { display: none; }
 /* Behind the glass: the game, or a picture of it until it runs. A little larger than the picture, so no gap shows at the round corners. */
 .arcade-plate { transform-origin: 0 0; background: #07040f center / 100% 100% no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 calc(var(--metre, 0px) * .014) #07040f; }
-.arcade-plate::after { content: ''; position: absolute; z-index: 2; inset: 0; background: #04020c; opacity: var(--dark, 0); pointer-events: none; }
 .arcade-plate :is(.maze-screen, .arcade-screen) { display: block; width: var(--wide); height: auto !important; min-height: 0; aspect-ratio: auto; overflow: visible; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .arcade-plate .arcade-screen .kv-marquee { display: none; }
 .arcade-plate .arcade-screen .kv-tube { width: 100%; margin: 0; justify-self: start; } .arcade-plate .arcade-screen canvas { margin: 0; }
 .arcade-plate .arcade-screen[data-state="loading"]::before { content: none; }
 .arcade-machine:not(.is-front) .arcade-plate { pointer-events: none; }
-.arcade-hit { display: none; }
-.is-parked .arcade-hit { display: block; left: calc(var(--metre) * -.3); top: calc(var(--metre) * -.45); width: calc(var(--metre) * .6); height: calc(var(--metre) * 1.7); cursor: pointer; }
+/* Parts to touch: each pose lies beside the next. The buttons over them show themselves to a pointer or to the keyboard. */
+.arcade-part { background-repeat: no-repeat; }
+.arcade-touch button { position: absolute; width: max(44px, calc(var(--metre) * .09)); height: max(44px, calc(var(--metre) * .09)); padding: 0; border: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .22), transparent); opacity: 0; transform: translate(-50%, -50%); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.arcade-touch [data-part="sign"] { width: calc(var(--metre) * .5); height: calc(var(--metre) * .1); border-radius: 12px; } .arcade-touch [data-part="side"] { width: 44px; height: calc(var(--metre) * .5); border-radius: 22px; }
+.arcade-touch button:focus-visible { opacity: 1; outline: 3px solid #fff; outline-offset: 2px; }
+@media (hover: hover) { .arcade-touch button:hover { opacity: 1; } }
+.arcade-coin { width: 24px; height: 24px; margin: -12px; z-index: 3; pointer-events: none; animation: arcade-coin .44s cubic-bezier(.5, 0, .8, .6) both; background: conic-gradient(#ffd93d 0 0) 4px 0 / 16px 24px no-repeat, conic-gradient(#ffd93d 0 0) 0 4px / 24px 16px no-repeat; box-shadow: inset 0 0 0 0 #000; }
+.arcade-coin::after { content: ''; position: absolute; inset: 4px 8px; background: #a86a10; }
+@keyframes arcade-coin { from { transform: translate(-90px, 120px); } 80% { transform: none; opacity: 1; } to { transform: scaleX(.1); opacity: 0; } }
+.is-knocked { animation: arcade-nudge .16s steps(2) 1; } .is-knocked .arcade-plate > * { animation: arcade-jump .2s steps(3) 1 !important; }
+@keyframes arcade-nudge { 50% { margin-left: -2px; } }
+@keyframes arcade-jump { 0% { transform: translateY(0); } 40% { transform: translateY(-9%); } 80% { transform: translateY(3%); } }
+.arcade-turner { display: none !important; } .has-turner .arcade-turner { display: grid !important; position: absolute; z-index: 160; right: 14px; bottom: 14px; min-width: 48px; min-height: 48px; padding: 0; place-items: center; }
 /* What the game throws on the deck in front of it. */
 .arcade-light {
-    left: calc(var(--metre) * -.36); top: calc(var(--metre) * .16); width: calc(var(--metre) * .72); height: calc(var(--metre) * .4); color: transparent; opacity: 0; transition: color 1s linear, opacity .4s;
-    background: radial-gradient(50% 50% at 50% 34%, currentColor, transparent); 
+    left: calc(var(--metre) * -.36) !important; top: calc(var(--metre) * .16) !important; width: calc(var(--metre) * .72); height: calc(var(--metre) * .4); color: transparent; opacity: .2; transition: color 1s linear;
+    background: radial-gradient(50% 50% at 50% 34%, currentColor, transparent);
 }
-.is-front .arcade-light { opacity: .2; }
 .has-cabinets .maze-caption { margin-top: 10px; }
 .has-cabinets[data-game]:not([data-game="maze"]) .maze-caption { display: block; visibility: hidden; }
 .has-cabinets .arcade-bar { padding-bottom: 10px; }
@@ -78,7 +88,17 @@
     .has-cabinets .arcade-bar { padding: 12px 0 0; }
 }
 @media (max-width: 640px) { .maze-card.has-cabinets { padding-top: 0; } .arcade-stage { border-radius: 18px 18px 0 0; } }
-@media (prefers-reduced-motion: reduce) { .arcade-light { transition: none; } }
+/* On a wide screen the whole machine stands in the card, and the name and the buttons beside it in the dark. */
+@media (min-width: 901px) {
+    .maze-card.has-cabinets { display: grid; grid-template: 180px auto auto auto 1fr / 290px 1fr; padding: 10px; }
+    .arcade-stage { --aside: 290px; grid-area: 1 / 1 / -1 / -1; height: var(--tall, 1100px); }
+    .arcade-stage::before { content: ''; position: absolute; z-index: 150; inset: 0 auto 0 0; width: 340px; pointer-events: none; background: linear-gradient(90deg, rgba(6, 3, 16, .82) 55%, transparent); }
+    .has-cabinets > :is(.arcade-bar, .maze-caption, .maze-actions) { grid-column: 1; z-index: 1; margin: 0; padding: 0 0 0 22px; }
+    .has-cabinets > .arcade-bar { grid-row: 2; grid-template-columns: 1fr 1fr; gap: 14px; } .has-cabinets > .arcade-bar .arcade-name { grid-area: 1 / 1 / 2 / 3; } .has-cabinets > .arcade-bar .arcade-arrow { justify-self: end; } .has-cabinets > .arcade-bar .is-next { justify-self: start; }
+    .has-cabinets > .arcade-bar .arcade-name strong { font-size: 24px; } .has-cabinets > .maze-caption { grid-row: 3; padding: 26px 0 14px 22px; } .has-cabinets > .maze-actions { grid-row: 4; flex-direction: column; align-items: stretch; }
+    .has-cabinets .arcade-name span { min-height: 2.8em; }
+}
+@media (prefers-reduced-motion: reduce) { .arcade-light { transition: none; } .arcade-coin, .is-knocked, .is-knocked .arcade-plate > * { animation: none !important; } }
 
 /* The sound switch in both games: a pixel speaker, with waves or crossed out */
 .arcade-sound { display: block; width: 24px; height: 24px; margin: -3px auto; background: currentColor; -webkit-mask: var(--speaker) center / contain no-repeat; mask: var(--speaker) center / contain no-repeat; --speaker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM7 5h1v2H7zM8 3h1v1H8zM9 4h1v4H9zM8 8h1v1H8zM10 2h1v1h-1zM11 3h1v6h-1zM10 9h1v1h-1z'/%3E%3C/svg%3E"); }

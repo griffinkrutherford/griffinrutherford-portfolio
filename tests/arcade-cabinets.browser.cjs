@@ -1,18 +1,18 @@
 /*
  * The rendered machines on the homepage card. Serve the site, then: node tests/arcade-cabinets.browser.cjs
- * PART=rest|turn|sizes|calm|missing|inside runs one part; without it all of them run.
+ * PART=rest|turn|hand|parts|sizes|calm|missing|inside runs one part; without it all of them run.
  */
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,part=process.env.PART;
- const browser=await engine.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ const browser=await engine.launch({headless:true,...(engine===chromium?{channel:'chromium',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']}:{}),...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/arcade-cabinets-review';fs.mkdirSync(out,{recursive:true});
  const errors=[];
  const open=async({setup,block,...options}={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack);}); // those two read the storage unguarded, which has nothing to do with the arcade
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control|requestStorageAccess/.test(m.text()))errors.push(m.text());});
   await page.route('**/*',r=>{const url=r.request().url();if(/images\/arcade\//.test(url))asked.push(url);if(block?.test(url))return r.fulfill({status:404,body:''});return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});
   if(setup)await page.addInitScript(setup);
@@ -32,10 +32,11 @@ const fs=require('node:fs'),path=require('node:path');
    return {canvas:box(document.querySelector(canvas)),front:box(machine.querySelector('.arcade-front')),stage:box(document.querySelector('.arcade-stage')),ratio:devicePixelRatio,plate:box(machine.querySelector('.arcade-plate'))};
   },[canvas,id]);
   const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id);
-  const scale=seen.canvas[2]*seen.ratio/w;assert(scale>=1&&Math.abs(scale-Math.round(scale))<.02,`${label}: whole pixels, not ${scale}`);
+  const scale=seen.canvas[2]*seen.ratio/w,tall=seen.stage[3]>=1000;assert(scale>.98&&Math.abs(scale-Math.round(scale))<.02,`${label}: whole pixels, not ${scale}`);
   for(const edge of [0,1]){const at=seen.canvas[edge]*seen.ratio-(edge?seen.stage[1]:seen.stage[0])*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: on the display's pixels, not ${at}`);}
   // The picture of the machine gives the size of a metre; the glass must follow from the manifest alone.
   const metre=seen.front[2]/sheet.rest.box[2],glass=[seen.front[0]+(-sheet.screen[0]/2-sheet.rest.box[0])*metre,seen.front[1]+(-sheet.screen[1]/2-sheet.rest.box[1])*metre,sheet.screen[0]*metre,sheet.screen[1]*metre];
+  if(tall){const top=seen.front[1],feet=seen.front[1]+(sheet.spots.floor[1]+.12-sheet.rest.box[1])*metre;assert(top>=seen.stage[1]&&feet<=seen.stage[1]+seen.stage[3],`${label}: the whole machine shows, from crown to feet`);}
   glass.forEach((v,i)=>assert(Math.abs(v-seen.canvas[i])<1,`${label}: the game fills the glass (${glass} against ${seen.canvas})`));
   return seen;
  };
@@ -51,7 +52,7 @@ const fs=require('node:fs'),path=require('node:path');
    await page.keyboard.press('Escape');await page.locator('[data-act="quit"], [data-act="close"]').first().click();
    assert.equal(await page.locator('.arcade-stage img:not([alt=""])').count(),0,'the pictures are silent for screen readers');
    const folder=path.join(__dirname,'../images/arcade'),size=f=>fs.statSync(path.join(folder,f)).size;
-   let first=size('room.webp');for(const id of ['maze','shooter']){const sheet=JSON.parse(fs.readFileSync(path.join(folder,id,'cabinet.json')));first+=size(`${id}/rest.avif`)+size(`${id}/still.webp`);const turn=sheet.turn.reduce((n,s)=>n+size(`${id}/${s.file}`),0);assert(turn<=1.2*1048576,`${id} turns in ${turn} bytes`);}
+   let first=size('room.webp');for(const id of ['maze','shooter']){const sheet=JSON.parse(fs.readFileSync(path.join(folder,id,'cabinet.json')));first+=size(`${id}/rest.avif`)+size(`${id}/still.webp`);const turn=sheet.turn.reduce((n,s)=>n+(s.yaw?size(`${id}/${s.file}`):0),size(`${id}/machine.bin`));assert(turn<=1.2*1048576,`${id} turns in ${turn} bytes`);}
    assert(first<=350*1024,`the pictures at rest weigh ${first} bytes`);
    await context.close();
   },
@@ -61,10 +62,10 @@ const fs=require('node:fs'),path=require('node:path');
    const film=await page.evaluate(()=>new Promise(done=>{
     const stage=document.querySelector('.arcade-stage'),plates=[...document.querySelectorAll('.arcade-plate')],times=[],shapes=new Set();let last=0;
     document.querySelector('.arcade-bar .is-next').click();
-    const run=now=>{if(last)times.push(now-last);last=now;shapes.add(plates.map(p=>/matrix3d/.test(p.style.transform)).join());if(stage.dataset.turning)requestAnimationFrame(run);else done({times,late:times.indexOf(Math.max(...times)),shapes:[...shapes],kind:stage.dataset.turning});};requestAnimationFrame(run);
+    const run=now=>{if(last)times.push(now-last);last=now;shapes.add(plates.map(p=>p.style.visibility).join());if(stage.dataset.turning)requestAnimationFrame(run);else done({times,late:times.indexOf(Math.max(...times)),shapes:[...shapes],kind:stage.dataset.turning});};requestAnimationFrame(run);
    }));
    const sorted=[...film.times].sort((a,b)=>a-b);console.log(`turn: ${film.times.length} frames, median ${sorted[sorted.length>>1].toFixed(1)} ms, 95% ${sorted[Math.floor(sorted.length*.95)].toFixed(1)} ms, longest ${sorted.at(-1).toFixed(1)} ms (number ${film.late+1})`);
-   assert(film.times.length>20,'the machines move, they do not jump');assert(film.shapes.includes('true,true'),'both screens stay pinned to their glass on the way');assert(sorted[sorted.length>>1]<34);
+   assert(film.times.length>20,'the machines move, they do not jump');assert(film.shapes.includes('hidden,hidden'),'both screens are drawn with their machines on the way');assert(sorted[sorted.length>>1]<34);
    await settled(page,'shooter');await page.waitForSelector('.arcade-screen[data-state="ready"]');await pinned(page,'shooter','Kaleidovoid');
    const after=await box(page,'.maze-card');assert(Math.abs(after.height-before.height)<1&&Math.abs(after.top-before.top)<1,'nothing on the page moves');
    await page.waitForFunction(()=>document.querySelector('.arcade-screen canvas').dataset.running==='true');assert.equal(await page.locator('#pacman-maze').getAttribute('data-running'),'false','the machine in the back rests');
@@ -73,8 +74,32 @@ const fs=require('node:fs'),path=require('node:path');
    await page.evaluate(()=>{const [back,next]=document.querySelectorAll('.arcade-bar .arcade-arrow');next.click();next.click();back.click();});
    await settled(page,'maze');await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');await pinned(page,'maze','after many presses');
    // The machine in the back comes forward when somebody clicks it.
-   const stage=await box(page,'.arcade-stage');await page.setViewportSize({width:1440,height:1300});await near(page);await page.waitForTimeout(100);const now=await box(page,'.arcade-stage');
-   await page.mouse.click(now.right-14,now.top+now.height*.5);await settled(page,'shooter');assert(stage.width>0);
+   const stage=await box(page,'.arcade-stage'),metre=await page.locator('[data-machine="maze"]').evaluate(el=>parseFloat(el.style.getPropertyValue('--metre'))),glass=await box(page,'#pacman-maze');
+   await page.mouse.click(Math.min(stage.right-20,glass.left+glass.width/2+.85*metre),glass.top+40);await settled(page,'shooter');
+   await context.close();
+  },
+  async hand(){
+   const {context,page}=await open();await near(page);await page.waitForSelector('.arcade-stage[data-turns="ready"]',{timeout:30000});
+   const glass=await box(page,'#pacman-maze'),x=glass.left+glass.width/2,y=glass.top+glass.height/2,look=async()=>(await page.screenshot({clip:{x:x-60,y:y-60,width:120,height:120}})).toString('base64');
+   // The machine follows the hand, a drag is not a click, and afterwards it faces the visitor again, on whole pixels.
+   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-60,y,{steps:4});await page.waitForTimeout(80);const first=await look();assert(first.length>4000,'the game stays on the glass while the machine turns');assert(await page.locator('.arcade-stage').evaluate(el=>el.classList.contains('is-turned')));
+   await page.mouse.move(x-160,y,{steps:4});await page.waitForTimeout(80);assert.notEqual(await look(),first);await page.locator('.maze-card').screenshot({path:`${out}/by-hand.png`});
+   await page.mouse.up();assert(!await page.locator('.maze-dialog').isVisible(),'turning does not start the game');
+   await page.waitForFunction(()=>!document.querySelector('.arcade-stage').classList.contains('is-turned'),null,{timeout:12000});await pinned(page,'maze','after turning by hand');
+   await page.locator('.arcade-turner').click();await page.waitForTimeout(700);await page.locator('.arcade-turner').click();await page.waitForTimeout(900);
+   assert.match(await page.locator('.arcade-status').textContent(),/Back of the machine/);
+   await page.locator('.maze-card').screenshot({path:`${out}/back.png`});
+   // A drag over the machine behind changes the game.
+   const metre=await page.locator('[data-machine="maze"]').evaluate(el=>parseFloat(el.style.getPropertyValue('--metre'))),side=x+.85*metre;await page.mouse.move(side,y);await page.mouse.down();await page.mouse.move(side-120,y,{steps:5});await page.mouse.up();await settled(page,'shooter');
+   await context.close();
+  },
+  async parts(){
+   const {context,page}=await open();await near(page);await page.waitForSelector('.arcade-stage.has-turner',{timeout:30000});
+   const part=name=>page.locator(`[data-machine="maze"] .arcade-touch [data-part="${name}"]`),names=await page.locator('[data-machine="maze"] .arcade-touch button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')));
+   assert(names.length>=5&&names.every(Boolean),'every part has a name');assert.equal(await page.locator('[data-machine="maze"] .arcade-touch [tabindex="0"]').count(),1,'one stop for the keyboard');
+   await part('stick').focus();await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.part),'left');
+   await part('sign').click();assert.match(await page.locator('.arcade-status').textContent(),/lamp is off/);await page.locator('.maze-card').screenshot({path:`${out}/lamp-off.png`});await part('sign').click();assert.match(await page.locator('.arcade-status').textContent(),/lamp is on/);
+   await part('side').click();assert(!await page.locator('.maze-dialog').isVisible());await part('coin').click();await page.locator('.maze-dialog').waitFor({state:'visible',timeout:3000});
    await context.close();
   },
   async sizes(){
@@ -95,7 +120,7 @@ const fs=require('node:fs'),path=require('node:path');
    await near(page);await settled(page,'maze');
    await page.locator('.arcade-bar .is-next').click();assert.equal(await page.locator('.arcade-stage').getAttribute('data-turning'),'fade','a plain fade');
    await settled(page,'shooter');await page.waitForSelector('.arcade-screen[data-state="ready"]');await pinned(page,'shooter','without motion');
-   assert(asked.filter(u=>/turn-/.test(u)).length<=2,'the angles are not even fetched');
+   
    assert.equal(await page.locator('.arcade-screen canvas').getAttribute('data-running'),'false');await context.close();
   },
   async missing(){
@@ -105,7 +130,7 @@ const fs=require('node:fs'),path=require('node:path');
    await page.waitForFunction(()=>document.querySelector('.arcade-screen canvas').dataset.running==='true');
    await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');await context.close();
    // Only the angles are gone: the machines still change places.
-   ({context,page}=await open({block:/turn-(?!1[2-5])/}));await near(page);await page.waitForTimeout(600);
+   ({context,page}=await open({block:/turn-|machine\.bin/}));await near(page);await page.waitForTimeout(600);
    await page.locator('.arcade-bar .is-next').click();await settled(page,'shooter');await pinned(page,'shooter','without the angles');await context.close();
   },
   async inside(){

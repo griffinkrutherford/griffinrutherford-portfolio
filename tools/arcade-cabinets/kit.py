@@ -9,6 +9,7 @@ import json
 import math
 import os
 import sys
+from array import array
 
 import bmesh
 import bpy
@@ -21,7 +22,7 @@ RIGHT = Vector((1, 0, 0))
 CAMERA = (0.75, 0.30, 2.4)  # right, up, and away from the middle of the glass
 VIEW = (-0.86, 0.86, -0.72, 1.52)  # left, right, top, bottom of every picture
 
-TURNS = list(range(-60, 61, 3))  # degrees; 0 faces the player
+TURNS = list(range(0, 360, 15))  # degrees; 0 faces the player
 options = dict(part.split('=', 1) for part in sys.argv[sys.argv.index('--') + 1:] if '=' in part)
 TEXTURES = options.get('textures', '')
 OUT = options.get('out', '/tmp/cabinet')
@@ -415,12 +416,12 @@ def floor():
     nodes, links = made.node_tree.nodes, made.node_tree.links
     shader, out = nodes['Principled BSDF'], nodes['Material Output']
     shader.inputs['Base Color'].default_value = (0.006, 0.005, 0.014, 1)
-    shader.inputs['Roughness'].default_value = 0.13
-    shader.inputs['Specular IOR Level'].default_value = 1
+    shader.inputs['Roughness'].default_value = 0.2
+    shader.inputs['Specular IOR Level'].default_value = 0.6
     mix, clear, geometry, distance, fade = nodes.new('ShaderNodeMixShader'), nodes.new('ShaderNodeBsdfTransparent'), nodes.new('ShaderNodeNewGeometry'), nodes.new('ShaderNodeVectorMath'), nodes.new('ShaderNodeMapRange')
     distance.operation = 'LENGTH'
     fade.interpolation_type = 'SMOOTHERSTEP'
-    for key, value in (('From Min', 0.40), ('From Max', 0.82), ('To Min', 1), ('To Max', 0)):
+    for key, value in (('From Min', 0.30), ('From Max', 0.74), ('To Min', 1), ('To Max', 0)):
         fade.inputs[key].default_value = value
     links.new(geometry.outputs['Position'], distance.inputs[0])
     links.new(distance.outputs['Value'], fade.inputs['Value'])
@@ -486,30 +487,136 @@ def start(samples):
         scene.cycles.device = 'GPU'
 
 
-def render(root, name, middle, wide, high, turns, spots=None, samples=180):
-    """Renders the cabinet facing the player, then every step of the turn, and writes cabinet.json for tools/arcade-cabinets/pack.py."""
+SKIN = 16000  # triangles of the shape the page turns
+
+
+def shape(root):
+    """The surface of the machine as few triangles, for js/arcade-cabinets.js to lay the pictures on: machine.bin holds
+    the numbers of points and triangles, the box they lie in, the points as 16 bit steps in that box, and the triangles."""
+    root.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+    graph, whole = bpy.context.evaluated_depsgraph_get(), bmesh.new()
+    for item in root.children:
+        if item.type != 'MESH' or item.name.split('.')[0] in ('hole', 'pane') or not item.visible_camera:
+            continue
+        ready = item.evaluated_get(graph)
+        mesh = ready.to_mesh()
+        mesh.transform(item.matrix_world)
+        whole.from_mesh(mesh)
+        ready.to_mesh_clear()
+    mesh = bpy.data.meshes.new('shape')
+    bmesh.ops.triangulate(whole, faces=whole.faces[:])
+    before = len(whole.faces)
+    whole.to_mesh(mesh)
+    item = bpy.data.objects.new('shape', mesh)
+    bpy.context.collection.objects.link(item)
+    less = item.modifiers.new('less', 'DECIMATE')
+    less.ratio = min(1, SKIN / before)
+    bpy.context.view_layer.update()
+    ready = item.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    ready.calc_loop_triangles()
+    points = [v.co for v in ready.vertices]
+    low = [min(p[i] for p in points) for i in range(3)]
+    high = [max(p[i] for p in points) for i in range(3)]
+    steps = array('H', [round((p[i] - low[i]) / (high[i] - low[i]) * 65535) for p in points for i in range(3)])
+    corners = array('H', [n for t in ready.loop_triangles for n in t.vertices])
+    with open(os.path.join(OUT, 'machine.bin'), 'wb') as f:
+        array('I', [len(points), len(corners) // 3]).tofile(f)
+        array('f', low + high).tofile(f)
+        steps.tofile(f)
+        corners.tofile(f)
+    print('shape', before, '->', len(corners) // 3, 'triangles', len(points), 'points')
+    bpy.data.objects.remove(item)
+
+
+CLOSE, CLOSE_VIEW = (0, 0.32, 1.5), (-0.80, 0.80, -0.70, 0.85)  # standing right in front of the machine: marquee, glass and deck draw together
+WAYS = {'l': (-1, 0), 'r': (1, 0), 'u': (0, 1), 'd': (0, -1), 'lu': (-.7, .7), 'ru': (.7, .7), 'ld': (-.7, -.7), 'rd': (.7, -.7)}
+
+
+def leans(items, foot, most=17, facing=None):
+    """A part that tips eight ways round its foot: a stick, or with facing (the way it looks) an eye that glances."""
+    def pose(way):
+        x, y = WAYS.get(way, (0, 0))
+        turn = Matrix.Rotation(math.radians(most), 4, Vector((-y, 0, x)).normalized() if facing else Vector((-y, x, 0)).normalized()) if way else Matrix()
+        for item in items:
+            item.matrix_basis = Matrix.Translation(foot) @ turn @ Matrix.Translation(-foot) if way else Matrix()
+    return pose, list(WAYS)
+
+
+def presses(items, down):
+    def pose(way):
+        for item in items:
+            item.matrix_basis = Matrix.Translation(down) if way else Matrix()
+    return pose, ['down']
+
+
+def goes_dark(item, lamps=()):
+    """The light behind the name, switched off."""
+    shine = item.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
+    full, power = shine.default_value, [lamp.data.energy for lamp in lamps]
+
+    def pose(way):
+        shine.default_value = 0.04 if way else full
+        for lamp, energy in zip(lamps, power):
+            lamp.data.energy = 0 if way else energy
+    return pose, ['off']
+
+
+def render(root, name, middle, wide, high, spots=None, parts=None, samples=180):
+    """Renders the cabinet facing the visitor, all the way round, and from close by for playing, each with its moving parts,
+    and writes cabinet.json for tools/arcade-cabinets/pack.py. spots: places to touch. parts: {name: (moves, left, top,
+    right, bottom in metres round a spot, spot)}; the moves come from leans, presses or goes_dark."""
+    global CAMERA, VIEW
     scene = bpy.context.scene
     start(samples)
     os.makedirs(OUT, exist_ok=True)
-    only = options.get('only', '')  # rest, turn, or one angle in degrees
-    manifest = {'name': name, 'away': CAMERA[2], 'foot': [CAMERA[0], -CAMERA[1]], 'lean': round(LEAN, 5), 'height': round(middle.z, 4), 'view': VIEW, 'screen': [wide, high], 'spots': {k: seen(v, middle) for k, v in (spots or {}).items()}, 'turn': []}
+    only = options.get('only', '')  # shape, rest, turn, play, parts, or one angle in degrees
+    manifest = {'name': name, 'away': CAMERA[2], 'camera': CAMERA, 'foot': [CAMERA[0], -CAMERA[1]], 'lean': round(LEAN, 5), 'height': round(middle.z, 4), 'middle': round(middle.y, 4), 'view': VIEW, 'screen': [wide, high], 'spots': {k: seen(v, middle) for k, v in (spots or {}).items()}, 'turn': []}
 
-    def shoot(file, pixels, degrees, count):
+    def shoot(file, pixels, degrees, count, box=None):
         root.rotation_euler = (0, 0, math.radians(degrees))
         scene.cycles.samples = int(options.get('samples', count))
         look_at(middle, float(options.get('pixels', pixels)))
+        scene.render.use_border = scene.render.use_crop_to_border = box is not None
+        if box:
+            (x0, x1, y0, y1), (left, top, w, h) = VIEW, box
+            scene.render.border_min_x, scene.render.border_max_x = (left - x0) / (x1 - x0), (left + w - x0) / (x1 - x0)
+            scene.render.border_min_y, scene.render.border_max_y = 1 - (top + h - y0) / (y1 - y0), 1 - (top - y0) / (y1 - y0)
         scene.render.filepath = os.path.join(OUT, file)
         bpy.ops.render.render(write_still=True)
+
+    def move(prefix, pixels):
+        """Every pose of every part, cut out of the same picture. pack.py lays them side by side."""
+        made = {}
+        for part, ((pose, ways), left, top, right, bottom, spot) in (parts or {}).items():
+            x, y = seen(spot, middle)
+            made[part] = {'box': [round(v, 4) for v in (x + left, y + top, right - left, bottom - top)], 'ways': ways}
+            if y + top < VIEW[2] or (only not in ('', 'rest', 'play', 'parts')):
+                continue
+            for way in ways:
+                pose(way)
+                shoot(f'{prefix}-{part}-{way}.png', pixels, 0, samples, made[part]['box'])
+            pose(None)
+        return made
+    if only in ('', 'turn', 'shape'):
+        shape(root)
     if options.get('blend'):
         look_at(middle, 1000)
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=options['blend'], compress=True)
-    for i, degrees in enumerate(turns):
-        file = f'turn-{i:02d}.png'
-        manifest['turn'].append({'file': file, 'yaw': degrees, 'corners': corners(middle, wide, high, math.radians(degrees))})
-        if only in ('', 'turn') or only == str(degrees):
-            shoot(file, 380, degrees, 72)
     if only in ('', 'rest'):
         shoot('rest.png', 1350, 0, samples)
+    if only in ('', 'rest', 'parts'):
+        manifest['parts'] = move('rest', 1350)
+    for i, degrees in enumerate(TURNS):
+        file = f'turn-{i:02d}.png'
+        manifest['turn'].append({'file': file, 'yaw': degrees})
+        if degrees and only in ('', 'turn') or only == str(degrees):
+            shoot(file, 560, degrees, 96)
+    CAMERA, VIEW = CLOSE, CLOSE_VIEW
+    manifest['close'] = {'view': VIEW, 'spots': {k: seen(v, middle) for k, v in (spots or {}).items()}}
+    if only in ('', 'play'):
+        shoot('play.png', 1500, 0, samples)
+        manifest['close']['parts'] = move('play', 1500)
     with open(os.path.join(OUT, 'cabinet.json'), 'w') as f:
         json.dump(manifest, f, indent=1)

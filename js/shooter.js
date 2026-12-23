@@ -483,7 +483,7 @@
                     <div class="kv-hold"><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                     <div class="kv-tools">
                         <button type="button" class="glass-btn" data-act="pause">Pause</button>
-                        <button type="button" class="glass-btn" data-act="mute" aria-pressed="false">Sound on</button>
+                        <button type="button" class="glass-btn" data-act="mute" aria-pressed="false" aria-label="Sound on" title="Sound on (M)"><i class="arcade-sound" aria-hidden="true"></i></button>
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
@@ -608,7 +608,7 @@
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">${LOGO}</p>
-            <p class="kv-line">Seven strange skies. Three more that should not be there.</p>
+            <p class="kv-line">One small ship, and more sky than there should be.</p>
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
             <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}</div>`, '[data-act="play"]');
@@ -618,10 +618,11 @@
         loop.start(); sound.cue('title');
     }
 
-    /* The map: a road through ten skies. Three are open; codes open the rest. */
+    /* The map: a road through the skies. Three are open; codes open the rest, and nothing says how many there are. */
     function toMap(news = '') {
-        const rows = WORLDS.map((world, w) => `<li class="${w === 7 ? 'is-after' : ''}${STAGES.some(s => s.world === world.id && codes.isOpen(s.id)) ? '' : ' is-locked'}" style="--sky:${world.palette.primary};--glow:${world.palette.secondary}"><span class="kv-sky"><b>${w + 1}</b> ${world.name}</span><span class="kv-road">${STAGES.filter(s => s.world === world.id).map(s => !codes.isOpen(s.id) ? `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''} is-locked" data-value="${s.id}" disabled aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: locked. It needs a code."><i></i></button>` :
-            `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''}${cleared.has(s.id) ? ' is-cleared' : ''}" data-act="stop" data-value="${s.id}" aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: ${nameOf(s)}${cleared.has(s.id) ? ', cleared' : ''}"><i></i></button>`).join('')}</span></li>`).join('');
+        const known = WORLDS.filter(world => STAGES.some(s => s.world === world.id && codes.isOpen(s.id)));
+        const rows = known.map((world, w) => `<li class="${w === 7 ? 'is-after' : ''}" style="--sky:${world.palette.primary};--glow:${world.palette.secondary}"><span class="kv-sky"><b>${w + 1}</b> ${world.name}</span><span class="kv-road">${STAGES.filter(s => s.world === world.id).map(s => !codes.isOpen(s.id) ? `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''} is-locked" data-value="${s.id}" disabled aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: locked. It needs a code."><i></i></button>` :
+            `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''}${cleared.has(s.id) ? ' is-cleared' : ''}" data-act="stop" data-value="${s.id}" aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: ${nameOf(s)}${cleared.has(s.id) ? ', cleared' : ''}"><i></i></button>`).join('')}</span></li>`).join('') + (codes.isOpen(STAGES.at(-1).id) ? '' : '<li class="is-locked"><span class="kv-sky"><b aria-hidden="true">?</b><span class="visually-hidden">Something more. It needs a code.</span></span><span class="kv-road"></span></li>');
         showScreen('map', `
             <h3>Level select</h3>
             <p class="kv-note">Practice only: not scored, not saved.</p>
@@ -735,7 +736,7 @@
     function toFalseEnd() {
         letGo(); sound.cue('ending');
         showScreen('ending', `<h3>You woke up</h3>
-            <p>The last eye closes. The seven skies fold back into one, small enough to hold.</p>
+            <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Then why is there still a picture behind the credits?</p>
             <p class="kv-note">${game.score.toLocaleString('en-US')} points so far. This is an ending. You may stop here.</p>
             <div class="kv-actions">${button('onward', 'Keep flying', '', true)}${button('finish', 'Stop here')}${button('again', `Round ${game.loop + 2}, faster`)}</div>`);
@@ -755,7 +756,7 @@
         }
         letGo(); sound.cue('ending');
         showScreen('ending', `<h3>The other side</h3>
-            <p>The last eye closes. The seven skies fold back into one, small enough to hold.</p>
+            <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Somebody dropped it, and you caught it.</p>
             <p class="kv-note">${game.score.toLocaleString('en-US')} points so far.</p>
             <div class="kv-actions">${button('again', `Fly on: round ${game.loop + 2}, faster`, '', true)}${button('finish', 'Stop here')}</div>`);
@@ -790,7 +791,7 @@
         else if (['map', 'scores', 'help'].includes(state)) toTitle();
         else ui.dialog.close();
     }
-    const showMute = () => { ui.mute.textContent = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
+    const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
     const showBest = () => { ui.best.textContent = board.best().toLocaleString('en-US'); };
 
     function showHud() {

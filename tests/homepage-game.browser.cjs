@@ -72,7 +72,7 @@ const fs=require('node:fs');
   await page.locator('[data-act="resume"]').click();assert.equal(await state(page),'playing');
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;});
   assert.equal(await state(page),'paused','a hidden tab pauses the game');
-  await page.locator('[data-act="mute"]').click();assert.equal(await page.locator('[data-act="mute"]').getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>localStorage.getItem('mazeMuted')),'true');
+  await page.locator('[data-act="mute"]').click();assert.equal(await page.locator('[data-act="mute"]').getAttribute('aria-pressed'),'true');assert.equal(await page.getByRole('button',{name:'Sound off'}).innerText(),'','an icon, with a name for screen readers');assert.equal(await page.evaluate(()=>localStorage.getItem('mazeMuted')),'true');
   await page.locator('[data-act="restart"]').click();assert.equal(await state(page),'playing');assert.equal(await score(page),0);
   assert(Number(await page.evaluate(()=>localStorage.getItem('mazeHighScore')))>=0);
   await page.keyboard.press('Escape');await page.keyboard.press('Escape');

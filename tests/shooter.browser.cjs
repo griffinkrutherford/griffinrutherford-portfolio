@@ -75,7 +75,7 @@ const fs=require('node:fs');
 
    // Practice: counts for nothing, says so, and leaves no trace.
    await page.locator('[data-act="title"]').click();await page.locator('[data-act="map"]').click();
-   assert.equal(await page.locator('.kv-stop').count(),42);assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
+   assert.equal(await page.locator('.kv-stop').count(),13,'only the open skies are shown');assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
    await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);
    await page.screenshot({path:`${out}/map.png`});
    const board=await page.evaluate(()=>localStorage['arcadeScores.shooter']);
@@ -127,9 +127,9 @@ const fs=require('node:fs');
    await game(page,g=>{const s=g.boss.last;g.boss.hp=1;s.hop=99;const def=g.boss.def;g.ship.x=def.slotX(g,s.at);});await until('voice');await page.keyboard.up(' ');
    assert(await page.locator('.kv-outside').isHidden());assert((await game(page,g=>g.score))>=48250,'the score is whole');
    const heard=await page.evaluate(()=>localStorage.mazeMuted||'none');await page.waitForFunction(()=>ShooterGame.game.boss.last.waves.some(w=>w.on),null,{timeout:6000});await page.screenshot({path:`${out}/last-voice.png`});
-   await page.keyboard.press('m');await page.waitForFunction(()=>ShooterGame.game.boss.last.bare);assert.match(await page.locator('[data-act="mute"]').textContent(),/off/);assert.equal(await page.evaluate(()=>localStorage.mazeMuted||'none'),heard,'the saved setting is left alone');
+   await page.keyboard.press('m');await page.waitForFunction(()=>ShooterGame.game.boss.last.bare);assert.match(await page.locator('[data-act="mute"]').getAttribute('aria-label'),/off/);assert.equal(await page.evaluate(()=>localStorage.mazeMuted||'none'),heard,'the saved setting is left alone');
    await game(page,g=>{g.boss.hp=1;g.ship.x=g.boss.x;});await page.waitForTimeout(500);await page.screenshot({path:`${out}/last-bare.png`});await page.keyboard.down(' ');await until('power');await page.keyboard.up(' ');
-   assert.match(await page.locator('[data-act="mute"]').textContent(),/on/,'the sound is back as it was');
+   assert.match(await page.locator('[data-act="mute"]').getAttribute('aria-label'),/on/,'the sound is back as it was');
    await page.waitForFunction(()=>document.querySelector('.kv-tools [data-act="pause"]').textContent==='Power');await page.evaluate(()=>dispatchEvent(new Event('blur')));assert.equal(await state(page),'paused','losing the window still pauses');await page.locator('[data-act="resume"]').click();
    await page.waitForTimeout(300);await page.screenshot({path:`${out}/last-power.png`});await page.locator('.kv-tools [data-act="pause"]').click();assert.equal(await state(page),'playing');await page.waitForFunction(()=>ShooterGame.game.boss.last.dotT>.5,null,{timeout:6000});await page.screenshot({path:`${out}/last-dot.png`});
    await game(page,g=>{g.boss.last.dotT=10.8;});await page.waitForFunction(()=>ShooterGame.game.outcome==='kept');await page.waitForSelector('.kv-dialog[data-state="ending"]',{timeout:12000});await page.waitForTimeout(100);await page.screenshot({path:`${out}/last-ending.png`});

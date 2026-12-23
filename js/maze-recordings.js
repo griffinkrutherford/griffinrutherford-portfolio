@@ -15,7 +15,7 @@ window.addMazeRecordings = function (sound) {
        {kinds: half tones for each kind, tone: [from, to, seconds]}; the tone is what plays without the file if the maze has no sound of its own for it. */
     const RECORDED = {
         power: ['power', 0.8], ghost: ['ghost', 1], fruit: ['fruit', 0.9], life: ['life', 0.9], clear: ['won', 0.9], start: ['begin', 0.9], item: ['item', 0.8], portal: ['portal', 0.6, 1, 0.06],
-        gate: ['gate', 0.5, 1, 0.05], belts: ['belts', 0.5], brick: ['brick', 0.6, 1, 0.08], crash: ['crash', 1], press: ['crash', 0.9, 0.8], lamp: ['lamp', 0.7], snuff: ['snuff', 0.7], dazzle: ['award', 0.8, 1.2], half: ['boss-bite', 0.9, 1.2],
+        gate: ['gate', 0.5, 1, 0.05], belts: ['belts', 0.5], brick: ['brick', 0.6, 1, 0.08], crash: ['crash', 1], press: ['crash', 0.9, 0.8], lamp: ['lamp', 0.7], snuff: ['snuff', 0.7], dazzle: ['award', 0.8, 1.2], dazed: ['boss-bite', 0.9, 1.2],
         shield: ['shield', 0.8], 'boss-hit': ['boss-bite', 1], 'boss-down': ['boss-out', 1], award: ['award', 0.8],
         swallow: ['gulp', 0.9, 0.9], spat: ['gulp', 0.8, 1.3], bowled: ['cork', 0.9], hop: ['hop', 0.4, 1, 0.1], tooth: ['tooth', 0.35, 1, 0.08], knock: ['knock', 0.8], self: ['self', 0.7], 'forgot-self': ['helped', 0.7, 1.2], sing: ['sing', 0.45, 1, 0.05],
         murmur: ['murmur', 0.3, 1, 0.12], stare: ['stare', 0.8], bluff: ['bluff', 1], doubt: ['doubt', 0.9], swallowed: ['squeeze', 1, 0.7], ring: ['ring', 0.8], called: ['called', 0.8], helped: ['helped', 0.9], blocked: ['blocked', 0.8],

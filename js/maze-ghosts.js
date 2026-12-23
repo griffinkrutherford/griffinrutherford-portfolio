@@ -18,7 +18,7 @@
             target: (maze, tile, pac) => maze.nearest[((pac / maze.W) | 0) * maze.W + maze.W - 1 - pac % maze.W]
         },
         mason: {
-            key: 'mason', name: 'Mason', nick: 'Brix', look: 5, note: 'Leaves bricks behind. You can chew through them, slowly.', base: 1, speed: 0.95,
+            key: 'mason', name: 'Mason', nick: 'Brix', look: 5, note: 'Leaves bricks behind. You can push through them, slowly.', base: 1, speed: 0.95,
             step(game, g) {
                 const {maze} = game;
                 if (g.state !== 'hunt' || g.scared || ++g.clock < 6 || game.bricks.length >= 3) return;
@@ -70,7 +70,7 @@
             }
         },
         moth: {
-            key: 'moth', name: 'Guard', nick: 'Mothball', look: 10, note: 'Circles the bright pellet you are nearest to.', restless: true,
+            key: 'moth', name: 'Guard', nick: 'Mothball', look: 10, note: 'Circles the token you are nearest to.', restless: true,
             think(game) {
                 const {maze, pellets, pac} = game;
                 let best = 7;

@@ -11,7 +11,7 @@
     'use strict';
     const core = window.PacmanCore, pixels = window.PacmanArt;
     const demoCanvas = document.getElementById('pacman-maze');
-    if (!core || !pixels || !demoCanvas) return;
+    if (!core || !pixels || !demoCanvas || !window.createMazeFigures) return;
 
     const {UP, LEFT, DOWN, RIGHT, STEP} = core;
     const base = location.pathname.includes('/legacy/') ? '../' : '';
@@ -42,26 +42,23 @@
         ctx.drawImage(source, 0, 0);
         return canvas;
     }
-    const body = (rows, colours) => sprite(rows, {W: colours.L, ...colours});
-    const art = {
-        pac: [UP, LEFT, DOWN, RIGHT].map(dir => pixels.PAC.map(rows => turned(sprite(rows, pixels.PALETTE), dir))),
-        death: pixels.DEATH.map(rows => sprite(rows, pixels.PALETTE)),
-        ghosts: pixels.GHOSTS.map((frames, i) => frames.map(rows => body(rows, pixels.BODIES[i]))),
-        scared: pixels.GHOSTS.map(frames => frames.map(rows => body(rows, pixels.SCARED))),
-        ending: pixels.GHOSTS.map(frames => frames.map(rows => body(rows, pixels.ENDING))),
-        eyes: pixels.EYES.map(rows => sprite(rows, pixels.EYE_COLOURS)),
-        scaredFace: sprite(pixels.SCARED_FACE, pixels.SCARED),
-        endingFace: sprite(pixels.SCARED_FACE, pixels.ENDING),
-        fruit: Object.fromEntries(Object.entries(pixels.FRUIT).map(([name, rows]) => [name, sprite(rows, pixels.PALETTE)]))
-    };
+    const figures = window.createMazeFigures({sprite}), street = window.MazeStreet;
+    const art = {pac: figures.clasp.walk, award: sprite(pixels.FRUIT.star, pixels.PALETTE), fruit: {...figures.treats, berry: figures.treats.button, orange: figures.treats.ticket, pear: figures.treats.stamp, melon: figures.treats.marble, star: figures.treats.spoon, gem: figures.treats.key}}; // the rules' own names for what turns up
+    const picture = board => { const canvas = document.createElement('canvas'); canvas.width = board.w; canvas.height = board.h; canvas.getContext('2d').putImageData(new ImageData(board.data, board.w, board.h), 0, 0); return canvas; };
 
     /* Little shapes and letters for the other worlds, made once. */
-    const shapes = {};
+    const shapes = {}, veils = {};
     const shape = (key, w, h, paint) => shapes[key] || (shapes[key] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return c; })());
     const kit = {
-        pixels, core, sprite, turned, art, shape, still: stillMotion,
+        pixels, core, sprite, turned, art, figures, street, shape, still: stillMotion,
         dot: (colour, size) => shape(`dot${colour}${size}`, size, size, c => { c.fillStyle = colour; c.fillRect(0, 0, size, size); }),
         bar: (colour, w, h = 1) => shape(`bar${colour}${w}x${h}`, w, h, c => { c.fillStyle = colour; c.fillRect(0, 0, w, h); }),
+        picture,
+        /* A fade without half colours: amount (0 to 1) of the pixels, spread evenly. A fill style for any context. */
+        veil(colour, amount) {
+            const n = Math.max(0, Math.min(16, Math.round(amount * 16))), key = `veil${colour}${n}`;
+            return veils[key] || (veils[key] = document.createElement('canvas').getContext('2d').createPattern(shape(key, 4, 4, c => { c.fillStyle = colour; [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].forEach((v, i) => { if (v < n) c.fillRect(i % 4, i >> 2, 1, 1); }); }), 'repeat'));
+        },
         word: (place, at, dx, dy) => place(shape('z', 3, 5, c => { c.fillStyle = '#fff'; for (const [x, y, w] of [[0, 0, 3], [2, 1, 1], [1, 2, 1], [0, 3, 1], [0, 4, 3]]) c.fillRect(x, y, w, 1); }), at, dx, dy)
     };
     let skin = null; // the look of the other worlds, once it has loaded
@@ -82,40 +79,21 @@
             const wall = read(['--ink-primary', '--accent-purple'], '#9d4dff'), dot = read(['--ink-secondary', '--accent-red'], '#ff4d7d');
             // The theme's own strong colour fills the walls; its readable shade lights their edges.
             const deep = style.getPropertyValue('--tint-primary').trim().split(',').map(Number), fill = deep.length === 3 ? deep : wall.map(v => v * 0.5);
-            colours = {light: shade(wall, 1), body: shade(fill, 0.82), speck: shade(fill, 1.1), dark: shade(fill, 0.4), dot: shade(dot, 1), dotDark: shade(dot, 0.6)};
+            colours = {wall: '#' + wall.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), light: shade(wall, 1), body: shade(fill, 0.82), speck: shade(fill, 1.1), dark: shade(fill, 0.4), dot: shade(dot, 1), dotDark: shade(dot, 0.6)};
         }
 
-        function drawWalls(palette) {
-            const W = maze.W * TILE, H = maze.H * TILE, solid = (x, y) => x >= 0 && y >= 0 && x < maze.W && y < maze.H && maze.rows[y][x] === '#';
-            const mask = new Uint8Array(W * H), block = (x, y, w, h) => { for (let j = y; j < y + h; j++) mask.fill(1, j * W + x, j * W + x + w); };
-            for (let y = 0; y < maze.H; y++) for (let x = 0; x < maze.W; x++) {
-                if (!solid(x, y)) continue;
-                const px = x * TILE + 2, py = y * TILE + 2; // walls are 6 pixels thick, centred on their tiles
-                block(px, py, 6, 6);
-                if (solid(x + 1, y)) block(px, py, 6 + TILE, 6);
-                if (solid(x, y + 1)) block(px, py, 6, 6 + TILE);
-                if (solid(x + 1, y) && solid(x, y + 1) && solid(x + 1, y + 1)) block(px, py, 6 + TILE, 6 + TILE);
-            }
-            const picture = document.createElement('canvas'), c = picture.getContext('2d');
-            picture.width = W; picture.height = H;
-            const at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[y * W + x], stuff = stage && skin.wall(stage.art);
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-                if (!at(x, y)) continue;
-                const up = at(x, y - 1), down = at(x, y + 1), left = at(x - 1, y), right = at(x + 1, y);
-                if ((!up || !down) && (!left || !right)) continue; // corners lose a pixel
-                c.fillStyle = stuff ? !up ? stuff.cap || palette.light : !left ? palette.light : !down || !right ? palette.dark : palette[stuff.at(x, y)] : !up || !left ? palette.light : !down || !right ? palette.dark : (x + y * 2) % 5 === 0 && y % 2 ? palette.speck : palette.body;
-                c.fillRect(x, y, 1, 1);
-            }
-            const dx = (maze.door % maze.W) * TILE, dy = ((maze.door / maze.W) | 0) * TILE;
-            for (let k = -2; k < TILE + 2; k += 2) { c.fillStyle = k % 4 ? colours.dotDark : '#fff'; c.fillRect(dx + k, dy + 4, 2, 2); }
-            return picture;
-        }
+        const drawWalls = lit => picture(street.paint(maze, street.MATERIALS[stage?.art] ? stage.art : 'street', {tint: stage ? stage.theme.primary : colours.wall, lit, doors: !stage || !['portals', 'selves', 'hum'].includes(stage.rule)}));
         function paint() {
             readColours();
             deep = stage ? skin.dream.look(stage, maze, colours) : null; // worlds 7 to 9 paint themselves
-            walls = deep?.ownWalls ? null : drawWalls(colours);
-            wallsLit = deep?.ownWalls ? null : drawWalls({light: '#fff', body: colours.light, speck: colours.light, dark: colours.body});
-            ground = stage && !deep ? skin.floor(maze, stage, colours) : null;
+            walls = deep?.ownWalls ? null : drawWalls(false);
+            wallsLit = deep?.ownWalls ? null : drawWalls(true);
+            ground = null;
+            if (!deep) { // the floor, and what lies on it for good
+                const board = street.createBoard(maze.W * TILE, maze.H * TILE);
+                street.floor(board.put, board.w, board.h, street.FLOORS[stage?.art] ? stage.art : 'street'); ground = picture(board);
+                if (stage) ground.getContext('2d').drawImage(skin.floor(maze, stage, colours), 0, 0);
+            }
             noise = null; noiseAt = -1;
         }
 
@@ -123,12 +101,20 @@
             const same = maze === nextMaze && stage === nextStage && (walls || deep);
             maze = nextMaze || maze; stage = nextStage;
             const ratio = window.devicePixelRatio || 1, W = maze.W * TILE, H = maze.H * TILE;
-            const room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
+            const room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room + 0.001)) / ratio, box = canvas.parentElement;
             if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
             canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
             canvas.style.imageRendering = 'pixelated';
-            canvas.parentElement.style.setProperty('--pixel', scale + 'px');
+            box.style.setProperty('--pixel', scale + 'px'); box.style.setProperty('--line', Math.max(1, Math.round(scale * ratio * 0.3)) / ratio + 'px');
+            settle();
             if (!same) paint();
+        }
+
+        /* The maze's corner sits on a whole device pixel, and the lines of the screen on its rows. */
+        function settle() {
+            const box = canvas.parentElement;
+            window.Arcade?.pixels?.snap(canvas);
+            box.style.setProperty('--line-top', (canvas.getBoundingClientRect().top - box.getBoundingClientRect().top) % (parseFloat(box.style.getPropertyValue('--pixel')) || 1) + 'px');
         }
 
         function remember(game) {
@@ -149,28 +135,55 @@
             if (x < 0) ctx.drawImage(picture, x + W, y);
         }
 
+        let rested = 0;
         function drawPac(game, at, time) {
+            const {clasp} = figures;
             if (game.state === 'over') return;
             if (game.state === 'dying') {
-                const frame = Math.floor((1.3 - game.timer) / 0.15);
-                if (frame < 0) place(art.pac[game.pac.d][1], at);
-                else if (frame < art.death.length) place(art.death[frame], at);
+                const gone = 1.3 - game.timer;
+                if (gone < 0.9) place(gone < 0.25 ? clasp.scared[0] : clasp.lose[Math.min(2, Math.floor((gone - 0.25) / 0.2))], at);
+                if (gone > 0.55) spill(at, gone - 0.55);
                 return;
             }
-            const step = game.pac.moving && game.state === 'play' ? [0, 1, 2, 1][Math.floor(time * 18) % 4] : 1;
-            place(art.pac[game.pac.d][step], at);
+            if (game.state === 'clear') { place(clasp.win[0], at, 0, stillMotion.matches ? 0 : -Math.round(Math.abs(Math.sin(time * 9)) * 3)); return; }
+            if (game.pac.moving && game.state === 'play') { rested = time; place(clasp.walk[game.pac.d][stillMotion.matches ? 0 : Math.floor(time * 16) % 4], at); return; }
+            if (time < rested || time - rested > 60) rested = time;
+            place(time - rested > 0.6 ? clasp.idle[time % 2.6 < 0.14 ? 1 : 0] : clasp.walk[game.pac.d][0], at);
+        }
+        /* What it had on it rolls away. */
+        function spill(at, age) {
+            if (age > 0.75 || stillMotion.matches) return;
+            for (let k = 0; k < 7; k++) place(figures.coins[k % 2], at, Math.round((k - 3) * age * 26), Math.round(-Math.abs(Math.sin(age * 9 + k)) * 9 * (1 - age) + 4));
         }
 
         function drawGhost(g, game, at, time) {
             if (g.state === 'gone') return;
-            if (stage && skin.ghost(place, g, game, at, time, art.eyes, {scared: art.scaredFace, ending: art.endingFace})) return;
-            const bob = g.state === 'house' ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0;
-            if (g.state === 'eyes') { place(art.eyes[g.d], at, 0, -1); return; }
-            const ending = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1;
-            const walk = Math.floor(time * 7 + g.i * 0.5) % 2;
-            place((g.scared ? ending ? art.ending : art.scared : art.ghosts)[g.kind.look][walk], at, 0, bob);
-            if (g.scared) place(ending ? art.endingFace : art.scaredFace, at, 0, bob + 1);
-            else place(art.eyes[g.d], at, 0, bob - 1);
+            if (g.state === 'eyes') { // only the foil is left, and the wind takes it home
+                const k = stillMotion.matches ? 0 : time * 7 + g.i;
+                place(figures.leaf[Math.floor(k) % 3], at, 0, Math.round(Math.sin(k) * 2) - 1);
+                return;
+            }
+            if (!(deep && stage.art === 'hollow') && atHome(g, game, at, time)) return;
+            if (stage && skin.ghost(place, g, game, at, time)) return;
+            drawFigure(figures.of(g.kind.look), g, game, at, time);
+        }
+        /* Whoever is at home looks out of a window or stands in the doorway; nobody floats over the roof. */
+        function atHome(g, game, at, time) {
+            const x = Math.round(at.x), y = Math.round(at.y);
+            if (g.state === 'gone' || !maze.house[maze.id(x, y)] || g.boss) return false;
+            const middle = maze.home % maze.W, row = (maze.home / maze.W) | 0, side = g.state === 'house' ? x - middle : 0, px = middle * TILE + 5, py = row * TILE + 5;
+            const who = figures.of(g.kind.look), bob = g.state === 'house' && !stillMotion.matches ? Math.round(Math.sin(time * 3 + g.i * 2) * 0.7) : 0;
+            const [left, top, w, h] = side ? [px + side * 15 - 5 - (side < 0 ? 1 : 0), py - 5, 11, 10] : [px - 7, py - 5, 15, 20];
+            ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, h); ctx.clip();
+            const picture = who.walk[DOWN][side || stillMotion.matches ? 0 : Math.floor(time * 5) % 2];
+            if (side) ctx.drawImage(picture, left + ((w - picture.width) >> 1), top + 2 + bob);
+            else place(picture, {x: middle, y: Math.max(row, at.y)}, 0, Math.max(0, Math.round(8 - (at.y - row) * 4)));
+            ctx.restore();
+            return true;
+        }
+        function drawFigure(who, g, game, at, time, dy = 0) {
+            const step = stillMotion.matches ? 0 : Math.floor(time * (g.scared ? 11 : 7) + g.i * 0.5) % 2;
+            place((g.scared ? who.foil(figures.torn(game.fright)) : who.walk)[g.d][step], at, 0, dy );
         }
 
         function drawPoints(points, x, y) {
@@ -188,6 +201,7 @@
             if (deep) deep.back(ctx, game, time); else if (ground) ctx.drawImage(ground, 0, 0);
             if (stage) skin.under(ctx, game, time, colours);
             if (walls) ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 4) % 2 && !stillMotion.matches ? wallsLit : walls, 0, 0);
+            if (stage) skin.rings(ctx, game, time);
             if (stage && stage.rule === 'glitch') {
                 const now = stillMotion.matches ? 0 : Math.floor(time / 1.6); // the mess shifts slowly: no flashing
                 if (now !== noiseAt) { noise = skin.noise(maze, now % 5); noiseAt = now; }
@@ -195,19 +209,13 @@
             }
             if (stage) skin.slam(ctx, maze, time);
             deep?.over?.(ctx, game, time);
-            const big = Math.floor(time * 4) % 2;
             if (deep?.dots) deep.dots(ctx, game, time);
             else for (let t = 0; t < maze.N; t++) {
                 const kind = game.pellets[t];
                 if (!kind) continue;
-                const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5;
-                ctx.fillStyle = colours.dot;
-                if (kind !== 2) { ctx.fillRect(x - 1, y - 1, 2, 2); continue; }
-                // A power pellet: a chunky round button that blinks between two sizes.
-                const r = big ? 4 : 3;
-                ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
-                ctx.fillStyle = colours.dotDark; ctx.fillRect(x - r + 1, y + r - 1, r * 2 - 2, 1); ctx.fillRect(x + r - 1, y - r + 1, 1, r * 2 - 2);
-                ctx.fillStyle = '#fff'; ctx.fillRect(x - r + 1, y - r + 1, 2, 1); ctx.fillRect(x - r + 1, y - r + 2, 1, 1);
+                const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE;
+                if (kind === 2) ctx.drawImage(figures.token[stillMotion.matches ? 0 : figures.glint(time, t)], x, y - 1);
+                else ctx.drawImage(figures.coins[!stillMotion.matches && figures.shine(time, t) ? 2 : 0], x + 3, y + 4);
             }
             const prize = game.fruit || game.item;
             if (prize && !(prize.left < 2 && Math.floor(prize.left * 4) % 2)) place(art.fruit[prize.name] || skin.fruit[prize.name], {x: prize.t % maze.W, y: (prize.t / maze.W) | 0}, 0, Math.floor(time * 3) % 2 ? -1 : 0);
@@ -218,7 +226,7 @@
             }
             if (stage) {
                 skin.effects(ctx, game, pac, time);
-                if (stage.rule === 'dark' && game.state !== 'clear') skin.darkness(ctx, game, pac, game.ghosts.filter(g => !g.scared && g.state !== 'gone' && !g.asleep).map(g => () => place(art.eyes[g.d], between(game, g, g.i + 1, blend), 0, -1)), time);
+                if (stage.rule === 'dark' && game.state !== 'clear') skin.darkness(ctx, game, pac, game.ghosts.filter(g => !g.scared && g.state !== 'gone' && !g.asleep).map(g => () => place(kit.shape('lantern', 5, 7, c => { for (const [colour, x, y, w, h] of [['#6a5030', 1, 0, 3, 1], ['#ffb04a', 0, 1, 5, 5], ['#fff2bd', 1, 2, 3, 3], ['#6a5030', 1, 6, 3, 1]]) { c.fillStyle = colour; c.fillRect(x, y, w, h); } }), between(game, g, g.i + 1, blend), 0, 1)), time);
             }
             deep?.front?.(ctx, game, pac, time, place);
             const passed = Math.min(0.05, Math.max(0, time - lastTime)); lastTime = time;
@@ -235,9 +243,9 @@
         const BURSTS = {pellet: [2, 26, 1], power: [14, 60, 2], ghost: [16, 70, 2], fruit: [12, 55, 2], death: [18, 60, 2], item: [14, 55, 2], brick: [10, 45, 2], shield: [16, 70, 2], crash: [18, 80, 2], 'boss-hit': [22, 90, 2], 'boss-down': [40, 110, 2], split: [8, 50, 1], portal: [8, 40, 1], lamp: [12, 50, 1], press: [20, 90, 2], overflow: [40, 110, 2], bowled: [18, 90, 2], tooth: [5, 30, 1], 'forgot-self': [16, 60, 1], knock: [6, 40, 1], erase: [0, 0, 1], helped: [30, 110, 2]};
         function burst(event, game) {
             if (!maze || !(event.type in BURSTS) || stillMotion.matches || sparks.length > 90) return;
-            const whose = event.i !== undefined && event.type !== 'death' ? skin ? skin.colourOf(game.ghosts[event.i].kind) : pixels.BODIES[event.i] : null;
+            const whose = event.i !== undefined && event.type !== 'death' ? event.type === 'ghost' ? {B: '#e0a02c', L: '#fffbe2'} : skin ? skin.colourOf(game.ghosts[event.i].kind) : figures.of(event.i).tone : null;
             const [count, speed, size] = BURSTS[event.type], at = event.t === undefined ? game.position(game.pac) : {x: event.t % maze.W, y: (event.t / maze.W) | 0};
-            const colour = whose ? whose.B : event.type === 'death' ? pixels.PALETTE.Y : colours.dot;
+            const colour = whose ? whose.B : event.type === 'death' ? '#ea5545' : event.type === 'pellet' ? '#e6d3c0' : event.type === 'power' ? '#f5bd3f' : colours.dot;
             const light = whose ? whose.L : '#fff';
             for (let i = 0; i < count; i++) {
                 const angle = (i + Math.random()) / count * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
@@ -246,7 +254,7 @@
         }
 
         return {
-            fit, draw, remember,
+            fit, settle, draw, remember,
             /* Shows what happened in the rules: rising points and flying pixels. */
             show(event, game, time) {
                 if (event.points) popups.push({points: event.points, t: event.t, time});
@@ -285,7 +293,8 @@
     let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, overSince = 0, tour = 0;
     const demoView = createView(demoCanvas), pilots = new Map();
     const pilotFor = maze => { if (!pilots.has(maze)) pilots.set(maze, core.createPilot(maze)); return pilots.get(maze); };
-    /* Attract mode: the pilot starts in the classic maze and then tours the first three worlds. What comes later is a surprise. */
+    const streets = {wide: window.MazeLayouts.build(core, 'firstquarter', 'wide'), tall: window.MazeLayouts.build(core, 'firstquarter', 'tall')};
+    /* Attract mode: the pilot starts in Coin Street and then tours the first three worlds. What comes later is a surprise. */
     function newDemo() {
         const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss && /^[123]-/.test(stage.id)) : [];
         demoStage = stages.length && tour ? stages[(tour * 5) % stages.length] : null; // five steps at a time: a new world each time
@@ -293,8 +302,8 @@
         if (demoStage) {
             const setup = levels.setup(demoStage, levels.DIFFICULTIES[1]);
             demoMaze = setup.maze; demo = core.createGame({...setup, lives: 1, seed, pilot: pilotFor(demoMaze)});
-        } else { demoMaze = core.mazes.wide; demo = core.createGame({maze: demoMaze, seed, pilot: pilotFor(demoMaze)}); }
-        if (demoCaption) demoCaption.textContent = demoStage ? `Now showing ${demoStage.id} ${demoStage.name}` : 'Now showing the classic maze';
+        } else { demoMaze = streets.wide; demo = core.createGame({maze: demoMaze, seed, pilot: pilotFor(demoMaze)}); }
+        if (demoCaption) demoCaption.textContent = demoStage ? `Now showing ${demoStage.id} ${demoStage.name}` : 'Now showing Coin Street';
         if (demoSize) demoView.fit(...demoSize, demoMaze, demoStage);
         demoView.clear(); demoView.remember(demo);
     }
@@ -321,7 +330,7 @@
         const card = demoBox.matches('.maze-screen');
         demoSize = [entry.contentRect.width, card ? Infinity : entry.contentRect.height];
         demoView.fit(...demoSize, demoMaze, demoStage);
-        if (card) requestAnimationFrame(() => { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; });
+        if (card) requestAnimationFrame(() => { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; demoView.settle(); });
         if (!demoLoop.running) demoView.draw(demo, 0);
     }).observe(demoBox);
     new IntersectionObserver(entries => { demoVisible = entries[entries.length - 1].isIntersecting; updateDemo(); }).observe(demoCanvas);
@@ -344,7 +353,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 8 : 4; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 9 : 5; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -354,15 +363,15 @@
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
+            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
                 window.addMazeDreamSound(sound); window.addMazeRecordings(sound); skin = made;
                 return true;
             })
-            .catch(() => false)); // without them the classic maze still plays
+            .catch(() => false)); // without them Coin Street still plays
     }
     new IntersectionObserver((entries, watcher) => { if (entries.some(entry => entry.isIntersecting)) { watcher.disconnect(); loadExtras(); } }, {rootMargin: '900px'}).observe(demoCanvas);
 
@@ -393,26 +402,26 @@
             level.gain.setValueAtTime(0.0001, start); level.gain.linearRampToValueAtTime(gain, start + 0.008); level.gain.exponentialRampToValueAtTime(0.0001, start + length);
             tone.connect(level).connect(this.out); tone.start(start); tone.stop(start + length + 0.02);
         },
-        /* Each world has its own tune, waveform and tick for a dot: the first note of `bite`, always the same one, never two in turn. */
+        /* Each world has its own tune, waveform and clink of a coin, always the same one, never two in turn. */
         voices: {
-            classic: {wave: 'triangle', bite: [330, 392, 415, 349], tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
-            ice: {wave: 'sine', bite: [784, 988, 880, 1047], tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
-            cellar: {wave: 'triangle', bite: [196, 220, 233, 208], tune: [220, 262, 247, 208, 220, 165], power: [110, 440]},
-            factory: {wave: 'square', bite: [165, 175, 196, 185], tune: [196, 196, 262, 196, 294, 262], power: [90, 360], soft: 0.35},
-            moon: {wave: 'sine', bite: [440, 660, 554, 831], tune: [440, 554, 659, 831, 1109, 1661], power: [220, 1760]},
-            clock: {wave: 'triangle', bite: [523, 519, 392, 388], tune: [659, 523, 587, 392, 392, 587], power: [262, 784]},
-            glitch: {wave: 'square', bite: [330, 1320, 415, 104], tune: [294, 370, 440, 1175, 110, 587], power: [620, 90], soft: 0.3}
+            classic: {wave: 'triangle', coin: 330, tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
+            ice: {wave: 'sine', coin: 784, tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
+            cellar: {wave: 'triangle', coin: 196, tune: [220, 262, 247, 208, 220, 165], power: [110, 440]},
+            factory: {wave: 'square', coin: 165, tune: [196, 196, 262, 196, 294, 262], power: [90, 360], soft: 0.35},
+            moon: {wave: 'sine', coin: 440, tune: [440, 554, 659, 831, 1109, 1661], power: [220, 1760]},
+            clock: {wave: 'triangle', coin: 523, tune: [659, 523, 587, 392, 392, 587], power: [262, 784]},
+            glitch: {wave: 'square', coin: 330, tune: [294, 370, 440, 1175, 110, 587], power: [620, 90], soft: 0.3}
         },
         voice: null,
         play(type, points = 0) {
             const run = (notes, gap, length, wave, gain) => notes.forEach((n, i) => this.note(n, n * 1.01, length, wave, gain, i * gap));
-            const {wave, bite, tune, power, soft = 1} = this.voice || this.voices.classic;
-            if (type === 'pellet') { this.note(bite[0], bite[0] * 1.02, 0.05, wave, 0.5 * soft); }
-            if (type === 'power') { this.note(power[0], power[1], 0.32, 'sawtooth', 0.35); this.note(power[0] * 1.5, power[1] * 1.5, 0.32, wave, 0.6 * soft); }
-            if (type === 'ghost') { const f = 300 + Math.log2(points / 100) * 90; this.note(f, f * 3, 0.24, 'square', 0.3); this.note(f * 1.5, f * 4, 0.3, 'triangle', 0.7, 0.05); }
+            const {wave, coin, tune, power, soft = 1} = this.voice || this.voices.classic;
+            if (type === 'pellet') { this.note(coin * 4, coin * 4.04, 0.045, 'triangle', 0.26 * soft); this.note(coin * 6.3, coin * 6.3, 0.07, 'sine', 0.13 * soft, 0.012); } // a coin on the others
+            if (type === 'power') { this.note(1900, 1500, 0.03, 'square', 0.2); this.note(power[0], power[1], 0.32, wave, 0.55 * soft, 0.04); run([1319, 1661, 1976, 1760, 2093], 0.045, 0.05, 'triangle', 0.14); } // the lock clicks, the foil crackles
+            if (type === 'ghost') { const f = 520 + Math.log2(points / 100) * 110; this.note(1500, 700, 0.035, 'square', 0.32); this.note(f, f * 1.01, 0.16, 'triangle', 0.7, 0.05); this.note(f * 1.5, f * 1.5, 0.22, 'triangle', 0.55, 0.13); } // snap, and the coins ring
             if (type === 'fruit') run([659, 784, 1047], 0.07, 0.14, 'triangle', 0.8);
             if (type === 'life') run([523, 659, 784, 1047, 1319], 0.08, 0.2, 'triangle', 0.8);
-            if (type === 'death') { this.note(520, 70, 1, 'sawtooth', 0.32); this.note(390, 52, 1.1, 'triangle', 0.8, 0.06); }
+            if (type === 'death') { this.note(170, 60, 0.16, 'triangle', 1); [1976, 1568, 1760, 1319, 1480, 1175, 988].forEach((n, i) => this.note(n, n * 0.98, 0.09, 'triangle', 0.42 - i * 0.04, 0.12 + i * (0.07 + i * 0.012))); } // the purse falls over and the change rolls away
             if (type === 'clear') run([392, 494, 587, 784, 988], 0.1, 0.24, 'triangle', 0.8);
             if (type === 'start') run(tune, 0.13, 0.16, wave, 0.7 * soft);
             if (type === 'chain') run([880, 1175], 0.05, 0.1, 'triangle', 0.5);
@@ -503,7 +512,7 @@
                     <canvas aria-hidden="true"></canvas>
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
                     <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>
-                    <p class="maze-ready" hidden>Ready!</p>
+                    <p class="maze-ready" hidden>Mind the step.</p>
                     <p class="maze-swipe" hidden>Swipe anywhere to turn</p>
                     <div class="maze-overlay maze-scroll" hidden>
                         <p class="maze-overlay-title"></p>
@@ -531,7 +540,7 @@
                 <p class="visually-hidden" role="status" data-hud="status"></p>
             </div>`;
         document.body.append(dialog);
-        dialog.style.setProperty('--life', `url(${art.pac[RIGHT][2].toDataURL()})`);
+        dialog.style.setProperty('--life', `url(${figures.life.toDataURL()})`);
         window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`), act = n => find(`[data-act="${n}"]`);
         ui = {
@@ -544,7 +553,9 @@
         addEventListener('resize', sizeStage);
         view = createView(ui.canvas);
         loop = createLoop(tick);
-        new ResizeObserver(() => fitGame()).observe(ui.stage);
+        const fits = new ResizeObserver(() => fitGame()); for (const box of [ui.stage, ui.stage.parentElement, ui.stage.parentElement.querySelector('.maze-hud')]) fits.observe(box); // the row above can push the maze down by a part of a pixel
+        ui.stage.parentElement.addEventListener('animationend', event => { if (event.target === ui.stage.parentElement) fitGame(); });
+        window.Arcade?.pixels?.onChange(() => { sizeStage(); fitGame(); });
 
         dialog.addEventListener('keydown', onKey);
         dialog.addEventListener('cancel', event => { event.preventDefault(); escape(); });
@@ -676,16 +687,19 @@
         if (!gameOpen) return;
         const large = matchMedia('(min-width: 769px) and (min-height: 561px)').matches, {W, H} = core.mazes.wide, panel = ui.stage.parentElement;
         if (!large) { panel.style.width = ui.stage.style.height = ''; return; }
-        const ratio = window.devicePixelRatio || 1, style = getComputedStyle(panel), pads = parseFloat(style.paddingLeft) * 2, chrome = parseFloat(style.paddingTop) * 2 + parseFloat(style.rowGap) + panel.firstElementChild.nextElementSibling.offsetHeight + (ui.pad.offsetHeight ? ui.pad.offsetHeight + parseFloat(style.rowGap) : 0);
+        panel.style.width = ''; // the row above the maze is measured at its full width, or a narrow panel would stay narrow
+        const ratio = window.devicePixelRatio || 1, style = getComputedStyle(panel), pads = parseFloat(style.paddingLeft) * 2, chrome = parseFloat(style.paddingTop) * 2 + parseFloat(style.rowGap) + panel.querySelector('.maze-hud').offsetHeight + (ui.pad.offsetHeight ? ui.pad.offsetHeight + parseFloat(style.rowGap) : 0);
         const room = Math.min((innerWidth - 24 - pads) / (W * TILE), (innerHeight - 20 - chrome) / (H * TILE)) * ratio, scale = Math.max(1, Math.floor(room)) / ratio;
         panel.style.width = `${W * TILE * scale + pads}px`; ui.stage.style.height = `${H * TILE * scale}px`;
     }
 
+    /* The panel, its numbers and its plates start on whole device pixels too. */
+    function tidy() { const snap = window.Arcade?.pixels?.snap; if (snap) for (const node of [ui.stage.parentElement, ui.stage, ui.stage.parentElement.querySelector('.maze-stats'), ui.ready, ui.boss, ui.overlay]) snap(node); view.settle(); }
     function fitGame() {
         // clientWidth ignores the opening animation's scale.
         const {clientWidth: width, clientHeight: height} = ui.stage;
         if (!width || !maze || ui.dialog.dataset.state === 'scene') return;
-        view.fit(width, height, maze, stage);
+        view.fit(width, height, maze, stage); tidy();
         view.draw(game, performance.now() / 1000);
     }
 
@@ -712,16 +726,15 @@
             if (!run.practice) progress.reach(run.index);
             ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();
             say(`Level ${stage.id}, ${stage.name}. ${stage.hint} ${codeLine()}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
-        } else { stage = null; maze = core.mazes[shape]; game = core.createGame({maze, seed}); sound.art = ''; sound.voice = null; }
+        } else { stage = null; maze = streets[shape]; game = core.createGame({maze, seed}); sound.art = ''; sound.voice = null; }
         paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
         ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Keep this look';
         ui.boss.hidden = !game.boss; if (game.boss) ui.bossName.textContent = game.boss.name;
-        ui.ready.textContent = 'Ready!';
+        ui.ready.textContent = 'Mind the step.';
         if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();
         sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null, {boss: !!stage?.boss && !game.finale, last: !!game.finale});
-        ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);
         view.clear(); fitGame(); view.remember(game); showHud(); showMute(); showSwipe();
         ui.stage.focus({preventScroll: true});
         loop.start();
@@ -875,18 +888,18 @@
     }
 
     const NEWS = {
-        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', dazed: 'It is dazed. Eat a bright pellet and bite it now.',
+        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Snap now.', dazed: 'It is dazed. Take a token and snap now.',
         bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
-        short: 'No dots left, and still not enough. The counter wants its number.', refill: 'More dots.'
+        short: 'No coins left, and still not enough. The counter wants its number.', refill: 'More coins.'
     };
-    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: dots come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
+    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: coins come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
     function hear(event) {
         if (event.type === 'death') { if (!run.practice) best.set(game.score); say(`Caught. ${game.lives} ${game.lives === 1 ? 'life' : 'lives'} left.`); }
         if (event.type === 'level') say(`Level ${game.level}.`);
         if (event.type === 'boss-hit') say(`Hit. ${game.boss.name} has ${game.boss.hp} of ${game.boss.max} left.`);
         if (event.type === 'item') { say(ITEMS[event.name]); screens?.note(ITEMS[event.name]); }
-        if (event.type === 'nudge') { const tip = 'Eat a bright pellet. While the boss is blue, bite it.'; say(tip); screens?.note(tip); }
-        if (event.type === 'short') screens?.note('Not enough dots. Try the number.');
+        if (event.type === 'nudge') { const tip = 'Take a token. While the boss is wrapped in foil, snap.'; say(tip); screens?.note(tip); }
+        if (event.type === 'short') screens?.note('Not enough coins. Try the number.');
         if (NEWS[event.type]) say(NEWS[event.type]);
         if (event.type === 'fruit' && ++run.fruit === 5) award('fruit');
         if (event.type === 'ghost' && game.combo === 4) award('four');

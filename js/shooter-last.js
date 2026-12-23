@@ -17,18 +17,20 @@
 
     const {sin, cos, min, max, abs, floor, PI} = Math, DOWN = PI / 2, W = 180, SHIP_Y = 248;
     const clamp = (v, low, high) => v < low ? low : v > high ? high : v;
-    const HURRY = [6, 16, 28], SOON = [12, 25, 40];
-    const FULL = 1.3, STARVE = 13, SLOT = 11, OPEN = 205, SHUT = 17, FOLD = 1.5, WAIT = 11;
+    const HURRY = [6, 16, 28], SOON = [12, 25, 40], SLOWLY = [30, 60, 90];
+    /* How long nobody may have shot it before it starts to starve, on each difficulty, and how long that takes then. */
+    const PATIENCE = [5.5, 7, 7.5, 8];
+    const FULL = 1.3, STARVE = 9, SLOT = 11, OPEN = 205, SHUT = 17, FOLD = 1.5, WAIT = 11;
     /* What it says, gently. Letters the pixel font knows. */
     const WORDS = {
-        start: ['OH IT IS YOU', 'IT IS SO GLAD'], fed: ['MORE', 'YES LIKE THAT', 'IT LIKES YOU', 'AGAIN', 'SO KIND'],
-        hungry: ['WHY DID YOU STOP', 'ONE MORE', 'ONLY A SMALL ONE', 'IT WAS NICE', 'ARE YOU THERE', 'IT IS SO THIN NOW'],
+        start: ['OH IT IS YOU', 'IT IS SO GLAD'], near: ['DO YOU LIVE HERE', 'YOU CAME ALL THIS WAY', 'SUCH A NICE SKY', 'IT KNOWS YOUR NAME', 'STAY A WHILE'],
+        thin: ['IT FEELS STRANGE', 'WHERE IS EVERYBODY', 'IT IS SO THIN NOW', 'DO NOT LOOK'],
         closing: ['STAY IN THE PICTURE', 'THERE IS NO OUTSIDE', 'COME CLOSER', 'IT WILL HOLD YOU'], lost: ['WHERE DID YOU GO', 'COME BACK IN', 'THAT IS NOT A PLACE', 'NOT THE NUMBERS'],
         loud: ['CAN YOU HEAR IT', 'LISTEN', 'IT IS IN THE SOUND', 'DO NOT TURN IT DOWN'], shut: ['YOU TURNED IT DOWN', 'IT IS IN THE QUIET', 'LET IT OUT', 'IT IS SO QUIET HERE'],
         bare: ['(HOWLING)', '(SOFTER)', '(NO SOUND)', '(MUSIC STOPS)', '(IT SAYS YOUR NAME)'], picture: ['YOU CANNOT SHOOT A PICTURE', 'IT WAS ALWAYS ON', 'DO NOT TOUCH THAT', 'WHERE WOULD IT GO', 'WHO IS WATCHING WHO'], dot: ['OH', 'IT IS DARK', 'ARE YOU THERE', 'IT ONLY WANTED', 'COMPANY']
     };
     const HINTS = {
-        feed: ['It grows every time you shoot it.', 'It is only as big as you make it. What if nobody fed it?', 'Stop shooting. Hold your fire, only dodge, and it will starve.'],
+        feed: ['It does not seem to mind you at all.', 'Everything you give it, it keeps.', 'Stop shooting for a while. Hold your fire, only dodge, and it will starve.'],
         frame: ['The picture is closing, but light comes in at its edges.', 'There is room beside the picture.', 'Fly to the left or right edge and keep pushing. You will come out of the screen.'],
         score: ['Something is looking out from behind your score.', 'The number is not real. Your score is safe.', 'Shoot the eye that hides among the digits. Follow it when it moves.'],
         voice: ['It is not in the picture. It is in the sound.', 'There is a button for that.', 'Press the Sound button (or M) once, then shoot it while it is bare.'],
@@ -49,6 +51,7 @@
         }};
         const tears = {id: 'tears', tell: .9, length: 4, rest: .9, step(t, dt, api) {
             if (api.every(t, dt, .5 - api.level * .06)) for (const side of [-1, 1]) api.shoot(side * 24, -12, DOWN - side * (.16 + .3 * sin(t * 1.3)), 50, {wobble: .5, size: 2});
+            if (api.every(t, dt, 1.6)) api.shoot(0, 0, api.aim(0, 0), 52); // nobody waits in peace right under it
         }};
         const arms = {id: 'arms', tell: .9, length: 3.8, rest: .9, step(t, dt, api) {
             if (api.every(t, dt, 1.15 - api.level * .1)) { const a = api.aim(0, 0), n = 2 + api.level; for (let i = -n; i <= n; i++) if (abs(i) !== 1) api.shoot(0, 0, a + i * .27, 60); }
@@ -78,8 +81,11 @@
         /* ---------- Each phase, step by step ---------- */
         const STEPS = {
             feed(api, s, dt) {
-                const {boss: b} = api; s.quiet += dt;
-                if (s.quiet > .35) { s.hunger -= dt / STARVE; if (s.quiet > 1.2 && s.wordT > 2.6) say(s, 'hungry', api); } else s.stuck += dt;
+                /* Nothing happens until nobody has shot it for a good while. Before that it only leans closer, slows down and grows uneasy. */
+                const {boss: b, g} = api, wait = PATIENCE[api.level], was = s.lull; if (g.ship.dead <= 0) s.quiet += dt;
+                s.lull = clamp((s.quiet - 1) / (wait - 1), 0, 1); s.lag += dt * .6 * s.lull; if (floor(s.lull * 6) !== floor(was * 6)) api.emit('lull', b.x, b.y, s.lull);
+                if (s.quiet > wait) s.hunger -= dt / STARVE; else s.stuck += dt;
+                if (s.wordT > 5) say(s, s.quiet > wait + 1.5 ? 'thin' : 'near', api);
                 b.hp = clamp(s.hunger, .001, 1) * b.maxHp;
                 if (s.hunger <= 0) { api.emit('starve', b.x, b.y); api.endPhase(); }
             },
@@ -145,7 +151,7 @@
             ],
             start(api, phase) {
                 const {boss: b, g} = api, hands = api.hands || {};
-                if (!b.last || b.phase === 0) b.last = {hunger: .75, quiet: 0, word: '', wordT: 9, nth: 0, stuck: 0, key: '', eaten: -1, pulse: 0,
+                if (!b.last || b.phase === 0) b.last = {hunger: 1, quiet: 0, lull: 0, lag: 0, word: '', wordT: 9, nth: 0, stuck: 0, key: '', eaten: -1, pulse: 0,
                     iris: OPEN, ix: 90, iy: SHIP_Y, reopen: false, door: 0, push: 0, at: 3, hop: 0, loose: 0, hitT: 0,
                     home: true, bare: false, show: 0, shipY: g.ship.y, done: 0, gap: 90, waves: Array.from({length: 8}, () => ({on: false, y: 0, gap: 90, wide: 50, speed: 0, pitch: 4, t: 0})),
                     off: 0, dotT: 0, dotX: 90, dotY: 110, end: ''};
@@ -180,7 +186,8 @@
             eat(api, shot, s) {
                 const b = api.boss; s.pulse = 1;
                 if (s.kind === 'feed') {
-                    s.quiet = 0; if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.hunger = min(FULL, s.hunger + .018 * Math.max(1, (shot.p?.cool || 0) / .165)); api.emit('feed', shot.x, shot.y, s.hunger); if (s.wordT > 2.2) say(s, 'fed', api); }
+                    s.quiet = min(s.quiet, shot.life); // the wait counts from when it was fired, not from when it arrives
+                    if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.hunger = min(FULL, s.hunger + .007 * Math.max(1, (shot.p?.cool || 0) / .165)); api.emit('feed', shot.x, shot.y, s.hunger * .7); }
                     return true;
                 }
                 if (s.done) return true;
@@ -190,7 +197,7 @@
             },
             stuck: b => b.last.stuck,
             /* Seconds until each hint. Finding out is the fun, so they come slowly; the picture never takes the last ship, so they always come in time. */
-            hintsAt: b => b.last.key === 'frame' ? HURRY : SOON,
+            hintsAt: b => b.last.key === 'frame' ? HURRY : b.last.key === 'feed' ? SLOWLY : SOON,
             /* The number the page may show instead of the score. The score itself never changes. */
             shown: g => max(0, g.score - g.boss.last.loose),
             /* How the pilot plays it: the same tricks, a moment after it could have seen them. */

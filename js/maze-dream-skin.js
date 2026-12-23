@@ -86,26 +86,20 @@ window.createMazeDreamSkin = function (kit, skin) {
 
     /* ---------- Ghosts and bosses ---------- */
 
-    const make = (rows, colours) => sprite(rows, {W: colours.L, ...colours});
-    const frames = own.HEADS.map(head => pixels.FEET.map(feet => [...head, ...feet]));
-    const bodies = new Map(own.LOOKS.map((look, i) => [look, {
-        normal: frames[i].map(rows => make(rows, own.BODIES[i])), scared: frames[i].map(rows => sprite(rows, pixels.SCARED)), ending: frames[i].map(rows => sprite(rows, pixels.ENDING)), colours: own.BODIES[i]
-    }]));
+    const {figures} = kit;
     /* The first four, as far as the last world remembers them: rows out of step, colours beside each other. */
     function melted(source, phase) {
-        const W = source.width + 6, H = source.height + 2, c = canvasOf(W, H), x = c.getContext('2d');
-        for (const [colour, dx, alpha] of [['#ff3d81', -2, 0.85], ['#2de2e6', 2, 0.85], [null, 0, 1]]) {
+        const W = source.width + 6, H = source.height, c = canvasOf(W, H), x = c.getContext('2d');
+        for (const [colour, dx] of [['#ff3d81', -2], ['#2de2e6', 2], [null, 0]]) {
             const layer = colour ? tinted(source, colour) : source;
-            x.globalAlpha = alpha;
-            for (let y = 0; y < source.height; y++) {
-                const slip = Math.round(Math.sin(y * 0.9 + phase * Math.PI / 2) * (y > 8 ? 1.6 : 0.8));
-                x.drawImage(layer, 0, y, source.width, 1, 3 + dx + slip, y + (y > 10 ? 1 : 0), source.width, 1);
-            }
+            for (let y = 0; y < source.height; y++) x.drawImage(layer, 0, y, source.width, 1, 3 + dx + Math.round(Math.sin(y * 0.9 + phase * Math.PI / 2) * (y > 8 ? 1.6 : 0.8)), y, source.width, 1);
         }
         return c;
     }
-    for (let look = 0; look < 4; look++) bodies.set(17 + look, {normal: [0, 1, 2, 3].map(phase => melted(art.ghosts[look][phase & 1], phase)), scared: art.scared[look], ending: art.ending[look], colours: pixels.BODIES[look], melted: true});
-    const upside = {normal: art.ghosts.map(pair => pair.map(flipped)), eyes: art.eyes.map(flipped)};
+    const remembered = [0, 1, 2, 3].map(look => [0, 1, 2, 3].map(phase => melted(figures.of(look).walk[2][phase & 1], phase)));
+    /* On the ceiling: turned over, feet against the upper edge of the tile. */
+    const upside = [0, 1, 2, 3].map(look => figures.of(look).walk.map(frames => frames.map(flipped)));
+    const watching = figures.standing(figures.of(14).art.watch[0], figures.of(14).colours);
 
     const disc = (size, paint) => { const c = canvasOf(size, size), x = c.getContext('2d'), mid = size / 2; for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const colour = paint(i + 0.5 - mid, j + 0.5 - mid, i, j); if (colour) { x.fillStyle = colour; x.fillRect(i, j, 1, 1); } } return c; };
     /* Wide Awake: a ball of an eye. lid is how much of it has gone to sleep, 0 to 1. */
@@ -119,24 +113,16 @@ window.createMazeDreamSkin = function (kit, skin) {
         return vein ? '#b48ad0' : x + y > 11 ? '#cfc2e4' : '#f6f0ff';
     });
     const eyes = [0.06, 0.34, 0.6, 0.98].map(eyeball), iris = disc(11, (x, y) => { const r = Math.hypot(x, y); return r > 5.4 ? null : x < -0.6 && y < -0.6 && r > 1.4 && r < 3.4 ? '#ffffff' : r < 2.8 ? '#0d0a22' : r > 4.5 ? '#0f5a66' : '#3cc7bd'; });
-    /* The One Who Stayed: your shape, left in the house for years. */
-    const stayedAt = dizzy => disc(26, (x, y, i, j) => {
-        const r = Math.hypot(x, y);
-        if (r > 12.4) return null;
-        if (r > 11.4) return '#3a3420';
-        const grin = 4.6 + Math.sin((x + 9) / 18 * Math.PI) * 2.6;
-        if (Math.abs(x) < 8.6 && Math.abs(y - grin) < 1.3) return i % 3 === 0 ? '#3a3420' : '#fff8dc';
-        if (Math.abs(x) < 9.6 && Math.abs(y - grin) < 2.3) return '#3a3420';
-        if (Math.abs(x - y * 0.2 - 8.4) < 0.5 && j % 3) return '#6c6236'; // a seam
-        return x + y < -11 ? '#e4dcae' : x + y > 11 ? '#8b8152' : (i * 3 + j * 7) % 23 === 0 ? '#a49a64' : dizzy ? '#d8d2b0' : '#c0b57c';
-    });
-    const stayed = [stayedAt(false), stayedAt(true)], stare = disc(9, (x, y) => { const r = Math.hypot(x, y); return r > 4.4 ? null : r > 3.6 ? '#3a3420' : '#ffffff'; }), pupil = kit.dot('#1b0f2e', 3);
+    const {STAYED} = own, stayedRows = STAYED.rows.map(row => row + [...row].reverse().join('')), stayedAt = colours => sprite(stayedRows, colours);
+    const stayed = [stayedAt(STAYED.colours), stayedAt({...STAYED.colours, R: '#d2c89a', L: '#f3ecc8'})], stare = disc(8, (x, y) => { const r = Math.hypot(x, y); return r > 4 ? null : r > 3 ? '#2c2a1c' : '#ffffff'; }), pupil = kit.dot('#1b0f2e', 2);
     const portrait = (picture, extra) => { const c = canvasOf(picture.width, picture.height), x = c.getContext('2d'); x.drawImage(picture, 0, 0); extra(x); return c; };
-    const washed = picture => tinted(picture, '#3f50ea', 0.7), pale = picture => tinted(picture, '#e6eaff', 0.7);
-    const heads = [portrait(eyes[0], x => x.drawImage(iris, 9, 10)), portrait(stayed[0], x => { for (const i of [4, 13]) { x.drawImage(stare, i, 5); x.drawImage(pupil, i + 3, 8); } })];
-    heads.forEach((picture, i) => { skin.bosses[7 + i] = {normal: picture, blue: washed(picture), pale: pale(picture), turns: [picture, picture, picture, picture]}; });
+    const pale = picture => tinted(picture, '#e6eaff', 0.7);
+    const heads = [portrait(eyes[0], x => x.drawImage(iris, 9, 10)), portrait(stayed[0], x => { for (const i of [4, 14]) { x.drawImage(stare, i, 7); x.drawImage(pupil, i + 3, 10); } })];
+    /* Foil round something that is not made of rows: any picture's outline, creased. */
+    const rowsOf = picture => { const {data} = picture.getContext('2d').getImageData(0, 0, picture.width, picture.height); return Array.from({length: picture.height}, (_, y) => Array.from({length: picture.width}, (_, x) => data[(y * picture.width + x) * 4 + 3] ? 'a' : '.').join('')); };
+    const foilBall = skin.foiled(rowsOf(eyes[0]), {a: '#7a63a5'});
+    heads.forEach((picture, i) => { skin.bosses[7 + i] = {normal: picture, foil: i ? skin.foiled(stayedRows, STAYED.colours) : foilBall, pale: pale(picture), turns: [picture, picture, picture, picture]}; });
 
-    const blueEye = [washed(eyes[0]), pale(eyes[0])], blueStayed = [washed(stayed[0]), pale(stayed[0])];
     const looking = (from, to, reach) => { const dx = to.x - from.x, dy = to.y - from.y, far = Math.hypot(dx, dy) || 1, k = Math.min(1, far / 2) * reach / far; return [Math.round(dx * k), Math.round(dy * k)]; };
     const alarm = (place, at, dy) => { place(kit.bar('#ff4a2e', 2, 5), at, 0, dy); place(kit.bar('#ff4a2e', 2, 2), at, 0, dy + 5); };
 
@@ -145,13 +131,8 @@ window.createMazeDreamSkin = function (kit, skin) {
         const {kind} = g, moving = !still.matches, {art: world} = game.stage;
         if (kind.partner && g.boss) return true;
         if (g.state === 'eyes') return false;
-        const late = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1, walk = Math.floor(time * 7 + g.i * 0.5) % 2;
-        const target = game.position(game.pac), bob = moving ? Math.round(Math.sin(time * 4 + g.i)) : 0;
-        const looks = g.scared && (kind.key === 'awake' ? blueEye : kind.key === 'stayed' ? blueStayed : null);
-        if (looks) { // blue, like everybody else
-            place(looks[late ? 1 : 0], at, 0, bob); place(late ? faces.ending : faces.scared, at, 0, bob + 1);
-            return true;
-        }
+        const walk = moving ? Math.floor(time * 7 + g.i * 0.5) % 2 : 0, target = game.position(game.pac), bob = moving ? Math.round(Math.sin(time * 4 + g.i)) : 0;
+        if (g.boss && g.scared && (kind.key === 'awake' || kind.key === 'stayed')) { place(skin.bosses[kind.look].foil[skin.foilStep(game.fright)], at, 0, bob); return true; }
         if (kind.key === 'awake') {
             const asleep = Math.floor(3 * (1 - game.boss.hp / game.boss.max)), dizzy = g.daze > 0 || (g.stun > 0 && g.flee <= 0), blink = moving && !dizzy && time % 5 < 0.12;
             place(eyes[blink ? 3 : dizzy ? Math.min(3, asleep + 1) : asleep], at, 0, bob);
@@ -163,48 +144,34 @@ window.createMazeDreamSkin = function (kit, skin) {
             const dizzy = g.daze > 0 || g.stun > 0;
             place(stayed[dizzy && Math.floor((g.daze + g.stun) * 4) % 2 ? 1 : 0], at, 0, bob);
             const [dx, dy] = dizzy ? [0, -1] : looking(at, target, 2);
-            for (const side of [-4, 5]) { place(stare, at, side, bob - 3); place(pupil, at, side + dx, bob - 3 + dy); }
+            for (const side of [-5, 5]) { place(stare, at, side, bob - 1); place(pupil, at, side + dx, bob - 1 + dy); }
             return true;
         }
         if (g.hop) {
-            const k = 1 - Math.max(0, g.hold) / g.hop.seconds, spot = t => ({x: t % game.maze.W, y: (t / game.maze.W) | 0}), a = spot(g.hop.from), b = spot(g.hop.to), body = bodies.get(kind.look);
+            const k = 1 - Math.max(0, g.hold) / g.hop.seconds, spot = t => ({x: t % game.maze.W, y: (t / game.maze.W) | 0}), a = spot(g.hop.from), b = spot(g.hop.to), body = figures.of(kind.look).walk[g.d];
             if (kind.key === 'knock') { // gone from here, and at the door
-                if (k < 0.4) place(body.normal[walk], a, 0, Math.round(k * 20));
+                if (k < 0.4) place(body[walk], a, 0, Math.round(k * 20));
                 const beat = moving ? Math.floor(k * 9) % 3 : 0;
                 place(marks.knocker, b, beat === 1 ? 1 : beat === 2 ? -1 : 0, 0); alarm(place, b, -12);
                 return true;
             }
             place(kit.bar('#120a24', 9, 2), {x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}, 0, 6);
             const over = {x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}, lift = -Math.round(Math.sin(k * Math.PI) * 12);
-            place(body.normal[k < 0.5 ? 0 : 1], over, 0, lift); place(art.eyes[g.d], over, 0, lift + 1);
+            place(body[k < 0.5 ? 0 : 1], over, 0, lift);
             return true;
         }
-        if (kind.look < 4) {
-            if (g.scared || g.small) return false;
-            const lift = g.state === 'house' && moving ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0;
-            if (world === 'flesh') { // somebody is dreaming them: they walk in their sleep
-                place(art.ghosts[kind.look][walk], at, 0, lift);
-                for (const dx of [-3, 3]) { place(kit.bar('#24135c', 4), at, dx, lift); place(kit.dot('#24135c', 1), at, dx - 2, lift - 1); place(kit.dot('#24135c', 1), at, dx + 2, lift - 1); }
-                return true;
-            }
-            if (world === 'house') { place(upside.normal[kind.look][walk], at, 0, lift); place(upside.eyes[g.d], at, 0, lift + 1); return true; } // on the ceiling
-            return false;
-        }
-        const body = bodies.get(kind.look);
-        if (!body) return false;
+        if (g.scared) return false;
         const lift = g.state === 'house' && moving ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0;
-        if (g.scared) { place((late ? body.ending : body.scared)[walk], at, 0, lift); place(late ? faces.ending : faces.scared, at, 0, lift + 2); return true; }
-        if (body.melted) {
-            const phase = moving ? Math.floor(time * 3 + g.i) % 4 : 0;
-            place(body.normal[phase], at, 0, lift);
-            place(art.eyes[(g.d + (phase === 3 ? 1 : 0)) & 3], at, [0, 2, -1, 1][phase], lift + [-1, 1, 3, -2][phase]);
+        if (kind.look < 4 && !g.small) {
+            if (world === 'house') { place(upside[kind.look][g.d][walk], at, 0, lift); return true; }
+            if (world !== 'flesh') return false;
+            place(figures.of(kind.look).walk[g.d][moving ? Math.floor(time * 2.5 + g.i) % 2 : 0], at, 0, lift); // somebody is dreaming them: they walk in their sleep
+            const z = moving ? Math.floor(time * 1.5 + g.i) % 3 : 1; kit.word(place, at, 8 + z, -9 - z * 2);
             return true;
         }
-        const step = kind.key === 'auntie' && g.watching ? 0 : walk;
-        place(body.normal[step], at, 0, lift);
-        if (kind.key === 'auntie' && g.watching) { for (const dx of [-3, 3]) { place(kit.dot('#ffffff', 4), at, dx, lift - 1); place(kit.dot('#24135c', 1), at, dx, lift - 1); } return true; }
-        place(art.eyes[g.d], at, 0, lift + (kind.key === 'choir' ? -1 : 0));
-        return true;
+        if (kind.look > 16 && kind.look < 21) { place(remembered[kind.look - 17][moving ? Math.floor(time * 3 + g.i) % 4 : 0], at, 0, lift); return true; }
+        if (kind.key === 'auntie' && g.watching) { place(watching, at, 0, lift); return true; }
+        return false;
     }
 
     /* ---------- World 7: flesh, asleep ---------- */
@@ -320,8 +287,8 @@ window.createMazeDreamSkin = function (kit, skin) {
         }
         return (clouds = picture);
     }
-    const past = art.pac.map(set => set.map(picture => { const c = tinted(picture, '#9fc4e8', 0.72), x = c.getContext('2d'); x.globalCompositeOperation = 'destination-out'; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) if ((i + j * 2) % 5 === 0) x.fillRect(i, j, 1, 1); return c; }));
-    const pastScared = past.map(set => set.map(picture => tinted(picture, '#3f50ea', 0.7)));
+    const past = figures.clasp.walk.map(set => set.map(picture => { const c = tinted(picture, '#9fc4e8', 0.72), x = c.getContext('2d'); x.globalCompositeOperation = 'destination-out'; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) if ((i + j * 2) % 5 === 0) x.fillRect(i, j, 1, 1); return c; }));
+    const pastScared = past.map(set => set.map(picture => tinted(picture, '#e0a02c', 0.6)));
     function house(stage, maze) {
         const rooms = ROOMS[maze.H > maze.W ? 'tall' : 'wide'], ground = canvasOf(maze.W * TILE, maze.H * TILE), g = ground.getContext('2d'), sky = [], doors = [], {spots} = fieldOf(maze);
         const roomOf = (x, y) => rooms.find(r => x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3])[4];
@@ -485,9 +452,9 @@ window.createMazeDreamSkin = function (kit, skin) {
     Object.assign(skin.fruit, Object.fromEntries(Object.entries(own.FRUIT).map(([name, rows]) => [name, sprite(rows, own.PALETTE)])));
     const LOOKS = {flesh, house, hum};
     return {
-        LOOKS, fieldOf, warp, paintWall, canvasOf, rgb, mix, css, hash, looking, disc, tinted, mirrored, createPond, ghost, bodies, eyes, NIGHT,
+        LOOKS, fieldOf, warp, paintWall, canvasOf, rgb, mix, css, hash, looking, disc, tinted, mirrored, createPond, ghost, eyes, NIGHT,
         look: (stage, maze, colours) => LOOKS[stage.art] ? LOOKS[stage.art](stage, maze, colours) : null,
         /* A still picture of anybody, for the level map. */
-        face: kind => bodies.get(kind.look)?.normal[0], coloursOf: kind => bodies.get(kind.look)?.colours
+        face: kind => kind.look > 16 && kind.look < 21 ? remembered[kind.look - 17][0] : null, coloursOf: kind => kind.look > 16 && kind.look < 21 ? figures.of(kind.look - 17).tone : null
     };
 };

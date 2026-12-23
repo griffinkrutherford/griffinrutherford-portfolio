@@ -68,8 +68,7 @@ window.createMazeScreens = function (game) {
         detail.name.textContent = `${stage.id} ${stage.name}`; detail.hint.textContent = stage.hint;
         detail.best.textContent = `Practice best: ${best ? points(best) : 'none yet'}${time ? `. Best time in a game: ${clock(time)}` : ''}`;
         detail.cast.replaceChildren(...stage.cast.filter(kind => !kind.partner).map(kind => {
-            const who = el('li'), face = picture(skin.face(kind), kind.boss ? 1.5 : 2);
-            if (!kind.boss) face.getContext('2d').drawImage(art.eyes[RIGHT], 2, 4);
+            const who = el('li'), face = picture(skin.face(kind), 2);
             who.append(face, el('span', '', kind.nick)); who.title = kind.note || ''; return who;
         }));
         detail.box.style.setProperty('--world', stage.theme.primary);
@@ -227,7 +226,7 @@ window.createMazeScreens = function (game) {
         {title: 'Act 3. Who turned that on?', text: 'It was going to be a surprise party.', draw(d, t) {
             const lit = t > 0.55;
             if (lit) { d.c.fillStyle = '#2a1c10'; d.c.fillRect(0, 0, d.w, d.h); d.put(skin.fruit.bulb, d.w / 2, 24); }
-            for (let i = 0; i < 5; i++) { const x = d.w * (i + 0.7) / 5.4, hop = lit ? -Math.round(Math.abs(Math.sin(t * 40 + i)) * 5) : 0; if (Math.abs(i - 2) < 0.5) { if (lit) d.pac(x, RIGHT, hop); } else if (lit) d.ghost(i > 2 ? i - 1 : i, x, hop, x < d.w / 2 ? RIGHT : LEFT); else if ((t * 7 + i * 0.7) % 2 > 0.15) d.put(art.eyes[(Math.floor(t * 7 + i * 0.7) + i) % 2 ? RIGHT : LEFT], x, d.y); } // eyes in the dark, blinking and looking about
+            for (let i = 0; i < 5; i++) { const x = d.w * (i + 0.7) / 5.4, hop = lit ? -Math.round(Math.abs(Math.sin(t * 40 + i)) * 5) : 0; if (Math.abs(i - 2) < 0.5) { if (lit) d.pac(x, RIGHT, hop); } else if (lit) d.ghost(i > 2 ? i - 1 : i, x, hop, x < d.w / 2 ? RIGHT : LEFT); else if ((t * 7 + i * 0.7) % 2 > 0.15) { d.c.fillStyle = ['#ffb04a', '#e0c2ff', '#fff3a6', '#d2fff2', '#fffbe0'][i]; for (const dx of [-3, 2]) d.c.fillRect(Math.round(x) + dx + (Math.floor(t * 7 + i * 0.7) + i) % 2, d.y - 2, 2, 2); }; } // eyes in the dark, blinking and looking about
         }},
         {title: 'Act 4. Clocking out', text: 'Twelve hours on the belt. Moved: zero tiles.', draw(d, t) {
             d.c.fillStyle = '#2b2836'; d.c.fillRect(0, d.y + 8, d.w, 8); d.c.fillStyle = '#c79a12';
@@ -239,7 +238,7 @@ window.createMazeScreens = function (game) {
             d.c.fillStyle = '#4b4a78'; for (let x = 0; x < d.w; x++) d.c.fillRect(x, d.y + 9 + Math.round(Math.sin(x / 13) * 1.5), 1, 12);
             d.put(skin.bosses[5].normal, d.w - 34, 30);
             const hop = k => -Math.round(Math.abs(Math.sin(k)) * 34);
-            d.pac(-10 + t * (d.w + 60), RIGHT, hop(t * 13)); d.put(skin.small[0], -44 + t * (d.w + 60), d.y + hop(t * 13 - 0.7)); d.put(skin.small[0], -62 + t * (d.w + 60), d.y + hop(t * 13 - 1.2));
+            d.pac(-10 + t * (d.w + 60), RIGHT, hop(t * 13)); d.put(kit.figures.of('shaker').walk[RIGHT][Math.floor(d.time * 7) % 2], -44 + t * (d.w + 60), d.y + hop(t * 13 - 0.7)); d.put(kit.figures.of('shaker').walk[RIGHT][Math.floor(d.time * 7) % 2], -62 + t * (d.w + 60), d.y + hop(t * 13 - 1.2));
         }},
         {title: 'The end', text: 'Everybody goes home at closing time. The counter keeps counting.', length: 12, still: 0.8, draw(d, t) {
             // They walk home. Then nobody moves, everybody looks at you, and the picture turns out to be the inside of an eyelid.
@@ -328,8 +327,8 @@ window.createMazeScreens = function (game) {
         const d = {c, w, h, y, put, time: 0,
             words(title, text) { if (ui.cardHint.textContent === text) return; ui.cardName.textContent = title; ui.cardHint.textContent = text; say(text); },
             pac: (x, dir, dy = 0) => put(art.pac[dir][[0, 1, 2, 1][Math.floor(d.time * 14) % 4]], x, y + dy),
-            ghost(look, x, dy, dir) { put(art.ghosts[look][Math.floor(d.time * 7) % 2], x, y + dy); put(art.eyes[dir], x, y + dy - 1); },
-            boss: (look, x, dy = 0, blue = false) => put(skin.bosses[look][blue ? 'blue' : 'normal'], x, y - 4 + dy)};
+            ghost: (look, x, dy, dir) => put(kit.figures.of(look).walk[dir][Math.floor(d.time * 7) % 2], x, y + dy),
+            boss: (look, x, dy = 0, blue = false) => put(blue ? skin.bosses[look].foil[0] : skin.bosses[look].normal, x, y - 4 + dy)};
         const paint = now => {
             d.time = Math.max(0, (now - begun) / 1000); // the first frame can carry a time from before the scene began
             c.fillStyle = '#07040f'; c.fillRect(0, 0, w, h);

@@ -19,74 +19,74 @@
         C: '#f8e8cc', c: '#cfae88', b: '#8a5238', s: '#ffd9b8', i: '#40101f', e: '#2b0f1e', w: '#ffffff', P: '#4f86c6', p: '#8fc0ee'
     };
     const SHUT = [
-        '.......kk..kk....',
-        '......kgGkkgGk...',
-        '..kkkkkGokkGokkk.',
-        '.kgggGGGGGGGGGGok',
-        '.koooooooooooookk'
+        '.....kk.kk....',
+        '....kgGkgGk...',
+        '.kkkkGokGokkk.',
+        'kgggGGGGGGGGok',
+        'kooooooooooook'
     ], AJAR = [
-        '...kkkkkkkkkkk...',
-        '..kgGGGGGGgGGok..',
-        '..kokiiiiikGkok..',
-        '.kgggGGGgGGGGGGok',
-        '.koooooookooookk.'
+        '..kkkkkkkkkk..',
+        '.kgGGGGGgGGok.',
+        '.kokiiiikGkok.',
+        'kgggGGgGGGGGok',
+        'koooookooooook'
     ], WIDE = [
-        '...kkkkkkgGkkk...',
-        '..kgGGGGGGoGGok..',
-        '..kGkiiiiiiikok..',
-        '..kokigiiigikok..',
-        '.kgggGGgGGGGGGGok',
-        '.koooookooooookk.'
+        '..kkkkkgGkkk..',
+        '.kgGGGGGoGGok.',
+        '.kGkiiiiiikok.',
+        '.kokigiigikok.',
+        'kgggGGgGGGGGok',
+        'koooookooooook'
     ];
     const LEATHERS = {
         side: [
-            '..kLRDRRDRRDRRDk.',
-            '.kLLRRRRReRRReRDk',
-            'kLLRRRRRReRRReRDk',
-            'kLRRRRRRRRRRRRRDk',
-            'kLsRsRsRsRsRsRsDk',
-            'kRRRRRRRRRRRRDDdk',
-            '.kDDDDDDDDDDDDdk.',
-            '..kkkkkkkkkkkkk..'
+            '.kLRDRRDRRDRk.',
+            'kLLRRRReRReRDk',
+            'kLLRRRReRReRDk',
+            'kLRRRRRRRRRRDk',
+            'kLsRsRsRsRsRDk',
+            'kRRRRRRRRRDDdk',
+            '.kDDDDDDDDDDk.',
+            '..kkkkkkkkkk..'
         ],
         front: [
-            '..kLRDRRDRRDRRDk.',
-            '.kLLRReRRRReRRRDk',
-            'kLLRRReRRRReRRRDk',
-            'kLRRRRRRRRRRRRRDk',
-            'kLsRsRsRsRsRsRsDk',
-            'kRRRRRRRRRRRRDDdk',
-            '.kDDDDDDDDDDDDdk.',
-            '..kkkkkkkkkkkkk..'
+            '.kLRDRRDRRDRk.',
+            'kLLReRRRReRRDk',
+            'kLLReRRRReRRDk',
+            'kLRRRRRRRRRRDk',
+            'kLsRsRsRsRsRDk',
+            'kRRRRRRRRRDDdk',
+            '.kDDDDDDDDDDk.',
+            '..kkkkkkkkkk..'
         ],
         back: [
-            '..kLRDRRDRRDRRDk.',
-            '.kLLRRRRRRRRRRRDk',
-            'kLLRRRssssssRRRDk',
-            'kLRRRRsPPPPsRRRDk',
-            'kLRRRRsPPppsRRRDk',
-            'kRRRRRssssssRDDdk',
-            '.kDDDDDDDDDDDDdk.',
-            '..kkkkkkkkkkkkk..'
+            '.kLRDRRDRRDRk.',
+            'kLLRssssssRRDk',
+            'kLRRsPPPPsRRDk',
+            'kLRRsPPppsRRDk',
+            'kLRRssssssRRDk',
+            'kRRRRRRRRRDDdk',
+            '.kDDDDDDDDDDk.',
+            '..kkkkkkkkkk..'
         ]
     };
     const BOOTS = {
-        side: [['...kCck....kCCk..', '...kCCCk...kCCCk.', '...kbbbk...kbbbk.'], ['....kCck.kCCk....', '..kkCCk..kCCCk...', '..kbbk...kbbbk...'], ['.kkCCk......kCCk.', '.kbCk.......kCCCk', '.kbk........kbbbk']],
-        front: [['...kCCk...kCCk...', '...kCCk...kCCk...', '...kbbk...kbbk...'], ['...kCCk...kCCk...', '...kCCk...kbbk...', '...kbbk..........'], ['...kCCk...kCCk...', '...kbbk...kCCk...', '..........kbbk...']],
-        back: [['...kCCk...kCCk...', '...kcck...kcck...', '...kbbk...kbbk...'], ['...kCCk...kCCk...', '...kcck...kbbk...', '...kbbk..........'], ['...kCCk...kCCk...', '...kbbk...kcck...', '..........kbbk...']]
+        side: [['..kCck..kCCk..', '..kCCck.kCCCk.', '..kbbbk.kbbbk.'], ['...kCckkCCk...', '..kCCk.kCCCk..', '..kbbk.kbbbk..'], ['.kCCk....kCCk.', 'kbCk.....kCCCk', '.kk......kbbbk']],
+        front: [['..kCCk..kCCk..', '..kCCk..kCCk..', '..kbbk..kbbk..'], ['..kCCk..kCCk..', '..kCCk..kbbk..', '..kbbk........'], ['..kCCk..kCCk..', '..kbbk..kCCk..', '........kbbk..']],
+        back: [['..kCCk..kCCk..', '..kcck..kcck..', '..kbbk..kbbk..'], ['..kCCk..kCCk..', '..kcck..kbbk..', '..kbbk........'], ['..kCCk..kCCk..', '..kbbk..kcck..', '........kbbk..']]
     };
     const purse = (top, view, boots) => [...top, ...LEATHERS[view], ...BOOTS[view][boots]];
     /* Four pictures of a walk: the clasp snaps shut on every other step. */
     const walk = view => [purse(SHUT, view, 0), purse(AJAR, view, 1), purse(WIDE, view, 2), purse(AJAR, view, 1)];
-    const thread = (rows, n) => rows.map((row, j) => { const at = j - rows.length + 7; return ({0: '.k', 1: 'kL', 2: n % 2 ? 'Lk' : 'kL', 3: n % 2 ? 'kL' : 'Lk'}[at] || '..') + row + '..'; }); // the loose end that trails behind
+    const thread = (rows, n) => rows.map((row, j) => { const at = j - rows.length + 7; return ({1: '.L', 2: n % 2 ? 'L.' : '.L', 3: n % 2 ? '.L' : 'L.'}[at] || '..') + row + '..'; }); // the loose end that trails behind
     const CLASP = {side: walk('side').map(thread), front: walk('front'), back: walk('back')};
-    CLASP.idle = [purse(SHUT, 'front', 0), over(purse(SHUT, 'front', 0), 5, 6, ['RRRRRRRR', 'eeRRRRee'])];
-    CLASP.scared = [0, 1].map(n => over(over(purse(n ? AJAR : SHUT, 'front', n), 4, 6, ['wwRRRRww', 'weRRRRew', '   kk   ']), 14, 5, ['pR', 'pP'])); // eyes wide, a drop of sweat, and the clasp held shut
-    CLASP.win = [over(over(purse(WIDE, 'front', 0), 4, 7, ['RkRRRRkR', 'kRkRRkRk']), 7, 9, ['kk'])];
+    CLASP.idle = [purse(SHUT, 'front', 0), over(purse(SHUT, 'front', 0), 3, 6, ['RRRRRRRR', 'eeRRRRee'])];
+    CLASP.scared = [0, 1].map(n => over(over(purse(n ? AJAR : SHUT, 'front', n), 3, 6, ['wwRRRRww', 'weRRRRew', '   kk   ']), 11, 5, ['p', 'pP'])); // eyes wide, a drop of sweat, and the clasp held shut
+    CLASP.win = [over(over(purse(WIDE, 'front', 0), 3, 7, ['RkRRRRkR', 'kRkRRkRk']), 6, 9, ['kk'])];
     CLASP.lose = [
-        over(purse(SHUT, 'front', 0), 5, 6, ['RRRRRRRR', 'eeRRRRee']),
-        ['.................', '.................', '...kkkkkkgkkkk...', '..kgGGGGGGoGGok..', '..kGkiiiiiiikok..', '..kokiiiiiiikok..', '.kgggGGgGGGGGGGok', '.koooookooooookk.', '.kLRDRRDRRDRRRDk.', 'kLLRReeRReeRRRRDk', 'kLsRsRsRsRsRsRsDk', '.kDDDDDDDDDDDDdk.', 'kCCkkkkkkkkkkkCCk', 'kbbbk.......kbbbk'],
-        ['.................', '.................', '.................', '.................', '.................', '.................', '.................', '...........kk....', '.kkkkkkkkkkgGkkk.', 'kgGGGgGGGGGoGGGok', 'kLRReeRRReeRRRRDk', 'kDDDDDDDDDDDDDDdk', '.kkkkkkkkkkkkkkk.', 'kbCCk.......kCCbk']
+        over(purse(SHUT, 'front', 0), 3, 6, ['RRRRRRRR', 'eeRRRRee']),
+        ['..............', '..............', '..kkkkkkgkkk..', '.kgGGGGGoGGok.', '.kGkiiiiiikok.', '.kokiiiiiikok.', 'kgggGgGGGGGGok', 'koooookooooook', 'kLRDRRDRRDRRDk', 'kLReeRRReeRRDk', 'kLsRsRsRsRsRDk', '.kDDDDDDDDDDk.', 'kCCkkkkkkkkCCk', 'kbbbk....kbbbk'],
+        [...Array(7).fill('..............'), '.........kk...', '.kkkkkkkkgGkk.', 'kgGGGgGGGoGGok', 'kLReeRRReeRRDk', 'kDDDDDDDDDDDdk', '.kkkkkkkkkkkk.', 'kbCk......kCbk']
     ];
 
     /* ---------- The neighbours ---------- */
@@ -208,13 +208,21 @@
         G: '#f5bd3f', g: '#fff3b0', o: '#a8641c'
     };
     const COINS = [['.sss.', 'sSzSs', 'xSSSx', '.xxx.'], ['.uuu.', 'uUYUu', 'yUUUy', '.yyy.'], ['.bbb.', 'bnBBb', 'BBBnn', '.nnn.']]; // silver, copper, and now and then a button
-    const TOKEN = [[
-        '...kkkkk...', '.kkgggGGkk.', '.kgGGGGGok.', 'kgGGoooGGok', 'kgGok.kgGok', 'kgGok.kgGok', 'kgGok.kgGok', 'kGGGgggGGok', '.kGGGGGook.', '.kkGooookk.', '...kkkkk...'
-    ], [
-        '...kkkkk...', '..kggGGok..', '..kgGGGok..', '.kgGooGGok.', '.kgGk.gGok.', '.kgGk.gGok.', '.kgGk.gGok.', '.kGGggGGok.', '..kGGGook..', '..kkGoookk.', '...kkkkk...'
-    ], [
-        '....kkk....', '....kgGk...', '...kgGok...', '...kgGok...', '...kgGok...', '...kgGok...', '...kgGok...', '...kgGok...', '...kgGok...', '....kGok...', '....kkk....'
-    ]];
+    /* An eight-sided brass token with a keyhole stamped through it, seen a little from above. A glint crosses it now and then. */
+    const BRASS = [
+        '...kkkkk...',
+        '..kgggGGk..',
+        '.kgGGGGGok.',
+        'kgGGkkkGGok',
+        'kgGGkkkGGok',
+        'kgGGGkGGGok',
+        'kGGGkkkGGok',
+        '.kGGGGGGok.',
+        '.kyGGGGoyk.',
+        '..kyyyyyk..',
+        '...kkkkk...'
+    ];
+    const TOKEN = [BRASS, ...[4, 8, 12].map(n => BRASS.map((row, y) => [...row].map((c, x) => 'Ggo'.includes(c) && (x + y === n || x + y === n + 1) ? 's' : c).join('')))];
 
     const FOUND = {
         k: '#24122a', G: '#f2b63c', g: '#fff0a8', o: '#a5681f', W: '#ffffff', w: '#d9cfe6', x: '#8b83a8', R: '#e2555c', r: '#ffa49a', B: '#4f8fd6', b: '#b5e0ff', n: '#2b4f98',

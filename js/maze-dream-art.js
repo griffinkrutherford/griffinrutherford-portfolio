@@ -7,99 +7,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    /* Heads only; they share their feet with the first four. LOOKS says which look each one is. */
-    const LOOKS = [11, 12, 13, 14, 15, 16, 21];
-    const HEADS = [[ // Number Nine: wool, and a dark little face
-        '....WWW.WWW...',
-        '..WWWLWWWWLWW.',
-        '.WWWWWWWWWWWW.',
-        'WWLWWWWWWWWLWW',
-        'WWWBBBBBBBBWWW',
-        'WWBBBBBBBBBBWW',
-        'LWBBBBBBBBBBWL',
-        'WWBBBBBBBBBBWW',
-        'WWWBBBBBBBBWWW',
-        '.WWWLWWWWWLWW.',
-        '..WWWWLWWWWWW.'
-    ], [ // Downstairs: everything it has points up
-        'LL..........BB',
-        '.LL..L..B..BB.',
-        '.LLL.LLBB.BBB.',
-        '..LLLLBBBBBB..',
-        '...LLBBBBBB...',
-        '...LBBBBBBB...',
-        '...LBBBBBBB...',
-        '..LLBBBBBBBB..',
-        '..LBBBBBBBBD..',
-        '..LBBBBBBBBD..',
-        '..BBBBBBBBDD..'
-    ], [ // Molly: a back tooth
-        '..WWWL..LBBB..',
-        '.WWWWBBBBBBBB.',
-        'WWWBBBBBBBBBBD',
-        'WWBBBBBBBBBBBD',
-        'LBBBBBBBBBBBBD',
-        'LBBBBBBBBBBBBD',
-        'LBBBBBBBBBBBDD',
-        '.LBBBBBBBBBBD.',
-        '.LBBBBBBBBBBD.',
-        '.LBBBBBBBBBDD.',
-        '..BBBBBBBBDD..'
-    ], [ // Auntie: she comes with the frame
-        '......DD......',
-        'WWWWWWWWWWWWWW',
-        'WLLLDDDDDDLLLW',
-        'WLDDDDDDDDDDLW',
-        'WLDBBBBBBBBDLW',
-        'WLBBBBBBBBBBLW',
-        'WLBBBBBBBBBBLW',
-        'WLBBBBBBBBBBLW',
-        'WLDBBBDDBBBDLW',
-        'WLLDBBBBBBDLLW',
-        'WWWWWWWWWWWWWW'
-    ], [ // Knock Knock: a door on feet
-        '..DDDDDDDDDD..',
-        '..DLLLLLLLLD..',
-        '..DLBBBBBBLD..',
-        '..DLBBBBBBLD..',
-        '..DBBBBBBBBD..',
-        '..DBBBBBBBBD..',
-        '..DBBBBBBBBD..',
-        '..DLBBBBBBLD..',
-        '..DLLLLLLWWD..',
-        '..DLBBBBBWWD..',
-        '..DLBBBBBBLD..'
-    ], [ // Almost You: nearly round
-        '....LLBBBB....',
-        '..LLLBBBBBBB..',
-        '.LLBBBBBBBBBB.',
-        '.LBBBBBBBBBBB.',
-        'LLBBBBBBBBBBBB',
-        'LBBBBBBBBBBBBB',
-        'LBBBBBBBBBBBBD',
-        'LBBBBBBBBBBBBD',
-        'LBDDDDDDDDDDBD',
-        '.BBDWDWDWDDBD.',
-        '.BBBDDDDDDBDD.'
-    ], [ // Choir: three heads, one note
-        '..LL......BB..',
-        '.LLLB.LB.BBBB.',
-        '.LLBBLLBBBBBB.',
-        '.LBBBLBBBBBBB.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBBBBBBBD.',
-        '.LBBBBBBBBBBD.',
-        '.LBBBDDDDBBBD.',
-        '.BBBBDDDDBBBD.',
-        '.BBBBBDDBBBDD.'
-    ]];
-    const BODIES = [
-        {L: '#cfd0ea', B: '#4b4664', D: '#2c2840', W: '#ffffff'}, {L: '#ffd0a8', B: '#f08a5d', D: '#a94f38', W: '#ffffff'},
-        {L: '#fff6dc', B: '#eadfb8', D: '#a8986a', W: '#ffffff'}, {L: '#7a4a20', B: '#f0c8a0', D: '#6a6478', W: '#e6b44c'},
-        {L: '#e2885a', B: '#b5532e', D: '#6e2c18', W: '#ffd76a'}, {L: '#f2efb8', B: '#cfc873', D: '#6f6a2c', W: '#fffbe0'},
-        {L: '#e8fbff', B: '#9adbe8', D: '#2c5a78', W: '#ffffff'}
-    ];
+    /* The One Who Stayed: your shape, left in the house for years. A left half, mirrored; its eyes are drawn apart, because they move. */
+    const STAYED = {
+        rows: [
+            '.......kkk...', '......kgGGk..', '......kGGok..', '.kkkkkkkGokkk', 'kgggGGGGGGGGG', 'kGGGGGGGGGGGG', 'koooooooooooo', '.kLLRRDRRRDRR', '.kLRRRDRRRDRR', 'kLLRRRRRRRRRR', 'kLRRRRRRRRRRR', 'kLRRRRRRRRRRR', 'kLRRRRRRRRRRR',
+            'kLRRRRRRRRRRR', 'kLRkRRRRRRRRR', 'kLkskRRRRRRRR', 'kRRksskkRRRRR', 'kRRRkksskkkkk', 'kRRRRRkkssskk', 'kRRRRRRRkkkss', 'kDRRRRRRRRRkk', '.kDDDDDDDDDDD', '..kkkkkkkkkkk', '...kCCCk.....', '...kbbbk.....'
+        ], colours: {k: '#2c2a1c', R: '#b3a56e', L: '#ded4a0', D: '#7c7148', G: '#8f9a86', g: '#c6d2bc', o: '#59634f', s: '#fff8dc', C: '#8d8468', b: '#4c4632'}
+    };
 
     const FRUIT = {
         milk: ['............', '..CCCCCCCC..', '..CWWWWWWC..', '..CWWWWWWCMM', '..CWWWWWWC.M', '..CWWMWWWC.M', '..CWWWMMWC.M', '..CWWWMMWCMM', '..CWWMWWWC..', '..CWWWWWWC..', '...CCCCCC...', '............'],
@@ -117,5 +31,5 @@
         W: '#ffffff', S: '#b9b0d0', H: '#fff3a6', Y: '#ffd93d', O: '#d08a14', C: '#9fd0ee', M: '#ffc9b8', T: '#a85a2a', R: '#ff6f8f', B: '#7a3a1c', K: '#ffd76a',
         F: '#f3e4c4', N: '#1a1020', G: '#ffe9a8'
     };
-    return {LOOKS, HEADS, BODIES, FRUIT, MARKS, PALETTE, WORLDS: ['flesh', 'house', 'hum', 'hollow']};
+    return {STAYED, FRUIT, MARKS, PALETTE, WORLDS: ['flesh', 'house', 'hum', 'hollow']};
 });

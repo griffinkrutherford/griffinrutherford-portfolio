@@ -1,5 +1,5 @@
 /*
- * Draws what the six worlds and level 256 add to the maze: walls, floors, ghosts, bosses, darkness and noise.
+ * Draws what the six worlds and level 256 add to the maze: bosses, moving floors, darkness and noise. What walls are made of is in maze-street.js.
  * js/pacman.js owns the canvas and calls these at the right moments. Everything stays on the 10-pixel tile grid.
  */
 window.createMazeSkin = function (kit) {
@@ -10,16 +10,18 @@ window.createMazeSkin = function (kit) {
     const mix = (c, to, k) => `rgb(${c.map((v, i) => Math.round(v + (to[i] - v) * k)).join()})`, WHITE = [255, 255, 255], DARK = [7, 4, 15];
     const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-    const mirror = rows => rows.map(row => row + [...row].reverse().join(''));
-    const looks = art.HEADS.map((head, i) => pixels.FEET.map(feet => [...head, ...feet]));
-    const make = (rows, colours) => sprite(rows, {W: colours.L, ...colours});
-    const ghosts = looks.map((frames, i) => frames.map(rows => make(rows, art.BODIES[i])));
-    const scared = looks.map(frames => frames.map(rows => sprite(rows, pixels.SCARED))), ending = looks.map(frames => frames.map(rows => sprite(rows, pixels.ENDING)));
-    const small = [art.BODIES[3], pixels.SCARED, pixels.ENDING].map(c => sprite(art.SMALL, {...c, W: '#ffffff', P: '#24135c'}));
+    const {figures} = kit, cast = window.MazeCast, mirror = rows => rows.map(row => row + [...row].reverse().join(''));
+    const {shaker, ...others} = window.MazeNeighbours;
+    for (const [look, one] of Object.entries(others)) figures.add(Number(look), one);
+    figures.add('shaker', shaker);
+    /* One picture that is only shown now and then: a drawn curtain, a nightcap. */
+    const moment = (look, pose) => { const {art, colours} = figures.of(look); return art[pose].map(rows => figures.standing(rows, colours)); };
+    const shut = moment(6, 'shut'), nap = moment(9, 'nap');
+    const foiled = (rows, colours) => [0, 3, 7].map(torn => { const w = cast.wrap(rows, colours, torn); return sprite(w.rows, w.colours); });
     const bosses = art.BOSSES.map(boss => {
         const rows = boss.whole ? boss.rows : mirror(boss.rows), washed = to => Object.fromEntries(Object.entries(boss.colours).map(([key, c]) => [key, mix(hex(c), to, 0.72)]));
         const normal = sprite(rows, boss.colours);
-        return {normal, blue: sprite(rows, washed([63, 80, 234])), pale: sprite(rows, washed([230, 234, 255])), turns: [3, 2, 1, 0].map(d => turned(normal, d))};
+        return {normal, foil: foiled(rows, boss.colours), pale: sprite(rows, washed([230, 234, 255])), turns: [3, 2, 1, 0].map(d => turned(normal, d))};
     });
     const fruit = Object.fromEntries(Object.entries({...art.FRUIT, ...art.ITEMS}).map(([name, rows]) => [name, sprite(rows, art.PALETTE)]));
     const marks = Object.fromEntries(Object.entries(art.MARKS).map(([name, rows]) => [name, sprite(rows, art.PALETTE)]));
@@ -130,14 +132,11 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
             const grow = Math.min(4, Math.floor((0.7 - game.press) * 8));
             c.fillStyle = '#ff4a2e'; c.fillRect((t % maze.W) * TILE + 5 - grow, ((t / maze.W) | 0) * TILE + 5 - grow, grow * 2, grow * 2);
         }
-        // An eaten bright pellet grows back: a ring that closes around a seed.
+        // A spent token is stamped anew: it rises out of the ground, row by row.
         for (const {t, left, time: whole} of game.regrow) {
-            const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5, grown = 1 - left / whole, size = 2 * Math.ceil(grown * 2.5);
-            for (let k = 0; k < 12; k++) {
-                const a = (k / 12 - 0.25) * Math.PI * 2;
-                c.fillStyle = k < grown * 12 ? colours.dot : colours.dotDark; c.fillRect(Math.round(x + Math.cos(a) * 4 - 0.5), Math.round(y + Math.sin(a) * 4 - 0.5), 1, 1);
-            }
-            c.fillStyle = colours.dot; c.fillRect(x - size / 2, y - size / 2, size, size);
+            const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE - 1, rows = Math.min(10, Math.floor((1 - left / whole) * 11)), token = figures.token[0];
+            c.fillStyle = '#5a3d22'; c.fillRect(x + 2, y + 9, 7, 2); c.fillStyle = '#24132e'; c.fillRect(x + 3, y + 9, 5, 1);
+            if (rows > 0) c.drawImage(token, 0, 0, 11, rows, x, y + 10 - rows, 11, rows);
         }
         for (const brick of game.bricks) {
             const x = (brick.t % maze.W) * TILE, y = ((brick.t / maze.W) | 0) * TILE, weak = brick.left < 1.5;
@@ -152,37 +151,30 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
         }
     }
 
-    /* A ghost of the other worlds; returns false for the four that pacman.js draws itself. */
-    function ghost(place, g, game, at, time, eyes, faces) {
-        if (own.dream?.ghost(place, g, game, at, time, faces)) return true;
+    /* Bosses, and neighbours with a moment of their own; returns false for everybody who only walks. */
+    function ghost(place, g, game, at, time) {
+        if (own.dream?.ghost(place, g, game, at, time)) return true;
         const {kind} = g, moving = !still.matches;
         if (g.boss) {
-            const look = bosses[kind.look], dizzy = g.daze > 0 || (g.stun > 0 && g.flee <= 0), late = game.fright < 2 && Math.floor(game.fright * 4) % 2;
+            const look = bosses[kind.look], dizzy = g.daze > 0 || (g.stun > 0 && g.flee <= 0);
             const shake = moving && g.hold > 0 && g.run ? Math.round(Math.sin(time * 40)) : 0, bob = moving ? Math.round(Math.sin(time * 4 + g.i)) : 0;
-            let picture = g.scared ? late ? look.pale : look.blue : (dizzy || g.flee > 0) && Math.floor((g.daze + g.stun) * 4) % 2 ? look.pale : look.normal;
+            let picture = g.scared ? look.foil[foilStep(game.fright)] : (dizzy || g.flee > 0) && Math.floor((g.daze + g.stun) * 3) % 2 ? look.pale : look.normal;
             if (kind.key === 'avalanche' && g.run && g.hold <= 0) picture = look.turns[moving ? Math.floor(time * 12) % 4 : 0];
             place(picture, at, shake, dizzy ? 0 : bob);
-            if (g.scared) place(late ? faces.ending : faces.scared, at, 0, dizzy ? 1 : bob + 1);
             if (dizzy) for (let k = 0; k < 3; k++) { const a = (moving ? time * 5 : 0) + k * 2.1; place(kit.dot(k ? '#ffd93d' : '#ffffff', 2), at, Math.round(Math.cos(a) * 11), -12 + Math.round(Math.sin(a) * 2)); }
             if (g.run && g.hold > 0) alarm(place, at, -17);
             if (kind.key === 'mothership' && g.scared) place(marks.lampon, at, 0, -16);
             return true;
         }
-        if (g.state === 'eyes' || kind.look < 4 && !g.small) return false;
-        const late = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1, walk = Math.floor(time * 7 + g.i * 0.5) % 2;
-        if (kind.look === 7 && (g.small || kind.partner)) { place(small[g.scared ? late ? 2 : 1 : 0], at, 0, moving ? walk : 0); return true; }
-        const crouch = kind.key === 'bolt' && g.hold > 0 && g.run ? 2 : 0, look = kind.look - 4;
-        const bob = g.state === 'house' && moving ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0;
-        place((g.scared ? late ? ending : scared : ghosts)[look][walk], at, 0, bob + crouch);
-        if (g.scared) place(late ? faces.ending : faces.scared, at, 0, bob + 2);
-        else if (kind.key === 'doze' && g.asleep) {
-            for (const dx of [-3, 3]) place(kit.bar('#24135c', 3), at, dx, 1);
-            const z = moving ? Math.floor(time * 2) % 3 : 1; kit.word(place, at, 6 + z, -8 - z * 2);
-        } else if (kind.key === 'peep' && g.seen) { for (const dx of [-3, 3]) place(kit.dot('#ffe0ef', 4), at, dx, 1); }
-        else place(eyes[g.d], at, 0, bob + crouch + (look === 5 || look === 1 || look === 2 ? 1 : 0));
-        if (crouch) alarm(place, at, -12);
-        return true;
+        const walk = moving ? Math.floor(time * 7 + g.i * 0.5) % 2 : 0;
+        if (g.small || kind.partner) { const who = figures.of('shaker'); place((g.scared ? who.foil(figures.torn(game.fright)) : who.walk)[g.d][walk], at); return true; }
+        if (g.scared) return false;
+        if (kind.key === 'bolt' && g.hold > 0 && g.run) { place(figures.of(8).walk[g.d][0], at, moving ? Math.floor(time * 15) % 2 : 0, 1); alarm(place, at, -12); return true; }
+        if (kind.key === 'doze' && g.asleep) { place(nap[0], at); const z = moving ? Math.floor(time * 2) % 3 : 1; kit.word(place, at, 7 + z, -9 - z * 2); return true; }
+        if (kind.key === 'peep' && g.seen) { place(shut[0], at); return true; }
+        return false;
     }
+    const foilStep = left => left > 2 ? 0 : left > 1 ? 1 : 2;
     function alarm(place, at, dy) { place(kit.bar('#ff4a2e', 2, 5), at, 0, dy); place(kit.bar('#ff4a2e', 2, 2), at, 0, dy + 5); }
 
     /* Night: everything outside the lantern is almost black. Eyes, lamps and bright pellets still show. */
@@ -237,7 +229,11 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
         }
     }
 
-    return own = {palette, floor, noise, under, ghost, darkness, effects, slam, fruit, bosses, ghosts, small, marks, pressed, wall: name => art.WALLS[name], colourOf: kind => kind.boss ? {B: '#ffd93d', L: '#ffffff'} : own.dream?.coloursOf(kind) || (kind.look < 4 ? pixels.BODIES[kind.look] : art.BODIES[kind.look - 4]),
+    return own = {
+        palette, floor, noise, under, ghost, darkness, effects, slam, fruit, bosses, foiled, foilStep, marks, pressed,
+        wall: name => art.WALLS[name],
+        colourOf: kind => kind.boss ? {B: '#ffd93d', L: '#ffffff'} : own.dream?.coloursOf(kind) || figures.of(kind.look).tone,
         /* A still picture of anybody, for the level map. */
-        face: kind => kind.boss ? bosses[kind.look].normal : own.dream?.face(kind) || (kind.look < 4 ? kit.art.ghosts[kind.look][0] : ghosts[kind.look - 4][0])};
+        face: kind => kind.boss ? bosses[kind.look].normal : own.dream?.face(kind) || figures.of(kind.look).face
+    };
 };

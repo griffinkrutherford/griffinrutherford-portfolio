@@ -10,7 +10,7 @@
     'use strict';
     const core = window.PacmanCore, pixels = window.PacmanArt;
     const demoCanvas = document.getElementById('pacman-maze');
-    if (!core || !pixels || !demoCanvas) return;
+    if (!core || !pixels || !demoCanvas || !window.createMazeFigures) return;
 
     const {UP, LEFT, DOWN, RIGHT, STEP} = core;
     const base = location.pathname.includes('/legacy/') ? '../' : '';
@@ -41,24 +41,15 @@
         ctx.drawImage(source, 0, 0);
         return canvas;
     }
-    const body = (rows, colours) => sprite(rows, {W: colours.L, ...colours});
-    const art = {
-        pac: [UP, LEFT, DOWN, RIGHT].map(dir => pixels.PAC.map(rows => turned(sprite(rows, pixels.PALETTE), dir))),
-        death: pixels.DEATH.map(rows => sprite(rows, pixels.PALETTE)),
-        ghosts: pixels.GHOSTS.map((frames, i) => frames.map(rows => body(rows, pixels.BODIES[i]))),
-        scared: pixels.GHOSTS.map(frames => frames.map(rows => body(rows, pixels.SCARED))),
-        ending: pixels.GHOSTS.map(frames => frames.map(rows => body(rows, pixels.ENDING))),
-        eyes: pixels.EYES.map(rows => sprite(rows, pixels.EYE_COLOURS)),
-        scaredFace: sprite(pixels.SCARED_FACE, pixels.SCARED),
-        endingFace: sprite(pixels.SCARED_FACE, pixels.ENDING),
-        fruit: Object.fromEntries(Object.entries(pixels.FRUIT).map(([name, rows]) => [name, sprite(rows, pixels.PALETTE)]))
-    };
+    const figures = window.createMazeFigures({sprite}), street = window.MazeStreet;
+    const art = {pac: figures.clasp.walk, fruit: {...figures.treats, star: sprite(pixels.FRUIT.star, pixels.PALETTE)}};
+    const picture = board => { const canvas = document.createElement('canvas'); canvas.width = board.w; canvas.height = board.h; canvas.getContext('2d').putImageData(new ImageData(board.data, board.w, board.h), 0, 0); return canvas; };
 
     /* Little shapes and letters for the other worlds, made once. */
     const shapes = {};
     const shape = (key, w, h, paint) => shapes[key] || (shapes[key] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return c; })());
     const kit = {
-        pixels, core, sprite, turned, art, shape, still: stillMotion,
+        pixels, core, sprite, turned, art, figures, street, shape, still: stillMotion,
         dot: (colour, size) => shape(`dot${colour}${size}`, size, size, c => { c.fillStyle = colour; c.fillRect(0, 0, size, size); }),
         bar: (colour, w, h = 1) => shape(`bar${colour}${w}x${h}`, w, h, c => { c.fillStyle = colour; c.fillRect(0, 0, w, h); }),
         word: (place, at, dx, dy) => place(shape('z', 3, 5, c => { c.fillStyle = '#fff'; for (const [x, y, w] of [[0, 0, 3], [2, 1, 1], [1, 2, 1], [0, 3, 1], [0, 4, 3]]) c.fillRect(x, y, w, 1); }), at, dx, dy)
@@ -81,39 +72,15 @@
             const wall = read(['--ink-primary', '--accent-purple'], '#9d4dff'), dot = read(['--ink-secondary', '--accent-red'], '#ff4d7d');
             // The theme's own strong colour fills the walls; its readable shade lights their edges.
             const deep = style.getPropertyValue('--tint-primary').trim().split(',').map(Number), fill = deep.length === 3 ? deep : wall.map(v => v * 0.5);
-            colours = {light: shade(wall, 1), body: shade(fill, 0.82), speck: shade(fill, 1.1), dark: shade(fill, 0.4), dot: shade(dot, 1), dotDark: shade(dot, 0.6)};
+            colours = {wall: '#' + wall.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), light: shade(wall, 1), body: shade(fill, 0.82), speck: shade(fill, 1.1), dark: shade(fill, 0.4), dot: shade(dot, 1), dotDark: shade(dot, 0.6)};
         }
 
-        function drawWalls(palette) {
-            const W = maze.W * TILE, H = maze.H * TILE, solid = (x, y) => x >= 0 && y >= 0 && x < maze.W && y < maze.H && maze.rows[y][x] === '#';
-            const mask = new Uint8Array(W * H), block = (x, y, w, h) => { for (let j = y; j < y + h; j++) mask.fill(1, j * W + x, j * W + x + w); };
-            for (let y = 0; y < maze.H; y++) for (let x = 0; x < maze.W; x++) {
-                if (!solid(x, y)) continue;
-                const px = x * TILE + 2, py = y * TILE + 2; // walls are 6 pixels thick, centred on their tiles
-                block(px, py, 6, 6);
-                if (solid(x + 1, y)) block(px, py, 6 + TILE, 6);
-                if (solid(x, y + 1)) block(px, py, 6, 6 + TILE);
-                if (solid(x + 1, y) && solid(x, y + 1) && solid(x + 1, y + 1)) block(px, py, 6 + TILE, 6 + TILE);
-            }
-            const picture = document.createElement('canvas'), c = picture.getContext('2d');
-            picture.width = W; picture.height = H;
-            const at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[y * W + x], stuff = stage && skin.wall(stage.art);
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-                if (!at(x, y)) continue;
-                const up = at(x, y - 1), down = at(x, y + 1), left = at(x - 1, y), right = at(x + 1, y);
-                if ((!up || !down) && (!left || !right)) continue; // corners lose a pixel
-                c.fillStyle = stuff ? !up ? stuff.cap || palette.light : !left ? palette.light : !down || !right ? palette.dark : palette[stuff.at(x, y)] : !up || !left ? palette.light : !down || !right ? palette.dark : (x + y * 2) % 5 === 0 && y % 2 ? palette.speck : palette.body;
-                c.fillRect(x, y, 1, 1);
-            }
-            const dx = (maze.door % maze.W) * TILE, dy = ((maze.door / maze.W) | 0) * TILE;
-            for (let k = -2; k < TILE + 2; k += 2) { c.fillStyle = k % 4 ? colours.dotDark : '#fff'; c.fillRect(dx + k, dy + 4, 2, 2); }
-            return picture;
-        }
+        const drawWalls = lit => picture(street.paint(maze, street.MATERIALS[stage?.art] ? stage.art : 'street', {tint: stage ? stage.theme.primary : colours.wall, floor: !lit, lit}));
         function paint() {
             readColours();
             deep = stage ? skin.dream.look(stage, maze, colours) : null; // worlds 7 to 9 paint themselves
-            walls = deep?.ownWalls ? null : drawWalls(colours);
-            wallsLit = deep?.ownWalls ? null : drawWalls({light: '#fff', body: colours.light, speck: colours.light, dark: colours.body});
+            walls = deep?.ownWalls ? null : drawWalls(false);
+            wallsLit = deep?.ownWalls ? null : drawWalls(true);
             ground = stage && !deep ? skin.floor(maze, stage, colours) : null;
             noise = null; noiseAt = -1;
         }
@@ -148,28 +115,40 @@
             if (x < 0) ctx.drawImage(picture, x + W, y);
         }
 
+        let rested = 0;
         function drawPac(game, at, time) {
+            const {clasp} = figures;
             if (game.state === 'over') return;
             if (game.state === 'dying') {
-                const frame = Math.floor((1.3 - game.timer) / 0.15);
-                if (frame < 0) place(art.pac[game.pac.d][1], at);
-                else if (frame < art.death.length) place(art.death[frame], at);
+                const gone = 1.3 - game.timer;
+                if (gone < 0.9) place(gone < 0.25 ? clasp.scared[0] : clasp.lose[Math.min(2, Math.floor((gone - 0.25) / 0.2))], at);
+                if (gone > 0.55) spill(at, gone - 0.55);
                 return;
             }
-            const step = game.pac.moving && game.state === 'play' ? [0, 1, 2, 1][Math.floor(time * 18) % 4] : 1;
-            place(art.pac[game.pac.d][step], at);
+            if (game.state === 'clear') { place(clasp.win[0], at, 0, stillMotion.matches ? 0 : -Math.round(Math.abs(Math.sin(time * 9)) * 3)); return; }
+            if (game.pac.moving && game.state === 'play') { rested = time; place(clasp.walk[game.pac.d][stillMotion.matches ? 0 : Math.floor(time * 16) % 4], at); return; }
+            if (time < rested || time - rested > 60) rested = time;
+            place(time - rested > 0.6 ? clasp.idle[time % 2.6 < 0.14 ? 1 : 0] : clasp.walk[game.pac.d][0], at);
+        }
+        /* What it had on it rolls away. */
+        function spill(at, age) {
+            if (age > 0.75 || stillMotion.matches) return;
+            for (let k = 0; k < 7; k++) place(figures.coins[k % 2], at, Math.round((k - 3) * age * 26), Math.round(-Math.abs(Math.sin(age * 9 + k)) * 9 * (1 - age) + 4));
         }
 
         function drawGhost(g, game, at, time) {
             if (g.state === 'gone') return;
-            if (stage && skin.ghost(place, g, game, at, time, art.eyes, {scared: art.scaredFace, ending: art.endingFace})) return;
-            const bob = g.state === 'house' ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0;
-            if (g.state === 'eyes') { place(art.eyes[g.d], at, 0, -1); return; }
-            const ending = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1;
-            const walk = Math.floor(time * 7 + g.i * 0.5) % 2;
-            place((g.scared ? ending ? art.ending : art.scared : art.ghosts)[g.kind.look][walk], at, 0, bob);
-            if (g.scared) place(ending ? art.endingFace : art.scaredFace, at, 0, bob + 1);
-            else place(art.eyes[g.d], at, 0, bob - 1);
+            if (g.state === 'eyes') { // only the foil is left, and the wind takes it home
+                const k = stillMotion.matches ? 0 : time * 7 + g.i;
+                place(figures.leaf[Math.floor(k) % 3], at, 0, Math.round(Math.sin(k) * 2) - 1);
+                return;
+            }
+            if (stage && skin.ghost(place, g, game, at, time)) return;
+            drawFigure(figures.of(g.kind.look), g, game, at, time);
+        }
+        function drawFigure(who, g, game, at, time, dy = 0) {
+            const step = stillMotion.matches ? 0 : Math.floor(time * (g.scared ? 11 : 7) + g.i * 0.5) % 2;
+            place((g.scared ? who.foil(figures.torn(game.fright)) : who.walk)[g.d][step], at, 0, dy + (g.state === 'house' && !stillMotion.matches ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0));
         }
 
         function drawPoints(points, x, y) {
@@ -194,19 +173,13 @@
             }
             if (stage) skin.slam(ctx, maze, time);
             deep?.over?.(ctx, game, time);
-            const big = Math.floor(time * 4) % 2;
             if (deep?.dots) deep.dots(ctx, game, time);
             else for (let t = 0; t < maze.N; t++) {
                 const kind = game.pellets[t];
                 if (!kind) continue;
-                const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5;
-                ctx.fillStyle = colours.dot;
-                if (kind !== 2) { ctx.fillRect(x - 1, y - 1, 2, 2); continue; }
-                // A power pellet: a chunky round button that blinks between two sizes.
-                const r = big ? 4 : 3;
-                ctx.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2); ctx.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
-                ctx.fillStyle = colours.dotDark; ctx.fillRect(x - r + 1, y + r - 1, r * 2 - 2, 1); ctx.fillRect(x + r - 1, y - r + 1, 1, r * 2 - 2);
-                ctx.fillStyle = '#fff'; ctx.fillRect(x - r + 1, y - r + 1, 2, 1); ctx.fillRect(x - r + 1, y - r + 2, 1, 1);
+                const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE;
+                if (kind === 2) ctx.drawImage(figures.token[stillMotion.matches ? 0 : figures.glint(time, t)], x, y - 1);
+                else ctx.drawImage(figures.coins[0], x + 2, y + 3);
             }
             const prize = game.fruit || game.item;
             if (prize && !(prize.left < 2 && Math.floor(prize.left * 4) % 2)) place(art.fruit[prize.name] || skin.fruit[prize.name], {x: prize.t % maze.W, y: (prize.t / maze.W) | 0}, 0, Math.floor(time * 3) % 2 ? -1 : 0);
@@ -217,7 +190,7 @@
             }
             if (stage) {
                 skin.effects(ctx, game, pac, time);
-                if (stage.rule === 'dark' && game.state !== 'clear') skin.darkness(ctx, game, pac, game.ghosts.filter(g => !g.scared && g.state !== 'gone' && !g.asleep).map(g => () => place(art.eyes[g.d], between(game, g, g.i + 1, blend), 0, -1)), time);
+                if (stage.rule === 'dark' && game.state !== 'clear') skin.darkness(ctx, game, pac, game.ghosts.filter(g => !g.scared && g.state !== 'gone' && !g.asleep).map(g => () => place(kit.shape('lantern', 5, 7, c => { for (const [colour, x, y, w, h] of [['#6a5030', 1, 0, 3, 1], ['#ffb04a', 0, 1, 5, 5], ['#fff2bd', 1, 2, 3, 3], ['#6a5030', 1, 6, 3, 1]]) { c.fillStyle = colour; c.fillRect(x, y, w, h); } }), between(game, g, g.i + 1, blend), 0, 1)), time);
             }
             deep?.front?.(ctx, game, pac, time, place);
             const passed = Math.min(0.05, Math.max(0, time - lastTime)); lastTime = time;
@@ -234,9 +207,9 @@
         const BURSTS = {pellet: [2, 26, 1], power: [14, 60, 2], ghost: [16, 70, 2], fruit: [12, 55, 2], death: [18, 60, 2], item: [14, 55, 2], brick: [10, 45, 2], shield: [16, 70, 2], crash: [18, 80, 2], 'boss-hit': [22, 90, 2], 'boss-down': [40, 110, 2], split: [8, 50, 1], portal: [8, 40, 1], lamp: [12, 50, 1], press: [20, 90, 2], overflow: [40, 110, 2], bowled: [18, 90, 2], tooth: [5, 30, 1], 'forgot-self': [16, 60, 1], knock: [6, 40, 1], erase: [0, 0, 1], helped: [30, 110, 2]};
         function burst(event, game) {
             if (!maze || !(event.type in BURSTS) || stillMotion.matches || sparks.length > 90) return;
-            const whose = event.i !== undefined && event.type !== 'death' ? skin ? skin.colourOf(game.ghosts[event.i].kind) : pixels.BODIES[event.i] : null;
+            const whose = event.i !== undefined && event.type !== 'death' ? event.type === 'ghost' ? {B: '#e0a02c', L: '#fffbe2'} : skin ? skin.colourOf(game.ghosts[event.i].kind) : figures.of(event.i).tone : null;
             const [count, speed, size] = BURSTS[event.type], at = event.t === undefined ? game.position(game.pac) : {x: event.t % maze.W, y: (event.t / maze.W) | 0};
-            const colour = whose ? whose.B : event.type === 'death' ? pixels.PALETTE.Y : colours.dot;
+            const colour = whose ? whose.B : event.type === 'death' ? '#ea5545' : event.type === 'pellet' ? '#e6d3c0' : event.type === 'power' ? '#f5bd3f' : colours.dot;
             const light = whose ? whose.L : '#fff';
             for (let i = 0; i < count; i++) {
                 const angle = (i + Math.random()) / count * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
@@ -354,7 +327,7 @@
             document.head.append(el);
         });
         return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'arcade-codes.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'maze-screens.js'].map(add))
+            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
@@ -501,7 +474,7 @@
                     <canvas aria-hidden="true"></canvas>
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
                     <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>
-                    <p class="maze-ready" hidden>Ready!</p>
+                    <p class="maze-ready" hidden>Mind the step.</p>
                     <div class="maze-overlay maze-scroll" hidden>
                         <p class="maze-overlay-title"></p>
                         <p class="maze-overlay-text"></p>
@@ -527,7 +500,7 @@
                 <p class="visually-hidden" role="status" data-hud="status"></p>
             </div>`;
         document.body.append(dialog);
-        dialog.style.setProperty('--life', `url(${art.pac[RIGHT][2].toDataURL()})`);
+        dialog.style.setProperty('--life', `url(${figures.life.toDataURL()})`);
         window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`), act = n => find(`[data-act="${n}"]`);
         ui = {
@@ -689,7 +662,7 @@
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
         ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Keep this look';
         ui.boss.hidden = !game.boss; if (game.boss) ui.bossName.textContent = game.boss.name;
-        ui.ready.textContent = 'Ready!';
+        ui.ready.textContent = 'Mind the step.';
         if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();
         sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null);
         ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);

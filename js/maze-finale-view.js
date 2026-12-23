@@ -6,7 +6,7 @@
  */
 window.createMazeFinaleView = function (kit, skin) {
     'use strict';
-    const {art, still} = kit, {dream} = skin, {canvasOf, rgb, disc, looking} = dream, TILE = kit.pixels.TILE, rules = window.MazeFinale;
+    const {still} = kit, {dream} = skin, {canvasOf, rgb, disc, looking} = dream, TILE = kit.pixels.TILE, rules = window.MazeFinale;
     const word = colours => Uint32Array.from(colours.map(colour => { const [r, g, b] = rgb(colour); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; }));
     const FLESH = word(['#06030a', '#0e050d', '#190812', '#280b16', '#3a0f1b', '#4d1420', '#631b26', '#7a272c', '#923a38', '#aa5548']);
     /* Where help has reached it, the places it swallowed show through. */
@@ -144,10 +144,9 @@ window.createMazeFinaleView = function (kit, skin) {
                 const tiny = one.look < 4, [r, off] = tiny ? NEAR[one.place] : FAR[one.place - small], a = towards + off, k = Math.min(1, one.age / 3.2), near = 1 - (1 - k) ** 2, away = 14 * (1 - near);
                 const back = one.hit > 0 ? Math.sin(one.hit * 9) * 0.25 : 0, at = {x: follow.x + Math.cos(a) * (r + away + back), y: follow.y + Math.sin(a) * (r + away + back)}, half = tiny ? 7 : 12;
                 const x = Math.max(half, Math.min(W - half, (at.x + 0.5) * TILE)), y = Math.max(half, Math.min(H - half, (at.y + 0.5) * TILE)), bob = still.matches ? 0 : Math.round(Math.abs(Math.sin(time * (k < 1 ? 9 : 2) + one.place)) * -2);
-                const picture = tiny ? art.ghosts[one.look][Math.floor(time * 5 + one.place) % 2] : friendly(one.look), px = Math.round(x - picture.width / 2), py = Math.round(y - picture.height / 2) + bob;
+                const picture = tiny ? kit.figures.of(one.look).walk[Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? Math.cos(a) > 0 ? 3 : 1 : Math.sin(a) > 0 ? 2 : 0][Math.floor(time * 5 + one.place) % 2] : friendly(one.look), px = Math.round(x - picture.width / 2), py = Math.round(y - picture.height / 2) + bob;
                 if (k < 1 && away > 0 && still.matches === false) c.globalAlpha = 0.55 + 0.45 * k;
                 c.drawImage(picture, px, py);
-                if (tiny) { const eyes = art.eyes[Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? 3 : 1) : Math.sin(a) > 0 ? 2 : 0]; c.drawImage(eyes, px + 2, py + 4); }
                 c.globalAlpha = 1;
                 if (one.hit > 0.9) { c.fillStyle = '#ffe9a8'; for (let n = 0; n < 5; n++) c.fillRect(Math.round(x + Math.cos(a + n - 2) * (half + 2)), Math.round(y + Math.sin(a + n - 2) * (half + 2)), 2, 2); }
             }

@@ -12,7 +12,7 @@ from plan import EFFECTS, MUSIC, TAKES
 
 OUT, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, '..', '..')
-PAD, JOIN, VERSION = 0.1, 0.012, 2
+PAD, JOIN, VERSION = 0.1, 0.012, 3
 MUSIC_LUFS, EFFECT_PEAK = -20, 10 ** (-6 / 20)
 # Music that floats: no beat to hold, so none is looked for.
 FREE = {'void/last', 'maze/last', 'maze/hum'}
@@ -145,8 +145,10 @@ def effect(name):
     return {'seconds': round(len(whole) / RATE, 5), 'hits': hits}, note
 
 
-SWELL = {'hush', 'time', 'howl', 'power', 'repay', 'squeeze', 'beam', 'capture', 'boss-in', 'sing', 'nameless'}
-SHORT = {'murmur': 0.4, 'said': 0.6, 'gulp': 0.4, 'shot': 0.16, 'hit': 0.12, 'bite-ice': 0.14, 'bite-metal': 0.12, 'bite-soft': 0.16, 'bite-hum': 0.18, 'pop': 0.4, 'menu': 0.2, 'key': 0.2, 'tooth': 0.16}
+SWELL = {'line-warn', 'wave-warn', 'breath-held', 'backwards', 'brew', 'brew-big', 'watching', 'thread', 'whistle-tea', 'kettle', 'fused', 'moonbeam', 'leaning', 'roll-warn', 'wood-creak', 'wave-in',
+         'wave-out', 'sleeve', 'motor-lift', 'train', 'hush', 'time', 'howl', 'power', 'repay', 'squeeze', 'beam', 'capture', 'boss-in', 'sing', 'nameless'}
+SHORT = {'murmur': 0.4, 'said': 0.6, 'gulp': 0.4, 'shot': 0.16, 'hit': 0.12, 'bite-ice': 0.14, 'bite-metal': 0.12, 'bite-soft': 0.16, 'bite-hum': 0.18, 'pop': 0.4, 'menu': 0.2, 'key': 0.2, 'tooth': 0.16, 'purse-coin': 0.16, 'coin-ice': 0.14, 'coin-washer': 0.14, 'coin-glass': 0.16, 'coin-cog': 0.12,
+         'coin-tooth': 0.14, 'coin-far': 0.18, 'paint': 0.25, 'mortar': 0.2, 'marble': 0.3, 'pebble': 0.2, 'snuffle': 0.3, 'bubble': 0.25}
 
 if __name__ == '__main__':
     notes, listed = {'music': {}, 'effects': {}}, {'music': {}, 'effects': {}}

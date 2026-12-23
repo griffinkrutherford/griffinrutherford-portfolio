@@ -1,12 +1,12 @@
 /* Checks the recorded sound of both games: every world and event has a file or a fallback, and every file is there and small. Run: node --test tests/arcade-sound.test.cjs */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const list = require('../js/arcade-sound-list.js'), {loopOf, RECORDED, CUES, soon} = require('../js/shooter-music.js'), {music} = require('../js/arcade-samples.js'), treatments = require('../js/arcade-treatments.js'), {WORLDS} = require('../js/shooter-worlds.js'), {STAGES} = require('../js/maze-levels.js');
+const list = require('../js/arcade-sound-list.js'), {loopOf, RECORDED, CUES, soon} = require('../js/shooter-music.js'), {music} = require('../js/arcade-samples.js'), treatments = require('../js/arcade-treatments.js'), {WORLDS} = require('../js/shooter-worlds.js'), {STAGES} = require('../js/maze-levels.js'), takes = require('../js/arcade-takes.js');
 const root = path.join(__dirname, '..'), read = file => fs.readFileSync(path.join(root, file), 'utf8'), file = name => path.join(root, 'audio/arcade', `${name}.mp3`);
 
 /* The maze's module only needs a page; give it as much of one as it looks at. */
 function maze() {
-    const source = read('js/maze-recordings.js'), pick = name => new Function(`return ${source.match(new RegExp(`const ${name} = (\\{[^;]*\\});`))[1]}`)();
-    return {bites: pick('BITES'), recorded: pick('RECORDED')};
+    const source = read('js/maze-recordings.js'), pick = name => new Function('window', `return ${source.match(new RegExp(`const ${name} = (\\{[^;]*\\});`))[1]}`)({ArcadeTakes: takes});
+    return {bites: pick('BITES'), recorded: Object.assign(pick('RECORDED'), takes.maze)};
 }
 /* Which recording the maze plays for a world, a boss or a screen: asked of the module itself. */
 function musicOf(more = {}) {
@@ -25,7 +25,9 @@ test('every file on the list is there, and none is left over', () => {
 test('the files stay light', () => {
     const size = names => names.reduce((sum, name) => sum + fs.statSync(file(name)).size, 0), used = names => size([...new Set(names)].map(n => `fx/${n}`)), {bites, recorded} = maze();
     assert.ok(size(Object.keys(list.music)) < 5e6, `music ${size(Object.keys(list.music))}`);
-    assert.ok(used(Object.values(RECORDED).map(r => r[0])) < 1.5e6); assert.ok(used([...Object.values(bites), ...Object.values(recorded)].map(r => r[0])) < 1.5e6);
+    const start = {shooter: used(takes.files('shooter', RECORDED, ['w1', 'w2'])), maze: used([...takes.files('maze', recorded, ['classic', 'ice']), bites[''][0], bites.ice[0]])};
+    assert.ok(start.shooter < 1.5e6, `shooter ${start.shooter}`); assert.ok(start.maze < 1.5e6, `maze ${start.maze}`);
+    for (const [game, all] of [['shooter', RECORDED], ['maze', recorded]]) for (const world of Object.keys(takes.packs[game])) { const more = used(takes.files(game, all, [world])) - used(takes.files(game, all, [])); assert.ok(more < 2.5e5, `${world} ${more}`); }
 });
 
 test('loops are whole beats long, at the tempo of their world', () => {
@@ -74,19 +76,19 @@ test('no game plays a written tune', () => {
 
 test('every event of the shooter has a recording or a sound of its own, and every recording a fallback', () => {
     const music = read('js/shooter-music.js'), own = new Set([...music.slice(music.indexOf('const SOUNDS = {')).matchAll(/(?:^|[\s,])([a-zA-Z]+)\([a-z, ]*\) \{/gm)].map(m => m[1]));
-    for (const [type, [name, , , , , more]] of Object.entries(RECORDED)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(own.has(type) || more?.tone, `${type} has no fallback`); }
+    for (const [type, [name, , , , , more]] of Object.entries(RECORDED)) { assert.ok(name); for (const f of takes.filesOf(RECORDED[type])) assert.ok(list.effects[f], `${type}: ${f}`); assert.ok(own.has(type) || more?.tone, `${type} has no fallback`); }
     const silent = new Set(['squad', 'ending', 'lull']), said = fs.readdirSync(path.join(root, 'js')).filter(f => /^shooter-/.test(f)).flatMap(f => [...read(`js/${f}`).matchAll(/emit\('([a-zA-Z]+)'/g)].map(m => m[1]));
     assert.ok(said.length > 40); for (const type of said) assert.ok(RECORDED[type] || own.has(type) || silent.has(type), type);
 });
 
 test('every event of the maze has a recording, or the sound it always had', () => {
     const {bites, recorded} = maze(), before = synth();
-    for (const [type, [name, , , , more]] of Object.entries(recorded)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(before.has(type) || more?.tone, `${type} has no fallback`); }
+    for (const [type, [name, , , , , more]] of Object.entries(recorded)) { assert.ok(name); for (const f of takes.filesOf(recorded[type])) assert.ok(list.effects[f], `${type}: ${f}`); assert.ok(before.has(type) || more?.tone, `${type} has no fallback`); }
     for (const [art, [name]] of Object.entries(bites)) assert.ok(list.effects[name], art);
 });
 
 test('sounds heard all the time are short and start at once', () => {
-    for (const name of ['shot', 'hit', 'bite-ice', 'bite-metal', 'bite-soft', 'bite-hum']) { const {hits} = list.effects[name]; assert.ok(hits.length >= 3, `${name} varies`); for (const [, length] of hits) assert.ok(length <= 0.2, `${name} ${length}`); }
+    for (const name of ['shot', 'hit', 'purse-coin', 'coin-ice', 'coin-washer', 'coin-glass', 'coin-cog', 'coin-tooth', 'coin-far']) { const {hits} = list.effects[name]; assert.ok(hits.length >= 3, `${name} varies`); for (const [, length] of hits) assert.ok(length <= 0.2, `${name} ${length}`); }
     for (const [name, {seconds, hits}] of Object.entries(list.effects)) for (const [from, length] of hits) assert.ok(from + length <= seconds + 0.001, name);
 });
 
@@ -96,10 +98,10 @@ test('nothing on the page needs the key', () => {
 
 test('nothing in the maze sounds like the famous one', () => {
     const {bites, recorded} = maze();
-    for (const type of ['death', 'ghost', 'fruit', 'power', 'boss-hit']) assert.equal(recorded[type], undefined, `${type}: the maze makes the sound that fits its purse, coins and foil`);
+    const fits = {death: 'spilled', ghost: 'snap-shut', fruit: 'found', power: 'foil', 'boss-hit': 'big-snap'}; for (const type in fits) assert.equal(recorded[type][0], fits[type], `${type}: purse, coins and foil`);
     for (const [file] of [...Object.values(bites), ...Object.values(recorded)]) assert.doesNotMatch(file, /^(bite|boss-bite|ghost|fruit)/, `${file} is a bite`);
     assert.doesNotMatch(read('js/pacman.js') + read('js/maze-recordings.js'), /bite \^= 1/, 'no two tones in turn');
-    for (const [name, rate] of Object.values(bites).map(b => [b[0], b[2]])) assert.ok(name && rate > 0);
+    for (const [name, rate] of Object.values(bites).map(b => [b[0], b[2]])) assert.ok(name && (rate === undefined || rate > 0));
 });
 
 test('the shooter runs at the speed of its music on every screen', () => {

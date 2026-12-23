@@ -11,9 +11,9 @@ window.addMazeRecordings = function (sound) {
     const has = name => !!window.ArcadeSamples?.music(name);
     /* The boss of a stranger world drags its feet. */
     const BOSS_PACE = {flesh: 0.86, house: 0.9, ice: 0.96, moon: 0.95};
-    /* What a coin sounds like in a world, for worlds with a recording: one small noise, never two tones in turn. All others, and being caught, keep
-       the sounds the maze makes: they were made for the purse, the coins and the foil. The older recordings of bites do not fit them. */
-    const BITES = {};
+    /* What a coin sounds like in a world, for worlds with a recording: one small noise, never two tones in turn. All others have the
+       purse, ''. The older recordings of bites do not fit it. */
+    const BITES = {...window.ArcadeTakes?.coins};
     /* Name of the recording, loudness, speed, how much the speed varies. A new event needs one line here and its file. The last place is for
        {kinds: half tones for each kind, tone: [from, to, seconds]}; the tone is what plays without the file if the maze has no sound of its own for it. */
     const RECORDED = {
@@ -24,10 +24,11 @@ window.addMazeRecordings = function (sound) {
         murmur: ['murmur', 0.3, 1, 0.12], stare: ['stare', 0.8], bluff: ['bluff', 1], doubt: ['doubt', 0.9], swallowed: ['squeeze', 1, 0.7], ring: ['ring', 0.8], called: ['called', 0.8], helped: ['helped', 0.9], blocked: ['blocked', 0.8],
         letter: ['key', 0.6, 1, 0.06], erase: ['key', 0.5, 1.4, 0.06], signed: ['key', 0.7, 0.6], nameless: ['nameless', 1]
     };
+    Object.assign(RECORDED, window.ArcadeTakes?.maze); // the second batch
     /* The recording for a world, a boss or a screen: its own, or its treatment of another one (js/arcade-treatments.js). */
     const fileOf = (name, {boss = false, last = false} = {}) => last ? 'maze/last' : boss ? has(`maze/${name}-boss`) ? `maze/${name}-boss` : 'maze/boss' : `maze/${name === 'glitch' ? 'street' : name}`;
     const made = {wake: sound.wake, play: sound.play, ambient: sound.ambient, mood: sound.mood, renewed: sound.renewed};
-    let samples = null, home = null, bus = null, asked = false, timer = 0, files = [];
+    let samples = null, home = null, bus = null, timer = 0, files = [];
     /* What should be playing, what is needed soon, and how it is played. */
     let scene = null, loud = 1, sagged = -99;
 
@@ -40,8 +41,8 @@ window.addMazeRecordings = function (sound) {
     }
     /* The first music before anything else: an effect that is not there yet is made by the maze, music is not. */
     function want(soon) {
-        files = soon; const first = samples.music.want(files); if (asked) return;
-        asked = true; first.then(() => samples.effects.load([...new Set([...Object.values(BITES), ...Object.values(RECORDED)].map(([file]) => file))]));
+        files = soon; const first = samples.music.want(files), near = [sound.art, scene?.next], coins = near.map(art => BITES[art] || BITES['']).filter(Boolean).map(([file]) => file);
+        first.then(() => samples.effects.load([...coins, ...(window.ArcadeTakes?.files('maze', RECORDED, near) || Object.values(RECORDED).map(([file]) => file))]));
     }
     const now = () => sound.context.currentTime;
     /* The last one sags like a tape, level 256 skips, and everybody else keeps time. */
@@ -69,7 +70,7 @@ window.addMazeRecordings = function (sound) {
             if (!name) { scene = null; samples?.music.stop(0.5); made.ambient(null); return; }
             const file = fileOf(name, {boss, last}), worlds = order(), world = worlds.indexOf(name), next = worlds[world + 1];
             const soon = [file, world >= 0 && !next ? 'maze/last' : fileOf(name, {boss: true}), ...(next ? [fileOf(next)] : []), 'maze/theme'];
-            scene = {file, last, heard: false, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
+            scene = {file, last, next, heard: false, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
             made.ambient(last ? name : null);
             if (samples) want(soon);
             roll(); timer = setInterval(roll, 50);
@@ -85,8 +86,10 @@ window.addMazeRecordings = function (sound) {
                 if (type === 'stare') samples.music.gap(0.15);
                 if (type === 'nameless') { scene = null; clearInterval(timer); samples.music.stop(2.4, {sag: true}); made.ambient(null); }
             }
-            const [file, gain = 1, rate = 1, vary = 0, {kinds, tone} = {}] = type === 'pellet' ? BITES[this.art] || [] : RECORDED[type] || [];
+            let [file, gain = 1, rate = 1, vary = 0, gap, more = {}] = type === 'pellet' ? BITES[this.art] || BITES[''] || [] : RECORDED[type] || [];
+            const {kinds, by, tone} = more; if (by) [file, rate] = by(points, kind);
             const pitch = kinds ? 2 ** ((kinds[kind] || 0) / 12) : 1;
+            if (file && samples && !samples.effects.ready(file)) samples.effects.load([file]);
             if (!file || !samples?.effects.ready(file)) { if (tone) this.note(tone[0] * pitch, tone[1] * pitch, tone[2], 'triangle', 0.6 * gain); else made.play.call(this, type, points); return; }
             if (type === 'pellet') { samples.effects.play(file, {gain, rate: rate * (scene?.broken && Math.random() < 0.3 ? 2 : 1), vary: 0.04}); return; }
             samples.effects.play(file, {gain, rate: rate * pitch, vary, back: type === 'spat'});

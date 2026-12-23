@@ -5,8 +5,8 @@
  * The ship's shots and the attacks of the enemies come from js/shooter-ears.js; the recorded shot is played until those are made.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-samples.js').music, () => require('./shooter-worlds.js').WORLDS); else root.ShooterMusic = make(name => root.ArcadeSamples?.music(name), () => root.ShooterWorlds?.WORLDS || []);
-})(typeof self !== 'undefined' ? self : this, function (known, worlds) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-samples.js').music, () => require('./shooter-worlds.js').WORLDS, require('./arcade-takes.js')); else root.ShooterMusic = make(name => root.ArcadeSamples?.music(name), () => root.ShooterWorlds?.WORLDS || [], root.ArcadeTakes);
+})(typeof self !== 'undefined' ? self : this, function (known, worlds, takes) {
     'use strict';
 
     const LYDIAN = [0, 2, 4, 6, 7, 9, 11], MAJOR = [0, 2, 4, 5, 7, 9, 11], DORIAN = [0, 2, 3, 5, 7, 9, 10], MINOR = [0, 2, 3, 5, 7, 8, 10], HARMONIC = [0, 2, 3, 5, 7, 8, 11], SPICE = [0, 1, 4, 5, 7, 8, 10], WHOLE = [0, 2, 4, 6, 8, 10, 12], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
@@ -68,6 +68,7 @@
         hush: ['hush', 0.7], power: ['tube', 0.9], dot: ['dot', 0.7], dotOut: ['tube', 0.5, 1.5], dotKept: ['kept', 0.8],
         stage: ['mirror', 0.4, 0.8], clear: ['clear', 0.8], perfect: ['award', 0.9], boss: ['boss-in', 1], bossPart: ['boss-hurt', 0.8, 1.2], bossPhase: ['boss-hurt', 0.9], bossDown: ['boss-down', 1], start: ['start', 0.8], over: ['over', 0.9], menu: ['menu', 0.4, 1, 0, 0.04]
     };
+    Object.assign(RECORDED, takes?.shooter); // the second batch
     const MUSIC_LEVEL = 1.4, EFFECT_LEVEL = 1.6;
 
     /* Samples is window.ArcadeSamples, or nothing: then every sound is made here. `from` is the one this replaces: its loaded music moves over. */
@@ -181,12 +182,12 @@
             const clear = 1800 * 2 ** (3.4 * open - (name === 'last' ? 3 * hollow : 0)); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
         }
         function plain(value, kind, type) {
-            const [, loud = 1, , , gap = 0, {kinds, tone: made} = {}] = RECORDED[type] || []; if (!made || !free(type, gap || 0.05)) return;
-            const k = kinds ? 2 ** (noteOf(kind, kinds) / 12) : 1; sweep(made[0] * k, made[1] * k, now(), made[2], 0.2 * loud, 'triangle');
+            const [, loud = 1, , , gap = 0, {kinds, by, tone: made} = {}] = RECORDED[type] || []; if (!made || !free(type, gap || 0.05)) return;
+            const k = kinds ? 2 ** (noteOf(kind, kinds) / 12) : by ? by(value, kind)[1] : 1; sweep(made[0] * k, made[1] * k, now(), made[2], 0.2 * loud, 'triangle');
         }
         function record(type, value, kind) {
             if (!samples) return false;
-            const [file, loud = 1, rate = 1, vary = 0, gap = 0, {kinds} = {}] = RECORDED[type] || []; if (!file || !samples.effects.ready(file)) return false;
+            let [file, loud = 1, rate = 1, vary = 0, gap = 0, {kinds, by} = {}] = RECORDED[type] || []; if (by) [file, rate] = by(value, kind); if (!file) return false; if (!samples.effects.ready(file)) { samples.effects.load([file]); return false; }
             if (gap && !free(type, gap)) return true;
             if (type === 'hush' && !value) return true;
             samples.effects.play(file, {gain: loud, rate: kinds ? rate * 2 ** (noteOf(kind, kinds) / 12) : type === 'swallow' ? rate + (value || 0) * 0.05 : type === 'time' && value === 2 ? 1.6 : rate, vary, back: type === 'time' && value === 1});
@@ -195,10 +196,9 @@
         }
 
         /* The first music before anything else: an effect that is not there yet is made here, music is not. */
-        let asked = false;
         function want(files) {
-            const first = samples.music.want(files); if (asked) return;
-            asked = true; first.then(() => samples.effects.load([...new Set(Object.values(RECORDED).map(([file]) => file))]));
+            const all = worlds(), i = all.findIndex(w => name === w.music || name === w.bossMusic || name === `${w.music}back`), near = [name, all[i]?.music, all[i + 1]?.music].filter(Boolean);
+            samples.music.want(files).then(() => samples.effects.load(takes ? takes.files('shooter', RECORDED, near) : Object.values(RECORDED).map(([file]) => file)));
         }
         if (samples && !from) want(soon('title'));
         /* The shots and the attacks are made by js/shooter-ears.js, in the key of whatever is heard, with a way out of their own: they never press the music down. */

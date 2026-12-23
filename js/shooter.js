@@ -34,6 +34,8 @@
             fps, plain: frames.map(rows => bake(rows, k => palette[k] || '#fff')),
             // Half way to white: a hit still shows, but a crowd being hit does not strobe (tests/shooter-flash.browser.cjs).
             lit: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : mix(rgb(palette[k] || '#ffffff'), [255, 255, 255], .5))),
+            // With Reduce Motion the ground stands still, so a hit lights up only a little.
+            glow: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : mix(rgb(palette[k] || '#ffffff'), [255, 255, 255], .2))),
             hue: tinted.map(tint => frames.map(rows => bake(rows, k => tint[k] || palette[k] || '#fff')))
         };
         looks.set(key, made);
@@ -186,7 +188,7 @@
         }
         function mark(x) { x = Math.round(x); ctx.fillStyle = '#07040f'; ctx.fillRect(x - 4, H - 7, 9, 6); ctx.fillStyle = world.palette.bullet; ctx.fillRect(x, H - 6, 1, 1); ctx.fillRect(x - 1, H - 5, 3, 1); ctx.fillRect(x - 2, H - 4, 5, 1); ctx.fillRect(x - 3, H - 3, 7, 1); }
         function drawEnemy(e, g, time) {
-            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
+            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? sight.calm ? set.glow : set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
             if (world.holes && e.hurt <= 0 && e.role !== 'word') { stamp(rims(picture), e.x, e.y); return; }
             if (e.role === 'word') { stamp(picture, e.x, e.y); stamp(window.ShooterLetters.letter(e.glyph, '#ffffff', 2, ''), e.x, e.y); return; }
             place(g.rules.room ? turned(picture, g.fall < .5 ? g.wallFrom : g.wall) : picture, e.x, e.y, wrap);

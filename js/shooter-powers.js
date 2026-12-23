@@ -136,7 +136,7 @@
         const wide = r => r + (ship.ships - 1) * WING / 2;
 
         function tick(dt) {
-            if (power.t > 0 && (power.t -= dt) <= 0) clear();
+            if (power.t > 0 && (power.t -= dt) <= 0) { clear(); emit('ebb', ship.x, ship.y); }
             const p = now();
             if (hold > 0) hold -= dt;
             g.lull = hold > 0 ? .1 : p.slow;

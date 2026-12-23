@@ -98,7 +98,7 @@
         };
         const ship = g.ship, boss = g.boss, out = {x: 0, y: 0};
         const launched = new Int16Array(64), shown = new Set();
-        let volley = 0, lastKind = '', nextItem = 0, formationOrder = [], entries = [], entryTimer = 0, entryAt = 0, diveTimer = 0, slotFire = 0, bag = [], capacity = 0, squad = 0, hunt = false;
+        let volley = 0, lastKind = '', nextItem = 0, formationOrder = [], entries = [], entryTimer = 0, entryAt = 0, diveTimer = 0, slotFire = 0, bag = [], capacity = 0, squad = 0, hunt = false, litAt = -1;
 
         function emit(type, x = 0, y = 0, value = 0, role = '', hue = -1, beat = false) {
             if (g.eventCount >= g.events.length) return;
@@ -506,7 +506,8 @@
                 let damage = s.p.force;
                 if (p.hue >= 0 && s.hue >= 0 && s.hue !== p.hue) damage *= mode.wrong;
                 if (safe || !damage) { emit('deflect', s.x, s.y); return true; }
-                p.hurt = 1; g.chainTime = Math.max(g.chainTime, 2);
+                if (g.time - litAt > .42) { litAt = g.time; p.hurt = boss.hurt = 1; } // it lights up about twice a second at most, whatever hits it
+                g.chainTime = Math.max(g.chainTime, 2);
                 if (!s.loose) gain(10 * (s.beat ? 2 : 1) * g.multiplier * (1 + height()));
                 emit('hit', s.x, s.y, damage, 'boss', s.hue, s.beat);
                 if (p.hp) {
@@ -514,7 +515,7 @@
                     if (p.hp <= 0) { p.alive = false; link(); emit('bossPart', boss.x + p.x, boss.y + p.y, gain(1000 * g.multiplier), p.id); }
                     if (!p.weak) return true;
                 }
-                boss.hurt = 1; boss.hp -= damage;
+                boss.hp -= damage;
                 if (boss.hp <= 0) endPhase();
                 return true;
             }

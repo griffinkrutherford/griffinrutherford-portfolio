@@ -7,9 +7,9 @@
     const node = typeof module === 'object' && module.exports;
     const need = (file, name) => node ? require(file) : root[name];
     const made = make(need('./pacman-core.js', 'PacmanCore'), {...need('./maze-layouts.js', 'MazeLayouts'), ...need('./maze-dream-layouts.js', 'MazeDreamLayouts')},
-        need('./maze-ghosts.js', 'MazeGhosts'), need('./maze-bosses.js', 'MazeBosses'), need('./maze-dreams.js', 'MazeDreams'));
+        need('./maze-ghosts.js', 'MazeGhosts'), need('./maze-bosses.js', 'MazeBosses'), need('./maze-dreams.js', 'MazeDreams'), need('./maze-luna.js', 'MazeLuna'));
     if (node) module.exports = made; else root.MazeLevels = made;
-})(typeof self !== 'undefined' ? self : this, function (core, layouts, ghosts, bosses, dreams) {
+})(typeof self !== 'undefined' ? self : this, function (core, layouts, ghosts, bosses, dreams, luna) {
     'use strict';
     const {chaser, ambusher, flanker, shy, echo, mason, peep, twofer, other, bolt, doze, moth} = ghosts;
 
@@ -99,7 +99,7 @@
     }
     const find = id => ALL.find(stage => stage.id === id) || null;
     /* Everything createGame needs for a stage. */
-    const setup = (stage, difficulty, shape) => ({stage, maze: maze(stage, shape), rules: rules(stage, difficulty), factor: difficulty.factor, lives: difficulty.lives, level: stage.level});
+    const setup = (stage, difficulty, shape) => ({stage, maze: maze(stage, shape), rules: rules(stage, difficulty), factor: difficulty.factor, lives: difficulty.lives, level: stage.level, luna});
 
     return {WORLDS, STAGES, KILL, ALL, DIFFICULTIES, after, rules, maze, find, setup};
 });

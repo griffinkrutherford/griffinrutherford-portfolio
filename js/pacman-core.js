@@ -283,6 +283,7 @@
 
         const emit = (type, data) => { game.events.push({type, ...data}); };
         game.emit = emit;
+        const luna = options.luna && stage ? options.luna.create(game, options) : null; // maze-luna.js
         game.position = e => ({x: e.t % maze.W + DX[e.d] * e.p, y: ((e.t / maze.W) | 0) + DY[e.d] * e.p});
         game.scatter = () => game.phase % 2 === 0;
         /* The direction of a straight, open line from one tile to another, or -1. */
@@ -323,7 +324,7 @@
             game.phaseLeft = PHASES[0] * game.rules.scatterScale;
             game.state = 'ready';
             game.timer = options.quick ? 0 : 1.7;
-            stage?.placed?.(game);
+            luna?.placed(); stage?.placed?.(game);
         }
 
         function startLevel() {
@@ -395,6 +396,8 @@
             if (what === 2 && stage.powerFlipsBelts) { game.beltFlip = !game.beltFlip; emit('belts'); }
         }
 
+        game.eat = eatPellet;
+
         function arrive() {
             const pac = game.pac;
             if (game.pellets[pac.t]) {
@@ -414,12 +417,13 @@
             if (!stage) return;
             if (game.magnet > 0) for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 1 && maze.dist[pac.t * maze.N + t] <= 2) eatPellet(t);
             if (stage.items && !game.item && !game.fruit && game.itemsShown < 2 && maze.total - game.left >= maze.total * (game.itemsShown ? 0.85 : 0.52)) {
-                game.item = {t: maze.fruit, left: 11, name: stage.items[(rnd() * stage.items.length) | 0]};
+                game.item = {t: maze.fruit, left: 11, name: luna?.due() ? luna.show() : stage.items[(rnd() * stage.items.length) | 0]};
                 game.itemsShown++; emit('item-appears', {name: game.item.name});
             }
             if (game.item && pac.t === game.item.t) {
                 const {name} = game.item;
-                if (name === 'shield') game.shield = true;
+                if (name === 'luna') luna.join();
+                else if (name === 'shield') game.shield = true;
                 else if (name === 'freeze') game.frozen = ITEM_TIME.freeze;
                 else game[name] = ITEM_TIME[name];
                 emit('item', {name, t: pac.t}); game.item = null;
@@ -627,7 +631,8 @@
                     stage.onGate?.(game, game.gate + 1);
                 }
             }
-            stage.tick?.(game, dt);
+            luna?.tick(dt);
+            if (game.state === 'play') stage.tick?.(game, dt);
         }
 
         game.step = (dt = STEP) => {
@@ -675,7 +680,7 @@
             }
             if (game.left === 0 && !stage?.once) {
                 if (!game.boss) win();
-                else { game.pellets = maze.pellets.slice(); game.left = maze.total; game.regrow.length = 0; emit('refill'); }
+                else { game.pellets = maze.pellets.slice(); game.left = maze.total; game.regrow.length = 0; luna?.refill(); emit('refill'); }
             }
         };
 
@@ -826,6 +831,8 @@
             if (tuning.goals) goal.fill(0);
             if (goals && goals.length) for (const t of goals) { goal[t] = 1; foodTiles[foodCount++] = t; }
             else for (let t = 0; t < N; t++) if (pellets[t]) foodTiles[foodCount++] = t;
+            const {item} = game, lure = item?.name === 'luna' && game.fright <= 0 && dist[pac.t * N + item.t] * step < item.left - 0.5; // Luna's helmet is worth a walk
+            if (lure) { foodTiles[0] = item.t; foodCount = 1; }
             maze.flood(open, foodTiles.subarray(0, foodCount), food);
 
             // The root state.
@@ -914,7 +921,7 @@
                             far = 60;
                             for (let f = 0; f < foodCount; f++) {
                                 const m = foodTiles[f];
-                                if (ate(then, a, bit[m])) continue;
+                                if (ate(then, a, lure ? 0 : bit[m])) continue;
                                 const g = dist[then.tile[a] * N + m];
                                 if (g < far) far = g;
                             }

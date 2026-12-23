@@ -3,6 +3,7 @@
  *   room     the wall that looks is down: formations fall across the room, shots lean, dances turn with it
  *   swallow  shots that hit nothing are counted, and come back as creatures (in a dance: as more dancers)
  *   throat   soft walls that move; they push the ship and swallow shots
+ *   time     now and then everything but the player runs backwards: enemies retrace their way, shots return to who fired them
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterDreamRules = make();
@@ -12,16 +13,20 @@
     const {sin, min, max, abs, floor, hypot, PI} = Math, DOWN = PI / 2;
     const clamp = (v, low, high) => v < low ? low : v > high ? high : v;
     /* Ceiling, right, floor, left: where things are pulled, in pixels a second each second. Shots of the player lean harder, they are faster. */
-    const PULL = [{x: 0, y: -7}, {x: 20, y: 0}, {x: 0, y: 34}, {x: -20, y: 0}], LEAN = 2.6, WARN = 2, TEETH = [12, 10, 9, 8];
+    const PULL = [{x: 0, y: -7}, {x: 20, y: 0}, {x: 0, y: 34}, {x: -20, y: 0}], LEAN = 2.6, WARN = 2, TEETH = [12, 10, 9, 8], JOIN = 3, SNARE = 6; // the last two are states of shooter-core.js
 
     return function create(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring}) {
         const ship = g.ship, slot = {x: 0, y: 0};
         let clock = 0, eaten = -1;
-        Object.assign(g, {wall: 0, wallFrom: 0, wallNext: 0, wallWarn: 0, fall: 1, pullX: 0, pullY: 0, flowX: 0, flowY: 0, eyes: new Float32Array(4), belly: 0, teeth: TEETH[g.mode.level], returned: 0, wallL: 0, wallR: W, throat});
+        /* Where every enemy has been: the last four seconds, 30 times a second. */
+        const N = g.enemies.length, KEEP = 128, PER = 7, RATE = 30, past = new Float32Array(N * KEEP * PER), head = new Uint8Array(N), known = new Uint8Array(N);
+        let since = 0, gone = 0;
+        Object.assign(g, {wall: 0, wallFrom: 0, wallNext: 0, wallWarn: 0, fall: 1, pullX: 0, pullY: 0, flowX: 0, flowY: 0, eyes: new Float32Array(4), belly: 0, teeth: TEETH[g.mode.level], returned: 0, wallL: 0, wallR: W, throat, reversed: false, timeWarn: 0, timeLeft: 0, flow: 0, pace: 1});
 
         function begin() {
             clock = 0;
             g.wall = g.wallFrom = g.wallNext = 0; g.wallWarn = 0; g.fall = 1; g.pullX = g.pullY = g.flowX = g.flowY = 0; g.eyes.fill(0); g.belly = g.returned = 0; eaten = -1; g.wallL = 0; g.wallR = W;
+            g.reversed = false; g.timeWarn = 0; g.timeLeft = 0; g.pace = 1; since = gone = 0; known.fill(0);
         }
 
         /* ---------- The room ---------- */
@@ -100,10 +105,56 @@
             g.wallL = 8 + 11 * (1 + sin((y - s) / 47)) + squeeze; g.wallR = W - 8 - 11 * (1 + sin((y - s) / 58 + 2)) - squeeze;
         }
 
+        /* ---------- Time ---------- */
+
+        const at = (i, back) => (i * KEEP + (head[i] - 1 - back + KEEP * 2) % KEEP) * PER;
+        function remember(dt) {
+            since += dt * RATE;
+            if (since < 1) return;
+            since -= 1;
+            for (let i = 0; i < N; i++) {
+                const e = g.enemies[i];
+                if (!e.state) { known[i] = 0; continue; }
+                const p = (i * KEEP + head[i]) * PER;
+                past[p] = e.state; past[p + 1] = e.x; past[p + 2] = e.y; past[p + 3] = e.a; past[p + 4] = e.t; past[p + 5] = e.d; past[p + 6] = e.fire;
+                head[i] = (head[i] + 1) % KEEP; if (known[i] < KEEP) known[i]++;
+            }
+        }
+        const lasting = e => e.carry || e.state === SNARE; // a captor at work does not let go
+        /* One step back along its own way. Someone who had not been there yet waits where they came in. */
+        function retrace(e, dt) {
+            const i = e.n, x = e.x, y = e.y;
+            if (!known[i]) { e.vx = e.vy = 0; return; }
+            const back = min(gone, known[i] - 1), n = floor(back), k = back - n, a = at(i, n), b = at(i, min(n + 1, known[i] - 1));
+            const far = hypot(past[b + 1] - past[a + 1], past[b + 2] - past[a + 2]) > 40 ? 0 : k; // no gliding across a jump
+            e.x = past[a + 1] + (past[b + 1] - past[a + 1]) * far; e.y = past[a + 2] + (past[b + 2] - past[a + 2]) * far;
+            e.vx = (e.x - x) / dt; e.vy = (e.y - y) / dt; if (abs(e.vx) + abs(e.vy) > 900) e.vx = e.vy = 0;
+            if (e.hurt > 0) e.hurt -= dt;
+        }
+        function resume() {
+            for (const e of g.enemies) {
+                if (!e.state || lasting(e) || !known[e.n]) continue;
+                const n = min(floor(gone), known[e.n] - 1), p = at(e.n, n);
+                e.state = past[p] === SNARE ? JOIN : past[p]; e.a = past[p + 3]; e.t = past[p + 4]; e.d = past[p + 5]; e.fire = past[p + 6];
+                head[e.n] = (head[e.n] - n + KEEP) % KEEP; known[e.n] -= n;
+            }
+            gone = 0;
+        }
+        function time(dt) {
+            const rule = g.rules.time, t = (clock += dt) - rule.first, part = t < 0 ? t : t % rule.every, on = t >= 0 && part < rule.lasts, left = t < 0 ? -t : rule.every - part;
+            if (on !== g.reversed) { g.reversed = on; emit('time', 90, 130, on ? 1 : 0, on ? 'back' : 'on'); if (!on) resume(); }
+            const near = !on && left < WARN;
+            if (near && !g.timeWarn) emit('time', 90, 130, 2, 'warn');
+            g.timeWarn = near ? max(.01, 1 - left / WARN) : 0; g.timeLeft = on ? rule.lasts - part : left;
+            if (on) { gone += dt * RATE; g.grid.t -= dt; g.stageTime -= dt; g.scroll -= 2 * g.scrollSpeed * dt; } else remember(dt);
+        }
+
         return {
+            born(e) { known[e.n] = 0; }, lasting, retrace,
+            flow(dt) { g.pace += ((g.reversed ? -1 : 1) - g.pace) * min(1, dt * 5); g.flow += dt * g.pace; },
             begin, swallow, throat, place, turnPath, aim, turnRoom, warn,
             idle(dt) { if (g.rules.room && !g.rules.room.held) g.eyes[0] = min(1, g.eyes[0] + dt * .6); },
-            step(dt) { if (g.rules.room) room(dt); },
+            step(dt) { if (g.rules.room) room(dt); if (g.rules.time) time(dt); },
             pullShot(s, dt) { s.vx += g.pullX * LEAN * dt; },
             pullBullet(b, dt) { b.vx += g.pullX * dt; b.vy += g.pullY * dt; }
         };

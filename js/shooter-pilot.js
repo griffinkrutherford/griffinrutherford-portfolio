@@ -62,11 +62,11 @@
             };
             hold = false;
             if (wants && ship.taken <= 0) for (const e of g.enemies) if (e.state === SNARE && !e.carry) { if (gap(g, e.x, ship.x) < 26) hold = true; if (e.y > 100) for (let c = 0; c < COURSES; c++) cost[c] += gap(g, low + span * c / (COURSES - 1), e.x) * 1.5 - 40; }
-            const slow = g.slow > 0 ? .5 : 1;
+            const slow = (g.slow > 0 ? .5 : 1) * (g.reversed ? -.72 : 1);
             for (const b of g.bullets) if (b.on && b.y > 90) danger(b.x, b.y, b.vx * slow, b.vy * slow, b.size, b.size, 900, g.pullX, g.pullY);
             for (const e of g.enemies) {
                 if (e.state === OFF || e.dancer) continue;
-                if (e.y > 120 && e.state !== SLOT) danger(e.x, e.y, e.vx, Math.max(e.vy, 20), ROLES[e.role].w, ROLES[e.role].h, 900);
+                if (e.y > 120 && e.state !== SLOT) danger(e.x, e.y, e.vx, g.reversed ? e.vy : Math.max(e.vy, 20), ROLES[e.role].w, ROLES[e.role].h, 900);
                 if (e.state === SNARE && !e.carry && g.lives <= 2) danger(e.x, SHIP_Y, 0, 0, 12, 4, 500);
             }
             for (const b of g.beams) if (b.on) danger(b.x, SHIP_Y, 0, 0, b.width / 2 + 3, 4, 1200);

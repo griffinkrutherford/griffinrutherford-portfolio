@@ -153,6 +153,15 @@ test('The Last Word is hurt by its own letters only, and most by a whole word', 
     assert(boss.hp < hp - 20 || boss.phase > 0, `${hp} to ${boss.hp}`);
 });
 
+test('time turns back: everything retraces its way, nothing dead returns, and the player is left out of it', () => {
+    const g = start('10-2'), {first, lasts} = g.rules.time; g.ship.safe = 1e9; run(g, first - .5); assert(g.timeWarn > .5 && !g.reversed, 'it warns first');
+    clearSky(g); const e = enemy(g, 'wing', 60, 40, {vy: 30, hp: 9}), b = bullet(g, 100, 90, 0, 40), dead = g.kills, trail = []; b.speed = 40;
+    run(g, .5, still, () => { trail.push([e.y, b.y]); }); assert(g.reversed); const low = [e.y, b.y];
+    const s = shot(g, 20, 200); run(g, .3); assert(e.y < low[0] - 3 && b.y < low[1] - 3, 'up again'); assert(s.y < 170, 'your shots fly on'); assert(g.stageTime < first, 'the stage clock runs back as well');
+    e.state = STATES.OFF; run(g, lasts); assert(!g.reversed); assert.equal(e.state === STATES.FALL, false); assert.equal(g.kills, dead);
+    const below = start('10-2'); below.ship.safe = 1e9; run(below, first - .9); clearSky(below); const past = bullet(below, 40, 240, 0, 60); past.speed = 60; run(below, .9); assert(past.on && past.y > H, 'it waits below'); run(below, 1.5); assert(past.y < H, 'and comes back');
+});
+
 test('a boss with a trick gives three hints, the last one plain, and only to a player who is stuck', () => {
     for (const [id, b] of Object.entries(BOSSES)) if (b.trick) for (const list of Array.isArray(b.hints) ? [b.hints] : Object.values(b.hints)) { assert.equal(list.length, 3, id); for (const h of list) assert(h.length < 110, h); }
     const g = start('8-B'), at = []; g.ship.safe = 1e9; let was = 0; run(g, 66, still, () => { if (g.hint !== was) { was = g.hint; at.push(Math.round(g.boss.room.stuck)); } }); assert.deepEqual(at, core.HINTS_AT);

@@ -23,7 +23,8 @@
         lozenge: {L: '#d8fff0', B: '#5fe0c0', D: '#28907c', K: '#08281f', W: '#ffffff', A: '#ffffff', C: '#ff6078', E: '#ffffff'},
         wisdom: {L: '#ffffff', B: '#dfe6c0', D: '#8f9860', K: '#1a1c10', W: '#ffffff', A: '#4a3428', C: '#ff9fb0', E: '#ffffff'},
         mouthful: {L: '#ffb8c4', B: '#ff6078', D: '#a8284c', K: '#1c0616', W: '#ffffff', A: '#ff6078', C: '#8ff0ff', E: '#ffffff'},
-        gumstone: {L: '#c86088', B: '#8a3462', D: '#54183f', K: '#180512', W: '#f0e2b8', A: '#5fc8b8', C: '#c8b080', E: '#ffffff'}
+        gumstone: {L: '#c86088', B: '#8a3462', D: '#54183f', K: '#180512', W: '#f0e2b8', A: '#5fc8b8', C: '#c8b080', E: '#ffffff'},
+        hole: {L: '#ffffff', B: '#5fd8e8', D: '#c8c4d8', K: '#07040f', W: '#ffffff', A: '#ff8ad0', C: '#ffe06a', E: '#07040f'}
     };
 
     const SPRITES = {
@@ -92,15 +93,54 @@
         mouthful: [['...C', '..CW', '..CW', '.LWK', '.LWW', 'LBBB', 'LWKW', '.LBB'], {5: 'LBBB', 6: 'LKWK', 7: 'LBBB'}],
         gumstone: [[
             '...LLL..LL', '..LBBBLLBB', '.LBBBBBBBB', '.LBWWBBBWW', 'LBBWWBBBWW', 'LBBDWDBBDW', 'LBBBBBBBBB', 'LBBBAABBBB', 'DBBAKKABBB', 'DBBBAABBBB', '.DBBBBBWWB', '.LBWWBBWWB', 'LBBWWBBDWD', 'LBBDWDBBBB', 'DBBBBBBBBB', '.DBBBBBBBD', '..DDBBBDD.', '....DDD...'
+        ]],
+
+        /* ---------- 10. Before Colour: cut out of the picture. What is behind it shows through B ---------- */
+        keyhole: [[
+            '.....DLL', '....DLBB', '...DLBBB', '...LBBBB', '...LBBBB', '...LBBBB', '....LBBB', '.....LBB',
+            '.....LBB', '....LBBB', '....LBBB', '...LBBBB', '...LBBBB', '..LBBBBB', '..LLLLLL', '........'
+        ], {9: '...LBBBB', 10: '..LBBBBB', 11: '..LBBBBB', 12: '.LBBBBBB', 13: '.LBBBBBB', 14: '.LLLLLLL'}],
+        cutbird: [[
+            '........', '........', 'L.......', 'LL......', 'LBLL....', 'DBBBLL..', '.DBBBBLL', '..DBBBBB',
+            '...DDBBB', '.....DBB', '......LB', '......LB', '.....LBB', '.....LLL', '........', '........'
+        ], {2: '........', 3: '........', 4: '..LLL...', 5: 'LLBBBLL.', 6: 'DBBBBBBL', 7: '.DDDBBBB', 8: '....DBBB'},
+        {2: '........', 3: '........', 4: '........', 5: '.....LLL', 6: '..LLLBBB', 7: '.LBBBBBB', 8: 'LBBBBBBB', 9: 'LBBDDDBB', 10: 'LBD...LB', 11: 'DD....LB'}],
+        nobody: [[
+            '...LLLLL', '..LBBBBB', '.LBBBBBB', 'LBBBBBBB', 'LBBKKKBB', 'LBKKKKKB', 'LBKKKKKB', 'LBBKKKBB',
+            'LBBBBBBB', '.LBBBBBB', '.LBBBBKK', '..LBBKKK', '..LBBKKK', '...LBBKK', '....LBBB', '.....LLL'
+        ], {4: 'LBBBBBBB', 5: 'LBBKKKBB', 6: 'LBKKKKKB', 10: '.LBBBBBB', 11: '..LBBBKK', 12: '..LBBBBK', 13: '...LBBBB'}],
+        reach: [[
+            '.......L', '...L..LB', '..LBL.LB', '..LBL.LB', '..LBBLBB', 'L..LBBBB', 'BL.LBBBB', 'LBLLBBBB',
+            '.LBBBBBB', '..LBBBBB', '...LBBBB', '...LBBBB', '....LBBB', '....LBBB', '....LBBB', '....LLLL'
+        ], {0: '........', 1: '.......L', 2: '......LB', 3: '...L..LB', 4: '..LBLLBB', 5: '...LBBBB', 6: 'L..LBBBB', 7: 'BLLLBBBB'}],
+        gapstar: [[
+            '.......L', '.......L', '......LB', '......LB', '.....LBB', 'LLLLLBBB', '.LBBBBBB', '..LBBBBB',
+            '...LBBBB', '...LBBBB', '..LBBBBB', '..LBBBLL', '.LBBLL..', '.LLL....', '........', '........'
+        ], {0: '........', 1: '.......L', 4: '......LB', 5: '..LLLLBB', 11: '...LBBLL', 12: '..LBL...', 13: '..LL....'}],
+        rent: [[
+            '......L.', '.....LBL', '....LBBL', '....LBL.', '...LBBL.', '...LBL.L', '..LBBL.L', '.LBBBL.L',
+            '.LBBL..L', '..LBBL.L', '...LBL.L', '...LBBL.', '....LBL.', '....LBBL', '.....LBL', '......L.'
+        ], {5: '..LBBL..', 6: '..LBL..L', 7: '.LBBL.LB', 8: '.LBL..LB', 9: '..LBL..L', 10: '..LBBL..'}],
+        speck: [['...L', '..LB', '.LBB', 'LBBB', 'LBBB', '.LBB', '..LB', '...L'], {0: '....', 1: '...L', 2: '..LB', 3: '.LBB', 4: '.LBB', 5: '..LB', 6: '...L', 7: '....'}],
+        doll: [[
+            '.....LLL', '....LBBB', '....LBBB', '....LBBB', '.....LBB', 'LLLLLLBB', 'LBBBBBBB', 'LLLLBBBB',
+            '....LBBB', '...LBBBB', '..LBBBBB', '.LBBBBBB', '.LLLLLBB', '....LBBL', '....LBBL', '....LLLL'
+        ], {5: '.....LBB', 6: '..LLLBBB', 7: 'LLBBBBBB', 8: 'LBBLLBBB', 9: 'LLLLBBBB', 13: '...LBBL.', 14: '..LBBL..', 15: '..LLLL..'}],
+        absence: [[
+            '...LLL....', '..LBBBLL..', '..LBBBBBLL', '.LBBBBBBBB', 'LBBBBBBBBB', 'LBBBBBBBBB', '.LBBBBBBBB', '.LBBBBBBBB', '..LBBBBBBB',
+            '.LBBBBBBBB', 'LBBBBBBBBB', 'LBBBBBBBBB', '.LBBBBBBBB', '.LBBBBBBBL', '..LBBBBBL.', '..LLBBBL..', '....LLL...', '..........'
         ]]
     };
+
+    for (const name of ['keyhole', 'cutbird', 'nobody', 'reach', 'gapstar', 'rent', 'speck', 'doll', 'absence']) PALETTES[name] = PALETTES.hole;
 
     /* Who does which job, world by world from the eighth on; see CAST in shooter-art.js. */
     const CAST = [
         {grunt: 'chair', wing: 'lampmoth', heavy: 'dresser', captor: 'chandelier', courier: 'doors', splitter: 'teacup', mote: 'spoon', dancer: 'chair party', drifter: 'lampmoth dusk', rock: 'armchair'},
-        {grunt: 'molar', wing: 'lipmoth', heavy: 'gumjaw', captor: 'uvula', courier: 'lozenge', splitter: 'wisdom', mote: 'mouthful', dancer: 'molar party', drifter: 'lipmoth dusk', rock: 'gumstone'}
+        {grunt: 'molar', wing: 'lipmoth', heavy: 'gumjaw', captor: 'uvula', courier: 'lozenge', splitter: 'wisdom', mote: 'mouthful', dancer: 'molar party', drifter: 'lipmoth dusk', rock: 'gumstone'},
+        {grunt: 'keyhole', wing: 'cutbird', heavy: 'nobody', captor: 'reach', courier: 'gapstar', splitter: 'rent', mote: 'speck', dancer: 'doll', drifter: 'cutbird', rock: 'absence'}
     ];
-    const FPS = {chair: 7, lampmoth: 8, dresser: 2, chandelier: 3, doors: 2, teacup: 3, molar: 3, lipmoth: 9, gumjaw: 3, uvula: 3, lozenge: 2, wisdom: 2, mouthful: 6};
+    const FPS = {chair: 7, lampmoth: 8, dresser: 2, chandelier: 3, doors: 2, teacup: 3, molar: 3, lipmoth: 9, gumjaw: 3, uvula: 3, lozenge: 2, wisdom: 2, mouthful: 6, keyhole: 2, cutbird: 7, nobody: 1.6, reach: 2.5, gapstar: 3, rent: 3, speck: 5, doll: 3};
 
     return {PALETTES, SPRITES, CAST, FPS};
 });

@@ -18,7 +18,8 @@
         w6: {kind: THREAD, ring: 1, drag: 2.2, fall: 0, inks: ['#ffffff', '#7dffd6', '#ff9ad0', '#c9a6f5']},
         w7: {kind: STAR, ring: 1, drag: 0.6, fall: 0, inks: ['#ffffff', '#c4ccff', '#ffe7a3', '#8f86ff']},
         w8: {kind: SQUARE, ring: 1, drag: 1, fall: 70, inks: ['#ffffff', '#a8ffd8', '#ffc46a', '#e8788c']},
-        w9: {kind: SQUARE, ring: 1, drag: 2.6, fall: 120, inks: ['#fff2d0', '#ff7a8c', '#8ff0ff', '#d8405c']}
+        w9: {kind: SQUARE, ring: 1, drag: 2.6, fall: 120, inks: ['#fff2d0', '#ff7a8c', '#8ff0ff', '#d8405c']},
+        w10: {kind: SQUARE, ring: 1, drag: 1.5, fall: 0, inks: ['#ffffff', '#ff8ad0', '#8ff0ff', '#ffe06a']}
     };
     const SHIP = {kind: SQUARE, ring: 2, drag: 1.2, fall: 10, inks: ['#ffffff', '#5ff2ff', '#ff5fa2', '#b48cff']}, GIFT = {kind: STAR, ring: 1, drag: 2.4, fall: -30, inks: ['#ffffff', '#7dffb0', '#ffe066', '#5ff2ff']};
     /* Points of a circle, so a ring costs a fixed number of small squares. */

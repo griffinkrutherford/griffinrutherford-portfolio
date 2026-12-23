@@ -69,7 +69,7 @@
 
     function createView(canvas) {
         const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
-        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false};
+        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
         const prepared = new Set();
         let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
@@ -138,8 +138,52 @@
             }
             return set[quarters];
         }
+        /* Before there is colour, enemies are holes: a rim, and through it something bright that goes on behind the picture. */
+        const cutouts = new Map();
+        function cutout(picture) {
+            let made = cutouts.get(picture);
+            if (made) return made;
+            const {width, height} = picture, data = picture.getContext('2d').getImageData(0, 0, width, height), rim = makeCanvas(width, height), hole = makeCanvas(width, height), r = rim.getContext('2d').createImageData(width, height), h = r.data, m = hole.getContext('2d').createImageData(width, height), [R, G, B] = [95, 216, 232];
+            for (let i = 0; i < data.data.length; i += 4) { const inside = data.data[i] === R && data.data[i + 1] === G && data.data[i + 2] === B; for (let k = 0; k < 4; k++) (inside ? m.data : h)[i + k] = data.data[i + k]; }
+            rim.getContext('2d').putImageData(r, 0, 0); hole.getContext('2d').putImageData(m, 0, 0);
+            cutouts.set(picture, made = {rim, hole});
+            return made;
+        }
+        const rims = picture => cutout(picture).rim;
+        const BEHIND = ['#ff5aa0', '#ffb84a', '#fff27a', '#6af0a0', '#5ad8ff', '#a08aff', '#ff8af0', '#ffffff'];
+        let behind = null, holeLayer = null;
+        function drawHoles(g, time, calm) {
+            if (!behind) { // broad folded bands of every colour at once
+                behind = makeCanvas(W + 80, H + 120); const c = behind.getContext('2d');
+                for (let y = 0; y < behind.height; y += 2) for (let x = 0; x < behind.width; x += 2) { c.fillStyle = BEHIND[Math.floor((Math.sin(x * .031 + Math.sin(y * .023) * 2.2) + Math.sin(y * .041 - x * .013) + 2) * 3.1) % 8]; c.fillRect(x, y, 2, 2); }
+                holeLayer = makeCanvas(W, H).getContext('2d');
+            }
+            holeLayer.globalCompositeOperation = 'source-over'; holeLayer.clearRect(0, 0, W, H);
+            for (const e of g.enemies) {
+                if (e.state === STATES.OFF || e.hurt > 0 || e.role === 'word') continue;
+                const set = roles[e.role], hole = cutout(set.plain[frameOf(set, time, e.n * .37)]).hole;
+                holeLayer.drawImage(hole, Math.round(e.x - hole.width / 2), Math.round(e.y - hole.height / 2));
+            }
+            holeLayer.globalCompositeOperation = 'source-in';
+            const go = calm ? 0 : g.flow; holeLayer.drawImage(behind, Math.round(-40 + 38 * Math.sin(go * .33)), Math.round(-60 + 58 * Math.sin(go * .21)));
+            ctx.drawImage(holeLayer.canvas, 0, 0);
+        }
+        /* Time is about to turn, or has: arrows along the edge, and a mark under everything that will come back up. */
+        function drawTime(g) {
+            if (!g.reversed && !g.timeWarn) return;
+            const lit = g.reversed ? 3 : Math.ceil(g.timeWarn * 3);
+            for (let k = 0; k < 3; k++) for (let side = 0; side < 2; side++) {
+                const x = side ? W - 9 : 3, y = 150 - k * 12;
+                ctx.fillStyle = '#07040f'; ctx.fillRect(x - 1, y - 1, 8, 7);
+                ctx.fillStyle = k < lit ? '#ffd93d' : '#4a4266'; for (let r = 0; r < 3; r++) { ctx.fillRect(x + 2 - r, y + r, 2, 2); ctx.fillRect(x + 2 + r, y + r, 2, 2); }
+            }
+            for (const b of g.bullets) if (b.on && b.y > H - 4) mark(b.x);
+            for (const e of g.enemies) if (e.state !== STATES.OFF && e.y > H - 4) mark(e.x);
+        }
+        function mark(x) { x = Math.round(x); ctx.fillStyle = '#07040f'; ctx.fillRect(x - 4, H - 7, 9, 6); ctx.fillStyle = world.palette.bullet; ctx.fillRect(x, H - 6, 1, 1); ctx.fillRect(x - 1, H - 5, 3, 1); ctx.fillRect(x - 2, H - 4, 5, 1); ctx.fillRect(x - 3, H - 3, 7, 1); }
         function drawEnemy(e, g, time) {
             const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
+            if (world.holes && e.hurt <= 0 && e.role !== 'word') { stamp(rims(picture), e.x, e.y); return; }
             if (e.role === 'word') { stamp(picture, e.x, e.y); stamp(window.ShooterLetters.letter(e.glyph, '#ffffff', 2, ''), e.x, e.y); return; }
             place(g.rules.room ? turned(picture, g.fall < .5 ? g.wallFrom : g.wall) : picture, e.x, e.y, wrap);
             if (e.hue >= 0) { // a mark under it says the colour in shape: a bar or two dots
@@ -244,12 +288,13 @@
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
             sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.dark = !!g.rules.dark;
-            sight.eyes = g.eyes; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.held = !!g.rules.room?.held;
+            sight.eyes = g.eyes; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.flow = calm ? g.flow * .12 : g.flow; sight.held = !!g.rules.room?.held;
             sky(ctx, world, time, intensity, sight);
             world.under?.(ctx, g, time, STATES.SLOT, calm);
             if (g.rules.throat) drawThroat(g);
             drawWells(g, time);
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
+            if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
             if (g.boss.on) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, 0); ctx.globalAlpha = 1; }
@@ -262,6 +307,7 @@
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
+            if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying) drawBossBar(g);
         }
 
@@ -310,7 +356,7 @@
 
     /* ---------- The game playing itself ---------- */
 
-    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1', '8-1', '9-2', '8-B', '9-1'];
+    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1', '8-1', '9-2', '8-B', '9-1', '10-1', '10-2'];
     function createDemo(view) {
         const pilot = window.ShooterPilot.create();
         let game, at = Math.floor(Math.random() * REEL.length);
@@ -684,6 +730,7 @@
             small = game.bonus ? `Bonus ${game.bonus.toLocaleString('en-US')}` : '';
         } else if (game.mirrorWarn) { title = 'Mirror'; small = `Left is right in ${Math.ceil(game.mirrorLeft)}`; }
         else if (game.mirrored && game.mirrorLeft > 5) { title = 'Mirror'; small = 'Left is right'; }
+        else if (game.timeWarn) { title = 'Back'; small = `Time turns in ${Math.ceil(game.timeLeft)}`; }
         const key = title + small;
         if (key === bannerKey) return;
         bannerKey = key; ui.banner.hidden = !key;
@@ -718,7 +765,7 @@
         if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
         ui.shift.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
-        sound.cue(stage.kind === 'boss' ? stage.final ? 'final' : world.bossMusic : world.music);
+        sound.cue(game.reversed ? `${world.music}back` : stage.kind === 'boss' ? stage.final ? 'final' : world.bossMusic : world.music);
         sound.music?.intensity?.(stage.intensity);
     }
 

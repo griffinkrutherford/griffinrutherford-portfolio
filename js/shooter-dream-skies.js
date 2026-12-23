@@ -123,9 +123,38 @@
             }};
         }
 
+        /* 10. The set before it is tuned: grey rings from places off the screen, crossing. Where a face would be, they bend round it. */
+        const M = 60;
+        const sorrow = (x, y) => { /* how deep a mournful face is at x, y; -1..1 both ways */
+            const ax = Math.abs(x), head = Math.max(0, 1 - Math.hypot(x / 0.72, y / 0.95) ** 3), dent = (cx, cy, rx, ry) => Math.exp(-(((ax - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
+            return head * 0.55 + dent(0, 0.05, 0.1, 0.34) * 0.35 - dent(0.3, -0.16 + ax * 0.16, 0.17, 0.12) * 0.95 - dent(0, 0.52 + ax * ax * 0.9, 0.26, 0.085) * 0.85 + dent(0.3, 0.12, 0.16, 0.12) * 0.2;
+        };
+        function before(seed) {
+            const pal = new Uint32Array(256), next = random(seed), W = w + M * 2, H = h + M * 2, one = new Uint8Array(W * H), two = new Uint8Array(W * H), face = new Uint8Array(w * h), sum = new Uint8Array(1024);
+            ramp(pal, 0, 64, ['#060609', '#0e0e14', '#20202a', '#383846', '#505060', '#383846', '#20202a', '#0e0e14'], 0.075);
+            ramp(pal, 64, 64, ['#07060a', '#120c18', '#2a1a36', '#472c50', '#64426a', '#472c50', '#2a1a36', '#120c18'], 0.075);
+            const ox = 40 + next() * 30, oy = 70 + next() * 30;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { one[y * W + x] = Math.floor(Math.hypot(x - ox, (y - oy) * 0.9) * 5.2) & 255; two[y * W + x] = Math.floor(Math.hypot(x - W + ox * 0.6, y - H + oy) * 4.1 + 14 * Math.sin(Math.atan2(y - H + oy, x - W + ox * 0.6) * 9)) & 255; }
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) face[y * w + x] = clamp(128 + sorrow((x - 89.5) / 74, (y - 118) / 100) * 120, 0, 255);
+            for (let i = 0; i < 1024; i++) sum[i] = (i >> 1) & 63;
+            return {pal, paint(ix, t, live) {
+                /* view.flow is time as the game feels it: it runs back when the game does. */
+                const time = live.view.flow === undefined ? t : live.view.flow + 40, ax = Math.floor(M + 46 * wave(time * 0.021)), ay = Math.floor(M + 46 * wave(time * 0.017 + 0.2)), bx = Math.floor(M + 46 * wave(time * 0.019 + 0.6)), by = Math.floor(M + 46 * wave(time * 0.014 + 0.4));
+                const go = Math.floor(time * 21), back = Math.floor(time * 16), here = Math.floor((0.35 + 0.4 * live.open + 0.25 * wave(time * 0.037)) * 256), roll = Math.floor(time * 13);
+                for (let y = 0, i = 0; y < h; y++) {
+                    let a = (y + ay) * W + ax, b = (y + by) * W + bx; const slip = ((y + roll) % 97 < 5 ? 40 : 0), row = (y & 3) << 2;
+                    for (let x = 0; x < w; x++, i++, a++, b++) {
+                        const f = face[i] - 128, v = (one[a] - go & 255) + (two[b] + back & 255) + (f * here >> 7) + slip + BAYER[row | x & 3] & 1023;
+                        ix[i] = sum[v] + (f > 24 ? 64 : 0);
+                    }
+                }
+            }};
+        }
+
         return [
             [room, {name: 'Room Tone', line: 'The sound a house makes when it thinks you have left.', bpm: 96, veil: 'rgba(6, 6, 16, .3)', palette: {primary: '#2f6a50', secondary: '#7a4a1c', hues: ['#a8ffd8', '#ffc46a'], bullet: '#ff6a4a', dark: '#070d14'}}],
-            [swallow, {name: 'The Swallow', line: 'It has not been fed by hand before.', bpm: 88, veil: 'rgba(14, 3, 16, .3)', palette: {primary: '#8a2450', secondary: '#1c6a6a', hues: ['#8ff0ff', '#ffe08a'], bullet: '#ff5a86', dark: '#14040f'}}]
+            [swallow, {name: 'The Swallow', line: 'It has not been fed by hand before.', bpm: 88, veil: 'rgba(14, 3, 16, .3)', palette: {primary: '#8a2450', secondary: '#1c6a6a', hues: ['#8ff0ff', '#ffe08a'], bullet: '#ff5a86', dark: '#14040f'}}],
+            [before, {name: 'Before Colour', line: 'It was on when you came in.', bpm: 80, holes: true, veil: 'rgba(8, 8, 12, .3)', palette: {primary: '#3a3a4a', secondary: '#6a4a78', hues: ['#ffffff', '#8ff0ff'], bullet: '#ff7a5a', dark: '#060609'}}]
         ];
     };
 });

@@ -42,6 +42,9 @@
         /* A slow jazz bass that gulps, and a choir that never quite closes its mouth. */
         w9: {root: 50, scale: PHRYGIAN, chords: [0, 1, 0, 4, 0, 1, 5, 4], bass: '0..0....4..3.1..', arp: '7.1.4.1.', lead: [['4--.5-4-', '1---....', '4--.7-5-', '8---7---'], ['....4-5-', '4-1-0---', '7-5-4-1-', '0---....']], voices: ['slide', 'pluck', 'tuba'], kick: HALF, snare: '....x.....x.x...', hat: '..x..x..x..x..x.', pad: 0.8, hall: 0.35},
         b9: {root: 48, scale: PHRYGIAN, chords: [0, 1, 0, 1, 4, 5, 1, 0], bass: '0.0.1.0.0.0.4.1.', arp: '0.1.0.4.', lead: [['7.7.8.7.', '5---4---', '7.7.8.a.', '8---7---'], ['4-5-4-1-', '4-5-7-8-', 'b---8---', '7---....']], voices: ['choir', 'stab', 'saw'], kick: FOUR, snare: BACK, hat: FAST, pad: 0.7, hall: 0.3},
+        /* The tune of the journey, heard through the wall of the next room. When time turns, so does it. */
+        w10: {root: 52, scale: MINOR, chords: [0, 0, 5, 3], bass: '0...............', arp: '0...7...', lead: [TIDE, ['........', '....4---', '3-------', '........']], voices: ['glass', 'box', 'deep'], kick: HEART, snare: '................', hat: '................', pad: 1, hall: 0.7},
+        w10back: {root: 52, scale: MINOR, chords: [3, 5, 0, 0], bass: '..............0.', arp: '...7...0', lead: [backwards(TIDE)], voices: ['reed', 'glass', 'deep'], kick: '............x..x', snare: '................', hat: '................', pad: 1, hall: 0.8, whole: true},
         title: {root: 63, scale: LYDIAN, chords: [0, 2, 4, 0], bass: '0...............', arp: '0.4.7.4.', lead: [TIDE, ['........', '........', '........', '........']], voices: ['glass', 'drop', 'round'], kick: '................', snare: '................', hat: '................', pad: 0.7, hall: 0.4, whole: true},
         ending: {root: 63, scale: MAJOR, chords: [0, 2, 4, 0, 0, 5, 3, 0], bass: '0.......4.......', arp: '02474747', lead: [[...TIDE, ...TIDE2]], voices: ['box', 'harp', 'round'], kick: SOFT, snare: LATE, hat: HATS, pad: 0.9, hall: 0.4, whole: true}
     };
@@ -144,6 +147,7 @@
             mirror(v) { run(v ? [0, 7, 1, 8] : [8, 1, 7, 0], 0.08, 'glass', 0.18); },
             wall(v) { if (free('wall', 0.4)) { sweep(110, 52, now(), 0.9, 0.22, 'sawtooth'); noise(now(), 0.5, 260, 0.12, 'bandpass', fx); run(v === 2 ? [2, 0] : [0, 1], 0.2, 'deep', 0.25, 0); } },
             crash() { for (let i = 0; i < 4; i++) noise(now() + i * 0.07, 0.3, 240 + i * 420, 0.3, 'bandpass', fx); sweep(120, 30, now(), 0.5, 0.42, 'triangle'); run([9, 4, 6, 1], 0.05, 'box', 0.12); },
+            time(v) { if (v === 2) run([7, 4], 0.18, 'glass', 0.14); else { sweep(v ? 700 : 120, v ? 120 : 700, now(), 0.8, 0.16, 'triangle'); noise(now(), 0.6, v ? 900 : 1600, 0.08, 'bandpass', fx); } },
             swallow(v) { if (free('swallow', 0.06)) { sweep(190 + (v || 0) * 14, 70, now(), 0.14, 0.13, 'sine'); } },
             hatch() { sweep(60, 240, now(), 0.35, 0.22, 'triangle'); run([1, 0], 0.09, 'reed', 0.16, 0); },
             say(v) { if (free('say', 0.1)) tone('choir', pitch([0, 4, 1, 5, 3, 7][(v || 0) % 6], -1), now(), 0.28, 0.24, fx, 0); },

@@ -6,6 +6,7 @@
  *   room      the wall that looks is down. `walls` lists which wall looks next (0 ceiling, 1 right, 2 floor, 3 left);
  *             without a list the waves say it themselves with `wall`; `held` leaves it to the boss
  *   swallow   shots that hit nothing are swallowed, and so many of them come back as one creature
+ *   time      {first, every, lasts}: everything but the player runs backwards for a while
  *   throat    the walls of the picture are soft, and move in and out
  */
 (function (root, make) {
@@ -19,7 +20,8 @@
     const RULES = {
         room: ['Whichever wall looks', 'The wall with its eye open is down. Everything falls toward it, your shots too.', 'The wall that looks is down.'],
         swallow: ['It eats what you miss', 'Shots that hit nothing are swallowed. When the teeth at the top are full, they come back alive.', 'What you miss comes back.'],
-        throat: ['The walls push', 'They do not bite. A shot that touches them is swallowed.', 'The walls push.']
+        throat: ['The walls push', 'They do not bite. A shot that touches them is swallowed.', 'The walls push.'],
+        time: ['Time turns back', 'For a moment everything un-happens. What flew past you comes back from below. Only you go on.', 'Time turns back.']
     };
 
     const STAGES = [
@@ -39,11 +41,21 @@
             waves: [w(0, 'drifter', 'gulp', 6, .4), w(3, 'wing', '~gulp', 7, .3), w(6.5, 'splitter', 'weave', 5, .5), w(9.5, 'rock', null, 3, .7, {xs: [90, 60, 120]}), w(12, 'heavy', 'gulp', 3, .9), w(15.5, 'wing', 'weave', 7, .26), w(17.4, 'wing', '~weave', 7, .26), w(20.5, 'courier', 'gulp', 2, .8), w(22.5, 'heavy', '~gulp', 3, .9), w(26, 'drifter', 'gulp', 5, .34), w(26.2, 'drifter', '~gulp', 5, .34)]},
         {id: '9-3', world: 'w9', kind: 'dance', name: 'Chew', intensity: .6, rules: {swallow: true}, next: '9-B',
             waves: [w(0, 'dancer', 'bite', 4, .3), w(0, 'dancer', '~bite', 4, .3), w(5.8, 'dancer', 'spiral', 8, .3), w(12.6, 'dancer', 'bite', 4, .3), w(12.6, 'dancer', '~bite', 4, .3), w(18.6, 'dancer', 'petals', 8, .28), w(24.6, 'dancer', 'eight', 4, .3), w(24.6, 'dancer', '~eight', 4, .3)]},
-        {id: '9-B', world: 'w9', kind: 'boss', boss: 'b9', name: 'Boss', intensity: .95, next: null}
+        {id: '9-B', world: 'w9', kind: 'boss', boss: 'b9', name: 'Boss', intensity: .95, next: '10-1'},
+
+        /* World 10: the set before it is tuned. Enemies are holes in the picture, and time runs both ways. */
+        {id: '10-1', world: 'w10', kind: 'formation', name: 'Nothing, Waving', intensity: .35, rules: {time: {first: 6.5, every: 9.5, lasts: 3}}, dives: 1.1, fire: 1, next: '10-2',
+            grid: ['...kk...', '.hw..wh.', 'gg.gg.gg', 'g.g..g.g', '..s..s..'], entries: [e('spiral'), e('~spiral'), e(['hook', '~hook']), e(['coil', '~coil'])]},
+        {id: '10-2', world: 'w10', kind: 'scroll', name: 'It Un-Arrives', intensity: .6, rules: {time: {first: 7, every: 11, lasts: 3.4}}, fire: 1.05, speed: 60, next: '10-3',
+            waves: [w(0, 'wing', 'arrive', 7, .3), w(3, 'wing', '~arrive', 7, .3), w(6, 'drifter', 'weave', 6, .4), w(9, 'rock', null, 4, .5, {xs: [40, 140, 90, 60]}), w(11.5, 'heavy', 'arrive', 3, 1), w(14.5, 'splitter', '~weave', 5, .5), w(17.5, 'courier', 'slide', 2, .8), w(19.5, 'wing', 'arrive', 8, .24), w(19.6, 'wing', '~arrive', 8, .24), w(23.5, 'heavy', '~arrive', 3, .9), w(26, 'drifter', 'arrive', 8, .3)]},
+        {id: '10-3', world: 'w10', kind: 'dance', name: 'Forwards, Back', intensity: .6, rules: {time: {first: 4, every: 8.4, lasts: 2.6}}, next: null,
+            waves: [w(0, 'dancer', 'petals', 8, .28), w(6, 'dancer', 'arrive', 4, .3), w(6, 'dancer', '~arrive', 4, .3), w(12, 'dancer', 'rose', 8, .28), w(18, 'dancer', 'halo', 8, .26), w(24, 'dancer', 'spiral', 4, .3), w(24, 'dancer', '~spiral', 4, .3)]}
     ];
 
     const curve = (from, to, steps, fn) => Array.from({length: steps + 1}, (_, i) => fn(from + (to - from) * i / steps)), {sin, cos, PI} = Math;
     const PATHS = {
+        /* Down, a change of mind, and down again. */
+        arrive: [[40, -14], [44, 40], [70, 92], [112, 104], [138, 78], [118, 46], [82, 58], [70, 104], [96, 160], [128, 214], [134, 290]],
         gulp: curve(-14, 290, 34, y => [90 + 30 * sin(y / 27), y]),
         /* Two rows of dancers that close like a jaw, four times. */
         bite: [[-14, 40], ...curve(0, 1, 48, k => [20 + 140 * k, 104 - 62 * Math.abs(cos(k * PI * 4)) ** .7]), [194, 40]]

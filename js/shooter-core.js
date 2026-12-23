@@ -173,7 +173,7 @@
                 if (e.state !== OFF) continue;
                 const r = ROLES[role];
                 e.role = role; e.hp = r.hp > 1 ? Math.max(1, Math.round(r.hp * (role === 'rock' ? 1 : mode.hp))) : 1; e.hue = hue; e.hurt = 0; e.t = 0; e.d = 0; e.ox = e.oy = 0; e.carry = false; e.snare = 0; e.home = false; e.vx = e.vy = 0; e.a = DOWN;
-                e.dancer = role === 'dancer'; e.fire = r.reload * (.6 + random()); e.n = i; e.wall = 0;
+                e.dancer = role === 'dancer'; e.fire = r.reload * (.6 + random()); e.n = i; e.wall = 0; dream.born(e);
                 return e;
             }
             return null;
@@ -295,6 +295,7 @@
         }
 
         function moveEnemy(e, dt) {
+            if (g.reversed && !dream.lasting(e)) { dream.retrace(e, dt); return; }
             const x0 = e.x, y0 = e.y;
             e.t += dt;
             if (e.hurt > 0) e.hurt -= dt;
@@ -614,7 +615,8 @@
             }
         }
         function moveBullets(dt) {
-            const wells = g.rules.wells || boss.on;
+            const wells = g.rules.wells || boss.on, floor = g.rules.time ? H + 260 : H + 6; // where time turns back, what has passed is not gone
+            if (g.reversed) dt *= -.72;
             for (const b of g.bullets) {
                 if (!b.on) continue;
                 b.t += dt;
@@ -627,7 +629,7 @@
                 if (g.rules.room) dream.pullBullet(b, dt);
                 b.x += b.vx * dt; b.y += b.vy * dt;
                 if (g.rules.wrap && b.x >= -1 && b.x <= W + 1) b.x = wrapX(b.x);
-                if (b.y > H + 6 || b.y < -30 || b.x < -12 || b.x > W + 12 || b.t > 9) { b.on = false; continue; }
+                if (b.t < 0 || b.y > floor || b.y < -30 || b.x < -12 || b.x > W + 12 || b.t > 9) { b.on = false; continue; }
                 if (b.y < SHIP_Y - 16 || ship.dead > 0) continue;
                 if (touches(b.x, b.y, b.size, b.size)) { if (ship.safe <= 0 && ship.taken <= 0) b.on = false; struck(); }
                 else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, b.size + 5, b.size + 2)) { b.near = true; gain(10 * g.multiplier); emit('bulletNear', b.x, b.y); }
@@ -680,7 +682,7 @@
             if (g.state === 'over' || g.state === 'ending' || g.state === 'done') return;
             const dt = STEP, before = g.beat;
             api.hands = input;
-            g.time += dt; g.beat += dt * g.bpm / 60; g.scroll += g.scrollSpeed * dt;
+            g.time += dt; g.beat += dt * g.bpm / 60; g.scroll += g.scrollSpeed * dt; dream.flow(dt);
             halfBeat = Math.floor(g.beat * 2) !== Math.floor(before * 2);
             if (g.state === 'ready') { g.timer -= dt; movePlayer(input, dt); moveItems(dt); dream.idle(dt); if (g.timer <= 0) g.state = 'play'; return; }
             for (const w of g.wells) if (w.on) { w.t += dt; w.left -= dt; w.x = w.x0 + w.sway * Math.sin(w.t * w.rate); if (w.left <= 0) w.on = false; }
@@ -705,8 +707,10 @@
                 g.mirrorWarn = warn; g.mirrored = on; g.mirrorLeft = on ? rule.lasts - part : warn ? (t < 0 ? -t : rule.every - part) : 0;
             }
             dream.step(dt);
-            if (g.stage.kind === 'formation') { launchFormation(dt); command(dt); }
-            else if (g.stage.waves) launchWaves();
+            if (!g.reversed) { // while time runs back nobody arrives and nobody decides anything
+                if (g.stage.kind === 'formation') { launchFormation(dt); command(dt); }
+                else if (g.stage.waves) launchWaves();
+            }
             for (const e of g.enemies) {
                 if (e.state === OFF) continue;
                 moveEnemy(e, dt);

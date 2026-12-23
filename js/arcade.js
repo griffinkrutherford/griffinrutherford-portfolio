@@ -14,7 +14,7 @@
  */
 (function () {
     'use strict';
-    const VERSION = '1';
+    const VERSION = '2';
     const shooter = ['core', 'stages', 'enemies', 'art', 'worlds', 'bosses', 'effects', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'Maze', line: 'Eat every dot, mind the ghosts.', builtIn: true},

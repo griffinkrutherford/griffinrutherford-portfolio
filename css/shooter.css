@@ -42,6 +42,18 @@
 .kv-stage { position: relative; overflow: hidden; background: #07040f; outline: none; }
 .kv-stage canvas { display: block; image-rendering: pixelated; }
 .kv-stage:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+/* An old picture tube, all still pictures that never repaint. A dark line under every row of game pixels, as on the maze's screen;
+   a faint red, green and blue grille; corners that fall away; and a window reflected in the glass. */
+.kv-stage, .kv-tube { --tube-lines: .3; border-radius: calc(var(--pixel, 3px) * 5) / calc(var(--pixel, 3px) * 4); }
+.kv-stage::after, .kv-tube::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background:
+        radial-gradient(ellipse 60% 34% at 24% 7%, rgba(255, 255, 255, .1), transparent 72%),
+        radial-gradient(ellipse 78% 74% at 50% 50%, transparent 58%, rgba(4, 1, 12, .34) 88%, rgba(4, 1, 12, .72)),
+        repeating-linear-gradient(90deg, rgba(255, 40, 70, .07) 0 calc(var(--pixel, 3px) / 3), rgba(60, 255, 120, .05) calc(var(--pixel, 3px) / 3) calc(var(--pixel, 3px) * 2 / 3), rgba(60, 110, 255, .08) calc(var(--pixel, 3px) * 2 / 3) var(--pixel, 3px)),
+        repeating-linear-gradient(transparent 0 calc(var(--pixel, 3px) * .66), rgba(3, 0, 10, var(--tube-lines)) calc(var(--pixel, 3px) * .66) var(--pixel, 3px));
+    box-shadow: inset 0 0 calc(var(--pixel, 3px) * 3) rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
 .kv-banner { position: absolute; left: 0; right: 0; top: 40%; display: grid; gap: 8px; justify-items: center; padding: 16px 12px; text-align: center; background: rgba(7, 4, 15, .86); pointer-events: none; }
 .kv-banner strong { order: 1; color: #ffd93d; font: 400 clamp(16px, calc(var(--pixel) * 9), 28px)/1.2 var(--pixel-font); }
 .kv-banner span { font-size: 12px; }
@@ -104,6 +116,7 @@
     .kv-dialog .kv-tools .glass-btn { padding: .6rem .2rem .5rem; font-size: 10px; }
     /* Menus use all the room under the score, not just the picture. */
     .kv-dialog:not([data-state="playing"]) .kv-stage { position: static; }
+    .kv-dialog:not([data-state="playing"]) .kv-stage::after { display: none; }
     .kv-screen { gap: 14px; padding: 12px; inset: var(--below, 130px) 10px max(10px, env(safe-area-inset-bottom)); }
     .kv-screen h3 { font-size: 18px; }
     .kv-map li { grid-template-columns: 104px 1fr; font-size: 10px; line-height: 1.3; padding-left: 6px; }
@@ -132,12 +145,14 @@
 /* The cabinet on the card: a painted side panel and the live screen. */
 .arcade-screen .kv-marquee { display: none; }
 .arcade-screen canvas { display: block; image-rendering: pixelated; }
+.kv-tube { position: relative; display: block; overflow: hidden; }
+.kv-stage canvas, .kv-tube canvas { filter: brightness(1.13) saturate(1.08); } /* gives back the light the lines take */
 @media (min-width: 560px) {
     .arcade-screen[data-cabinet="shooter"] { grid-template-columns: minmax(0, 1fr) auto; }
     .arcade-screen .kv-marquee { display: grid; align-content: center; justify-items: center; gap: 12px; align-self: stretch; color: #fff; font: 400 12px/1.4 var(--pixel-font); background: radial-gradient(circle at 50% 38%, #6c1aff 0 18%, #3a0b8f 18% 34%, #a3105c 34% 50%, #4a0a3e 50% 68%, #160a2e 68%); }
     .arcade-screen .kv-marquee b { font: 400 26px/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: 2px 0 0 #1f8fa0, -2px 0 0 #b0206a, 0 4px 0 #07040f; }
 }
-@media (prefers-reduced-motion: reduce) { .kv-panel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kv-panel { animation: none; } .kv-stage, .kv-tube { --tube-lines: 0; } .kv-stage canvas, .kv-tube canvas { filter: none; } }
 @media (prefers-reduced-transparency: reduce) { .kv-panel { background: rgb(var(--glass-base)); } .kv-dialog::backdrop { background: #07040f; } }
 /* A phone on its side: score on the left, the picture in the middle, the color button under the right thumb. */
 @media (min-width: 700px) and (max-height: 560px) and (pointer: coarse) {

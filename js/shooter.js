@@ -291,7 +291,7 @@
         };
     }
     function attract(host) {
-        host.innerHTML = `<div class="kv-marquee" aria-hidden="true"><b>Kaleido<wbr>void</b><span>Seven skies</span><span>Eight bosses</span><span>Four speeds</span></div><canvas role="img" aria-label="A space shooter playing itself"></canvas>`;
+        host.innerHTML = `<div class="kv-marquee" aria-hidden="true"><b>Kaleido<wbr>void</b><span>Seven skies</span><span>Eight bosses</span><span>Four speeds</span></div><span class="kv-tube"><canvas role="img" aria-label="A space shooter playing itself"></canvas></span>`;
         const canvas = host.querySelector('canvas'), view = createView(canvas), demo = createDemo(view);
         const loop = createLoop((steps, time) => demo.run(steps, time));
         const size = () => {

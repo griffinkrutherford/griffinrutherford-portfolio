@@ -23,6 +23,7 @@
     }
     const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toUpperCase(); // for the pixel letters
     const looks = new Map();
+    const lunaLook = window.ShooterLunaLook.create(makeCanvas);
     const squadLook = window.ShooterSquadLook.create(makeCanvas);
     /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
     function look(name, hues) {
@@ -89,7 +90,7 @@
             ship = look('ship', hues); stolen = look('stolen', hues); echo = look('echo', hues);
             powerLook = powerLook || window.ShooterPowerLook.create(makeCanvas);
             for (const kind of KINDS) items[kind] = look(`item-${kind}`, hues);
-            items.capsule = look('capsule', hues);
+            items.capsule = look('capsule', hues); items.luna = lunaLook.helmet;
             const ink = k => k === 'K' ? '#07040f' : k === 'W' ? '#fff' : bullet;
             dot = bake(DOT, ink); ball = bake(BALL, ink);
             // The two shot colours differ in shape as well: one long bolt, two short ones.
@@ -367,6 +368,7 @@
             drawShip(g, time);
             powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
+            lunaLook.draw(ctx, g, time, sight.calm);
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);
@@ -389,6 +391,7 @@
                 effects.event(event, g);
                 if (event.type === 'kill' || event.type === 'bossPart') world?.ripple?.(event.x, event.y, event.type === 'kill' ? 1 : 2);
                 if (event.type === 'mix' || event.type === 'item' || event.type === 'captured' || event.type === 'fuse') { const p = (event.type === 'mix' ? MIXTURES : event.type === 'item' ? POWERS : FIGHTERS)[event.role]; note.text = plainText(p.name); note.ink = event.type === 'mix' || event.type === 'fuse' ? '#ffd93d' : '#ffffff'; note.t = event.type === 'item' ? .5 : 0; }
+                if (event.type === 'luna' || event.type === 'lunaSeen' && event.role) { note.text = plainText(event.role || window.ShooterLuna.name); note.ink = '#ffbe70'; note.t = event.role ? -1.2 : 0; }
                 if (event.type === 'bossDown') world?.ripple?.(event.x, event.y, 2);
                 if (event.value >= 200 && (event.type === 'kill' || event.type === 'bossPart' || event.type === 'item' || event.type === 'capsule' || event.type === 'rescue' || event.type === 'captured' || event.type === 'bossDown')) {
                     const p = pops[popAt = (popAt + 1) % pops.length];
@@ -1047,6 +1050,7 @@
             if (e.type === 'dot') { holdFire(true); held.fire = false; }
             if (e.type === 'exit') ui.status.textContent = 'You are out of the picture. Your score is above you, and something is behind it.';
             if (e.type === 'item') learn(known, 'shooterPowers', e.role);
+            if (e.type === 'luna') ui.status.textContent = `${window.ShooterLuna.name}. ${window.ShooterLuna.line}`;
             if (e.type === 'mix') { learn(mixed, 'shooterMixtures', e.role); ui.status.textContent = `${MIXTURES[e.role].name}. ${MIXTURES[e.role].line}`; }
             if (e.type === 'captured' || e.type === 'fuse') { learn(fighters, 'shooterFighters', e.role); ui.status.textContent = `${FIGHTERS[e.role].name}. ${FIGHTERS[e.role].line}`; }
             if (e.type === 'loose') ui.status.textContent = `${FIGHTERS[e.role].name} was knocked loose. Catch it.`;

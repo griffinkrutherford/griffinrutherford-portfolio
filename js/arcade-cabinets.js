@@ -156,6 +156,7 @@ window.ArcadeCabinets = (function () {
         const follower = machine => { const list = [...machines.values()].filter(m => m.solid); return list.length > 1 ? list[(list.indexOf(machine) + 1) % list.length] : null; };
         function rest() {
             if (!current?.sheet) return;
+            window.Arcade?.pixels?.snap(stage); // the glass counts from here
             parked = follower(current); spin.yaw = spin.speed = 0; spin.mode = '';
             look(current.window, [[current, front], ...(parked ? [[parked, back]] : [])], current);
             stage.classList.remove('is-turned');

@@ -34,6 +34,7 @@ const fs=require('node:fs'),path=require('node:path');
   const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id);
   const scale=seen.canvas[2]*seen.ratio/w,tall=seen.stage[3]>=1000;assert(scale>.98&&Math.abs(scale-Math.round(scale))<.02,`${label}: whole pixels, not ${scale}`);
   for(const edge of [0,1]){const at=seen.canvas[edge]*seen.ratio-(edge?seen.stage[1]:seen.stage[0])*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: on the display's pixels, not ${at}`);}
+  {const at=seen.stage[0]*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: the stage starts on one too, not ${at}`);}
   // The picture of the machine gives the size of a metre; the glass must follow from the manifest alone.
   const metre=seen.front[2]/sheet.rest.box[2],glass=[seen.front[0]+(-sheet.screen[0]/2-sheet.rest.box[0])*metre,seen.front[1]+(-sheet.screen[1]/2-sheet.rest.box[1])*metre,sheet.screen[0]*metre,sheet.screen[1]*metre];
   if(tall){const top=seen.front[1],feet=seen.front[1]+(sheet.spots.floor[1]+.12-sheet.rest.box[1])*metre;assert(top>=seen.stage[1]&&feet<=seen.stage[1]+seen.stage[3],`${label}: the whole machine shows, from crown to feet`);}

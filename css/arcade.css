@@ -47,6 +47,7 @@
 /* Behind the glass: the game, or a picture of it until it runs. A little larger than the picture, so no gap shows at the round corners. */
 .arcade-plate { transform-origin: 0 0; background: #07040f center / 100% 100% no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 calc(var(--metre, 0px) * .014) #07040f; }
 .arcade-plate :is(.maze-screen, .arcade-screen) { display: block; width: var(--wide); height: auto !important; min-height: 0; aspect-ratio: auto; overflow: visible; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.arcade-plate canvas { translate: none !important; } /* the machine puts the picture on the display's pixels */
 .arcade-plate .arcade-screen .kv-marquee { display: none; }
 .arcade-plate .arcade-screen .kv-tube { width: 100%; margin: 0; justify-self: start; } .arcade-plate .arcade-screen canvas { margin: 0; }
 .arcade-plate .arcade-screen[data-state="loading"]::before { content: none; }

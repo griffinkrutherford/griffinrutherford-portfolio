@@ -202,7 +202,7 @@
 @media (max-width: 359px) and (max-height: 600px) { .is-title > .kv-line:first-of-type { display: none; } }
 @media (max-width: 699px) { .kv-power { max-width: calc(100vw - 28px); } }
 @media (min-width: 700px) and (max-height: 560px) {
-    .is-mixtures h3 { font-size: 16px; }
+    .is-mixtures h3 { font-size: 16px; } .is-mixtures .kv-mix { font-size: 8px; }
     .kv-mixtures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .kv-power { gap: 2px 6px; padding: 4px 12px; font-size: 9px; } .kv-power canvas { width: 14px; height: 14px; } .kv-power b { flex: 1 1 100%; } .kv-power i { height: 2px; }
 }

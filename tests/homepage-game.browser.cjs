@@ -199,9 +199,27 @@ const fs=require('node:fs');
   await page.locator('#maze-levels').tap();await page.locator('.maze-worlds').waitFor();
   const tops=await page.evaluate(()=>['.maze-games','.maze-modes','.maze-worlds'].map(s=>document.querySelector(s).getBoundingClientRect().top));assert.deepEqual([...tops].sort((a,b)=>a-b),tops,'games, then difficulty, then levels');
   assert(await page.locator('.maze-screens').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight>el.clientHeight));
+  await page.waitForFunction(()=>document.querySelector('.maze-dialog').getAnimations({subtree:true}).every(a=>a.playState!=='running')); // it opens with a little zoom
   for(const box of await page.locator('.maze-screens button').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390,'comfortable targets on the map');
   await page.locator('[data-level="1-1"]').tap();await page.getByRole('button',{name:'Practice level'}).tap();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing');
   await page.screenshot({path:`${out}/practice-phone.png`});await context.close();
+
+  // A whole counted run, with every level ended early: all scenes play, times and marks are kept, and the run ends in level 256.
+  ({context,page}=await open());
+  await page.evaluate(()=>{const make=PacmanCore.createGame;PacmanCore.createGame=options=>{const game=make(options);if(!options.pilot)window.run=game;return game;};});
+  await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin);
+  await page.locator('#maze-levels').click();await page.locator('.maze-start .glass-btn-primary').click();
+  const seen=[];let scenes=0;
+  for(let i=0;i<18;i++){
+   await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>0.2&&document.querySelector('.maze-dialog').dataset.state==='playing'&&document.querySelector('.maze-ready').hidden,null,{timeout:20000});seen.push(await page.locator('[data-hud="level"]').textContent());
+   await page.evaluate(()=>{const game=window.run;window.run=null;if(game.boss){while(game.boss.hp>0)game.hurtBoss(game.ghosts.find(g=>g.kind.boss));return;}game.pellets.fill(0);game.pellets[game.maze.id(1,1)]=1;game.left=1;game.ghosts.forEach(g=>{g.state='house';g.wait=1e9;});Object.assign(game.pac,{t:game.maze.id(2,1),d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
+   if(i%3===2){await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene');scenes++;const before=await picture(page);await page.waitForFunction(old=>document.querySelector('.maze-stage canvas').toDataURL()!==old,before,{timeout:3000});
+    if(i===2)await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing',null,{timeout:12000});else await page.keyboard.press('Enter');}
+  }
+  assert.deepEqual(seen,[1,2,3,4,5,6].flatMap(w=>[1,2,3].map(n=>`${w}-${n}`)));assert.equal(scenes,6);
+  await settle(page);assert.equal(await page.locator('[data-hud="level"]').textContent(),'00','the run leads to level 256');
+  const kept=await page.evaluate(()=>JSON.parse(localStorage.getItem('mazeProgress')));assert.equal(kept.cleared.length,18);assert.equal(Object.keys(kept.times).length,18);assert.equal(kept.bosses.length,6);assert(kept.achievements.includes('bosses')&&kept.achievements.includes('end'));
+  await context.close();
 
   // The archived page shares the demo inside its Retro Mode link.
   context=await browser.newContext();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -210,6 +228,6 @@ const fs=require('node:fs');
   await page.locator('#pacman-maze').click({position:{x:8,y:8}});await page.waitForURL(/\/90s\.html$/);await context.close();
 
   assert.deepEqual(errors,[]);
-  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, whole-number pixel scale, refracting glass, 320-1440px layouts, glass budget, reduced motion, level map, level 256, practice apart from the board, initials, top ten, page colours, archived page.');
+  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, whole-number pixel scale, refracting glass, 320-1440px layouts, glass budget, reduced motion, level map, level 256, practice apart from the board, initials, top ten, page colours, a whole run with its scenes, archived page.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

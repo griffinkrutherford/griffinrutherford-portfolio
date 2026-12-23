@@ -213,7 +213,7 @@ window.createMazeScreens = function (game) {
         {title: 'Act 3. Who turned that on?', text: 'It was going to be a surprise party.', draw(d, t) {
             const lit = t > 0.55;
             if (lit) { d.c.fillStyle = '#2a1c10'; d.c.fillRect(0, 0, d.w, d.h); d.put(skin.fruit.bulb, d.w / 2, 24); }
-            for (let i = 0; i < 5; i++) { const x = d.w * (i + 0.7) / 5.4, hop = lit ? -Math.round(Math.abs(Math.sin(t * 40 + i)) * 5) : 0; if (Math.abs(i - 2) < 0.5) { if (lit) d.pac(x, RIGHT, hop); } else if (lit) d.ghost(i > 2 ? i - 1 : i, x, hop, x < d.w / 2 ? RIGHT : LEFT); else d.put(art.eyes[x < d.w / 2 ? RIGHT : LEFT], x, d.y); }
+            for (let i = 0; i < 5; i++) { const x = d.w * (i + 0.7) / 5.4, hop = lit ? -Math.round(Math.abs(Math.sin(t * 40 + i)) * 5) : 0; if (Math.abs(i - 2) < 0.5) { if (lit) d.pac(x, RIGHT, hop); } else if (lit) d.ghost(i > 2 ? i - 1 : i, x, hop, x < d.w / 2 ? RIGHT : LEFT); else if ((t * 7 + i * 0.7) % 2 > 0.15) d.put(art.eyes[(Math.floor(t * 7 + i * 0.7) + i) % 2 ? RIGHT : LEFT], x, d.y); } // eyes in the dark, blinking and looking about
         }},
         {title: 'Act 4. Clocking out', text: 'Twelve hours on the belt. Moved: zero tiles.', draw(d, t) {
             d.c.fillStyle = '#2b2836'; d.c.fillRect(0, d.y + 8, d.w, 8); d.c.fillStyle = '#c79a12';

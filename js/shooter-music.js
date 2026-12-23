@@ -81,19 +81,21 @@
         if (name === 'final' || name === 'ending') return [loops[name].file, 'void/theme', 'void/last', 'void/w8'];
         return w ? [loops[name].file, w < 10 ? 'void/boss' : 'void/last', `void/w${w}`, w < 10 ? `void/w${w + 1}` : 'void/theme'] : ['void/theme', 'void/w1', 'void/boss'];
     };
+    /* Every power-up has its own note, so the ear knows which one it was: half tones up or down. A kind that is not named finds one by its letters. */
+    const POWERS = {halo: 0, prism: 4, echo: 7, slow: -5}, STEPS = [0, 2, 4, 7, 9, 12, -3, -5];
+    const noteOf = (kind, kinds = POWERS) => kind ? kinds[kind] ?? STEPS[[...kind].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % STEPS.length] : 0;
     /* The recording for each event: name, loudness, speed, how much the speed varies, and the shortest time between two.
+       A new event needs one line here and its file. The last place is for {kinds: half tones for each kind, tone: [from, to, seconds]},
+       and the tone is what plays without the file, unless SOUNDS below has something better.
        What is not here is always made on the spot: the climbing notes of a chain and the letters it sings mean something by their pitch. */
     const RECORDED = {
         shot: ['shot', 0.2, 1, 0.05, 0.05], hit: ['hit', 0.3, 1, 0.08, 0.05], deflect: ['hit', 0.25, 1.7, 0.08, 0.07], kill: ['pop', 0.42, 1, 0.1, 0.03],
-        capture: ['capture', 0.8], beam: ['beam', 0.5, 1, 0, 0.4], rescue: ['rescue', 0.8], extraLife: ['life', 0.8], lost: ['over', 0.6, 1.3], item: ['pickup', 0.7], mix: ['mix', 0.9], capsule: ['capsule', 0.55, 0.85],
+        capture: ['capture', 0.8], beam: ['beam', 0.5, 1, 0, 0.4], rescue: ['rescue', 0.8], extraLife: ['life', 0.8], lost: ['over', 0.6, 1.3], item: ['pickup', 0.7, 1, 0, 0, {kinds: POWERS}], mix: ['mix', 0.9], capsule: ['capsule', 0.55, 0.85],
         playerHit: ['boom', 1], mirror: ['mirror', 0.6], wall: ['wall', 0.8, 1, 0.04, 0.4], crash: ['crash', 0.9], time: ['time', 0.6], swallow: ['gulp', 0.4, 1.3, 0.15, 0.06], hatch: ['hatch', 0.5, 1, 0.1, 0.05], choke: ['choke', 0.7, 1, 0.12, 0.08],
         murmur: ['murmur', 0.4, 0.9, 0.08, 0.8], say: ['said', 0.75, 1, 0.08, 0.1], feed: ['gulp', 0.5, 0.7, 0.1, 0.09], starve: ['howl', 0.9], squeeze: ['squeeze', 0.7], exit: ['portal', 0.8], scoreHit: ['capsule', 0.45, 1.25, 0.05, 0.05], repay: ['repay', 0.8],
         hush: ['hush', 0.7], power: ['tube', 0.9], dot: ['dot', 0.7], dotOut: ['tube', 0.5, 1.5], dotKept: ['kept', 0.8],
         stage: ['mirror', 0.4, 0.8], clear: ['clear', 0.8], perfect: ['award', 0.9], boss: ['boss-in', 1], bossPart: ['boss-hurt', 0.8, 1.2], bossPhase: ['boss-hurt', 0.9], bossDown: ['boss-down', 1], start: ['start', 0.8], over: ['over', 0.9], menu: ['menu', 0.4, 1, 0, 0.04]
     };
-    /* Every power-up has its own note, so the ear knows which one it was. Kinds that are not named here find one by their letters. */
-    const POWERS = {halo: 0, prism: 4, echo: 7, slow: -5}, SCALE = [0, 2, 4, 7, 9, 12, -3, -5];
-    const noteOf = kind => kind ? POWERS[kind] ?? SCALE[[...kind].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % SCALE.length] : 0;
     const MUSIC_LEVEL = 1.4, EFFECT_LEVEL = 1.6;
     const stepOf = letter => letter >= '0' && letter <= '9' ? letter.charCodeAt(0) - 48 : letter >= 'a' && letter <= 'f' ? letter.charCodeAt(0) - 87 : -1;
 
@@ -222,12 +224,16 @@
             taped = keys[loop.file] || (keys[loop.file] = {root: own.root, scale: own.minor ? MINOR : MAJOR});
             return !own.loose || 'drums';
         }
+        function plain(value, kind, type) {
+            const [, loud = 1, , , gap = 0, {kinds, tone: made} = {}] = RECORDED[type] || []; if (!made || !free(type, gap || 0.05)) return;
+            const k = kinds ? 2 ** (noteOf(kind, kinds) / 12) : 1; sweep(made[0] * k, made[1] * k, now(), made[2], 0.2 * loud, 'triangle');
+        }
         function record(type, value, kind) {
             if (!samples) return false;
-            const [file, loud = 1, rate = 1, vary = 0, gap = 0] = RECORDED[type] || []; if (!file || !samples.effects.ready(file)) return false;
+            const [file, loud = 1, rate = 1, vary = 0, gap = 0, {kinds} = {}] = RECORDED[type] || []; if (!file || !samples.effects.ready(file)) return false;
             if (gap && !free(type, gap)) return true;
             if (type === 'hush' && !value) return true;
-            samples.effects.play(file, {gain: loud, rate: type === 'item' ? 2 ** (noteOf(kind) / 12) : type === 'swallow' ? rate + (value || 0) * 0.05 : type === 'time' && value === 2 ? 1.6 : rate, vary, back: type === 'time' && value === 1});
+            samples.effects.play(file, {gain: loud, rate: kinds ? rate * 2 ** (noteOf(kind, kinds) / 12) : type === 'swallow' ? rate + (value || 0) * 0.05 : type === 'time' && value === 2 ? 1.6 : rate, vary, back: type === 'time' && value === 1});
             if (type === 'kill') tone('drop', pitch([0, 2, 4, 7, 9, 7, 4, 2][kills++ % 8], 1), now(), 0.1, 0.1, fx, 0);
             return true;
         }
@@ -255,7 +261,7 @@
                 if (rolled === true) { done = Math.max(first - 1, Math.floor(at + 0.11 / sixteenth)); return; }
                 for (let i = Math.max(first, done + 1); (i - at) * sixteenth < 0.11; i++) { play(i, now() + Math.max(0, i - at) * sixteenth, sixteenth, !!rolled); done = i; }
             },
-            sound(type, value, kind) { if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind) && SOUNDS[type]) SOUNDS[type](value, kind); },
+            sound(type, value, kind) { if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
             stop() { cue = null; name = ''; done = -1; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
         };
     }

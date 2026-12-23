@@ -36,7 +36,7 @@ test('every cue of the shooter has a loop, and the written tune behind it', () =
 
 test('every event of the shooter has a recording or a sound of its own, and every recording a fallback', () => {
     const music = read('js/shooter-music.js'), own = new Set([...music.slice(music.indexOf('const SOUNDS = {')).matchAll(/(?:^|[\s,])([a-zA-Z]+)\([a-z, ]*\) \{/gm)].map(m => m[1]));
-    for (const [type, [name]] of Object.entries(RECORDED)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(own.has(type), `${type} has no fallback`); }
+    for (const [type, [name, , , , , more]] of Object.entries(RECORDED)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(own.has(type) || more?.tone, `${type} has no fallback`); }
     const silent = new Set(['squad', 'ending']), said = fs.readdirSync(path.join(root, 'js')).filter(f => /^shooter-/.test(f)).flatMap(f => [...read(`js/${f}`).matchAll(/emit\('([a-zA-Z]+)'/g)].map(m => m[1]));
     assert.ok(said.length > 40); for (const type of said) assert.ok(RECORDED[type] || own.has(type) || silent.has(type), type);
 });
@@ -45,7 +45,7 @@ test('every world and event of the maze has a recording, or the sound it always 
     const {bites, recorded} = maze(), before = synth();
     for (const stage of STAGES) if (stage.art !== 'glitch') assert.ok(list.music[stage.art === 'hollow' ? 'maze/last' : `maze/${stage.art}`], stage.id);
     for (const name of ['maze/boss', 'maze/last', 'maze/theme']) assert.ok(list.music[name], name);
-    for (const [type, [name]] of Object.entries(recorded)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(before.has(type), `${type} has no fallback`); }
+    for (const [type, [name, , , , more]] of Object.entries(recorded)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(before.has(type) || more?.tone, `${type} has no fallback`); }
     for (const [art, [name]] of Object.entries(bites)) assert.ok(list.effects[name], art);
 });
 

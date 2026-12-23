@@ -10,7 +10,8 @@ window.addMazeRecordings = function (sound) {
     /* The boss of a stranger world drags its feet. */
     const BOSS_PACE = {flesh: 0.86, house: 0.9, ice: 0.96, moon: 0.95};
     const BITES = {ice: ['bite-ice', 0.35, 1], cellar: ['bite', 0.35, 0.85], factory: ['bite-metal', 0.35, 1], moon: ['bite-hum', 0.35, 1.5], clock: ['bite-metal', 0.3, 1.4], flesh: ['bite-soft', 0.35, 1], house: ['bite', 0.35, 0.92], hum: ['bite-hum', 0.35, 1], hollow: ['bite-soft', 0.35, 0.7]};
-    /* name of the recording, loudness, speed, how much the speed varies */
+    /* Name of the recording, loudness, speed, how much the speed varies. A new event needs one line here and its file. The last place is for
+       {kinds: half tones for each kind, tone: [from, to, seconds]}; the tone is what plays without the file if the maze has no sound of its own for it. */
     const RECORDED = {
         power: ['power', 0.8], ghost: ['ghost', 1], fruit: ['fruit', 0.9], life: ['life', 0.9], death: ['death', 1], clear: ['won', 0.9], start: ['begin', 0.9], item: ['item', 0.8], portal: ['portal', 0.6, 1, 0.06],
         gate: ['gate', 0.5, 1, 0.05], belts: ['belts', 0.5], brick: ['brick', 0.6, 1, 0.08], crash: ['crash', 1], press: ['crash', 0.9, 0.8], lamp: ['lamp', 0.7], snuff: ['snuff', 0.7], dazzle: ['award', 0.8, 1.2], half: ['boss-bite', 0.9, 1.2],
@@ -65,18 +66,19 @@ window.addMazeRecordings = function (sound) {
         mood(much) { loud = much; made.mood(scene?.last && scene.rolling ? much * UNDER : much); roll(); },
         /* The window has closed: nothing stays in memory but the small effects. */
         leave() { this.ambient(null); samples?.music.want([]); },
-        play(type, points = 0) {
+        play(type, points = 0, kind = '') {
             if (!this.context || this.muted) return;
             if (scene?.last && samples) {
                 if (type === 'doubt' || type === 'swallowed') sagged = now();
                 if (type === 'stare') samples.music.gap(0.15);
                 if (type === 'nameless') { scene = null; clearInterval(timer); samples.music.stop(2.4, {sag: true}); made.ambient(null); }
             }
-            const [file, gain = 1, rate = 1, vary = 0] = type === 'pellet' ? BITES[this.art] || ['bite', 0.35] : RECORDED[type] || [];
-            if (!file || !samples?.effects.ready(file)) { made.play.call(this, type, points); return; }
+            const [file, gain = 1, rate = 1, vary = 0, {kinds, tone} = {}] = type === 'pellet' ? BITES[this.art] || ['bite', 0.35] : RECORDED[type] || [];
+            const pitch = kinds ? 2 ** ((kinds[kind] || 0) / 12) : 1;
+            if (!file || !samples?.effects.ready(file)) { if (tone) this.note(tone[0] * pitch, tone[1] * pitch, tone[2], 'triangle', 0.6 * gain); else made.play.call(this, type, points); return; }
             if (type === 'pellet') { bite ^= 1; samples.effects.play(file, {gain, rate: rate * (bite ? 1.1 : 0.95) * (scene?.broken && Math.random() < 0.3 ? 2 : 1), vary: 0.04}); return; }
             // Each ghost after the first is worth twice as much, and sounds like it.
-            samples.effects.play(file, {gain, rate: type === 'ghost' ? 1 + Math.log2(Math.max(200, points) / 200) * 0.14 : rate, vary, back: type === 'spat'});
+            samples.effects.play(file, {gain, rate: type === 'ghost' ? 1 + Math.log2(Math.max(200, points) / 200) * 0.14 : rate * pitch, vary, back: type === 'spat'});
         }
     });
     connect();

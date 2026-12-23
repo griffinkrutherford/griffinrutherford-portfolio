@@ -868,7 +868,7 @@
     function tick(steps, blend, time) {
         for (let i = 0; i < steps; i++) { view.remember(game); game.step(); }
         const events = game.events.splice(0);
-        for (const event of events) { sound.play(event.type, event.points); view.show(event, game, time); hear(event); }
+        for (const event of events) { sound.play(event.type, event.points, event.kind || event.name); view.show(event, game, time); hear(event); }
         if (game.finale) finale.frame(steps);
         showHud();
         view.draw(game, time, blend);

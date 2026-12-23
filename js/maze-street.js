@@ -68,8 +68,8 @@
         },
         ice: {
             rise: 4,
-            front: (p, j) => !p.left || !p.right ? '#6f9fcb' : (p.x * 7 + (p.x >> 2)) % 13 < 2 ? '#d9f3ff' : j === 0 && p.x % 3 ? '#4f7fb0' : p.x % 9 === 0 ? '#6f9fcb' : '#9ccbe8',
-            top: p => !p.up || !p.left ? '#ffffff' : p.down < 2 ? (p.x + (p.y & 1)) % 5 < 2 ? '#f3fbff' : '#c3def2' : hash(p.x, p.y) > 0.95 ? '#ffffff' : Math.sin(p.x / 5 + p.y / 7) + Math.sin(p.y / 4) > 0.9 ? '#cfe4f6' : '#e6f2fc'
+            front: (p, j) => !p.left || !p.right ? '#4f7fae' : (p.x * 7 + (p.x >> 2)) % 13 < 2 ? '#b4d9ec' : j === 0 && p.x % 3 ? '#3d6896' : p.x % 9 === 0 ? '#4f7fae' : '#7baed0',
+            top: p => !p.up || !p.left ? '#d3e6f4' : p.down < 2 ? (p.x + (p.y & 1)) % 5 < 2 ? '#bdd6e8' : '#8fb2d0' : hash(p.x, p.y) > 0.96 ? '#c6dcec' : Math.sin(p.x / 5 + p.y / 7) + Math.sin(p.y / 4) > 0.9 ? '#92b3d0' : '#a6c3dc'
         },
         cellar: {
             rise: 5,
@@ -96,12 +96,17 @@
                 const k = p.x % 11;
                 return j === 4 ? '#e8b04a' : j === 0 ? '#3b1c1c' : !p.left || !p.right || k === 0 || k === 6 ? '#6e3a2c' : k < 6 ? j === 1 && k === 3 || j === 2 && k > 1 && k < 5 ? '#ffd977' : k === 3 ? '#c98a3a' : '#1f0f12' : '#8a4b36';
             },
-            top: p => !p.up || !p.left ? '#c9805a' : p.down < 1 ? '#a8662f' : (p.x + (Math.abs(p.y % 12 - 6) >> 1)) % 6 === 0 ? '#6a3026' : p.y % 12 === 0 ? '#b0694a' : '#8c4635'
+            top: p => !p.up || !p.left ? '#b0714f' : p.down < 1 ? '#94592b' : (p.x + (Math.abs(p.y % 12 - 6) >> 1)) % 6 === 0 ? '#51291f' : p.y % 12 === 0 ? '#8a5640' : '#6d3c2c'
+        },
+        house: { // the walls of a home with its ceiling taken off
+            rise: 6,
+            front: (p, j) => j === 0 ? '#4a2c24' : j === 1 ? '#8a5a44' : !p.left || !p.right ? '#7d5a50' : j === 5 ? '#e0c49a' : p.x % 6 === 2 && j === 3 ? '#e79a7c' : p.x % 6 < 3 ? '#b98f78' : '#a87f6c',
+            top: p => !p.up || !p.left ? '#f3dfc0' : p.up < 2 || p.left < 2 || p.down < 2 || p.right < 2 ? '#c9ab8c' : (p.x + p.y) % 6 === 0 ? '#6d4c46' : '#7d5a50'
         },
         glitch: { // sheets of the street's ledger, stacked
             rise: 3,
             front: (p, j) => j % 2 ? '#cfc6a6' : '#8f8767',
-            top: p => !p.up || !p.left ? '#fffbe6' : p.x % 27 === 5 ? '#e08a86' : p.y % 4 === 0 ? '#c3d2c2' : p.y % 4 === 2 && hash(p.x >> 1, p.y) > 0.62 ? '#7d7a86' : '#f0ead0'
+            top: p => !p.up || !p.left ? '#e9e2c4' : p.x % 27 === 5 ? '#c97f7a' : p.y % 4 === 0 ? '#b0bcae' : p.y % 4 === 2 && hash(p.x >> 1, p.y) > 0.62 ? '#a39d92' : '#d2caac'
         }
     };
 
@@ -127,7 +132,7 @@
             p.x = x; p.y = y; p.up = runs[0][i]; p.left = runs[1][i]; p.down = runs[2][i]; p.right = runs[3][i];
             if (!p.down) for (let j = 0; j < rise; j++) put(x, y - j, 1, 1, stuff.front(p, j, lit));
             let c = stuff.top(p);
-            if (tint) c = mix(c, tint, 0.2);
+            if (tint) c = mix(c, tint, name === 'street' ? 0.2 : name === 'glitch' ? 0 : 0.08);
             put(x, y - rise, 1, 1, lit ? mix(c, '#fff2d0', 0.4) : c);
         });
         if (name === 'street') for (let y = 1; y < th; y++) for (let x = 0; x < tw; x++) if (solid(x, y) && solid(x + 1, y) && hash(x, y + 9) > 0.84) { // chimneys
@@ -147,6 +152,9 @@
         clock: {roof: ['#ffd977', '#b3623f', '#9c5236', '#6a3026'], front: ['#d99a62', '#93573a', '#efbd86'], door: ['#8fd0a8', '#2f7a5c', '#1c4a3c'], step: '#e6c79a', mat: ['#7a2f4a', '#571f36', '#f0b84a']}
     };
     HOMES.glitch = {...HOMES.street, roof: ['#fffbe6', '#f0ead0', '#dcd4b4', '#b5ac88'], front: ['#fffbe6', '#cfc6a6', '#e08a86']};
+    HOMES.flesh = {roof: ['#ffd9d0', '#d98a94', '#c87684', '#9c5470'], front: ['#eeb0a8', '#b56f80', '#ffd0c4'], door: ['#fff4ec', '#e0d0d0', '#a88a9c'], step: '#fff4ec', mat: ['#c25a72', '#963f5e', '#ff9aa8']}; // asleep, and warm
+    HOMES.house = {roof: ['#f3dfc0', '#9a6a4c', '#865840', '#5f3c30'], front: ['#c9a184', '#8f6a58', '#dcb898'], door: ['#c8e0b0', '#7f9a55', '#4f6638'], step: '#f3dfc0', mat: ['#8a4a5a', '#683446', '#f0b8a0']}; // a doll's house, in a house
+    HOMES.hum = {roof: ['#8d86c8', '#2a2450', '#221d42', '#4a4480'], front: ['#1c1838', '#4a4480', '#2a2450'], door: ['#c9c4ff', '#4a4480', '#2a2450'], step: '#8d86c8', mat: ['#2a2450', '#1c1838', '#6a63a0']};
     const HOME = {w: 50, h: 34};
     /* x, y is the upper left corner of a house 50 wide and 34 tall; the steps and the doormat lie below it, on the street. open runs from 0 to 1. */
     function home(put, x, y, open = 1, name = 'street') {
@@ -160,29 +168,53 @@
         p(3, 13, 44, 21, front[0]); p(3, 13, 44, 1, front[1]); p(44, 13, 3, 21, front[1]);
         for (let j = 16; j < 33; j += 4) for (let i = 4; i < 44; i += 11) p(i + (j % 8 ? 5 : 0), j, 3, 1, front[2]);
         p(35, -7, 7, 8, LINE); p(36, -6, 5, 2, '#ffb68c'); p(36, -4, 5, 4, '#a8504a'); p(39, -4, 2, 4, '#783546'); // chimney
-        for (const wx of [5, 36]) { // windows with curtains and a flower box
-            p(wx, 16, 9, 9, LINE); p(wx + 1, 17, 7, 7, LIT); p(wx + 1, 17, 2, 4, '#f09a7e'); p(wx + 6, 17, 2, 4, '#f09a7e'); p(wx + 4, 17, 1, 7, '#9a5a4a'); p(wx + 3, 19, 1, 2, GLOW);
-            p(wx - 1, 25, 11, 3, LINE); p(wx, 26, 9, 1, '#a8504a');
-            for (let i = 0; i < 9; i += 2) { p(wx + i, 24, 1, 1, '#6cc45e'); p(wx + i + (i % 4 ? 0 : 1), 23, 1, 1, i % 4 ? '#e0c2ff' : '#ff8f9c'); }
+        for (const wx of [3, 34]) { // two wide windows with a flower box: whoever waits looks out of them (js/pacman.js)
+            p(wx, 14, 13, 13, LINE); p(wx + 1, 15, 11, 11, LIT); p(wx + 3, 16, 7, 9, GLOW); p(wx + 1, 15, 11, 1, '#f09a7e');
+            p(wx - 1, 26, 15, 3, LINE); p(wx, 27, 13, 1, '#a8504a');
+            for (let i = 0; i < 13; i += 2) { p(wx + i, 26, 1, 1, '#6cc45e'); if (i % 4) p(wx + i, 25, 1, 1, i % 3 ? '#e0c2ff' : '#ff8f9c'); }
         }
         p(17, 14, 16, 21, LINE); p(18, 15, 14, 20, '#8a4a3c');
         p(20, 17, 10, 18, LIT); p(22, 19, 6, 16, GLOW); p(20, 17, 10, 1, '#e39a4e');
         const leaf = Math.round(10 - open * 7); // the door swings in to the left
         p(20, 17, leaf, 18, door[1]); p(20, 17, 1, 18, door[0]); p(19 + leaf, 17, 1, 18, door[2]);
         if (leaf > 5) { p(22, 20, 4, 5, door[2]); p(17 + leaf, 26, 1, 2, '#f5bd3f'); }
-        p(15, 18, 2, 4, LINE); p(15, 19, 1, 2, GLOW); p(33, 18, 2, 4, LINE); p(34, 19, 1, 2, GLOW); // lamps
         p(15, 34, 20, 3, LINE); p(16, 34, 18, 1, step); p(16, 35, 18, 1, mix(step, '#4a3454', 0.4));
         p(17, 37, 16, 5, LINE); p(18, 37, 14, 4, mat[0]); for (let i = 0; i < 14; i += 2) p(18 + i, 37 + i / 2 % 2, 1, 3, mat[1]); p(21, 38, 8, 2, mat[2]); // the doormat
     }
 
-    /* The whole still picture of a maze: floor, walls and home. */
+    /* ---------- Ways out: a cellar door in one house that comes up in another, or an alley under an arch ---------- */
+
+    function cellarDoor(put, x, y, name) {
+        const {door, step} = HOMES[name] || HOMES.street, p = (a, b, w, h, c) => put(x + a, y + b, w, h, c);
+        p(-2, -3, 14, 14, LINE); p(-1, -2, 12, 2, step); p(0, 0, 10, 10, '#0b0610');
+        for (let j = 0; j < 4; j++) p(1, 2 + j * 2, 8, 1, mix('#0b0610', step, 0.16 + j * 0.2)); // steps, lighter where the street light reaches them
+        p(-1, 0, 2, 10, door[1]); p(9, 0, 2, 10, door[1]); p(-1, 0, 1, 10, door[0]); p(10, 0, 1, 10, door[2]); p(0, 5, 1, 1, '#f5bd3f'); p(9, 5, 1, 1, '#f5bd3f');
+    }
+    function alley(put, x, y, name, right) {
+        const {step} = HOMES[name] || HOMES.street, p = (a, w, h, b, c) => put(right ? x + 10 - a - w : x + a, y + b, w, h, c);
+        p(0, 3, 12, -1, '#0b0610'); p(3, 2, 12, -1, '#140b1c');
+        p(5, 4, 3, -4, LINE); p(5, 4, 3, 10, LINE); p(6, 2, 2, -4, step); p(6, 2, 2, 11, step); p(8, 1, 2, -3, LIT); // posts and a lamp
+    }
+
+    /* The home and the ways out alone, for worlds that build their own walls. */
+    function fixtures(maze, name, doors, board = createBoard(maze.W * TILE, maze.H * TILE)) {
+        const door = maze.door, down = maze.exit > door;
+        for (let y = 0; y < maze.H; y++) {
+            for (const x of [0, maze.W - 1]) if (maze.rows[y][x] === '_') alley(board.put, x * TILE, y * TILE, name, x > 0);
+            if (doors) for (let x = 0; x < maze.W; x++) if (maze.portal[maze.id(x, y)] >= 0) cellarDoor(board.put, x * TILE, y * TILE, name);
+        }
+        home(board.put, door % maze.W * TILE + 5 - HOME.w / 2, (((door / maze.W) | 0) - (down ? 2 : 0)) * TILE - 5, 1, name);
+        return board;
+    }
+
+    /* The whole still picture of a maze: floor, walls, home and ways out. */
     function paint(maze, name, options) {
         const board = createBoard(maze.W * TILE, maze.H * TILE), door = maze.door, dx = door % maze.W, dy = (door / maze.W) | 0, down = maze.exit > door;
         const own = (x, y) => Math.abs(x - dx) < 3 && (down ? y <= dy && y > dy - 3 : y >= dy && y < dy + 3);
         const solid = (x, y) => y >= 0 && y < maze.H && x >= 0 && x < maze.W && maze.rows[y][x] === '#' && !own(x, y);
         if (options.floor) floor(board.put, board.w, board.h, name);
         walls(board.put, solid, maze.W, maze.H, name, options);
-        home(board.put, dx * TILE + 5 - HOME.w / 2, (down ? dy - 2 : dy) * TILE - 5, 1, name);
+        fixtures(maze, name, options.doors, board);
         return board;
     }
 
@@ -224,5 +256,5 @@
         for (let x = 3; x < 152; x++) if (x % 5 < 3) put(ox + x, oy + 42, 1, 1, INK.r);
     }
 
-    return {TILE, FLOORS, MATERIALS, HOMES, HOME, createBoard, floor, walls, home, paint, WORD, wordmark, hash, mix};
+    return {TILE, FLOORS, MATERIALS, HOMES, HOME, createBoard, floor, walls, home, fixtures, paint, WORD, wordmark, hash, mix};
 });

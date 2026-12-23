@@ -1,5 +1,5 @@
 /*
- * Six bosses. All of them are beaten in the same way: eat a bright pellet, and bite while the boss is blue. The pellets grow back.
+ * Six bosses. All of them are beaten in the same way: take a token, and snap while the boss is wrapped in foil. The tokens come back.
  * What makes each one different is how it hunts, and what in its maze leaves it dazed: an easy bite, but never a needed one.
  * A boss is a ghost kind with boss: true. fight holds what its stage adds: floor marks, what they do and a clock.
  */
@@ -26,7 +26,7 @@
     return {
         landlord: {
             key: 'landlord', name: 'The Landlord', nick: 'The Landlord', look: 0, boss: true, hp: 3, speed: 0.84, base: 0, restless: true,
-            note: 'The rent is due. Eat a bright pellet: he turns blue. Then bite him.',
+            note: 'The rent is due. Take a token: he is wrapped in foil. Then snap.',
             think(game, g, dt) {
                 g.boost = g.run ? g.boost : 1 + 0.07 * anger(game);
                 g.clock -= dt;
@@ -36,7 +36,7 @@
         },
         avalanche: {
             key: 'avalanche', name: 'Avalanche', nick: 'Avalanche', look: 1, boss: true, hp: 4, speed: 0.72, base: 0, restless: true,
-            note: 'Eat a bright pellet, then bite it. An icicle on its head keeps it still for you.',
+            note: 'Take a token, then snap. An icicle on its head keeps it still for you.',
             think(game, g, dt) {
                 g.boost = g.run ? g.boost : 1 + 0.08 * anger(game);
                 g.clock -= dt;
@@ -53,7 +53,7 @@
         },
         mothership: {
             key: 'mothership', name: 'The Mothership', nick: 'The Mothership', look: 2, boss: true, hp: 4, speed: 0.86, restless: true,
-            note: 'It eats light. Eat a bright pellet, then bite it. Lighting every lamp blinds it too.',
+            note: 'It eats light. Take a token, then snap. Lighting every lamp blinds it too.',
             think(game, g) {
                 g.boost = 1 + 0.06 * anger(game);
                 // Drawn to the lamp that was lit last, and puts it out.
@@ -81,7 +81,7 @@
         },
         foreman: {
             key: 'foreman', name: 'The Foreman', nick: 'The Foreman', look: 3, boss: true, hp: 5, speed: 0.86, base: 0, restless: true,
-            note: 'Eat a bright pellet, then bite him. A lever drops the press and flattens him for a while.',
+            note: 'Take a token, then snap. A lever drops the press and flattens him for a while.',
             think(game, g, dt) {
                 g.boost = 1 + 0.07 * anger(game);
                 if (anger(game) && (g.clock -= dt) <= 0) { g.clock = 9 - anger(game) * 2; game.beltFlip = !game.beltFlip; game.emit('belts'); }
@@ -111,7 +111,7 @@
         },
         sun: {
             key: 'sun', name: 'The Eclipse', nick: 'Sol', look: 4, boss: true, hp: 5, speed: 0.86, base: 0, restless: true,
-            note: 'Two of them, one health bar. Eat a bright pellet, then bite either one.',
+            note: 'Two of them, one health bar. Take a token, then snap at either one.',
             think(game, g) { g.boost = 1 + 0.06 * anger(game); }, fight: {}
         },
         moon: {
@@ -121,7 +121,7 @@
         },
         clock: {
             key: 'clock', name: 'Old Father Tick', nick: 'Old Father Tick', look: 6, boss: true, hp: 5, speed: 0.88, base: 0, restless: true,
-            note: 'Eat a bright pellet, then bite him. A gate that shuts on him holds him for you.',
+            note: 'Take a token, then snap. A gate that shuts on him holds him for you.',
             think(game, g) { g.boost = 1 + 0.06 * anger(game); },
             step(game, g) { if (game.maze.gate[g.t] && g.stun <= 0) { g.hold = 1.5; game.emit('wind', {t: g.t}); } },
             fight: {

@@ -42,16 +42,22 @@
         return canvas;
     }
     const figures = window.createMazeFigures({sprite}), street = window.MazeStreet;
-    const art = {pac: figures.clasp.walk, fruit: {...figures.treats, star: sprite(pixels.FRUIT.star, pixels.PALETTE)}};
+    const art = {pac: figures.clasp.walk, award: sprite(pixels.FRUIT.star, pixels.PALETTE), fruit: {...figures.treats, berry: figures.treats.button, orange: figures.treats.ticket, pear: figures.treats.stamp, melon: figures.treats.marble, star: figures.treats.spoon, gem: figures.treats.key}}; // the rules' own names for what turns up
     const picture = board => { const canvas = document.createElement('canvas'); canvas.width = board.w; canvas.height = board.h; canvas.getContext('2d').putImageData(new ImageData(board.data, board.w, board.h), 0, 0); return canvas; };
 
     /* Little shapes and letters for the other worlds, made once. */
-    const shapes = {};
+    const shapes = {}, veils = {};
     const shape = (key, w, h, paint) => shapes[key] || (shapes[key] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return c; })());
     const kit = {
         pixels, core, sprite, turned, art, figures, street, shape, still: stillMotion,
         dot: (colour, size) => shape(`dot${colour}${size}`, size, size, c => { c.fillStyle = colour; c.fillRect(0, 0, size, size); }),
         bar: (colour, w, h = 1) => shape(`bar${colour}${w}x${h}`, w, h, c => { c.fillStyle = colour; c.fillRect(0, 0, w, h); }),
+        picture,
+        /* A fade without half colours: amount (0 to 1) of the pixels, spread evenly. A fill style for any context. */
+        veil(colour, amount) {
+            const n = Math.max(0, Math.min(16, Math.round(amount * 16))), key = `veil${colour}${n}`;
+            return veils[key] || (veils[key] = document.createElement('canvas').getContext('2d').createPattern(shape(key, 4, 4, c => { c.fillStyle = colour; [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].forEach((v, i) => { if (v < n) c.fillRect(i % 4, i >> 2, 1, 1); }); }), 'repeat'));
+        },
         word: (place, at, dx, dy) => place(shape('z', 3, 5, c => { c.fillStyle = '#fff'; for (const [x, y, w] of [[0, 0, 3], [2, 1, 1], [1, 2, 1], [0, 3, 1], [0, 4, 3]]) c.fillRect(x, y, w, 1); }), at, dx, dy)
     };
     let skin = null; // the look of the other worlds, once it has loaded
@@ -75,13 +81,18 @@
             colours = {wall: '#' + wall.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), light: shade(wall, 1), body: shade(fill, 0.82), speck: shade(fill, 1.1), dark: shade(fill, 0.4), dot: shade(dot, 1), dotDark: shade(dot, 0.6)};
         }
 
-        const drawWalls = lit => picture(street.paint(maze, street.MATERIALS[stage?.art] ? stage.art : 'street', {tint: stage ? stage.theme.primary : colours.wall, floor: !lit, lit}));
+        const drawWalls = lit => picture(street.paint(maze, street.MATERIALS[stage?.art] ? stage.art : 'street', {tint: stage ? stage.theme.primary : colours.wall, lit, doors: !stage || !['portals', 'selves', 'hum'].includes(stage.rule)}));
         function paint() {
             readColours();
             deep = stage ? skin.dream.look(stage, maze, colours) : null; // worlds 7 to 9 paint themselves
             walls = deep?.ownWalls ? null : drawWalls(false);
             wallsLit = deep?.ownWalls ? null : drawWalls(true);
-            ground = stage && !deep ? skin.floor(maze, stage, colours) : null;
+            ground = null;
+            if (!deep) { // the floor, and what lies on it for good
+                const board = street.createBoard(maze.W * TILE, maze.H * TILE);
+                street.floor(board.put, board.w, board.h, street.FLOORS[stage?.art] ? stage.art : 'street'); ground = picture(board);
+                if (stage) ground.getContext('2d').drawImage(skin.floor(maze, stage, colours), 0, 0);
+            }
             noise = null; noiseAt = -1;
         }
 
@@ -89,12 +100,20 @@
             const same = maze === nextMaze && stage === nextStage && (walls || deep);
             maze = nextMaze || maze; stage = nextStage;
             const ratio = window.devicePixelRatio || 1, W = maze.W * TILE, H = maze.H * TILE;
-            const room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
+            const room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room + 0.001)) / ratio, box = canvas.parentElement;
             if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
             canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
             canvas.style.imageRendering = 'pixelated';
-            canvas.parentElement.style.setProperty('--pixel', scale + 'px');
+            box.style.setProperty('--pixel', scale + 'px'); box.style.setProperty('--line', Math.max(1, Math.round(scale * ratio * 0.3)) / ratio + 'px');
+            settle();
             if (!same) paint();
+        }
+
+        /* The maze's corner sits on a whole device pixel, and the lines of the screen on its rows. */
+        function settle() {
+            const box = canvas.parentElement;
+            window.Arcade?.pixels?.snap(canvas);
+            box.style.setProperty('--line-top', (canvas.getBoundingClientRect().top - box.getBoundingClientRect().top) % (parseFloat(box.style.getPropertyValue('--pixel')) || 1) + 'px');
         }
 
         function remember(game) {
@@ -143,12 +162,27 @@
                 place(figures.leaf[Math.floor(k) % 3], at, 0, Math.round(Math.sin(k) * 2) - 1);
                 return;
             }
+            if (!(deep && stage.art === 'hollow') && atHome(g, game, at, time)) return;
             if (stage && skin.ghost(place, g, game, at, time)) return;
             drawFigure(figures.of(g.kind.look), g, game, at, time);
         }
+        /* Whoever is at home looks out of a window or stands in the doorway; nobody floats over the roof. */
+        function atHome(g, game, at, time) {
+            const x = Math.round(at.x), y = Math.round(at.y);
+            if (g.state === 'gone' || !maze.house[maze.id(x, y)] || g.boss) return false;
+            const middle = maze.home % maze.W, row = (maze.home / maze.W) | 0, side = g.state === 'house' ? x - middle : 0, px = middle * TILE + 5, py = row * TILE + 5;
+            const who = figures.of(g.kind.look > 16 && g.kind.look < 21 ? g.kind.look - 17 : g.kind.look), bob = g.state === 'house' && !stillMotion.matches ? Math.round(Math.sin(time * 3 + g.i * 2) * 0.7) : 0;
+            const [left, top, w, h] = side ? [px + side * 15 - 5 - (side < 0 ? 1 : 0), py - 5, 11, 10] : [px - 7, py - 5, 15, 20];
+            ctx.save(); ctx.beginPath(); ctx.rect(left, top, w, h); ctx.clip();
+            const picture = who.walk[DOWN][side || stillMotion.matches ? 0 : Math.floor(time * 5) % 2];
+            if (side) ctx.drawImage(picture, left + ((w - picture.width) >> 1), top + 2 + bob);
+            else place(picture, {x: middle, y: Math.max(row, at.y)}, 0, Math.max(0, Math.round(8 - (at.y - row) * 4)));
+            ctx.restore();
+            return true;
+        }
         function drawFigure(who, g, game, at, time, dy = 0) {
             const step = stillMotion.matches ? 0 : Math.floor(time * (g.scared ? 11 : 7) + g.i * 0.5) % 2;
-            place((g.scared ? who.foil(figures.torn(game.fright)) : who.walk)[g.d][step], at, 0, dy + (g.state === 'house' && !stillMotion.matches ? Math.round(Math.sin(time * 5 + g.i * 2)) : 0));
+            place((g.scared ? who.foil(figures.torn(game.fright)) : who.walk)[g.d][step], at, 0, dy );
         }
 
         function drawPoints(points, x, y) {
@@ -166,6 +200,7 @@
             if (deep) deep.back(ctx, game, time); else if (ground) ctx.drawImage(ground, 0, 0);
             if (stage) skin.under(ctx, game, time, colours);
             if (walls) ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 4) % 2 && !stillMotion.matches ? wallsLit : walls, 0, 0);
+            if (stage) skin.rings(ctx, game, time);
             if (stage && stage.rule === 'glitch') {
                 const now = stillMotion.matches ? 0 : Math.floor(time / 1.6); // the mess shifts slowly: no flashing
                 if (now !== noiseAt) { noise = skin.noise(maze, now % 5); noiseAt = now; }
@@ -179,7 +214,7 @@
                 if (!kind) continue;
                 const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE;
                 if (kind === 2) ctx.drawImage(figures.token[stillMotion.matches ? 0 : figures.glint(time, t)], x, y - 1);
-                else ctx.drawImage(figures.coins[0], x + 2, y + 3);
+                else ctx.drawImage(figures.coins[!stillMotion.matches && figures.shine(time, t) ? 2 : 0], x + 3, y + 4);
             }
             const prize = game.fruit || game.item;
             if (prize && !(prize.left < 2 && Math.floor(prize.left * 4) % 2)) place(art.fruit[prize.name] || skin.fruit[prize.name], {x: prize.t % maze.W, y: (prize.t / maze.W) | 0}, 0, Math.floor(time * 3) % 2 ? -1 : 0);
@@ -218,7 +253,7 @@
         }
 
         return {
-            fit, draw, remember,
+            fit, settle, draw, remember,
             /* Shows what happened in the rules: rising points and flying pixels. */
             show(event, game, time) {
                 if (event.points) popups.push({points: event.points, t: event.t, time});
@@ -257,7 +292,8 @@
     let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, overSince = 0, tour = 0;
     const demoView = createView(demoCanvas), pilots = new Map();
     const pilotFor = maze => { if (!pilots.has(maze)) pilots.set(maze, core.createPilot(maze)); return pilots.get(maze); };
-    /* Attract mode: the pilot starts in the classic maze and then tours the normal levels. */
+    const streets = {wide: window.MazeLayouts.build(core, 'firstquarter', 'wide'), tall: window.MazeLayouts.build(core, 'firstquarter', 'tall')};
+    /* Attract mode: the pilot starts in Coin Street and then tours the normal levels. */
     function newDemo() {
         const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss) : [];
         demoStage = stages.length && tour ? stages[(tour * 5) % stages.length] : null; // five steps at a time: a new world each time
@@ -265,8 +301,8 @@
         if (demoStage) {
             const setup = levels.setup(demoStage, levels.DIFFICULTIES[1]);
             demoMaze = setup.maze; demo = core.createGame({...setup, lives: 1, seed, pilot: pilotFor(demoMaze)});
-        } else { demoMaze = core.mazes.wide; demo = core.createGame({maze: demoMaze, seed, pilot: pilotFor(demoMaze)}); }
-        if (demoCaption) demoCaption.textContent = demoStage ? `Now showing ${demoStage.id} ${demoStage.name}` : 'Now showing the classic maze';
+        } else { demoMaze = streets.wide; demo = core.createGame({maze: demoMaze, seed, pilot: pilotFor(demoMaze)}); }
+        if (demoCaption) demoCaption.textContent = demoStage ? `Now showing ${demoStage.id} ${demoStage.name}` : 'Now showing Coin Street';
         if (demoSize) demoView.fit(...demoSize, demoMaze, demoStage);
         demoView.clear(); demoView.remember(demo);
     }
@@ -326,7 +362,7 @@
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'arcade-codes.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'arcade-codes.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
             'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
@@ -514,6 +550,8 @@
         view = createView(ui.canvas);
         loop = createLoop(tick);
         new ResizeObserver(() => fitGame()).observe(ui.stage);
+        ui.stage.parentElement.addEventListener('animationend', event => { if (event.target === ui.stage.parentElement) fitGame(); });
+        window.Arcade?.pixels?.onChange(() => { sizeStage(); fitGame(); });
 
         dialog.addEventListener('keydown', onKey);
         dialog.addEventListener('cancel', event => { event.preventDefault(); escape(); });
@@ -620,16 +658,19 @@
         if (!gameOpen) return;
         const large = matchMedia('(min-width: 769px) and (min-height: 561px)').matches, {W, H} = core.mazes.wide, panel = ui.stage.parentElement;
         if (!large) { panel.style.width = ui.stage.style.height = ''; return; }
-        const ratio = window.devicePixelRatio || 1, style = getComputedStyle(panel), pads = parseFloat(style.paddingLeft) * 2, chrome = parseFloat(style.paddingTop) * 2 + parseFloat(style.rowGap) + panel.firstElementChild.nextElementSibling.offsetHeight + (ui.pad.offsetHeight ? ui.pad.offsetHeight + parseFloat(style.rowGap) : 0);
+        panel.style.width = ''; // the row above the maze is measured at its full width, or a narrow panel would stay narrow
+        const ratio = window.devicePixelRatio || 1, style = getComputedStyle(panel), pads = parseFloat(style.paddingLeft) * 2, chrome = parseFloat(style.paddingTop) * 2 + parseFloat(style.rowGap) + panel.querySelector('.maze-hud').offsetHeight + (ui.pad.offsetHeight ? ui.pad.offsetHeight + parseFloat(style.rowGap) : 0);
         const room = Math.min((innerWidth - 24 - pads) / (W * TILE), (innerHeight - 20 - chrome) / (H * TILE)) * ratio, scale = Math.max(1, Math.floor(room)) / ratio;
         panel.style.width = `${W * TILE * scale + pads}px`; ui.stage.style.height = `${H * TILE * scale}px`;
     }
 
+    /* The panel, its numbers and its plates start on whole device pixels too. */
+    function tidy() { const snap = window.Arcade?.pixels?.snap; if (snap) for (const node of [ui.stage.parentElement, ui.stage, ui.stage.parentElement.querySelector('.maze-stats'), ui.ready, ui.boss, ui.overlay]) snap(node); view.settle(); }
     function fitGame() {
         // clientWidth ignores the opening animation's scale.
         const {clientWidth: width, clientHeight: height} = ui.stage;
         if (!width || !maze || ui.dialog.dataset.state === 'scene') return;
-        view.fit(width, height, maze, stage);
+        view.fit(width, height, maze, stage); tidy();
         view.draw(game, performance.now() / 1000);
     }
 
@@ -656,7 +697,7 @@
             if (!run.practice) progress.reach(run.index);
             ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();
             say(`Level ${stage.id}, ${stage.name}. ${stage.hint} ${codeLine()}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
-        } else { stage = null; maze = core.mazes[shape]; game = core.createGame({maze, seed}); sound.voice = null; }
+        } else { stage = null; maze = streets[shape]; game = core.createGame({maze, seed}); sound.voice = null; }
         paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
@@ -665,7 +706,6 @@
         ui.ready.textContent = 'Mind the step.';
         if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();
         sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null);
-        ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);
         view.clear(); fitGame(); view.remember(game); showHud(); showMute();
         ui.stage.focus({preventScroll: true});
         loop.start();
@@ -816,18 +856,18 @@
     }
 
     const NEWS = {
-        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', dazed: 'It is dazed. Eat a bright pellet and bite it now.',
+        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Snap now.', dazed: 'It is dazed. Take a token and snap now.',
         bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
-        short: 'No dots left, and still not enough. The counter wants its number.', refill: 'More dots.'
+        short: 'No coins left, and still not enough. The counter wants its number.', refill: 'More coins.'
     };
-    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: dots come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
+    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: coins come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
     function hear(event) {
         if (event.type === 'death') { if (!run.practice) best.set(game.score); say(`Caught. ${game.lives} ${game.lives === 1 ? 'life' : 'lives'} left.`); }
         if (event.type === 'level') say(`Level ${game.level}.`);
         if (event.type === 'boss-hit') say(`Hit. ${game.boss.name} has ${game.boss.hp} of ${game.boss.max} left.`);
         if (event.type === 'item') { say(ITEMS[event.name]); screens?.note(ITEMS[event.name]); }
-        if (event.type === 'nudge') { const tip = 'Eat a bright pellet. While the boss is blue, bite it.'; say(tip); screens?.note(tip); }
-        if (event.type === 'short') screens?.note('Not enough dots. Try the number.');
+        if (event.type === 'nudge') { const tip = 'Take a token. While the boss is wrapped in foil, snap.'; say(tip); screens?.note(tip); }
+        if (event.type === 'short') screens?.note('Not enough coins. Try the number.');
         if (NEWS[event.type]) say(NEWS[event.type]);
         if (event.type === 'fruit' && ++run.fruit === 5) award('fruit');
         if (event.type === 'ghost' && game.combo === 4) award('four');

@@ -38,10 +38,10 @@ window.createMazeSkin = function (kit) {
         for (let t = 0; t < maze.N; t++) {
             const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE;
             if (maze.ice[t]) {
-                c.fillStyle = '#16304f'; c.fillRect(x, y, TILE, TILE);
-                c.fillStyle = '#23476e';
+                c.fillStyle = '#28608c'; c.fillRect(x, y, TILE, TILE);
+                c.fillStyle = '#3d7ea6';
                 for (let k = 0; k < TILE; k++) { const e = (k + (t % 3) * 3) % TILE; c.fillRect(x + e, y + TILE - 1 - k, 1, 1); if (t % 2) c.fillRect(x + (e + 3) % TILE, y + TILE - 1 - k, 1, 1); }
-                c.fillStyle = '#9fd8ff'; if (t % 4 === 1) c.fillRect(x + 2, y + 7, 2, 1);
+                c.fillStyle = '#a8dcf0'; if (t % 4 === 1) c.fillRect(x + 2, y + 7, 2, 1);
             } else if (maze.floor[t] && stage.art === 'moon' && art.noise(t % maze.W * 3, t) > 0.62) {
                 c.fillStyle = art.noise(t, 9) > 0.5 ? '#5b5a86' : '#34335c'; c.fillRect(x + (t * 7) % 9, y + (t * 5) % 9, 1, 1);
             } else if (maze.floor[t] && stage.art === 'cellar' && art.noise(t, t % maze.W) > 0.55) {
@@ -51,18 +51,17 @@ window.createMazeSkin = function (kit) {
         return picture;
     }
 
-    /* Noise for the last level: letters over the right half, on walls and floors alike. */
+    /* The last level: the street's ledger spills over its right half. Sums run across the sheets, some of them in red, and loose numbers lie on the floor. */
     function noise(maze, seed) {
         const picture = canvasOf(maze.W * TILE, maze.H * TILE), c = picture.getContext('2d'), rnd = core.random(seed + 256), from = (maze.W >> 1) + 1;
-        const inks = ['#ff4dd2', '#3dff9e', '#ffe14d', '#4dc3ff', '#ff5c5c', '#ffffff', '#8a5cff'];
+        const digit = (n, x, y, ink) => { c.fillStyle = ink; pixels.DIGITS[n].forEach((row, j) => [...row].forEach((on, i) => { if (on === '#') c.fillRect(x + i, y + j, 1, 1); })); };
         for (let t = 0; t < maze.N; t++) {
-            const x = t % maze.W, y = (t / maze.W) | 0;
-            if (x < from || maze.key[t]) continue;
-            const wall = !maze.floor[t] && !maze.house[t], chance = rnd(), ink = inks[(rnd() * inks.length) | 0], glyph = art.GLYPHS[(rnd() * art.GLYPHS.length) | 0];
-            if (wall) { c.fillStyle = chance < 0.24 ? ink : NIGHT; c.fillRect(x * TILE, y * TILE, TILE, TILE); }
-            else if (chance > 0.3) continue;
-            c.fillStyle = wall ? chance < 0.24 ? NIGHT : ink : '#3b3553';
-            glyph.forEach((row, j) => [...row].forEach((on, i) => { if (on === '#') c.fillRect(x * TILE + 2 + i, y * TILE + 1 + j, 1, 1); }));
+            const x = t % maze.W, y = (t / maze.W) | 0, wall = !maze.floor[t] && !maze.house[t] && Math.abs(x - maze.home % maze.W) > 2, chance = rnd(), other = rnd(), n = (rnd() * 10) | 0;
+            if (x < from + ((y * 5 + seed) % 4) - 1 || maze.key[t] || (maze.house[t] || !wall && !maze.floor[t])) continue;
+            if (!wall) { if (chance > 0.72) digit(n, x * TILE + 1 + (other * 5 | 0), y * TILE + 2 + (chance * 40 | 0) % 4, other > 0.7 ? '#7d3a44' : '#4c5d55'); continue; }
+            const red = other > 0.72, ink = red ? '#c4303a' : '#4a4560';
+            if (chance > 0.9) { c.fillStyle = '#fffbe6'; c.fillRect(x * TILE + 2, y * TILE - 2, 6, 12); c.fillStyle = '#b5ac88'; for (let k = 0; k < 4; k++) c.fillRect(x * TILE + 3, y * TILE + k * 2, 2 + (k * 7 + n) % 3, 1); c.fillStyle = '#e08a86'; c.fillRect(x * TILE + 3, y * TILE + 8, 4, 1); } // a receipt
+            else if (chance > 0.25) { digit(n, x * TILE + 1, y * TILE + 1, ink); digit((n * 7 + 3) % 10, x * TILE + 5, y * TILE + 1, ink); if (red) { c.fillStyle = ink; c.fillRect(x * TILE, y * TILE + 7, TILE, 1); } }
         }
         return picture;
     }
@@ -94,7 +93,21 @@ window.createMazeSkin = function (kit) {
         return belts;
     }
 
-    /* Moving floor: belts, portals, gates, bricks and marks. Drawn between the walls and the dots. */
+    /* The moon's rings, on top of the walls. Elsewhere a way through is a cellar door or a room's door. */
+    function rings(c, game, time) {
+        const {maze, stage} = game, moving = !still.matches;
+        if (stage.rule !== 'portals' && stage.layout !== 'allatonce') return;
+        for (let t = 0; t < maze.N; t++) if (maze.portal[t] >= 0) {
+            const [ink, light] = RINGS[maze.rows[(t / maze.W) | 0][t % maze.W]] || RINGS.C, x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5, turn = moving ? time * 3 : 0;
+            for (let k = 0; k < 24; k++) {
+                const a = k / 24 * Math.PI * 2, r = 5.4;
+                c.fillStyle = (k + Math.floor(turn * 3)) % 6 < 2 ? light : ink; c.fillRect(Math.round(x + Math.cos(a) * r - 0.5), Math.round(y + Math.sin(a) * r - 0.5), 1, 1);
+            }
+for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for (const flip of [0, Math.PI]) { c.fillStyle = k > 11 ? light : ink; c.fillRect(Math.round(x + Math.cos(a + flip) * r - 0.5), Math.round(y + Math.sin(a + flip) * r - 0.5), 1, 1); } }
+        }
+    }
+
+    /* Moving floor: belts, gates, bricks and marks. Drawn between the walls and the dots. */
     function under(c, game, time, colours) {
         const {maze, stage} = game, moving = !still.matches;
         if (maze.hasBelts) {
@@ -103,14 +116,6 @@ window.createMazeSkin = function (kit) {
                 const dir = game.beltFlip ? core.reverse(maze.belt[t] - 1) : maze.belt[t] - 1;
                 c.drawImage(frames[dir][f], (t % maze.W) * TILE, ((t / maze.W) | 0) * TILE);
             }
-        }
-        if (stage.art !== 'house') for (let t = 0; t < maze.N; t++) if (maze.portal[t] >= 0) {
-            const [ink, light] = RINGS[maze.rows[(t / maze.W) | 0][t % maze.W]] || RINGS.C, x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5, turn = moving ? time * 3 : 0;
-            for (let k = 0; k < 24; k++) {
-                const a = k / 24 * Math.PI * 2, r = 5.4;
-                c.fillStyle = (k + Math.floor(turn * 3)) % 6 < 2 ? light : ink; c.fillRect(Math.round(x + Math.cos(a) * r - 0.5), Math.round(y + Math.sin(a) * r - 0.5), 1, 1);
-            }
-for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for (const flip of [0, Math.PI]) { c.fillStyle = k > 11 ? light : ink; c.fillRect(Math.round(x + Math.cos(a + flip) * r - 0.5), Math.round(y + Math.sin(a + flip) * r - 0.5), 1, 1); } }
         }
         if (maze.variants.length > 1 && stage.rule !== 'soft') for (let t = 0; t < maze.N; t++) if (maze.gate[t]) {
             const shut = maze.gate[t] === game.gate + 1, x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE, soon = game.gateWarned && Math.floor(game.gateLeft * 4) % 2;
@@ -230,7 +235,7 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
     }
 
     return own = {
-        palette, floor, noise, under, ghost, darkness, effects, slam, fruit, bosses, foiled, foilStep, marks, pressed,
+        palette, floor, noise, under, rings, ghost, darkness, effects, slam, fruit, bosses, foiled, foilStep, marks, pressed,
         wall: name => art.WALLS[name],
         colourOf: kind => kind.boss ? {B: '#ffd93d', L: '#ffffff'} : own.dream?.coloursOf(kind) || figures.of(kind.look).tone,
         /* A still picture of anybody, for the level map. */

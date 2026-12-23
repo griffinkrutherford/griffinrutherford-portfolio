@@ -65,6 +65,12 @@ window.createMazeDreamSkin = function (kit, skin) {
         return picture;
     }
 
+    /* Every other pixel of a picture: what is half there, without half colours. */
+    const thin = new WeakMap(), thinned = source => {
+        if (!thin.has(source)) { const c = canvasOf(source.width, source.height), x = c.getContext('2d'); x.drawImage(source, 0, 0); for (let j = 0; j < c.height; j++) for (let i = j % 2; i < c.width; i += 2) x.clearRect(i, j, 1, 1); thin.set(source, c); }
+        return thin.get(source);
+    };
+
     let spare = null;
     /* Shifts whole rows sideways, so walls, dots and everybody bend together. shift(y) is in pixels. */
     function warp(c, shift) {
@@ -99,6 +105,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     const remembered = [0, 1, 2, 3].map(look => [0, 1, 2, 3].map(phase => melted(figures.of(look).walk[2][phase & 1], phase)));
     /* On the ceiling: turned over, feet against the upper edge of the tile. */
     const upside = [0, 1, 2, 3].map(look => figures.of(look).walk.map(frames => frames.map(flipped)));
+    const through = figures.clasp.walk.map(frames => frames.map(thinned));
     const watching = figures.standing(figures.of(14).art.watch[0], figures.of(14).colours);
 
     const disc = (size, paint) => { const c = canvasOf(size, size), x = c.getContext('2d'), mid = size / 2; for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const colour = paint(i + 0.5 - mid, j + 0.5 - mid, i, j); if (colour) { x.fillStyle = colour; x.fillRect(i, j, 1, 1); } } return c; };
@@ -195,7 +202,7 @@ window.createMazeDreamSkin = function (kit, skin) {
                 for (let k = 1; k < TILE; k += 4) if (across) g.fillRect(x + k, y - 1, 1, TILE + 2); else g.fillRect(x - 1, y + k, TILE + 2, 1);
             } else if (maze.floor[t] && hash(t, 3) > 0.7) { g.fillStyle = '#1c0d24'; g.fillRect(x + 1 + (t * 3) % 6, y + 2 + (t * 5) % 6, 3, 1); }
         }
-        const lids = lidPictures(tones);
+        const lids = lidPictures(tones), home = kit.picture(kit.street.fixtures(maze, 'flesh', true));
 
         /* Every soft stretch by itself, in eight steps from open to shut: the walls swell towards each other. */
         function soften() {
@@ -227,8 +234,7 @@ window.createMazeDreamSkin = function (kit, skin) {
                     const grow = s.group === now ? Math.min(1, 0.8 + since * 1.5) : s.group === before && since < 0.5 ? 1 - since * 2 : s.group === next && game.gateLeft < warn ? 0.8 * (1 - game.gateLeft / warn) : 0, step = Math.round(grow * 8);
                     if (step > 0) c.drawImage(s.steps[step - 1], s.x, s.y);
                 }
-                const dx = (maze.door % maze.W) * TILE, dy = ((maze.door / maze.W) | 0) * TILE; // the door is a row of teeth
-                for (let k = -2; k < TILE + 2; k += 3) { c.fillStyle = '#fff4ec'; c.fillRect(dx + k, dy + 3, 2, 3); c.fillStyle = '#b9a4b4'; c.fillRect(dx + k, dy + 6, 2, 1); }
+                c.drawImage(home, 0, 0);
                 const pac = game.position(game.pac), staring = game.boss && game.boss.hp > 0;
                 spots.forEach((spot, i) => {
                     const turn = time / 6.5 + hash(i) * 9, part = turn % 1, wakes = !still.matches && hash(Math.floor(turn), i) > 0.72;
@@ -242,15 +248,15 @@ window.createMazeDreamSkin = function (kit, skin) {
             front(c, game, pac, time, place) {
                 if (!game.swallowed) return;
                 place(kit.shape(`bulge${stage.id}`, 18, 18, x => { x.drawImage(disc(18, (i, j) => { const r = Math.hypot(i, j); return r > 8.6 ? null : r > 7.4 ? css(i + j < 0 ? tones.light : tones.dark) : css(i + j < -7 ? tones.speck : tones.body); }), 0, 0); }), pac);
-                c.globalAlpha = 0.62; place(art.pac[game.pac.d][Math.floor(time * 10) % 2], pac); c.globalAlpha = 1;
+                place(through[game.pac.d][Math.floor(time * 10) % 4], pac); // you, showing through the skin
             }
         };
-        function teeth(c, game) {
+        function teeth(c, game, time) {
             for (let t = 0; t < maze.N; t++) {
                 const kind = game.pellets[t];
                 if (!kind) continue;
                 const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE;
-                if (kind === 1) c.drawImage(marks.tooth, x + 3, y + 3); else c.drawImage(marks.crown, x + 1, y + 1);
+                if (kind === 1) c.drawImage(marks.tooth, x + 3, y + 3); else c.drawImage(figures.token[still.matches ? 0 : figures.glint(time, t)], x, y - 1);
             }
         }
     }
@@ -289,6 +295,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     }
     const past = figures.clasp.walk.map(set => set.map(picture => { const c = tinted(picture, '#9fc4e8', 0.72), x = c.getContext('2d'); x.globalCompositeOperation = 'destination-out'; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) if ((i + j * 2) % 5 === 0) x.fillRect(i, j, 1, 1); return c; }));
     const pastScared = past.map(set => set.map(picture => tinted(picture, '#e0a02c', 0.6)));
+    const pastThin = past.map(set => set.map(thinned));
     function house(stage, maze) {
         const rooms = ROOMS[maze.H > maze.W ? 'tall' : 'wide'], ground = canvasOf(maze.W * TILE, maze.H * TILE), g = ground.getContext('2d'), sky = [], doors = [], {spots} = fieldOf(maze);
         const roomOf = (x, y) => rooms.find(r => x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3])[4];
@@ -303,7 +310,7 @@ window.createMazeDreamSkin = function (kit, skin) {
             c.globalCompositeOperation = 'source-over'; c.fillStyle = '#1a1020'; sign.forEach((row, j) => [...row].forEach((on, i) => { if (on === '#') c.fillRect(2.5 + i | 0, 4 + j, 1, 1); }));
             doors.push([picture, (t % maze.W) * TILE - 1, ((t / maze.W) | 0) * TILE - 2]);
         }
-        const frame = kit.shape('frame', 12, 12, c => { c.fillStyle = '#e6b44c'; c.fillRect(0, 0, 12, 12); c.fillStyle = '#8a5a1c'; c.fillRect(1, 1, 11, 11); c.fillStyle = '#2b1c30'; c.fillRect(2, 2, 8, 8); c.fillStyle = '#c0b57c'; c.fillRect(3, 4, 6, 6); c.fillRect(4, 3, 4, 1); c.fillStyle = '#fff'; c.fillRect(4, 5, 2, 2); c.fillRect(7, 5, 2, 2); });
+        const frame = kit.shape('frame', 12, 12, c => { for (const [colour, x, y, w, h] of [['#e6b44c', 0, 0, 12, 12], ['#8a5a1c', 1, 1, 11, 11], ['#2b1c30', 2, 2, 8, 8], ['#8f9a86', 5, 2, 2, 1], ['#8f9a86', 3, 3, 6, 1], ['#59634f', 3, 4, 6, 1], ['#b3a56e', 2, 5, 8, 4], ['#fff', 3, 5, 2, 2], ['#fff', 7, 5, 2, 2], ['#4b4632', 3, 9, 2, 1], ['#4b4632', 7, 9, 2, 1]]) { c.fillStyle = colour; c.fillRect(x, y, w, h); } }); // an old purse, sitting for its portrait
         return {
             back(c, game, time) {
                 c.drawImage(ground, 0, 0);
@@ -314,7 +321,7 @@ window.createMazeDreamSkin = function (kit, skin) {
                 const pac = game.position(game.pac);
                 for (const spot of spots) { // family pictures; all of the same person
                     const x = Math.round(spot.x) - 6, y = Math.round(spot.y) - 6, [dx, dy] = looking({x: spot.x / TILE - 0.5, y: spot.y / TILE - 0.5}, pac, 1);
-                    c.drawImage(frame, x, y); c.fillStyle = '#1b0f2e'; c.fillRect(x + 4 + (dx > 0 ? 1 : 0), y + 5 + (dy > 0 ? 1 : 0), 1, 1); c.fillRect(x + 7 + (dx > 0 ? 1 : 0), y + 5 + (dy > 0 ? 1 : 0), 1, 1);
+                    c.drawImage(frame, x, y); c.fillStyle = '#1b0f2e'; c.fillRect(x + 3 + (dx > 0 ? 1 : 0), y + 5 + (dy > 0 ? 1 : 0), 1, 1); c.fillRect(x + 7 + (dx > 0 ? 1 : 0), y + 5 + (dy > 0 ? 1 : 0), 1, 1);
                 }
                 for (const [picture, x, y] of doors) c.drawImage(picture, x, y);
                 footprints(c, game);
@@ -322,10 +329,9 @@ window.createMazeDreamSkin = function (kit, skin) {
             front(c, game, pac, time, place) {
                 for (const self of game.selves) {
                     if (self.at < 0) continue;
-                    const at = game.position(self), frame = still.matches ? 1 : [0, 1, 2, 1][Math.floor(time * 12 + self.i) % 4], scared = game.fright > 0;
-                    if (!self.on) { if (self.away > 1.5) continue; c.globalAlpha = 0.3; }
+                    const at = game.position(self), frame = still.matches ? 0 : Math.floor(time * 12 + self.i) % 4, scared = game.fright > 0;
+                    if (!self.on) { if (self.away > 1.5) continue; place(pastThin[self.d][frame], at); continue; }
                     place((scared ? pastScared : past)[self.d][frame], at);
-                    c.globalAlpha = 1;
                 }
             }
         };
@@ -347,23 +353,23 @@ window.createMazeDreamSkin = function (kit, skin) {
 
     const WHEEL = 120, wheel = new Uint8Array(WHEEL * 3);
     [[92, 122, 255], [90, 214, 255], [255, 178, 92], [255, 226, 110], [214, 108, 255], [255, 96, 128]].forEach((from, k, all) => { const to = all[(k + 1) % all.length]; for (let i = 0; i < 20; i++) for (let j = 0; j < 3; j++) wheel[(k * 20 + i) * 3 + j] = from[j] + (to[j] - from[j]) * i / 20; });
-    /* Moving interference: two slow stones in the same pond, seen in five dark steps. half as fine as the maze. */
+    /* Moving interference: two slow stones in the same pond, seen in five dark steps, as fine as the maze. */
     function createPond(W, H, shades) {
-        const w = W >> 1, h = H >> 1, picture = canvasOf(w, h), c = picture.getContext('2d'), image = c.createImageData(w, h), pixels32 = new Uint32Array(image.data.buffer), inks = Uint32Array.from(shades.map(s => { const [r, g, b] = rgb(s); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; })), wave = Float32Array.from({length: 1024}, (_, i) => Math.sin(i / 1024 * Math.PI * 2));
+        const w = W, h = H, picture = canvasOf(w, h), c = picture.getContext('2d'), image = c.createImageData(w, h), pixels32 = new Uint32Array(image.data.buffer), inks = Uint32Array.from(shades.map(s => { const [r, g, b] = rgb(s); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; })), wave = Float32Array.from({length: 1024}, (_, i) => Math.sin(i / 1024 * Math.PI * 2));
         let drawn = -1;
         return (into, time) => {
-            const tick = Math.floor(time * 20);
+            const tick = Math.floor(time * 15);
             if (tick !== drawn) {
                 drawn = tick;
                 const ax = w * (0.5 + 0.34 * Math.sin(time * 0.13)), ay = h * (0.5 + 0.4 * Math.cos(time * 0.17)), bx = w * (0.5 - 0.38 * Math.cos(time * 0.11)), by = h * (0.5 - 0.36 * Math.sin(time * 0.19)), phase = time * 70;
                 for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
                     const one = Math.sqrt((x - ax) * (x - ax) + (y - ay) * (y - ay)), two = Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by));
-                    const v = wave[(one * 46 - phase) & 1023] + wave[(two * 39 + phase + one * 9) & 1023];
+                    const v = wave[(one * 23 - phase) & 1023] + wave[(two * 19.5 + phase + one * 4.5) & 1023];
                     pixels32[i] = inks[v > 1.1 ? 4 : v > 0.45 ? 3 : v > -0.3 ? 2 : v > -1.1 ? 1 : 0];
                 }
                 c.putImageData(image, 0, 0);
             }
-            into.drawImage(picture, 0, 0, W, H);
+            into.drawImage(picture, 0, 0);
         };
     }
     function hum(stage, maze) {
@@ -378,7 +384,7 @@ window.createMazeDreamSkin = function (kit, skin) {
             xs[i] = x; ys[i] = y; hue[i] = Math.floor(x * 0.32 + y * 0.45 + Math.sin(x / 19) * 10 + 240) % WHEEL;
             rest[i] = deep > -0.75 ? 1 : tone === 'light' ? 0.62 : tone === 'speck' ? 0.5 : tone === 'dark' ? 0.12 : 0.3;
         }
-        const RINGS = 6, rings = Array.from({length: RINGS}, () => ({x: 0, y: 0, r: 999, power: 0}));
+        const home = kit.picture(kit.street.fixtures(maze, 'hum', false)), RINGS = 6, rings = Array.from({length: RINGS}, () => ({x: 0, y: 0, r: 999, power: 0}));
         let turn = 0, last = 0, wait = 0;
         const ring = (x, y, power) => { const one = rings[turn = (turn + 1) % RINGS]; one.x = x; one.y = y; one.r = 0; one.power = power; };
         return {
@@ -399,12 +405,11 @@ window.createMazeDreamSkin = function (kit, skin) {
                     }
                     glow[i] = g;
                     const at = place[i] * 4, ink = ((hue[i] + shift) % WHEEL) * 3, edge = rest[i] === 1, shine = (edge ? 0.3 + g * 0.75 : g * 0.9) * rest[i], white = g > 0.8 ? (g - 0.8) * 200 : 0;
-                    data[at] = wheel[ink] + white; data[at + 1] = wheel[ink + 1] + white; data[at + 2] = wheel[ink + 2] + white; data[at + 3] = shine > 1 ? 255 : shine * 255;
+                    data[at] = wheel[ink] + white; data[at + 1] = wheel[ink + 1] + white; data[at + 2] = wheel[ink + 2] + white; data[at + 3] = shine > 1 ? 255 : Math.round(shine * 5) * 51; // six steps, no smooth fade
                 }
                 p.putImageData(image, 0, 0);
                 c.drawImage(picture, 0, 0);
-                const dx = (maze.door % maze.W) * TILE, dy = ((maze.door / maze.W) | 0) * TILE;
-                c.fillStyle = '#8d86a8'; for (let k = -2; k < TILE + 2; k += 4) c.fillRect(dx + k, dy + 4, 2, 1);
+                c.drawImage(home, 0, 0);
             },
             hear(event, game) {
                 const at = event.t === undefined ? game.pac.t : event.t, x = (at % maze.W) * TILE + 5, y = ((at / maze.W) | 0) * TILE + 5;
@@ -452,7 +457,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     Object.assign(skin.fruit, Object.fromEntries(Object.entries(own.FRUIT).map(([name, rows]) => [name, sprite(rows, own.PALETTE)])));
     const LOOKS = {flesh, house, hum};
     return {
-        LOOKS, fieldOf, warp, paintWall, canvasOf, rgb, mix, css, hash, looking, disc, tinted, mirrored, createPond, ghost, eyes, NIGHT,
+        LOOKS, fieldOf, thinned, warp, paintWall, canvasOf, rgb, mix, css, hash, looking, disc, tinted, mirrored, createPond, ghost, eyes, NIGHT,
         look: (stage, maze, colours) => LOOKS[stage.art] ? LOOKS[stage.art](stage, maze, colours) : null,
         /* A still picture of anybody, for the level map. */
         face: kind => kind.look > 16 && kind.look < 21 ? remembered[kind.look - 17][0] : null, coloursOf: kind => kind.look > 16 && kind.look < 21 ? figures.of(kind.look - 17).tone : null

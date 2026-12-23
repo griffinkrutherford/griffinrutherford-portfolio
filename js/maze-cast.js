@@ -184,7 +184,8 @@
         const near = FOLDS.map(([fx, fy, shade]) => [Math.abs(x - fx) + Math.abs(y - fy) * 1.2 + Math.abs(x - fx + y - fy) * 0.4, shade]).sort((a, b) => a[0] - b[0]);
         return near[1][0] - near[0][0] < 0.8 ? near[0][1] === 1 ? 3 : 1 : near[0][1];
     }
-    function wrap(rows, colours, torn = 0) {
+    function wrap(rows, colours, left = 0) {
+        const torn = Math.round(left * Math.min(1, rows.length / 15)); // small ones keep a piece of foil to the very end
         const W = rows[0].length, inside = (x, y) => rows[y] && rows[y][x] && rows[y][x] !== '.';
         const palette = {...Object.fromEntries(Object.entries(colours).map(([key, c]) => [`_${key}`, c])), ...FOIL}, out = [];
         rows.forEach((row, y) => {
@@ -207,7 +208,7 @@
         k: '#2a1420', S: '#e6d3c0', s: '#fff8ea', x: '#96765f', z: '#bfa48f', Y: '#c26e42', U: '#ef9a62', u: '#ffd0a6', y: '#9a4d2c', B: '#7fc4c0', b: '#d3f7f0', n: '#2e6d70',
         G: '#f5bd3f', g: '#fff3b0', o: '#a8641c'
     };
-    const COINS = [['.sss.', 'sSzSs', 'xSSSx', '.xxx.'], ['.uuu.', 'uUYUu', 'yUUUy', '.yyy.'], ['.bbb.', 'bnBBb', 'BBBnn', '.nnn.']]; // silver, copper, and now and then a button
+    const COINS = [['.sS.', 'sSSx', '.xx.'], ['.uU.', 'uUUy', '.yy.'], ['.zs.', 'zzsS', '.SS.']]; // silver, copper, and silver as it catches the light
     /* An eight-sided brass token with a keyhole stamped through it, seen a little from above. A glint crosses it now and then. */
     const BRASS = [
         '...kkkkk...',

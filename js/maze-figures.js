@@ -32,7 +32,7 @@ window.createMazeFigures = function (kit) {
     const life = canvasOf(12, 12); life.getContext('2d').drawImage(sprite(cast.LIFE, cast.LEATHER), 0, 2);
     return {
         add, looks, of: look => looks.get(look), torn, standing, mirrored, canvasOf, clasp, treats, life,
-        coins: cast.COINS.map(rows => sprite(rows, cast.METAL)), token: cast.TOKEN.map(rows => sprite(rows, cast.METAL)), leaf: cast.EMPTY_FOIL.map(rows => sprite(rows, cast.FOIL)),
+        coins: cast.COINS.map(rows => sprite(rows, cast.METAL)), token: cast.TOKEN.map(rows => sprite(rows, cast.METAL)), shine: (time, t) => (t * 7 + Math.floor(time * 5)) % 61 === 0, leaf: cast.EMPTY_FOIL.map(rows => sprite(rows, cast.FOIL)),
         /* A glint crosses a token every few seconds, each at its own time. */
         glint: (time, t) => { const k = Math.floor((time + t * 0.37) % 3.4 * 14); return k < 3 ? k + 1 : 0; },
         pose(look, dir, time, i = 0) { return looks.get(look).walk[dir][Math.floor(time * 7 + i * 0.5) % 2]; }

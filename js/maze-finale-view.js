@@ -14,19 +14,20 @@ window.createMazeFinaleView = function (kit, skin) {
     const wave = Float32Array.from({length: 1024}, (_, i) => Math.sin(i / 1024 * Math.PI * 2)), sin = v => wave[(v * 162.97466) & 1023];
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.47);
 
-    /* Half as fine as the maze, twenty pictures a second: it is slow anyway. */
+    /* As fine as the maze. Every second row is painted anew, twenty times a second, like an old screen: it is slow anyway. */
     function createFace(W, H) {
-        const w = W >> 1, h = H >> 1, picture = canvasOf(w, h), c = picture.getContext('2d'), image = c.createImageData(w, h), out = new Uint32Array(image.data.buffer), unit = Math.min(w, h * 1.35);
+        const w = W / 2, h = H / 2, picture = canvasOf(W, H), c = picture.getContext('2d'), image = c.createImageData(W, H), out = new Uint32Array(image.data.buffer), unit = Math.min(w, h * 1.35);
         let drawn = -1;
         return (into, mood, time) => {
             const tick = Math.floor(time * 20);
             if (tick !== drawn) {
-                drawn = tick;
+                const first = drawn < 0; drawn = tick;
                 const t = time * 0.5, zoom = 2.5 / unit / mood.size, eyeX = 0.56 + 0.05 * sin(t * 0.6), eyeY = -0.42 + 0.06 * sin(t * 0.37), open = mood.open, gape = mood.gape, hurt = mood.hurt;
-                for (let y = 0, i = 0; y < h; y++) {
-                    const ny = (y - h * mood.high) * zoom, slide = 0.13 * sin(ny * 2.6 + t * 0.9);
-                    for (let x = 0; x < w; x++, i++) {
-                        const nx = (x - w / 2) * zoom + slide, side = nx < 0 ? 0 : 1, ax = nx < 0 ? -nx : nx;
+                for (let row = first ? 0 : tick & 1; row < H; row += first ? 1 : 2) {
+                    let i = row * W;
+                    const y = row / 2, ny = (y - h * mood.high) * zoom, slide = 0.13 * sin(ny * 2.6 + t * 0.9);
+                    for (let column = 0; column < W; column++, i++) {
+                        const x = column / 2, nx = (x - w / 2) * zoom + slide, side = nx < 0 ? 0 : 1, ax = nx < 0 ? -nx : nx;
                         // It turns inside itself: the plane is bent by its own bend.
                         const a = ax + 0.17 * sin(ny * 3.3 + t + sin(ax * 2.1 - t * 0.7)), b = ny + 0.15 * sin(ax * 3.9 - t * 0.8 + sin(ny * 2.7 + t * 0.5));
                         const ex = (a - eyeX) * 1.05, ey = (b - eyeY + (side ? 0.05 : -0.03)) * (1.9 - open * 0.55), eye = Math.sqrt(ex * ex + ey * ey);
@@ -35,14 +36,14 @@ window.createMazeFinaleView = function (kit, skin) {
                         const lit = side ? mood.right : mood.left;
                         if (eye < 0.3) v = eye < 0.23 ? v * 0.1 : v + 0.2 * lit; // hollows, and a rim around them
                         if (mouth < 0.36 + gape * 0.1) v *= mouth < 0.3 + gape * 0.1 ? 0.12 : 1.25;
-                        v = v * mood.bright + BAYER[(x & 3) + (y & 3) * 4] * 0.1;
+                        v = v * mood.bright + BAYER[(column & 3) + (row & 3) * 4] * 0.1;
                         const shade = v <= 0 ? 0 : v >= 0.999 ? 9 : (v * 10) | 0;
                         out[i] = hurt > 0 && 0.5 + 0.28 * sin(nx * 3.1 + t * 0.4 + 2) + 0.27 * sin(ny * 3.7 - t * 0.3 + nx) < hurt ? FREED[shade] : FLESH[shade];
                     }
                 }
                 c.putImageData(image, 0, 0);
             }
-            into.imageSmoothingEnabled = false; into.drawImage(picture, 0, 0, W, H);
+            into.drawImage(picture, 0, 0);
             return {eyeX: eyePlace(W, mood), eyeY: H * mood.high - 0.42 * mood.size * (unit * 2) / 2.5};
         };
         function eyePlace(width, mood) { return 0.6 * mood.size * (unit * 2) / 2.5; }
@@ -58,7 +59,7 @@ window.createMazeFinaleView = function (kit, skin) {
         const {W, H, field} = dream.fieldOf(maze), face = createFace(W, H), high = maze.H > maze.W ? 0.5 : 0.47;
         const walls = canvasOf(W, H), w = walls.getContext('2d'), image = w.createImageData(W, H);
         for (let i = 0; i < W * H; i++) {
-            const deep = field[i], tone = deep > 0.3 ? null : deep > -0.8 ? [226, 130, 122, 255] : [20, 6, 16, 175];
+            const deep = field[i], tone = deep > 0.3 ? null : deep > -0.8 ? [226, 130, 122, 255] : i % W % 2 || (i / W | 0) % 2 ? [20, 6, 16, 255] : null;
             if (tone) image.data.set(tone, i * 4);
         }
         w.putImageData(image, 0, 0);
@@ -101,7 +102,7 @@ window.createMazeFinaleView = function (kit, skin) {
                 if (f.phase < 3) closing(c, x, y, f.phase === 1 ? f.notice : f.friends.length ? f.notice * 0.55 : f.notice, f.phase === 1 ? calm * (0.25 + f.doubt * 0.75) : 0, time);
                 if (eaten === -1) eaten = time;
                 const gone = time - eaten; // swallowed: dark, and slowly back
-                if (gone < 1.1) { c.globalAlpha = gone < 0.7 ? 1 : (1.1 - gone) / 0.4; c.fillStyle = '#050208'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+                if (gone < 1.1) { c.fillStyle = kit.veil('#050208', gone < 0.7 ? 1 : (1.1 - gone) / 0.4); c.fillRect(0, 0, W, H); }
                 if (still.matches) return;
                 const bend = 1.2 + stirred * 3.2 + mood.hurt * 1.5, lean = 1 - calm * 0.8;
                 dream.warp(c, row => bend * lean * Math.sin(row / 31 + time * 0.6) * Math.sin(row / H * Math.PI) + (f.phase === 1 ? 0 : Math.sin(row / 7 + time) * mood.hurt * 0.7));
@@ -124,15 +125,23 @@ window.createMazeFinaleView = function (kit, skin) {
             if (near < 0.04 && quiet < 0.04) return;
             const far = Math.max(W, H), r = near > 0.04 ? 16 + (far * 0.78 - 16) * (1 - near) ** 1.4 : far;
             if (near > 0.04) {
-                c.fillStyle = `rgba(8,2,10,${(0.35 + near * 0.55).toFixed(2)})`;
-                c.beginPath(); c.rect(0, 0, W, H);
-                const teeth = 22, turn = still.matches ? 0 : time * 0.12;
-                for (let k = 0; k <= teeth * 2; k++) { const a = k / teeth * Math.PI + turn, s = k % 2 ? r * (1 - near * 0.26) : r; c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * s, y + Math.sin(a) * s); }
-                c.fill('evenodd');
+                const teeth = 22, turn = still.matches ? 0 : time * 0.12, points = Array.from({length: teeth * 2}, (_, k) => { const a = k / teeth * Math.PI + turn, s = k % 2 ? r * (1 - near * 0.26) : r; return [x + Math.cos(a) * s, y + Math.sin(a) * s]; });
+                c.fillStyle = kit.veil('#08020a', 0.35 + near * 0.55);
+                around(c, row => points.flatMap(([ax, ay], k) => { const [bx, by] = points[(k + 1) % points.length]; return ay <= row !== by <= row ? [ax + (row - ay) / (by - ay) * (bx - ax)] : []; }).sort((p, q) => p - q));
             }
             if (quiet > 0.04) {
-                c.fillStyle = `rgba(4,4,12,${(quiet * 0.7).toFixed(2)})`;
-                c.beginPath(); c.rect(0, 0, W, H); c.arc(x, y, Math.max(17, far * (1 - quiet * 0.9)), 0, Math.PI * 2, true); c.fill();
+                const round = Math.max(17, far * (1 - quiet * 0.9));
+                c.fillStyle = kit.veil('#04040c', quiet * 0.7);
+                around(c, row => { const half = Math.sqrt(Math.max(0, round * round - (row - y) ** 2)); return half ? [x - half, x + half] : []; });
+            }
+        }
+        /* Fills everything but a shape, row by row on whole pixels. edges(row) lists where the shape's outline crosses a row, from the left. */
+        function around(c, edges) {
+            for (let row = 0; row < H; row++) {
+                let from = 0;
+                const cuts = edges(row + 0.5);
+                for (let k = 0; k + 1 < cuts.length; k += 2) { const a = Math.round(cuts[k]), b = Math.round(cuts[k + 1]); if (a > from) c.fillRect(from, row, a - from, 1); from = Math.max(from, b); }
+                if (from < W) c.fillRect(from, row, W - from, 1);
             }
         }
         /* Everybody you called comes through the walls and stands between you and the face, looking at it. */
@@ -145,9 +154,7 @@ window.createMazeFinaleView = function (kit, skin) {
                 const back = one.hit > 0 ? Math.sin(one.hit * 9) * 0.25 : 0, at = {x: follow.x + Math.cos(a) * (r + away + back), y: follow.y + Math.sin(a) * (r + away + back)}, half = tiny ? 7 : 12;
                 const x = Math.max(half, Math.min(W - half, (at.x + 0.5) * TILE)), y = Math.max(half, Math.min(H - half, (at.y + 0.5) * TILE)), bob = still.matches ? 0 : Math.round(Math.abs(Math.sin(time * (k < 1 ? 9 : 2) + one.place)) * -2);
                 const picture = tiny ? kit.figures.of(one.look).walk[Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? Math.cos(a) > 0 ? 3 : 1 : Math.sin(a) > 0 ? 2 : 0][Math.floor(time * 5 + one.place) % 2] : friendly(one.look), px = Math.round(x - picture.width / 2), py = Math.round(y - picture.height / 2) + bob;
-                if (k < 1 && away > 0 && still.matches === false) c.globalAlpha = 0.55 + 0.45 * k;
-                c.drawImage(picture, px, py);
-                c.globalAlpha = 1;
+                c.drawImage(k < 0.5 && !still.matches ? dream.thinned(picture) : picture, px, py);
                 if (one.hit > 0.9) { c.fillStyle = '#ffe9a8'; for (let n = 0; n < 5; n++) c.fillRect(Math.round(x + Math.cos(a + n - 2) * (half + 2)), Math.round(y + Math.sin(a + n - 2) * (half + 2)), 2, 2); }
             }
         }

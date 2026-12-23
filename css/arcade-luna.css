@@ -32,7 +32,6 @@
 .is-title .luna-face[data-frame="1"] { background-position-x: calc(var(--luna-pixel) * -138); } .is-title .luna-face[data-frame="2"] { background-position-x: calc(var(--luna-pixel) * -252); } .is-title .luna-face[data-frame="3"] { background-position-x: calc(var(--luna-pixel) * -366); }
 .luna-card.is-title .luna-link { flex-direction: column; flex-wrap: nowrap; align-items: start; justify-content: center; padding: 4px; background: none; box-shadow: none; }
 
-.maze-panel .luna-card { --luna-font: calc(var(--ui-pixel, 1.5px) * 8); } /* its panels stand on whole device pixels, js/arcade.js */
 /* aMAZEment: beside the question mark on the map, and at the foot of the box after a game. */
 .maze-worlds > .luna-card { grid-column: span var(--luna-span, 1); }
 @media (max-width: 980px) { .maze-worlds > .luna-card { grid-column: 1 / -1; } }
@@ -50,5 +49,3 @@
 .is-narrow .luna-link { justify-self: stretch; justify-content: center; }
 .luna-card.is-slim { grid-template: 'face' 'says' 'about' 'link' / minmax(0, 1fr); justify-items: center; text-align: center; }
 .kv-dialog[data-slim] .luna-card.is-title { gap: 4px; padding: 0; } .kv-dialog[data-slim] .luna-card.is-title .luna-link { padding-inline: 0; }
-/* Only until the maze's own letters follow --ui-pixel (they do in its art release: take this line out then). */
-.maze-dialog { --ui-pixel: 1.5px; }

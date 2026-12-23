@@ -82,12 +82,13 @@ window.createMazeScreens = function (game) {
             badge.addEventListener('click', () => type(String(number))); // the hidden way in, for fingers
             title.append(badge, el('span', '', name)); row.append(...stages.map(stageButton));
             box.style.setProperty('--world', stages[0].theme.primary); box.style.setProperty('--world-2', stages[0].theme.secondary);
-            box.classList.toggle('is-locked', !stages.some(isOpen));
             box.append(planOf(stages[0]), title, row);
             return box;
         };
         const grid = el('div', 'maze-worlds');
-        WORLDS.forEach((w, i) => { const box = world(w.name, i + 1, STAGES.slice(i * 3, i * 3 + 3)); box.classList.toggle('is-dream', i > 5); grid.append(box); });
+        WORLDS.forEach((w, i) => { if (!STAGES.slice(i * 3, i * 3 + 3).some(isOpen)) return; const box = world(w.name, i + 1, STAGES.slice(i * 3, i * 3 + 3)); box.classList.toggle('is-dream', i > 5); grid.append(box); });
+        // Nothing says how many worlds there are, only that there is something.
+        if (!isOpen(STAGES.at(-1))) { const more = el('section', 'maze-world is-locked'), mark = el('b', '', '?'); mark.setAttribute('aria-hidden', 'true'); more.append(mark, el('p', '', 'It needs a code.')); grid.append(more); }
         if (isOpen(KILL)) { const last = world(KILL.name, '256', [KILL]); last.classList.add('is-last'); grid.append(last); }
 
         const box = el('div', 'maze-detail'), about = el('div', 'maze-about'), modes = el('div', 'maze-modes'), act = el('div', 'maze-detail-actions'), start = el('div', 'maze-start'), base = el('div', 'maze-base');

@@ -27,17 +27,17 @@ const fs=require('node:fs');
   await part('selector',async()=>{
    const {context,page,asked}=await open();
    assert(!asked.some(u=>/shooter/.test(u)),'the shooter is not loaded with the page');
-   assert.equal(await page.locator('.arcade-name strong').textContent(),'Maze');
+   assert.equal(await page.locator('.arcade-name strong').textContent(),'aMAZEment');
    await pick(page);
    assert(asked.some(u=>/shooter-core/.test(u)));assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Kaleidovoid');
-   assert.match(await page.locator('.maze-card .arcade-status').textContent(),/Kaleidovoid/);assert.match(await page.locator('.arcade-bar .is-next').getAttribute('aria-label'),/Next game: Maze/);
+   assert.match(await page.locator('.maze-card .arcade-status').textContent(),/Kaleidovoid/);assert.match(await page.locator('.arcade-bar .is-next').getAttribute('aria-label'),/Next game: aMAZEment/);
    const canvas=page.locator('.arcade-screen canvas');await page.waitForFunction(()=>document.querySelector('.arcade-screen canvas').dataset.running==='true');
    const one=await canvas.evaluate(c=>c.toDataURL());await page.waitForTimeout(400);assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),one,'the cabinet plays itself');
    assert.equal(await page.locator('#pacman-maze').getAttribute('data-running'),'false','the other cabinet rests');
    const grid=await canvas.evaluate(c=>({w:c.width,s:c.getBoundingClientRect().width*devicePixelRatio/c.width}));assert.equal(grid.w,180);assert(Math.abs(grid.s-Math.round(grid.s))<.02);
    await page.locator('.maze-card').screenshot({path:`${out}/card.png`});
    await page.locator('.arcade-bar .is-next').focus();await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
-   assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Maze');
+   assert.equal(await page.locator('.arcade-name strong').first().textContent(),'aMAZEment');
    await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>localStorage.getItem('arcadeGame')==='shooter');
    await page.reload();assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Kaleidovoid','the last choice is remembered');
    await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForSelector('.arcade-screen[data-state="ready"]');
@@ -75,7 +75,7 @@ const fs=require('node:fs');
 
    // Practice: counts for nothing, says so, and leaves no trace.
    await page.locator('[data-act="title"]').click();await page.locator('[data-act="map"]').click();
-   assert.equal(await page.locator('.kv-stop').count(),42);assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
+   assert.equal(await page.locator('.kv-stop').count(),13,'only the open skies are shown');assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
    await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);
    await page.screenshot({path:`${out}/map.png`});
    const board=await page.evaluate(()=>localStorage['arcadeScores.shooter']);

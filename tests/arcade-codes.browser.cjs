@@ -21,7 +21,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  try{
   await part('maze',async()=>{
    const {context,page}=await open(),map=()=>page.locator('#maze-levels').click(),state=()=>page.locator('.maze-dialog').getAttribute('data-state');
-   await map();assert.deepEqual(await usable(page,'.maze-level','level'),['1-1','1-2','1-3','2-1','2-2','2-3','3-1','3-2','3-3']);await shot(page,'maze-locked');
+   await map();assert.deepEqual(await usable(page,'.maze-level','level'),['1-1','1-2','1-3','2-1','2-2','2-3','3-1','3-2','3-3']);assert.equal(await page.locator('.maze-world').count(),4,'three worlds and one question mark');assert.doesNotMatch(await page.locator('.maze-screens').innerHTML(),/Night Shift|Soft Hours|The Hum|4-1/);await shot(page,'maze-locked');
    await enter(page,'wasd mp');assert.match(await page.locator('.arcade-code').innerText(),/opens nothing/i);assert.equal(await state(),'screen','letters in the box are only letters');
    await enter(page,await word(page,'maze','7-2'));const open72=await usable(page,'.maze-level','level');assert.equal(open72.length,20);assert.equal(open72.at(-1),'7-2');
    assert.equal(await page.evaluate(()=>document.activeElement.dataset.level),'7-2');await shot(page,'maze-open');
@@ -42,12 +42,12 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('shooter',async()=>{
    const {context,page}=await open(),map=async()=>{await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('[data-act="map"]').click();};
    await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await map();
-   const first=await usable(page,'.kv-stop','value');assert.equal(first.length,13);assert.equal(first.at(-1),'3-B');await shot(page,'kv-locked');
+   const first=await usable(page,'.kv-stop','value');assert.equal(first.length,13);assert.equal(first.at(-1),'3-B');assert.equal(await page.locator('.kv-map li').count(),4,'three skies and one question mark');assert.doesNotMatch(await page.locator('.kv-screen').innerHTML(),/Garden|Room Tone|Before Color|4-1/);await shot(page,'kv-locked');
    await enter(page,'wasd mp');assert.match(await page.locator('.arcade-code').innerText(),/opens nothing/i);assert.equal(await page.evaluate(()=>localStorage.mazeMuted),'true');assert.equal(await page.locator('.kv-dialog').getAttribute('data-state'),'map');
    let inBox=false;for(let i=0;i<30&&!inBox;i++){await page.keyboard.press('Tab');inBox=await page.evaluate(()=>document.activeElement.matches('.arcade-code input'));}assert(inBox,'the box is reached with Tab');
    await page.locator('[data-value="3-B"]').click();await page.locator('[data-act="practice"]').click();await page.evaluate(()=>{ShooterGame.game.state='done';});await page.waitForSelector('.kv-dialog[data-state="over"]');
    assert.match(await page.locator('.kv-screen').innerText(),/4-1 needs a code/i);assert.equal(await page.locator('[data-act="next"]').count(),0);
-   await page.locator('[data-act="map"]').click();await enter(page,await word(page,'shooter','10-F'));assert.equal((await usable(page,'.kv-stop','value')).length,42);assert.match(await page.locator('.arcade-code').innerText(),/up to 10-F is open/i);await shot(page,'kv-open');
+   await page.locator('[data-act="map"]').click();await enter(page,await word(page,'shooter','10-F'));assert.equal((await usable(page,'.kv-stop','value')).length,42);assert.equal(await page.locator('.kv-map .is-locked').count(),0,'with everything open nothing is asked');assert.match(await page.locator('.arcade-code').innerText(),/up to 10-F is open/i);await shot(page,'kv-open');
    await page.locator('[data-act="practice"]').click();assert.equal(await page.evaluate(()=>ShooterGame.game.stage.id),'10-F');await context.close();
    const two=await open(),p=two.page;await p.locator('.arcade-bar .is-next').click();await p.waitForSelector('.arcade-screen[data-state="ready"]');await p.locator('#play-game').click();await p.locator('[data-act="play"]').click();
    await p.evaluate(()=>{ShooterGame.game.begin('4-1');ShooterGame.game.ship.safe=1e9;});const code=await word(p,'shooter','4-1');

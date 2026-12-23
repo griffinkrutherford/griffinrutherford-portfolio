@@ -44,7 +44,7 @@
     /* Bullets are the same in every world: white core, coloured rim, dark outline. Nothing is drawn over them. */
     const DOT = ['..KKK..', '.KRRRK.', 'KRWWWRK', 'KRWWWRK', 'KRWWWRK', '.KRRRK.', '..KKK..'];
     const BALL = ['...KKKKK...', '.KKRRRRRKK.', '.KRRWWWRRK.', 'KRRWWWWWRRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRRWWWWWRRK', '.KRRWWWRRK.', '.KKRRRRRKK.', '...KKKKK...'];
-    const DIGITS = ['###|#.#|#.#|#.#|###', '.#.|##.|.#.|.#.|###', '###|..#|###|#..|###', '###|..#|.##|..#|###', '#.#|#.#|###|..#|..#', '###|#..|###|..#|###', '###|#..|###|#.#|###', '###|..#|..#|.#.|.#.', '###|#.#|###|#.#|###', '###|#.#|###|..#|###'].map(d => d.split('|'));
+    const {DIGITS} = window.PacmanArt; // small numbers, the same in both games
 
     /* A veil in the sky's own dark tone softens it behind the action: shots, small enemies and the ship come first.
        The strengths were set with the readability measure in tests/shooter.browser.cjs. */
@@ -717,15 +717,13 @@
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, in every direction.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} The further forward you are, the more each hit pays, up to double. There is less time to dodge up there.</li>
-                <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
-                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
-                <li><b>Captors</b> They pull in your ships, and they hold fighters of their own world. Shoot a captor down, and what it holds flies beside you, up to three in a row. A hit knocks one loose: catch it again before its ring closes.</li>
-                <li><b>Fuse</b> Two captured fighters can become one of another kind: ${fingers.matches ? 'the Fuse button' : 'F'}. That frees a place. Or keep both, for more shots.</li>
-                <li><b>Power-ups</b> Eight kinds fall, and some hang far forward. Catch a second one while the first still works and they mix into something new. A third takes the place of the older one, so mind what you catch.</li>
-                <li><b>Capsules</b> Two of them open the high road at the next fork: harder, and worth more.</li>
-                <li><b>After the end</b> There is more. Those bosses cannot simply be shot down. Watch what they do; hints come if you are stuck.</li>
-                <li><b>Dances</b> Nobody shoots. Hit every dancer for 10,000 points.</li>
+                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are.</li>
+                <li><b>Chain</b> Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
+                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
+                <li><b>Captors</b> Shoot one down, and the fighter it holds flies beside you.</li>
+                <li><b>Fuse</b> ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
+                <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
+                <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
             <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();

@@ -58,7 +58,11 @@
         'item-halo': make([['...CC', '.CCWW', '.CW..', 'CW..L', 'CW.LL', 'CW.LL', 'CW..L', '.CW..', '.CCWW', '...CC'], ['...WW', '.WWCC', '.WC..', 'WC..L', 'WC.LL', 'WC.LL', 'WC..L', '.WC..', '.WWCC', '...WW']], 3),
         'item-prism': make([['....W', '....W', '...WL', '...WL', '..WLA', '..WAO', '.WAOY', '.WOYG', 'WYGCV', 'WWWWW']]),
         'item-slow': make([['VVVVV', '.VLLL', '.VWYY', '..VYY', '...VY', '...VY', '..VL.', '.VLLY', '.VYYY', 'VVVVV'], ['VVVVV', '.VLLL', '.VLLL', '..VYY', '...VY', '...VY', '..VLY', '.VYYY', '.VYYY', 'VVVVV']], 2),
-        'item-echo': {frames: [['..W..G....', '..W..G....', '.WLW.G.G..', '.WLWG...G.', 'WLLLWG..G.', 'WLLLWG..G.', 'WLSLWG..GG', 'WS.SWGG.GG', 'W...WG...G', '..........']], palette: P, fps: 1}
+        'item-echo': {frames: [['..W..G....', '..W..G....', '.WLW.G.G..', '.WLWG...G.', 'WLLLWG..G.', 'WLLLWG..G.', 'WLSLWG..GG', 'WS.SWGG.GG', 'W...WG...G', '..........']], palette: P, fps: 1},
+        'item-lantern': make([['..KYY', '...YK', '..YYY', '.YOOO', 'YOYYY', 'YOYWW', 'YOYWW', 'YOYYY', '.YOOO', '..YYY'], ['..KYY', '...YK', '..YYY', '.YOOO', 'YOOYY', 'YOOYW', 'YOOYW', 'YOOYY', '.YOOO', '..YYY']], 3),
+        'item-comet': {frames: [['.......WWW', '......WWWW', '.....CWWWW', '..C.CCWWWW', '...CCCCWW.', '.SC.SCC...', '..S.CS....', 'V..S......', '.V..S.....', 'V.V.......']], palette: P, fps: 1},
+        'item-bloom': make([['...AA', '..AWA', '..AAA', '.AAAA', 'AAWAY', 'AWAYY', 'AAAAY', '.AAAA', '..AWA', '...AA'], ['....A', '...AW', '.A.AA', 'AWAAA', 'AAAAY', '.AAYY', 'AAAAY', 'AWAAA', '.A.AA', '...AA']], 2),
+        'item-tide': {frames: [['...WWW....', '.WWCCCW...', 'WCC...CW..', 'C.....CW..', '....WCC...', '..WWCCC...', '.WCCCCCCC.', 'WCCGGGGCCC', 'CCGGGGGGGG', '.GGGGGGGG.']], palette: P, fps: 1}
     };
     /* What a boss has said: a soft tile, and the letter is put on it while the game runs. */
     SPRITES.word = {frames: [['..LLLLL', '.LBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', '.DBBBBB', '..DDDDD']].map(half => outlined(both(half))), palette: {L: '#ff9fb8', B: '#a82850', D: '#5a1236', K: '#07040f'}, fps: 1};

@@ -1,6 +1,7 @@
 /*
  * The homepage maze: a self-playing demo in #pacman-maze and a playable game in a dialog.
- * Rules and AI live in pacman-core.js, the hand-drawn sprites in pacman-art.js. Sounds are synthesised here.
+ * Rules and AI live in pacman-core.js, the hand-drawn sprites in pacman-art.js. Sounds are synthesised here;
+ * js/maze-recordings.js plays recorded ones over them.
  * The nine worlds, their art and the level map (maze-*.js) are loaded when the card comes near the screen.
  *
  * window.MazeGame: start() opens a new game from level 1, levels() opens the level map, stop() and close() close the game,
@@ -284,9 +285,9 @@
     let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, overSince = 0, tour = 0;
     const demoView = createView(demoCanvas), pilots = new Map();
     const pilotFor = maze => { if (!pilots.has(maze)) pilots.set(maze, core.createPilot(maze)); return pilots.get(maze); };
-    /* Attract mode: the pilot starts in the classic maze and then tours the normal levels. */
+    /* Attract mode: the pilot starts in the classic maze and then tours the first three worlds. What comes later is a surprise. */
     function newDemo() {
-        const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss) : [];
+        const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss && /^[123]-/.test(stage.id)) : [];
         demoStage = stages.length && tour ? stages[(tour * 5) % stages.length] : null; // five steps at a time: a new world each time
         tour++;
         if (demoStage) {
@@ -343,7 +344,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 5 : 2; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 7 : 3; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -354,11 +355,11 @@
             document.head.append(el);
         });
         return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'arcade-codes.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'maze-screens.js'].map(add))
+            'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
-                window.addMazeDreamSound(sound); skin = made;
+                window.addMazeDreamSound(sound); window.addMazeRecordings(sound); skin = made;
                 return true;
             })
             .catch(() => false)); // without them the classic maze still plays
@@ -372,7 +373,7 @@
         return null;
     };
     const sound = {
-        context: null, out: null, muted: setting('mazeMuted') === 'true', bite: 0,
+        context: null, out: null, muted: setting('mazeMuted') === 'true',
         /* Called only from the Play button, so nothing can sound before a gesture. */
         wake() {
             const Audio = window.AudioContext || window.webkitAudioContext;
@@ -381,9 +382,10 @@
                 try { this.context = new Audio(); } catch (error) { return; }
                 this.out = this.context.createGain(); this.out.gain.value = 0.16; this.out.connect(this.context.destination);
             }
-            if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+            this.context.resume().catch(() => {});
         },
-        rest() { if (this.context && this.context.state === 'running') this.context.suspend().catch(() => {}); },
+        /* Asked for even while the context is still waking, or music would come up under the Pause screen. */
+        rest() { this.context?.suspend().catch(() => {}); },
         note(from, to, length, type = 'triangle', gain = 1, delay = 0) {
             if (!this.context || this.muted) return;
             const start = this.context.currentTime + delay, tone = this.context.createOscillator(), level = this.context.createGain();
@@ -391,7 +393,7 @@
             level.gain.setValueAtTime(0.0001, start); level.gain.linearRampToValueAtTime(gain, start + 0.008); level.gain.exponentialRampToValueAtTime(0.0001, start + length);
             tone.connect(level).connect(this.out); tone.start(start); tone.stop(start + length + 0.02);
         },
-        /* Each world has its own bite, tune and waveform. */
+        /* Each world has its own tune, waveform and tick for a dot: the first note of `bite`, always the same one, never two in turn. */
         voices: {
             classic: {wave: 'triangle', bite: [330, 392, 415, 349], tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
             ice: {wave: 'sine', bite: [784, 988, 880, 1047], tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
@@ -405,7 +407,7 @@
         play(type, points = 0) {
             const run = (notes, gap, length, wave, gain) => notes.forEach((n, i) => this.note(n, n * 1.01, length, wave, gain, i * gap));
             const {wave, bite, tune, power, soft = 1} = this.voice || this.voices.classic;
-            if (type === 'pellet') { this.bite ^= 1; this.note(bite[this.bite * 2], bite[this.bite * 2 + 1], 0.06, wave, 0.55 * soft); }
+            if (type === 'pellet') { this.note(bite[0], bite[0] * 1.02, 0.05, wave, 0.5 * soft); }
             if (type === 'power') { this.note(power[0], power[1], 0.32, 'sawtooth', 0.35); this.note(power[0] * 1.5, power[1] * 1.5, 0.32, wave, 0.6 * soft); }
             if (type === 'ghost') { const f = 300 + Math.log2(points / 100) * 90; this.note(f, f * 3, 0.24, 'square', 0.3); this.note(f * 1.5, f * 4, 0.3, 'triangle', 0.7, 0.05); }
             if (type === 'fruit') run([659, 784, 1047], 0.07, 0.14, 'triangle', 0.8);
@@ -425,7 +427,9 @@
             if (type === 'lamp') run([587, 880], 0.06, 0.2, 'sine', 0.7);
             if (type === 'snuff') this.note(500, 160, 0.25, 'sine', 0.6);
             if (type === 'dazzle') run([523, 659, 784, 1047, 1319, 1568], 0.05, 0.25, 'triangle', 0.6);
-            if (type === 'half') this.note(400, 1000, 0.2, 'triangle', 0.7);
+            if (type === 'dazed') this.note(400, 1000, 0.2, 'triangle', 0.7);
+            if (type === 'regrow') this.note(440, 880, 0.18, 'sine', 0.4);
+            if (type === 'boss-blue') run([220, 165], 0.09, 0.16, 'triangle', 0.6);
             if (type === 'shield') this.note(1400, 300, 0.25, 'square', 0.3);
             if (type === 'boss-hit') { this.note(300, 60, 0.45, 'square', 0.4); run([392, 523, 659], 0.07, 0.15, 'triangle', 0.7); }
             if (type === 'boss-down') run([784, 659, 523, 392, 523, 659, 784, 1047, 1319], 0.09, 0.22, 'triangle', 0.8);
@@ -676,12 +680,12 @@
             const setup = levels.setup(stage, mode, shape);
             maze = setup.maze; game = core.createGame({...setup, seed, ...carry});
             game.timer = carry.score ? 2.6 : 1.7;
-            wear(stage.theme); sound.voice = sound.voices[stage.art] || null;
+            wear(stage.theme); sound.art = stage.art; sound.voice = sound.voices[stage.art] || null;
             ui.cardName.textContent = `${stage.id} ${stage.name}`; ui.cardHint.textContent = stage.hint;
             if (!run.practice) progress.reach(run.index);
             ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();
             say(`Level ${stage.id}, ${stage.name}. ${stage.hint} ${codeLine()}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
-        } else { stage = null; maze = core.mazes[shape]; game = core.createGame({maze, seed}); sound.voice = null; }
+        } else { stage = null; maze = core.mazes[shape]; game = core.createGame({maze, seed}); sound.art = ''; sound.voice = null; }
         paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
@@ -689,7 +693,7 @@
         ui.boss.hidden = !game.boss; if (game.boss) ui.bossName.textContent = game.boss.name;
         ui.ready.textContent = 'Ready!';
         if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();
-        sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null);
+        sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null, {boss: !!stage?.boss && !game.finale, last: !!game.finale});
         ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);
         view.clear(); fitGame(); view.remember(game); showHud(); showMute();
         ui.stage.focus({preventScroll: true});
@@ -752,7 +756,7 @@
 
     function finish(title = 'Game over') {
         owed = null;
-        loop.stop(); finale?.stop(); sound.ambient?.(null);
+        loop.stop(); finale?.stop(); sound.ambient?.(title === 'The end' ? 'theme' : null);
         const {score} = game, where = stage ? stage.id : String(game.level);
         let text, record = false;
         if (run.practice) {
@@ -804,7 +808,7 @@
         if (following.world === world) { startStage(carry); return; }
         ui.dialog.dataset.state = 'scene'; ui.pause.disabled = true; ui.boss.hidden = true; ui.card.hidden = ui.cardCode.hidden = true;
         ui.stage.focus({preventScroll: true});
-        finale?.stop(); sound.ambient?.(null);
+        finale?.stop(); sound.ambient?.('theme');
         // After the real end the score counts; level 256 is there for whoever wants one more.
         screens.scene(world, home ? () => { again = carry; finish('The end'); } : () => startStage(carry));
     }
@@ -841,7 +845,7 @@
     }
 
     const NEWS = {
-        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', half: 'One down. Quick, the other one.',
+        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', dazed: 'It is dazed. Eat a bright pellet and bite it now.',
         bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
         short: 'No dots left, and still not enough. The counter wants its number.', refill: 'More dots.'
     };
@@ -851,6 +855,7 @@
         if (event.type === 'level') say(`Level ${game.level}.`);
         if (event.type === 'boss-hit') say(`Hit. ${game.boss.name} has ${game.boss.hp} of ${game.boss.max} left.`);
         if (event.type === 'item') { say(ITEMS[event.name]); screens?.note(ITEMS[event.name]); }
+        if (event.type === 'nudge') { const tip = 'Eat a bright pellet. While the boss is blue, bite it.'; say(tip); screens?.note(tip); }
         if (event.type === 'short') screens?.note('Not enough dots. Try the number.');
         if (NEWS[event.type]) say(NEWS[event.type]);
         if (event.type === 'fruit' && ++run.fruit === 5) award('fruit');
@@ -866,7 +871,7 @@
     function tick(steps, blend, time) {
         for (let i = 0; i < steps; i++) { view.remember(game); game.step(); }
         const events = game.events.splice(0);
-        for (const event of events) { sound.play(event.type, event.points); view.show(event, game, time); hear(event); }
+        for (const event of events) { sound.play(event.type, event.points, event.kind || event.name); view.show(event, game, time); hear(event); }
         if (game.finale) finale.frame(steps);
         showHud();
         view.draw(game, time, blend);
@@ -876,7 +881,7 @@
 
     /* The level map, the high scores and the awards fill the whole panel. */
     function openScreen(name, details) {
-        settle(); loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.(null);
+        settle(); loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.('theme');
         ui.overlay.hidden = true; ui.dialog.dataset.state = 'screen';
         ui.screens.hidden = false;
         screens.open(name, details);
@@ -909,7 +914,7 @@
     }
 
     function onClosed() {
-        loop.stop(); finale?.stop(); sound.ambient?.(null); sound.rest(); clearInterval(padTimer); screens?.stop();
+        loop.stop(); finale?.stop(); sound.ambient?.(null); sound.leave?.(); sound.rest(); clearInterval(padTimer); screens?.stop();
         if (game && run && !run.practice) best.set(game.score);
         settle(); gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
         document.documentElement.classList.remove('maze-open');

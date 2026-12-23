@@ -297,6 +297,8 @@
 .kv-dialog[data-full]:not([data-state="playing"]) .kv-side { padding: calc(var(--u) * 6) calc(var(--u) * 9) 0 0; }
 .kv-dialog[data-full] .kv-power { left: 0; top: 100%; width: auto; position: absolute; } .kv-dialog[data-full] .kv-squad { left: auto; top: 100%; right: calc(var(--u) * 9); position: absolute; pointer-events: none; }
 .kv-dialog[data-full] .kv-squad .glass-btn { display: none; }
+/* On the narrowest screens everything still stands side by side; the picture and the bar say which power-up it is. */
+.kv-dialog[data-full][data-slim] .kv-stats { gap: calc(var(--u) * 9); } .kv-dialog[data-full][data-slim] .kv-stats [data-hud="score"] { font-size: calc(var(--u) * 8); } .kv-dialog[data-full][data-slim] .kv-power b { display: none; }
 .kv-dialog[data-full] .kv-screen { inset: 0; padding: calc(var(--below, 60px) + var(--u) * 6) max(calc(var(--u) * 8), env(safe-area-inset-right, 0px)) max(calc(var(--u) * 13), env(safe-area-inset-bottom, 0px)) max(calc(var(--u) * 8), env(safe-area-inset-left, 0px)); }
 .kv-dialog[data-full] .kv-hint { top: var(--below, 60px); }
 .kv-dialog[data-full] .kv-pad { position: absolute; z-index: 2; left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: max(calc(var(--u) * 9), env(safe-area-inset-right, 0px)); bottom: max(calc(var(--u) * 7), env(safe-area-inset-bottom, 0px)); width: auto; min-height: 0; margin: 0; display: flex; flex-direction: row-reverse; align-items: end; justify-content: space-between; pointer-events: none; }

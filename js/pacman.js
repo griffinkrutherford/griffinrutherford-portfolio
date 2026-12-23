@@ -788,11 +788,11 @@
         if (run.difficulty === 'eater') award('eater');
         if (kill) { award('byte'); finish('Level 256 cleared'); return; }
         if (run.practice) {
+            const more = following && following !== levels.KILL && codes.isOpen(following.id), locked = following && following !== levels.KILL && !more;
             const record = progress.practise(run.index, game.score);
             ui.dialog.dataset.state = 'cleared'; ui.pause.disabled = true; ui.restart.textContent = 'Again';
             const text = `${record ? 'New practice best' : 'Score'}: ${game.score.toLocaleString('en-US')}. Practice does not count for the high scores.${locked ? ` Level ${following.id} needs a code.` : ''}`;
             say(`Level cleared. ${text}`);
-            const more = following && following !== levels.KILL && codes.isOpen(following.id), locked = following && following !== levels.KILL && !more;
             ui.next.textContent = 'Next level';
             showOverlay('Level clear', text, [...(more ? ['next'] : []), 'restart', 'map', 'keep'], more ? 'next' : 'restart');
             return;

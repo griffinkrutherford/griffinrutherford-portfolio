@@ -178,3 +178,5 @@
 .kv-stop.is-locked { cursor: default; }
 .kv-stop.is-locked i { background: #3a3350; }
 .kv-map .is-locked .kv-sky { color: #b9b1cf; }
+.kv-screen.is-map { gap: 10px; } .is-map .kv-actions { position: sticky; bottom: -20px; z-index: 1; width: 100%; margin-bottom: -20px; padding: 8px 14px 12px; background: #0b0716; }
+@media (max-width: 350px) { .kv-map li { grid-template-columns: 74px 1fr; gap: 0 4px; padding: 2px 4px; } .kv-stop { width: 36px; } }

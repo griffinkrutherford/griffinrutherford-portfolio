@@ -18,7 +18,7 @@
 
     const folder = typeof document === 'undefined' ? '' : document.currentScript.src.replace(/js\/arcade-samples\.js.*$/, 'audio/arcade/');
     const PAD = list.pad, PATIENCE = 20000;
-    const FADE = 0.12, LOST = 0.12, NUDGE = 0.008; // seconds, seconds off the beat before it jumps, largest change of speed to catch up
+    const FADE = 0.12, LOST = 0.045, NUDGE = 0.012, PULL = 0.05; // seconds, seconds off the beat before it jumps, largest change of speed to catch up, and where a slow device loses time
     const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
     async function fetchSound(context, path) {
@@ -127,8 +127,8 @@
                 }
                 if (!onBeat) { speed(pace); return true; }
                 const off = mod(due + voice.shift - place() + own.seconds / 2, own.seconds) - own.seconds / 2;
-                error += (off - error) * (Math.abs(off) > LOST ? 0.5 : 0.08);
-                if (Math.abs(error) > LOST) { const {shift} = voice; end(0.04); begin(file, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; } else speed(pace * (1 + (Math.abs(error) < 0.004 ? 0 : clamp(error * 0.5, -NUDGE, NUDGE))));
+                error += (off - error) * (Math.abs(off) > LOST * 2 ? 0.4 : 0.08);
+                if (Math.abs(error) > LOST) { const {shift} = voice; end(0.04); begin(file, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; } else speed(pace * (1 + (Math.abs(error) < 0.004 ? 0 : Math.abs(error) < 0.015 ? clamp(error * 0.8, -NUDGE, NUDGE) : clamp(error * 2, -PULL, PULL))));
                 return true;
             },
             stop(seconds = FADE, {sag = false} = {}) { end(seconds, sag); },

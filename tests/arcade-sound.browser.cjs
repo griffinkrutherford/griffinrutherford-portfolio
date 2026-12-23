@@ -29,8 +29,8 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    const {context,page,asked}=await open();await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.waitForTimeout(600);assert.deepEqual(asked,[],'nobody pressed Play: nothing is fetched');
    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await until(page,'void/theme');assert.match(asked[0],/^fx\//,'effects first');
    await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1');
-   // On the beat: where the tape is against where the game is.
-   const drift=()=>page.evaluate(()=>{const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,d=((due-p.place)%own.seconds+own.seconds*1.5)%own.seconds-own.seconds/2;return d*1000;});
+   // On the beat: where the tape is against where the game is, right after a frame.
+   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,d=((due-p.place)%own.seconds+own.seconds*1.5)%own.seconds-own.seconds/2;return d*1000;});
    const off=[];await page.waitForTimeout(1500);for(let i=0;i<16;i++){off.push(await drift());await page.waitForTimeout(120);}off.sort((a,b)=>a-b);console.log('  off the beat, ms: median',off[8].toFixed(1),'worst',Math.max(...off.map(Math.abs)).toFixed(1));assert(Math.abs(off[8])<25,`median ${off[8]}`);
    // From the event to the sound, by the sound card's own clock.
    await page.waitForFunction(()=>ShooterGame.game.state==='play');await page.evaluate(()=>{heard.buffers=[];heard.tones=0;});await page.keyboard.down(' ');await page.waitForTimeout(900);await page.keyboard.up(' ');

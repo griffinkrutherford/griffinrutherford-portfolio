@@ -107,7 +107,7 @@
             for (let i = 0; i < 2; i++) soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
         },
         /* Makes a button the switch. */
-        button(el) { const show = () => { el.textContent = `Tube glass ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); el.onclick = () => { tube.on = !tube.on; show(); }; }
+        button(el) { const show = () => { el.textContent = `CRT ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); el.onclick = () => { tube.on = !tube.on; show(); }; }
     };
     try { if (localStorage.getItem('arcadeTube') === 'off') document.documentElement.dataset.tube = 'off'; } catch (error) { /* storage is blocked */ }
     window.Arcade = {pixels, full, tube}; // the rest is added below, on pages with the arcade card

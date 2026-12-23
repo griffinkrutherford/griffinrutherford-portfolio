@@ -34,7 +34,7 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
    }await context.close();}
   // The switch, in both games, for both games.
   let {context,page}=await open();await maze(page);await page.keyboard.press('p');
-  const button=page.locator('.maze-dialog [data-act="tube"]');assert.equal(await button.textContent(),'Tube glass on');await button.click();assert.equal(await button.textContent(),'Tube glass off');
+  const button=page.locator('.maze-dialog [data-act="tube"]');assert.equal(await button.textContent(),'CRT on');await button.click();assert.equal(await button.textContent(),'CRT off');
   let seen=await glass(page,'.maze-stage');assert(!seen.shown&&!seen.edge&&!seen.glow,'nothing of it is left');
   await page.reload({waitUntil:'domcontentloaded'});await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.Arcade?.change);assert(!(await glass(page,'.maze-screen')).shown,'remembered');
   await shooter(page);assert(!(await glass(page,'.kv-stage')).shown,'one switch for both games');await page.keyboard.press('p');await page.locator('.kv-screen [data-act="tube"]').click();assert((await glass(page,'.kv-stage')).shown);await context.close();

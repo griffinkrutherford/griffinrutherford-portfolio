@@ -3,11 +3,11 @@
  * Pure logic: no DOM, no timers, no globals. The same seed and the same input always give the same game.
  * Everything that moves lives in fixed pools, so a step makes no garbage.
  * Stages come from shooter-stages.js, worlds and bosses from shooter-worlds.js and shooter-bosses.js. The rules of the
- * worlds after the end are in shooter-dream-rules.js, the power-ups and their mixtures in shooter-powers.js, the fighters beside the ship in shooter-squad.js.
+ * worlds after the end are in shooter-dream-rules.js, the power-ups and their mixtures in shooter-powers.js, the fighters beside the ship in shooter-squad.js, Luna in shooter-luna.js.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-rules.js'), require('./shooter-powers.js'), require('./shooter-squad.js')); else root.ShooterCore = make(root.ShooterDreamRules, root.ShooterPowers, root.ShooterSquad);
-})(typeof self !== 'undefined' ? self : this, function (makeDream, Powers, Squad) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-rules.js'), require('./shooter-powers.js'), require('./shooter-squad.js'), require('./shooter-luna.js')); else root.ShooterCore = make(root.ShooterDreamRules, root.ShooterPowers, root.ShooterSquad, root.ShooterLuna);
+})(typeof self !== 'undefined' ? self : this, function (makeDream, Powers, Squad, Luna) {
     'use strict';
 
     const W = 180, H = 270, STEP = 1 / 120, LEFT = 9, RIGHT = 171;
@@ -107,6 +107,7 @@
         const dream = makeDream(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring});
         const powers = Powers.create(g, {W, H, WING, SHOT_SPEED, SHIP_Y, OFF, BACK, emit, gain, hurt});
         const flank = Squad.create(g, {W, WING, SHOT_SPEED, LEFT, RIGHT, powers, emit, gain, link, touches, drop(x, y) { if (!g.out && boss.last?.kind !== 'power') dropItem(x, y); }});
+        const luna = Luna.create(g, {seed, first: STAGES[0].id, powers, emit, gain, touches});
         const free = list => { for (let i = 0; i < list.length; i++) if (!list[i].on) return list[i]; return null; };
 
         /* ---------- Scoring ---------- */
@@ -137,7 +138,7 @@
             g.scrollSpeed = stage.speed || (stage.kind === 'boss' ? 26 : 16);
             for (const list of [g.shots, g.bullets, g.items, g.beams, g.wells]) for (const thing of list) thing.on = false;
             for (const e of g.enemies) e.state = OFF;
-            boss.on = false; flank.clear(); flank.settle(); cargo = captives && Squad.CARGO[id] || ''; nextItem = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
+            luna.begin(stage); boss.on = false; flank.clear(); flank.settle(); cargo = captives && Squad.CARGO[id] || ''; nextItem = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
             (rules.wells || []).forEach((w, i) => { const well = g.wells[i]; well.on = true; well.x = well.x0 = w.x; well.y = w.y; well.pull = w.pull; well.sway = w.sway || 0; well.rate = w.rate || 0; well.t = 0; well.left = Infinity; });
             entries = []; formationOrder = []; g.left = 0; squad = 0; hunt = false;
             dream.begin(); g.hint = 0; g.out = g.safety = false; g.outcome = ''; // out: the ship has left the picture; outside: the room it has there
@@ -377,6 +378,7 @@
         }
         /* Every kind once before any comes again, and never the same twice in a row. */
         function nextKind() {
+            if (luna.due()) return 'luna';
             if (boss.on && boss.def.restraint) { const list = GENTLE.filter(k => k !== lastKind); return lastKind = list[Math.floor(random() * list.length)]; }
             if (!bag.length) { bag = ITEMS.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
             if (bag[bag.length - 1] === lastKind) bag.unshift(bag.pop());
@@ -543,7 +545,7 @@
             for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley, i === ship.ships >> 1, i === ship.ships >> 1 ? 1 : .6);
             for (let i = 0; i < ship.ships; i++) if (i !== ship.ships >> 1) flank.fire(flank.wingAt(i), ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley);
             if (echo) for (const e of g.echoes) if (e.on) powers.volleyFrom(e.x, e.y, beat, volley, true);
-            ship.cool = cool; g.firedAt = g.time;
+            luna.fire(beat); ship.cool = cool; g.firedAt = g.time;
             emit('shot', ship.x, ship.y - 8, 0, '', ship.hue, beat);
         }
         let sweptX = 0, sweptY = 0; // how far a finger threw the ship in this step, 0 when no faster than it always could
@@ -574,7 +576,7 @@
             if (Math.hypot(ship.x - x0, ship.y - y0) > SHIP_SPEED * 2.4 * dt + 1e-6) { sweptX = g.rules.wrap ? go : ship.x - x0; sweptY = ship.y - y0; }
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14); ship.climb += (clamp((y0 - ship.y) / (dt * SHIP_SPEED), -1, 1) - ship.climb) * Math.min(1, dt * 14);
-            powers.follow(dt, x0, y0); flank.tick(dt);
+            powers.follow(dt, x0, y0); flank.tick(dt); luna.tick(dt);
             if (input.fuse) flank.fuse();
             if (input.shift && g.rules.hue) { ship.hue ^= 1; emit('shift', ship.x, ship.y, ship.hue, '', ship.hue); }
             if ((g.state === 'play' || g.state === 'credits') && !g.safety && ship.taken <= 0 && ((input.tap && ship.cool < .07) || (input.fire && ship.cool <= 0))) fire(!!input.tap);
@@ -700,6 +702,7 @@
                 if (g.out || ship.dead > 0 || !(touches(item.x, item.y, 9, 8) || powers.reaches(item))) continue;
                 item.on = false;
                 if (item.kind === 'capsule') { g.capsules++; emit('capsule', item.x, item.y, gain(300), 'capsule'); continue; }
+                if (item.kind === 'luna') { luna.join(); continue; }
                 emit('item', item.x, item.y, gain(500), item.kind);
                 powers.take(item.kind); flank.caught(item.x, item.y);
             }

@@ -260,6 +260,7 @@
 /* Beside a small picture the menus use the whole height of the window. */
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-panel { min-height: calc(100vh - var(--u) * 8); min-height: calc(100dvh - var(--u) * 8); }
 /* Menus that need it draw closer together (js/shooter.js, snug). */
+.kv-dialog[data-slim] .kv-cabinet .arcade-mini, .kv-screen.is-title:is([data-snug="2"], [data-snug="3"]) .arcade-mini { display: none; }
 .is-title:not([data-snug="0"]) { gap: calc(var(--u) * 6); padding-block: calc(var(--u) * 5); } .is-title:not([data-snug="0"]) .kv-actions { gap: calc(var(--u) * 7) calc(var(--u) * 9); } .is-title:not([data-snug="0"]) .kv-modes { gap: calc(var(--u) * 4); padding-inline: 0; }
 .is-title:is([data-snug="2"], [data-snug="3"]) .kv-mode-line { min-height: 0; } .is-title[data-snug="3"] > .kv-line:first-of-type { display: none; }
 .is-map:not([data-snug="0"]) .kv-map li:not(.is-locked) { grid-template-columns: calc(var(--u) * 69) 1fr; gap: 0 calc(var(--u) * 5); padding-inline: calc(var(--u) * 2); }

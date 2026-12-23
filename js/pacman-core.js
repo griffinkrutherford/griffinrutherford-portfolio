@@ -19,8 +19,8 @@
      * # wall   . pellet   o power pellet   _ tunnel (ghosts slow down)
      * - house door   H house   space: floor without a pellet   S start   F fruit
      * Special floors, used by the other worlds in maze-levels.js:
-     * ~ ice with a pellet   = bare ice   ^ v < > a belt with a pellet   A B C pairs of portals
-     * x y two sets of gates that take turns   2 5 6 the secret tiles
+     * ~ ice with a pellet   = bare ice   ^ v < > a belt with a pellet   A B C D pairs of portals
+     * x y z sets of gates that take turns (two or three)   2 5 6 the secret tiles
      */
     const WIDE = [
         '##############',
@@ -83,9 +83,9 @@
             if (c === 'o') pellets[t] = 2;
             if (c === '~' || c === '=') ice[t] = 1;
             if ('^<v>'.includes(c)) belt[t] = '^<v>'.indexOf(c) + 1;
-            if (c === 'x' || c === 'y') gate[t] = c === 'x' ? 1 : 2;
+            if ('xyz'.includes(c)) gate[t] = 'xyz'.indexOf(c) + 1;
             if ('256'.includes(c)) key[t] = Number(c);
-            if ('ABC'.includes(c)) { const twin = text.indexOf(c) === t ? text.lastIndexOf(c) : text.indexOf(c); portal[t] = twin === t ? -1 : twin; }
+            if ('ABCD'.includes(c)) { const twin = text.indexOf(c) === t ? text.lastIndexOf(c) : text.indexOf(c); portal[t] = twin === t ? -1 : twin; }
         }
         const next = new Int16Array(N * 4).fill(-1);      // where Pac-Man and hunting ghosts can go
         const nextHome = new Int16Array(N * 4).fill(-1);  // the same plus the ghost house
@@ -144,9 +144,10 @@
             total: pellets.reduce((n, p) => n + (p ? 1 : 0), 0),
             hasIce: ice.includes(1), hasBelts: belt.some(Boolean), variants: null
         };
-        // With gates there are two mazes that take turns; everything but the ways through is shared.
-        maze.variants = gate.some(Boolean) ? [1, 2].map(closed => {
-            const ways = next.map(n => n >= 0 && gate[n] === closed ? -1 : n);
+        // With gates there are two or three mazes that take turns; everything but the ways through is shared.
+        // Nobody can walk into a closed gate, but whoever is inside a longer one can always walk on and out.
+        maze.variants = gate.some(Boolean) ? (gate.includes(3) ? [1, 2, 3] : [1, 2]).map(closed => {
+            const ways = next.map((n, i) => n >= 0 && gate[n] === closed && gate[i >> 2] !== closed ? -1 : n);
             return Object.assign(closed === 1 ? maze : {...maze}, {next: ways, dist: distances(ways)});
         }) : [maze];
         if (!maze.dist) maze.dist = distances(next);
@@ -265,7 +266,7 @@
         const stage = options.stage || null, cast = stage ? stage.cast : KINDS;
         const rnd = random(options.seed === undefined ? 1 : options.seed), factor = options.factor || 1;
         const game = {
-            maze, rnd, stage, state: 'ready', timer: 0, time: 0, score: options.score || 0, lives: options.lives || 3, level: options.level || 1,
+            maze, rnd, stage, quick: !!options.quick, state: 'ready', timer: 0, time: 0, score: options.score || 0, lives: options.lives || 3, level: options.level || 1,
             rules: null, pellets: null, left: 0, fright: 0, combo: 0, phase: 0, phaseLeft: 0, freeze: 0,
             fruit: null, fruitsShown: 0, nextLife: options.nextLife || 5000, events: [], pilot: options.pilot || null,
             pac: {t: 0, d: LEFT, want: LEFT, p: 0, moving: false},
@@ -320,6 +321,7 @@
             game.phaseLeft = PHASES[0] * game.rules.scatterScale;
             game.state = 'ready';
             game.timer = options.quick ? 0 : 1.7;
+            stage?.placed?.(game);
         }
 
         function startLevel() {
@@ -371,15 +373,16 @@
             game.left--;
             addScore(what === 2 ? 50 : 10);
             emit(what === 2 ? 'power' : 'pellet', stage ? {t} : undefined);
-            if (what === 2) startFright();
+            if (what === 2 && !stage?.once) startFright();
             if (!stage) return;
+            stage.ate?.(game, t, what);
             game.light = Math.min(5.5, game.light + 0.13);
             game.chain++; game.chainLeft = 1.15; game.bestChain = Math.max(game.bestChain, game.chain);
             if (game.chain % CHAIN_STEP === 0) {
                 const points = Math.min(1000, 50 * game.chain / CHAIN_STEP);
                 addScore(points); emit('chain', {points, n: game.chain, t});
             }
-            if (what === 2 && game.boss) game.regrow.push({t, left: 11});
+            if (what === 2 && game.boss && !stage.once) game.regrow.push({t, left: 11});
             if (what === 2 && stage.powerFlipsBelts) { game.beltFlip = !game.beltFlip; emit('belts'); }
         }
 
@@ -415,6 +418,7 @@
             const brick = game.bricks.findIndex(b => b.t === pac.t);
             if (brick >= 0) { game.bricks.splice(brick, 1); emit('brick', {t: pac.t}); }
             for (const mark of game.marks) if (mark.t === pac.t && stage.onMark) stage.onMark(game, mark);
+            stage.arrived?.(game);
             if (maze.key[pac.t]) {
                 // The way out of the last level: its three numbers, in order.
                 const order = [2, 5, 6], n = maze.key[pac.t];
@@ -446,7 +450,7 @@
                     if (next[t + pac.d] < 0) { pac.moving = false; return; }
                 }
                 pac.moving = true;
-                const to = open[pac.t * 4 + pac.d], speed = game.rules.pacSpeed * pace(pac.t, pac.d) * (bricked(to) ? 0.35 : 1);
+                const to = open[pac.t * 4 + pac.d], speed = game.rules.pacSpeed * pace(pac.t, pac.d) * (bricked(to) ? 0.35 : 1) * (stage?.stride ? stage.stride(game) : 1);
                 const move = Math.min(speed * time, 1 - pac.p);
                 pac.p += move; time -= move / speed;
                 if (pac.p >= 1 - 1e-9) {
@@ -462,6 +466,7 @@
         game.turn = dir => {
             const pac = game.pac;
             pac.want = dir;
+            stage?.steered?.(game, dir);
             if (pac.p === 0) return;
             const to = maze.open[pac.t * 4 + pac.d];
             if (dir === reverse(pac.d)) {
@@ -555,6 +560,7 @@
                 emit('ghost', {points, i: g.i, t: g.t});
                 return false;
             }
+            if (stage?.bump?.(game, g)) return game.state !== 'play';
             if (game.shield) {
                 game.shield = false; emit('shield', {t: g.t});
                 if (g.boss) { g.stun = 2.5; g.hold = 1.5; g.run = false; } else { g.state = 'eyes'; g.hold = 0; g.run = false; }
@@ -588,7 +594,7 @@
                 game.gateLeft -= dt;
                 if (!game.gateWarned && game.gateLeft < stage.gate.warn) { game.gateWarned = true; emit('gate-warn'); }
                 if (game.gateLeft <= 0) {
-                    game.gate ^= 1; game.gateLeft = stage.gate.period; game.gateWarned = false;
+                    game.gate = (game.gate + 1) % maze.variants.length; game.gateLeft = stage.gate.period; game.gateWarned = false;
                     maze = game.maze = maze.variants[game.gate];
                     emit('gate');
                     stage.onGate?.(game, game.gate + 1);
@@ -640,7 +646,7 @@
                 moveGhost(g, dt);
                 if (game.state !== 'play' || meet(g, before, after, from)) return;
             }
-            if (game.left === 0) {
+            if (game.left === 0 && !stage?.once) {
                 if (!game.boss) win();
                 else { game.pellets = maze.pellets.slice(); game.left = maze.total; game.regrow.length = 0; emit('refill'); }
             }
@@ -806,7 +812,7 @@
                     phaseLeft -= step;
                     if (phaseLeft <= 0) { phase++; phaseLeft = PHASES[phase] * (phase % 2 ? 1 : rules.scatterScale); flip = true; }
                 }
-                if (gates && (gateLeft -= step) <= 0) { gate ^= 1; gateLeft = game.stage.gate.period; next = maze.variants[gate].next; dist = maze.variants[gate].dist; }
+                if (gates && (gateLeft -= step) <= 0) { gate = (gate + 1) % maze.variants.length; gateLeft = game.stage.gate.period; next = maze.variants[gate].next; dist = maze.variants[gate].dist; }
                 const scatter = phase % 2 === 0;
                 let made = 0;
                 for (let a = 0; a < alive; a++) {
@@ -815,6 +821,7 @@
                     for (let d = 0; d < 4; d++) {
                         const n = next[t * 4 + d];
                         if (n < 0 || (only >= 0 && d !== only)) continue;
+                        if (game.stage?.blocked && game.stage.blocked(game, t, n, depth * step)) continue;
                         const b = made;
                         copy(now, a, then, b);
                         then.tile[b] = t; then.dir[b] = d;

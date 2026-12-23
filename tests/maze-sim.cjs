@@ -6,7 +6,7 @@ const levels = require('../js/maze-levels.js');
 function play(stage, {seed = 1, difficulty = 'normal', shape = 'wide', limit = 300, lives} = {}) {
     const setup = levels.setup(stage, levels.DIFFICULTIES.find(d => d.key === difficulty), shape);
     if (lives) setup.lives = lives;
-    const brain = core.createPilot(setup.maze, {goals: !!stage.boss}), times = [], seen = {};
+    const plain = core.createPilot(setup.maze, {goals: !!stage.boss}), brain = stage.autoplay ? stage.autoplay(plain) : plain, times = [], seen = {};
     const game = core.createGame({...setup, seed, quick: true, pilot: g => { const from = performance.now(), d = brain(g); times.push(performance.now() - from); return d; }});
     while (!['over', 'won'].includes(game.state) && game.time < limit) {
         game.step();

@@ -84,7 +84,7 @@
         }
         /* The angle that lands on the ship although the room leans. */
         function aim(x, y, speed) {
-            const dx = ship.x - x, dy = SHIP_Y - y, t = hypot(dx, dy) / (speed * g.mode.speed);
+            const dx = ship.x - x, dy = ship.y - y, t = hypot(dx, dy) / (speed * g.mode.speed);
             return Math.atan2(dy - .5 * g.pullY * t * t, dx - .5 * g.pullX * t * t);
         }
 

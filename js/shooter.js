@@ -47,17 +47,17 @@
     function sky(ctx, world, time, intensity, sight) {
         world.draw(ctx, time, intensity, sight);
         ctx.fillStyle = world.veil || VEILS[world.id]; ctx.fillRect(0, 0, W, H);
-        if (sight.dark) ctx.drawImage(darkness(), Math.round(sight.ship) - W, 0);
+        if (sight.dark) ctx.drawImage(darkness(), Math.round(sight.ship) - W, Math.round(sight.shipY) - SHIP_Y);
     }
     /* "Lights out" puts the sky in the dark, but only shades the creatures, so they loom instead of vanishing. */
     const GLOOM = .15;
     let night = null;
     function darkness() {
         if (night) return night;
-        // A clear circle round the ship, the rest in shade; the edge is dithered like everything else.
-        night = makeCanvas(W * 2, H);
-        const c = night.getContext('2d'), image = c.createImageData(W * 2, H), order = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-        for (let y = 0; y < H; y++) for (let x = 0; x < W * 2; x++) {
+        // A clear circle round the ship, the rest in shade; the edge is dithered like everything else. Tall enough for a ship that flies forward.
+        night = makeCanvas(W * 2, H * 2);
+        const c = night.getContext('2d'), image = c.createImageData(W * 2, H * 2), order = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
             const d = Math.hypot((x - W) * 1.1, (y - SHIP_Y + 8) * .82), k = Math.max(0, Math.min(1, (d - 58) / 74)), step = Math.floor(k * 4 + order[(y % 4) * 4 + x % 4] / 16) / 4;
             image.data.set([5, 2, 12, step * 205], (y * W * 2 + x) * 4);
         }
@@ -69,7 +69,7 @@
 
     function createView(canvas) {
         const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
-        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
+        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
         const prepared = new Set();
         let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
@@ -117,7 +117,7 @@
         function drawSnare(g, e, time) {
             const reach = Math.min(1, Math.max(0, (e.snare - .5) / .6)) * (e.carry ? 0 : Math.min(1, Math.max(0, (3.4 - e.snare) / .3)));
             if (reach <= 0) return;
-            const top = e.y + 8, end = top + (SHIP_Y + 8 - top) * reach;
+            const top = e.y + 8, end = top + (Math.max(top, g.ship.y + 8) - top) * reach;
             for (let y = 0; top + y < end; y++) {
                 const wide = 3 + y * .115, band = Math.floor((y - time * 14) / 5) & 1;
                 ctx.globalAlpha = band ? .5 : .24; ctx.fillStyle = world.palette.hues[band];
@@ -233,24 +233,24 @@
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
             if (s.dead > 0 || g.state === 'over') return;
             const set = g.rules.hue ? ship.hue[s.hue] : ship.plain, frame = set.length > 2 ? s.tilt < -.4 ? 1 : s.tilt > .4 ? 2 : 0 : 0;
-            if (s.echo > 0) { ctx.globalAlpha = .55; place(echo.plain[0], s.echoX, SHIP_Y, wrap); }
+            if (s.echo > 0) { ctx.globalAlpha = .55; place(echo.plain[0], s.echoX, s.echoY, wrap); }
             ctx.globalAlpha = s.safe > 0 || s.taken > 0 ? .6 : 1;
-            for (let i = 0; i < s.ships; i++) place(set[frame], s.x + (i - (s.ships - 1) / 2) * WING, SHIP_Y, wrap);
+            for (let i = 0; i < s.ships; i++) place(set[frame], s.x + (i - (s.ships - 1) / 2) * WING, s.y, wrap);
             ctx.globalAlpha = 1;
             const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
                 ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
-                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * half), Math.round(SHIP_Y + Math.sin(a) * 12), 1, 1); }
+                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * half), Math.round(s.y + Math.sin(a) * 12), 1, 1); }
             }
             if (g.rules.beat && g.state !== 'clear') { // two ticks meet under the ship on the beat
-                const off = Math.round((1 - g.beat % 1) * 16), near = off < 3 || off > 14;
-                ctx.fillStyle = '#07040f'; ctx.fillRect(x - 19, 261, 39, 4);
-                ctx.fillStyle = near ? '#ffd93d' : '#cfc8e6'; ctx.fillRect(x - off - 2, 262, 2, 2); ctx.fillRect(x + off + 1, 262, 2, 2);
-                ctx.fillStyle = near ? '#ffd93d' : '#6f6590'; ctx.fillRect(x, 262, 1, 2);
+                const off = Math.round((1 - g.beat % 1) * 16), near = off < 3 || off > 14, y = Math.round(s.y) + 16;
+                ctx.fillStyle = '#07040f'; ctx.fillRect(x - 19, y - 1, 39, 4);
+                ctx.fillStyle = near ? '#ffd93d' : '#cfc8e6'; ctx.fillRect(x - off - 2, y, 2, 2); ctx.fillRect(x + off + 1, y, 2, 2);
+                ctx.fillStyle = near ? '#ffd93d' : '#6f6590'; ctx.fillRect(x, y, 1, 2);
             }
             if (g.mirrored || g.mirrorWarn) { // arrows that point the way the ship will really go
                 ctx.fillStyle = g.mirrored ? '#ffd93d' : '#fff';
-                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (half + 9 - k * (g.mirrored ? 1 : -1)), SHIP_Y - k, 1, 1 + k * 2);
+                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (half + 9 - k * (g.mirrored ? 1 : -1)), Math.round(s.y) - k, 1, 1 + k * 2);
             }
         }
         function drawNumber(p) {
@@ -299,7 +299,7 @@
             if (s2.dead > 0) return;
             to.globalAlpha = s2.safe > 0 ? .6 : 1;
             const picture = ship.plain[s2.tilt < -.4 ? 1 : s2.tilt > .4 ? 2 : 0];
-            for (let i = 0; i < s2.ships; i++) to.drawImage(picture, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING - picture.width / 2), Math.round(SHIP_Y - up - picture.height / 2));
+            for (let i = 0; i < s2.ships; i++) to.drawImage(picture, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING - picture.width / 2), Math.round(s2.y - up - picture.height / 2));
             to.globalAlpha = 1;
         }
         function drawBossBar(g) {
@@ -317,7 +317,7 @@
             if (g.world !== world) enter(g.world);
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
-            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.dark = !!g.rules.dark;
+            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.shipY = g.ship.y; sight.dark = !!g.rules.dark;
             sight.eyes = g.eyes; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.flow = calm ? g.flow * .12 : g.flow; sight.held = !!g.rules.room?.held;
             const whole = g.boss.on && g.boss.def.whole; // it is the picture
             if (whole) drawWhole(g, time, calm);
@@ -329,7 +329,7 @@
             if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
-            if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, 0); ctx.globalAlpha = 1; }
+            if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx);
@@ -455,8 +455,8 @@
     const worldOf = stage => WORLDS.find(w => w.id === stage.world);
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
-    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
-    const input = {move: 0, drag: 0, fire: false, tap: false, shift: false}, held = {left: false, right: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false};
+    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
+    const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false};
 
     const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
@@ -477,8 +477,8 @@
                     <p class="kv-practice" hidden>Practice: not scored</p>
                     <p class="kv-power" data-hud="power"></p>
                     <dl class="kv-keys">
-                        <div><dt>Move</dt><dd>Left, Right or A, D</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
-                        <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C or Down</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
+                        <div><dt>Fly</dt><dd>Arrows or WASD</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
+                        <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
                     </dl>
                     <div class="kv-hold"><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                     <div class="kv-tools">
@@ -487,7 +487,7 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
-                <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys move, Space fires, Shift changes color, P pauses.">
+                <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys or W, A, S, D fly in every direction, Space fires, Shift changes color, P pauses.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
                     <p class="kv-hint" hidden></p>
@@ -519,15 +519,16 @@
         const fingersDown = new Map();
         ui.panel.addEventListener('pointerdown', event => {
             if (state !== 'playing' || event.target.closest('button')) return;
-            fingersDown.set(event.pointerId, event.clientX);
+            fingersDown.set(event.pointerId, {x: event.clientX, y: event.clientY});
             ui.panel.setPointerCapture?.(event.pointerId);
             pressed.tap = true; held.touch = true;
         });
         ui.panel.addEventListener('pointermove', event => {
             const from = fingersDown.get(event.pointerId);
             if (from === undefined) return;
-            drag += (event.clientX - from) / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2) * 1.15;
-            fingersDown.set(event.pointerId, event.clientX);
+            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2);
+            drag += (event.clientX - from.x) * scale; lift += (from.y - event.clientY) * scale;
+            from.x = event.clientX; from.y = event.clientY;
         });
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
@@ -538,10 +539,11 @@
     function watch() {
         window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
     }
-    /* Any standard pad: stick or cross moves, A fires, B or X changes colour, Start pauses. */
+    /* Any standard pad: stick or cross flies, A fires, B or X changes colour, Start pauses. */
     let padSeen = false;
     window.addEventListener('gamepadconnected', () => { padSeen = true; });
     function readPad() {
+        padRise = 0;
         if (!padSeen) return 0;
         const pad = navigator.getGamepads?.().find?.(Boolean);
         if (!pad) return 0;
@@ -551,11 +553,12 @@
         if (start && !padNow[2]) pauseOrPower();
         if (on(8) && !padNow[4]) act('mute');
         padNow[0] = fire; padNow[1] = shift; padNow[2] = start; padNow[3] = still; padNow[4] = on(8);
+        padRise = Math.abs(pad.axes[1]) > .25 ? -pad.axes[1] : (on(12) ? 1 : 0) - (on(13) ? 1 : 0);
         const x = Math.abs(pad.axes[0]) > .25 ? pad.axes[0] : (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
         return x;
     }
 
-    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), FIRES = new Set([' ', 'z', 'j', 'arrowup', 'w']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c', 'arrowdown', 's']);
+    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), UPS = new Set(['arrowup', 'w']), DOWNS = new Set(['arrowdown', 's']), FIRES = new Set([' ', 'z', 'j']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c']);
     function onKey(event) {
         const key = event.key.toLowerCase();
         event.stopPropagation(); // the page has its own key sequences
@@ -572,7 +575,7 @@
         if (state === 'playing') {
             if (key === 'enter' && game.state === 'credits') { event.preventDefault(); skipCredits = true; return; }
             if (document.activeElement !== ui.stage && key === ' ') return; // a focused button keeps its own Space
-            if (LEFTS.has(key)) held.left = true; else if (RIGHTS.has(key)) held.right = true;
+            if (LEFTS.has(key)) held.left = true; else if (RIGHTS.has(key)) held.right = true; else if (UPS.has(key)) held.up = true; else if (DOWNS.has(key)) held.down = true;
             else if (FIRES.has(key)) { held.fire = true; if (!event.repeat) pressed.tap = true; }
             else if (SHIFTS.has(key)) { if (!event.repeat) pressed.shift = true; }
             else if (STILLS.has(key)) held.still = true;
@@ -586,9 +589,9 @@
     }
     function onKeyUp(event) {
         const key = event.key.toLowerCase();
-        if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
+        if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (UPS.has(key)) held.up = false; if (DOWNS.has(key)) held.down = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
     }
-    const letGo = () => { held.left = held.right = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = false; drag = 0; };
+    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = false; drag = lift = 0; };
 
     /* ---------- Screens ---------- */
 
@@ -666,7 +669,7 @@
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, left and right.' : 'Left and Right, or A and D. Hold Space to fire.'}</li>
+                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, in every direction.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} The further forward you are, the more each hit pays, up to double. There is less time to dodge up there.</li>
                 <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
                 <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
                 <li><b>Snare</b> A captor can pull in one of your ships. Shoot it down and that ship flies beside you, up to three in a row.</li>
@@ -903,11 +906,13 @@
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
+        input.climb = padRise || (held.up ? 1 : 0) - (held.down ? 1 : 0);
         const quiet = held.still || holding || padNow[3];
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id;
         for (let i = 0; i < steps; i++) {
-            const part = Math.max(-2.4, Math.min(2.4, drag));
+            const far = Math.hypot(drag, lift), share = far > 2.4 ? 2.4 / far : 1, part = drag * share; // as fast as the ship may follow a finger
+            input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
             drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; pressed.tap = pressed.shift = false;
             game.step(input);

@@ -95,7 +95,7 @@
 
     /* Everything outside the closing ring. Its rim is made of small looks. */
     function iris(ctx, s, t, calm) {
-        const r = s.iris, cy = SHIP_Y - 8; if (r > 200) return;
+        const r = s.iris, cy = s.iy - 8; if (r > 200) return;
         ctx.fillStyle = '#030206';
         for (let y = 0; y < H; y++) {
             const d = abs(y - cy), wob = calm ? 0 : 3 * wave(y / 31 + t * .4), half = d < r ? Math.sqrt(r * r - d * d) + wob : -1;
@@ -118,10 +118,10 @@
         const k = s.door; if (k <= 0) return;
         for (let side = 0; side < 2; side++) for (let i = 0; i < 9; i++) {
             const tall = round((40 - i * 3.4) * k), wide = 2; if (tall < 2) continue;
-            ctx.globalAlpha = (1 - i / 9) ** 1.6 * .8; ctx.fillStyle = i < 2 ? '#e8f4ff' : '#7ab0e0'; ctx.fillRect(side ? W - (i + 1) * wide : i * wide, SHIP_Y - (tall >> 1), wide, tall);
+            ctx.globalAlpha = (1 - i / 9) ** 1.6 * .8; ctx.fillStyle = i < 2 ? '#e8f4ff' : '#7ab0e0'; ctx.fillRect(side ? W - (i + 1) * wide : i * wide, round(s.iy) - (tall >> 1), wide, tall);
         }
         ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
-        for (let i = 0; i < 12; i++) { const go = ((calm ? 0 : t * .35) + i * .137) % 1, x = 50 * (1 - go) * (1 - go); if (go * k > .1) ctx.fillRect(round(i & 1 ? W - 1 - x : x), round(SHIP_Y - 22 + (i * 37 % 44)), 1, 1); }
+        for (let i = 0; i < 12; i++) { const go = ((calm ? 0 : t * .35) + i * .137) % 1, x = 50 * (1 - go) * (1 - go); if (go * k > .1) ctx.fillRect(round(i & 1 ? W - 1 - x : x), round(s.iy - 22 + (i * 37 % 44)), 1, 1); }
     }
     /* You are not in the picture any more. It has noticed. */
     function searching(ctx, s, t, calm) {

@@ -91,7 +91,7 @@
                 for (let i = 0; i < RINGS; i++) if (rage[i] < 1) rage[i] += dt * 1.9;
                 for (let i = 0; i < LATER; i++) if (lt[i] > 0) { lt[i] -= dt; if (lt[i] <= 0) burst(lx[i], ly[i], 16, 84, style, (i & 1) === 0); }
                 const ship = game && game.ship;
-                if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, 255, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
+                if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, ship.y + 9, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
             },
             draw(ctx) {
                 for (let i = 0; i < RINGS; i++) {

@@ -1,0 +1,90 @@
+/*
+ * The pilot that plays the shooter by itself: on the homepage, in the start screen, and in the tests that prove
+ * every stage can be beaten. It sees only what is on the screen and obeys the same ship speed as a player.
+ * It looks one second ahead, drops every course that meets a bullet, and picks the best target among the rest.
+ */
+(function (root, make) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-core.js')); else root.ShooterPilot = make(root.ShooterCore);
+})(typeof self !== 'undefined' ? self : this, function (core) {
+    'use strict';
+    const {W, SHIP_Y, SHIP_SPEED, SHOT_SPEED, WING, ROLES, STATES} = core;
+    const {OFF, SLOT, SNARE, DIVE} = STATES;
+    const COURSES = 25, LOOK = .07, STEPS = 15;
+
+    function create({every = 5} = {}) {
+        const input = {move: 0, drag: 0, fire: true, tap: false, shift: false};
+        const cost = new Float32Array(COURSES);
+        let wait = 0, goal = 90, shiftWait = 0;
+
+        const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; return d; };
+
+        /* Where will the ship be t seconds from now on its way to x? */
+        const onWay = (from, to, t) => { const go = SHIP_SPEED * t, d = to - from; return Math.abs(d) <= go ? to : from + Math.sign(d) * go; };
+
+        function think(g) {
+            const {ship} = g, half = (ship.ships - 1) / 2 * WING, low = 9 + half, span = W - 18 - half * 2;
+            let target = 90, worth = -1e9, hue = -1;
+            const wants = g.lives > 2 && ship.ships < 3; // a ship in reserve is worth more at one's side
+            const consider = (x, y, vx, value, itsHue) => {
+                const t = (SHIP_Y - y) / SHOT_SPEED;
+                let lead = x + Math.max(-90, Math.min(90, vx)) * t;
+                if (g.rules.wrap) lead = (lead + W) % W;
+                const v = value - gap(g, lead, ship.x) * .55 - (itsHue >= 0 && itsHue !== ship.hue ? 16 : 0);
+                if (v > worth) { worth = v; target = lead; hue = itsHue; }
+            };
+            for (const e of g.enemies) {
+                if (e.state === OFF || e.y > SHIP_Y - 26 || e.y < 0) continue;
+                consider(e.x, e.y, e.vx, (e.state === SLOT ? 40 : e.y > 60 ? 60 : 30) + (e.carry ? 60 : 0) + (e.role === 'captor' && wants && !e.carry ? -70 : 0) + (e.role === 'rock' ? -45 : 0) + (e.role === 'courier' ? 20 : 0), e.hue);
+            }
+            if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
+            for (const item of g.items) if (item.on && item.y > 90) { const v = 85 - gap(g, item.x, ship.x) * .3; if (v > worth) { worth = v; target = item.x; } }
+            if (hue >= 0 && hue !== ship.hue && shiftWait <= 0) { input.shift = true; shiftWait = .25; }
+
+            for (let c = 0; c < COURSES; c++) {
+                const x = low + span * c / (COURSES - 1);
+                cost[c] = gap(g, x, target) * .5 + Math.abs(x - 90) * .04;
+            }
+            const danger = (x0, y0, vx, vy, rx, ry, weight) => {
+                for (let c = 0; c < COURSES; c++) {
+                    const to = low + span * c / (COURSES - 1);
+                    for (let k = 0; k < STEPS; k++) {
+                        const t = k * LOOK, y = y0 + vy * t;
+                        if (Math.abs(y - SHIP_Y) > 6 + ry + Math.abs(vy) * LOOK * .5) continue;
+                        const d = gap(g, onWay(ship.x, to, t), x0 + vx * t), room = 5 + rx + half;
+                        if (d < room) { cost[c] += weight * (1.3 - t) * (1.4 - d / room * .7); break; }
+                        if (d < room + 5) cost[c] += 6 * (1.2 - t);
+                    }
+                }
+            };
+            if (wants && ship.taken <= 0) for (const e of g.enemies) if (e.state === SNARE && !e.carry && e.snare > .01) for (let c = 0; c < COURSES; c++) cost[c] += gap(g, low + span * c / (COURSES - 1), e.x) * 1.5 - 40;
+            const slow = g.slow > 0 ? .5 : 1;
+            for (const b of g.bullets) if (b.on && b.y > 90) danger(b.x, b.y, b.vx * slow, b.vy * slow, b.size, b.size, 900);
+            for (const e of g.enemies) {
+                if (e.state === OFF || e.dancer) continue;
+                if (e.y > 120 && e.state !== SLOT) danger(e.x, e.y, e.vx, Math.max(e.vy, 20), ROLES[e.role].w, ROLES[e.role].h, 900);
+                if (e.state === SNARE && !e.carry && g.lives <= 2) danger(e.x, SHIP_Y, 0, 0, 12, 4, 500);
+            }
+            for (const b of g.beams) if (b.on) danger(b.x, SHIP_Y, 0, 0, b.width / 2 + 3, 4, 1200);
+            let best = 0;
+            for (let c = 1; c < COURSES; c++) if (cost[c] < cost[best]) best = c;
+            goal = low + span * best / (COURSES - 1);
+        }
+
+        return {
+            input,
+            /* Fills and returns the input for the next step. */
+            fly(g) {
+                input.shift = false; input.tap = false;
+                if (shiftWait > 0) shiftWait -= core.STEP;
+                if (--wait <= 0) { wait = every; think(g); }
+                const d = goal - g.ship.x;
+                input.move = Math.abs(d) < 1.2 ? 0 : Math.max(-1, Math.min(1, d / 2)) * (g.mirrored ? -1 : 1);
+                // Taps on the beat like a careful player; holds the trigger otherwise.
+                const part = g.beat % 1;
+                input.tap = !!g.rules.beat && part < .06;
+                return input;
+            }
+        };
+    }
+    return {create};
+});

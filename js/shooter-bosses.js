@@ -148,15 +148,19 @@
     /* ---------- 2. Ringmaster Pike: a clockwork fish in a top hat, who keeps strict time ---------- */
     {
         const BRASS = ['#fff6c8', '#ffd976', '#f0a63c', '#b8681c', '#74381a', '#43201a'], RED = ['#ff9a8a', '#f04a4f', '#a81f4a', '#5c1238'], NAVY = ['#8fd8ff', '#3f86d8', '#24408f', '#161c50'];
-        const fish = once(() => paint(84, 54, (x, y) => {
-            const jaw = 25 - (y > 8 ? (y - 8) * 0.18 : 0), r = hypot(x / 38, y / jaw); if (r > 1) return null;
-            let v = 0.1 + (x * 0.4 + y * 0.9 + 22) / 62;
-            const seam = (abs(hypot(x / 38, y / jaw) - 0.8) < 0.025) || (abs(abs(x) - 21) < 0.6 && y > -14);
-            if (seam) v += 0.3;
-            if (hypot(((x + 60) % 9) - 4.5, abs(r - 0.9) * 26) < 1.1) v -= 0.35;
-            if (y > 6 && abs(x) > 12 && (floor((x + 90) / 5) + floor(y / 4)) % 2) v += 0.09;
-            return tone(BRASS, v, x + 90, y + 90);
+        const fish = once(() => paint(72, 56, (x, y) => {
+            const wide = 34 - (y < -8 ? (y + 8) * (y + 8) * 0.045 : (y + 8) * (y + 8) * 0.012), r = hypot(x / wide, y / 27); if (r > 1) return null;
+            const lips = hypot(x / 20, (y - 15) / 11);
+            if (lips < 1) return lips > 0.8 ? tone(RED, 0.15 + (x + y) / 60, x + 90, y + 90) : lips > 0.62 ? RED[3] : '#1a0a20';
+            /* Scales, in rows like roof tiles. */
+            const row = floor((y + 40) / 6), sx = ((x + 60 + (row & 1) * 4.5) % 9) - 4.5, sy = (y + 40) % 6, edge = abs(hypot(sx, sy * 0.9) - 4.6) < 0.8, koi = sin(x * 0.11 + 1.3) + sin(y * 0.17 - x * 0.06) > 0.75;
+            return tone(koi ? ['#fffdf0', '#ffe9c8', '#f0b890', '#b87058'] : BRASS, 0.12 + (x * 0.35 + y * 0.8 + 24) / 74 + (edge ? 0.24 : 0) + r * r * 0.1, x + 90, y + 90);
         }));
+        const fan = side => paint(34, 40, (x, y) => {
+            x *= side; const dx = x + 17, r = hypot(dx, y * 0.9), a = Math.atan2(y, dx), rib = abs((a * 4.2 + 20) % 1 - 0.5), edge = 31 + 2.5 * sin(a * 26); // the ribs run out from the body
+            return dx < 0 || abs(a) > 1.02 || r > edge ? null : rib < 0.1 ? RED[3] : tone(RED, 0.05 + r / 44 + rib * 0.3, x + 90, y + 90);
+        });
+        const fans = once(() => [fan(-1), fan(1)]);
         const hat = once(() => paint(48, 30, (x, y) => {
             if (y > 10) return hypot(x / 24, (y - 12) / 3.4) < 1 ? tone(NAVY, 0.45 + (x + 24) / 90, x + 90, y + 90) : null;
             if (abs(x) > 14 - y * 0.12) return null;
@@ -195,7 +199,7 @@
         const chest = {id: 'heart', x: 0, y: 14, w: 22, h: 18, weak: true}, fins = [{id: 'left', x: -46, y: 4, w: 24, h: 26, hp: 14}, {id: 'right', x: 46, y: 4, w: 24, h: 26, hp: 14}];
         BOSSES.b2 = {
             id: 'b2', name: 'Ringmaster Pike', line: 'The show must go on, and on, and on.', w: 116, h: 84, enter: 3,
-            move(t, phase, out) { const beat = t * 2 * PI; out.x = 90 + (phase ? 30 : 22) * sin(t * 0.55); out.y = 62 + 2.5 * abs(sin(beat / 2)) + (phase ? 5 * sin(t * 0.8) : 0); },
+            move(t, phase, out) { const beat = t * 2 * PI; out.x = 90 + (phase ? 30 : 22) * sin(t * 0.55); out.y = 76 + 2.5 * abs(sin(beat / 2)) + (phase ? 5 * sin(t * 0.8) : 0); },
             phases: [
                 {hp: 74, parts: [chest, ...fins, {id: 'hat', x: 0, y: -30, w: 44, h: 22}], attacks: [march, cymbals, roll]},
                 {hp: 86, parts: [chest, {id: 'brow', x: 0, y: -18, w: 60, h: 12}], attacks: [wheel, march, roll, cymbals]}
@@ -203,7 +207,9 @@
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, fly = dying * 70, turn = calm ? 0 : floor(t * 12), popped = boss.phase > 0, tick = calm ? 0 : floor(t * 8) & 3;
                 put(ctx, keys()[tick], x + fly * 0.4, y - (popped ? 30 : 46) - fly * 1.2);
-                for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') || dying > 0 && dying < 0.5) put(ctx, gears()[s < 0 ? turn % 6 : 5 - turn % 6], x + s * (46 + fly), y + 4 + fly * fly * 0.02);
+                for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') || dying > 0 && dying < 0.5) {
+                    const fx = x + s * (44 + fly), fy = y + 2 + fly * fly * 0.02 + (calm ? 0 : 2 * sin(t * TAU + s)); put(ctx, fans()[s < 0 ? 0 : 1], fx + s * 5, fy); put(ctx, gears()[s < 0 ? turn % 6 : 5 - turn % 6], fx - s * 8, fy + 2);
+                }
                 if (dying < 0.85) (dying ? waver(ctx, fish(), x, y + 2, 0, t, dying) : put(ctx, fish(), x, y + 2));
                 if (popped) { const hop = calm ? 0 : 3 * abs(sin(t * TAU)); put(ctx, spring(), x, y - 26 - hop / 2 - fly); put(ctx, spring(), x, y - 34 - hop - fly); put(ctx, hat(), x + sin(dying * 5) * 14, y - 48 - hop - fly * 1.4); }
                 else put(ctx, hat(), x, y - 32);
@@ -214,7 +220,8 @@
                 put(ctx, heart(), x, y + 14);
                 ctx.fillStyle = boss.hurt > 0.4 ? WHITE : telling(boss) ? WARN : '#ff5f6f';
                 const r = 4 + (calm ? 0 : 1.4 * abs(cos(t * TAU))); for (let j = -5; j <= 5; j++) { const half = round(Math.sqrt(max(0, r * r - j * j))); if (half) ctx.fillRect(round(x) - half, round(y + 14) + j, half * 2, 1); }
-                ctx.fillStyle = '#43201a'; ctx.fillRect(round(x) - 12, round(y) + 3, 10, 2); ctx.fillRect(round(x) + 2, round(y) + 3, 10, 2); ctx.fillRect(round(x) - 14, round(y) + 1, 3, 2); ctx.fillRect(round(x) + 11, round(y) + 1, 3, 2);
+                ctx.fillStyle = '#43201a'; /* A waxed moustache, of course. */
+                for (let k = 0; k < 6; k++) { const up = k * k * 0.22; ctx.fillRect(round(x) - 6 - k * 3, round(y + 4 - up), 3, 3); ctx.fillRect(round(x) + 3 + k * 3, round(y + 4 - up), 3, 3); }
                 if (telling(boss)) { if (boss.attack.id === 'cymbals') { gather(ctx, x - 44, y + 6, boss.attack.p, t, '#7fe6ff', 16); gather(ctx, x + 44, y + 6, boss.attack.p, t, '#7fe6ff', 16); } else gather(ctx, x, y + 16, boss.attack.p, t); }
             }
         };
@@ -345,15 +352,14 @@
 
     /* ---------- 5. The Architect: a solid that cannot be built, and knows it ---------- */
     {
-        const COOL = [['#ffffff', '#c9d8ff', '#93aaff'], ['#8098f0', '#5a6ed8', '#4452b0'], ['#3f4aa0', '#2c3480', '#1e2458']], WARM = [['#fff6e0', '#ffd9a0', '#ffb35a'], ['#ff9a6a', '#e8604f', '#c03a50'], ['#a02a58', '#741f54', '#4a1648']];
+        const COOL = [['#ffffff', '#dfe8ff', '#b4c4ff'], ['#86a0ff', '#6680f0', '#4c62d0'], ['#3a4498', '#2a327c', '#1c2256']], WARM = [['#fffbe8', '#ffe6b0', '#ffc878'], ['#ff8f66', '#f06a50', '#cc4650'], ['#8a2458', '#681c50', '#441444']];
         /* Three bars with 120 degrees between them. Each one passes in front of the next, all the way round. */
         const solid = (faces, turn) => paint(100, 96, (x, y) => {
             const u = 7.4, d = [0, 1, 2].map(k => { const a = turn + DOWN + k * TAU / 3; return (x * cos(a) + (y + 4) * sin(a)) / u; });
             const m = d.indexOf(max(...d)), n = (m + 1) % 3, q = (m + 2) % 3;
             if (d[m] > 3.6 || d[m] < 0.7) return null;
             if (min(...d) < -5.4) return null;
-            let f = d[m] > 2.15 ? (d[n] > 2.15 ? n : m) + 1 : m; if (d[m] <= 2.15 && d[q] > 0.7 && false) f = q;
-            const along = (d[n] - d[q]) * 0.12 + 0.5, step = abs(((d[n] - d[q]) * 0.9 + 40) % 1 - 0.5) < 0.09;
+            const f = d[m] > 2.15 ? (d[n] > 2.15 ? n : m) + 1 : m, along = (d[n] - d[q]) * 0.05 + 0.45, step = abs(((d[n] - d[q]) * 0.9 + 40) % 1 - 0.5) < 0.09;
             return step && d[m] <= 2.15 ? faces[(f + 1) % 3][2] : tone(faces[f % 3], along, x + 90, y + 90);
         });
         const FRAMES = 12, spin = faces => once(() => Array.from({length: FRAMES}, (_, f) => solid(faces, f / FRAMES * TAU / 3))), cool = spin(COOL), warm = spin(WARM);
@@ -454,7 +460,7 @@
                     const id = k === -2 ? 'v0' : k === -1 ? 'v1' : k === 0 ? 'v2' : k === 1 ? 'v3' : 'v4', wide = open(boss, id) && !boss.entering, mx = round(x + k * 25), my = round(y + 3 + abs(k) * 4), hum = calm ? 0 : sin(t * 9 + k);
                     const h = dying > 0 ? 7 * (1 - dying) : wide ? 7 + hum : 1.4, w = wide || dying ? 6 : 5; if (dying > 0.8) continue;
                     ctx.fillStyle = SKIN[4]; ctx.fillRect(mx - 6, my - 11, 4, 1); ctx.fillRect(mx + 2, my - 11, 4, 1); ctx.fillRect(mx - 7, my - 10, 1, 1); ctx.fillRect(mx + 6, my - 10, 1, 1);
-                    for (let j = -8; j <= 8; j++) { const q = 1 - j * j / (h * h + 0.6); if (q <= 0) continue; const half = max(1, round(w * Math.sqrt(q))); ctx.fillStyle = DARK; ctx.fillRect(mx - half - 1, my + j, half * 2 + 2, 1); if (half > 2 && abs(j) < h - 1) { ctx.fillStyle = boss.hurt > 0.4 && wide ? WHITE : telling(boss) ? WARN : LIGHT[(k + phase) & 1]; ctx.fillRect(mx - half + 2, my + j, half * 2 - 4, 1); } }
+                    for (let j = -8; j <= 8; j++) { const q = 1 - j * j / (h * h + 0.6); if (q <= 0) continue; const half = max(1, round(w * Math.sqrt(q))); ctx.fillStyle = DARK; ctx.fillRect(mx - half - 1, my + j, half * 2 + 2, 1); if (half > 2 && abs(j) < h - 1) { ctx.fillStyle = boss.hurt > 0.4 && wide ? WHITE : LIGHT[(k + phase) & 1]; ctx.fillRect(mx - half + 2, my + j, half * 2 - 4, 1); } }
                     /* In the last verse something in there looks back. */
                     if (phase === 2 && wide && !dying) { ctx.fillStyle = DARK; ctx.fillRect(mx - 1 + round(sin(t * 0.7) * 1.4), my - 2, 2, 4); }
                 }
@@ -527,6 +533,7 @@
             if (r > 42.5) return list[3]; if (r < 17) return list[0];
             return tone(list, 0.12 + (r - 15) / 40 + fibre * 0.35 - ring * 0.22, x + 90, y + 90);
         }, '#0a0618')));
+        const lamp = once(() => paint(26, 34, (x, y) => { const d = Math.sqrt(abs(x) / 13) + Math.sqrt(abs(y) / 17); return d > 1.02 ? null : d < 0.62 ? WHITE : d < 0.84 ? '#ffe7a3' : '#b48cff'; }));
         const COLOURS = LOOKS.map(l => l[1]), BIG = {size: 2}, HOT = {hue: 1}, COLD = {hue: 0}, SWAY = {wobble: 1.4}, CURL = {turn: 0.22}, CURL2 = {turn: -0.22};
         const lash = {id: 'lash', tell: 0.8, length: 4, rest: 0.8, step(t, dt, api) {
             /* Each lash falls in turn, from the edge to the middle and out again. */
@@ -586,7 +593,7 @@
                     ctx.fillStyle = i & 3 ? '#c4ccff' : WHITE; ctx.fillRect(cx, round(iy - lid) - 1, 2, 2); ctx.fillStyle = '#8f86ff'; ctx.fillRect(cx, round(iy + lid), 2, 1);
                     if (i % 9 === 0 && abs(i) < 42) { const glow = telling(boss) && attack.id === 'lash' && abs(abs(u) - attack.p) < 0.25; for (let k = 0; k < 5; k++) { ctx.fillStyle = DARK; ctx.fillRect(cx + round(u * k * 5) - 1, round(iy - lid) - 6 - k * 3, 4, 4); ctx.fillStyle = glow ? WARN : k < 3 ? '#c4ccff' : '#8f86ff'; ctx.fillRect(cx + round(u * k * 5), round(iy - lid) - 5 - k * 3, 2, 3); } }
                 }
-                for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') && !dying && wide > 0.6) { const px = x + s * 54, k = calm ? 0 : round(2 * sin(t * 2 + s)); ctx.fillStyle = DARK; ctx.fillRect(px - 8, y - 12 + k, 16, 26); ctx.fillRect(px - 10, y - 8 + k, 20, 18); ctx.fillStyle = '#8f86ff'; ctx.fillRect(px - 6, y - 10 + k, 12, 22); ctx.fillStyle = WHITE; ctx.fillRect(px - 1, y - 6 + k, 2, 14); ctx.fillRect(px - 5, y + k, 10, 2); }
+                for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') && !dying && wide > 0.6) { const px = x + s * 54, k = calm ? 0 : round(2 * sin(t * 2 + s)); put(ctx, lamp(), px, y + 1 + k); }
                 if (telling(boss) && attack.id !== 'blink') gather(ctx, ix, iy + 24, attack.p, t, COLOURS[echo & 3], 26);
             }
         };

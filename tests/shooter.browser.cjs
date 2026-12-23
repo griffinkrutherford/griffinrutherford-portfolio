@@ -123,7 +123,7 @@ const fs=require('node:fs');
    const hunger=()=>game(page,g=>g.boss.last.hunger),one=await hunger();await page.keyboard.down(' ');await page.waitForTimeout(900);const two=await hunger();assert(two>one,'it grows when it is shot');await page.screenshot({path:`${out}/last-feed.png`});
    await page.keyboard.up(' ');await page.waitForTimeout(2600);assert(await hunger()<two,'and starves when it is not');
    await game(page,g=>{g.boss.last.stuck=61;});await page.waitForSelector('.kv-hint:visible');assert.match(await page.locator('.kv-hint').textContent(),/Stop shooting/);await game(page,g=>{g.boss.last.hunger=.01;});
-   await until('frame');await page.keyboard.down('ArrowLeft');await page.waitForFunction(()=>ShooterGame.game.out,null,{timeout:6000});await page.keyboard.up('ArrowLeft');
+   await until('frame');await game(page,g=>{Object.assign(g.strays[0],{on:true,kind:'star+crab',x:g.ship.x,y:g.ship.y,t:0,loose:false,waits:false});});await page.waitForFunction(()=>ShooterGame.game.ship.ships===2);await page.keyboard.down('ArrowLeft');await page.waitForFunction(()=>ShooterGame.game.out,null,{timeout:6000});await page.keyboard.up('ArrowLeft');
    const room=await page.locator('.kv-outside').boundingBox(),side=await page.locator('.kv-side').boundingBox(),screen=await page.locator('.kv-stage').boundingBox();assert(room.x>=side.x-2&&room.x+room.width<=screen.x,'the ship is over the score panel');
    await page.keyboard.down(' ');await page.waitForTimeout(500);await page.screenshot({path:`${out}/last-out.png`});
    await game(page,g=>{const s=g.boss.last;g.boss.hp=1;s.hop=99;const def=g.boss.def;g.ship.x=def.slotX(g,s.at);});await until('voice');await page.keyboard.up(' ');

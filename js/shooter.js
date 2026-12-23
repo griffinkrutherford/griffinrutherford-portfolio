@@ -323,10 +323,11 @@
             const {ship: s2} = g;
             for (const shot of g.shots) if (shot.on) to.drawImage(shotLooks[0][0], Math.round(shot.x - 1), Math.round(shot.y - up - 4));
             if (s2.dead > 0) return;
-            to.globalAlpha = s2.safe > 0 ? .6 : 1;
-            const picture = ship.plain[s2.tilt < -.4 ? 1 : s2.tilt > .4 ? 2 : 0];
-            for (let i = 0; i < s2.ships; i++) { const c = i !== s2.ships >> 1 && besides(g, i, 0) || picture; to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING - c.width / 2), Math.round(s2.y - up - c.height / 2)); }
-            to.globalAlpha = 1;
+            const lead = s2.ships >> 1, me = squadLook.plain('', 1, 0, s2.tilt < -.4 ? -1 : s2.tilt > .4 ? 1 : 0, 0, s2.safe > 0 ? 1 : 0, '', s2.ships > 1 ? 1 : 0);
+            for (let i = 0; i < s2.ships; i++) {
+                const n = i < lead ? i : i - 1, kind = i !== lead && g.wings[n], crew = kind && kind !== 'own', c = crew ? squadLook.beside(g, n, time, stillMotion.matches) : me;
+                to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING + (crew ? (i < lead ? -1 : 1) * squadLook.aside(kind) : 0) - c.width / 2), Math.round(s2.y - up - c.height / 2));
+            }
         }
         function drawBossBar(g) {
             const b = g.boss, n = b.def.phases.length, wide = Math.floor((W - 20 - (n - 1) * 2) / n);

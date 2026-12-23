@@ -1,6 +1,6 @@
 /*
  * The recorded sound of both games in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/arcade-sound.browser.cjs
- *   PART=shooter|decode|missing|maze runs one part, BROWSER=webkit uses Safari's engine.
+ *   PART=shooter|decode|missing|slow|maze runs one part, BROWSER=webkit uses Safari's engine.
  * Every sound source the games start is written down, with the time it was asked for and the time it was due.
  */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
@@ -27,7 +27,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
  try{
   await part('shooter',async()=>{
    const {context,page,asked}=await open();await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.waitForTimeout(600);assert.deepEqual(asked,[],'nobody pressed Play: nothing is fetched');
-   await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await until(page,'void/theme');assert.match(asked[0],/^fx\//,'effects first');
+   await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await until(page,'void/theme');assert(asked.slice(0,2).includes('void/theme'),'the title theme first');
    await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1');
    // On the beat: where the tape is against where the game is, right after a frame.
    const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,d=((due-p.place)%own.seconds+own.seconds*1.5)%own.seconds-own.seconds/2;return d*1000;});
@@ -58,17 +58,38 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    console.log('  ms from the list, ms longer:',found.map(([n,a,l])=>`${n} ${a.toFixed(1)} ${l.toFixed(1)}`).join(', '));for(const [name,ms] of found)assert(ms>=-1&&ms<8,`${name} ${ms}`);await context.close();
   });
   await part('missing',async()=>{
-   // Files that are not there, or never come: the games make their own sounds.
-   for(const [name,route] of [['missing',r=>r.fulfill({status:404,body:''})],['broken',r=>r.fulfill({status:200,contentType:'audio/mpeg',body:'not a sound'})],['slow',()=>{}]]){
-    const {context,page}=await open(route);await shooter(page);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');
-    await page.evaluate(()=>{heard.tones=0;});await page.keyboard.down(' ');await page.waitForFunction(()=>heard.tones>40,null,{timeout:8000}).catch(()=>{throw new Error(`${name}: the written music does not play`);});await page.keyboard.up(' ');assert.equal(await page.evaluate(()=>samples.music.playing),null);
+   // Files that are not there, or never come: no music at all, never one made on the spot, and the games make their own effects.
+   for(const [name,route] of [['missing',r=>r.fulfill({status:404,body:''})],['broken',r=>r.fulfill({status:200,contentType:'audio/mpeg',body:'not a sound'})],['stuck',()=>{}]]){
+    const {context,page}=await open(route),quiet=async where=>{await page.waitForTimeout(900);await page.evaluate(()=>{heard.tones=0;});await page.waitForTimeout(1800);assert.equal(await page.evaluate(()=>heard.tones+heard.buffers.filter(b=>b.loop).length),0,`${name}: something plays ${where}`);};
+    await shooter(page);await quiet('under the title');await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');
+    await page.evaluate(()=>{heard.tones=0;});await page.keyboard.down(' ');await page.waitForFunction(()=>heard.tones>4,null,{timeout:8000}).catch(()=>{throw new Error(`${name}: shots are silent`);});await page.keyboard.up(' ');assert.equal(await page.evaluate(()=>samples.music.playing),null);
     await page.evaluate(()=>ShooterGame.close());
     await page.locator('.arcade-bar .is-next').click();await page.locator('#play-game').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await page.evaluate(()=>{heard.tones=0;});await page.waitForFunction(()=>heard.tones>1,null,{timeout:12000}).catch(()=>{throw new Error(`${name}: the maze does not bite aloud`);});await context.close();
    }
+   // One world cannot be had: another recording takes its place, and leaves when the next world is there.
+   const {context,page}=await open(r=>/void\/w2/.test(r.request().url())?r.fulfill({status:404,body:''}):r.continue());await shooter(page);await until(page,'void/theme');await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1');
+   const go=id=>page.evaluate(id=>{const g=ShooterGame.game;g.lives=9;g.begin(id);g.ship.safe=1e9;},id);
+   await go('2-1');await page.waitForTimeout(2500);assert.equal((await playing(page))?.file,'void/w1','the last loop plays on');
+   await page.keyboard.press('m');await page.waitForFunction(()=>!samples.music.playing);await page.keyboard.press('m');await page.waitForFunction(()=>samples.music.playing,null,{timeout:3000});assert.notEqual((await playing(page)).file,'void/w2');
+   await go('3-1');await until(page,'void/w3');await context.close();
+  });
+  await part('slow',async()=>{
+   // How long it is quiet on a slow connection. SLOW="kilobytes a second,milliseconds of delay"
+   if(engine!==chromium){console.log('  only Chromium can be slowed down');return;}
+   const [speed,delay]=(process.env.SLOW||'50,400').split(',').map(Number),{context,page}=await open(),wire=await context.newCDPSession(page);
+   const watch=()=>page.evaluate(()=>{clearInterval(window.ear);const t0=performance.now();let off=t0;window.quiet={first:null,gaps:[]};window.ear=setInterval(()=>{const t=performance.now(),on=!!window.samples?.music.playing;if(!on)off??=t;else if(off!==null){if(quiet.first===null)quiet.first=t-t0;else quiet.gaps.push(t-off);off=null;}},20);}),told=()=>page.evaluate(()=>({first:Math.round(quiet.first),gap:Math.round(Math.max(0,...quiet.gaps))}));
+   await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.evaluate(()=>window.ShooterGame?.ready);await page.waitForTimeout(800);
+   await wire.send('Network.enable');await wire.send('Network.emulateNetworkConditions',{offline:false,latency:delay,downloadThroughput:speed*1024,uploadThroughput:speed*1024});
+   await watch();await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1',60000);
+   const go=id=>page.evaluate(id=>{const g=ShooterGame.game;g.lives=9;g.begin(id);g.ship.safe=1e9;},id);
+   for(const [id,file] of [['2-1','void/w2'],['2-B','void/boss'],['6-1','void/w6'],['10-1','void/w10'],['10-F','void/last']]){const t=Date.now();await go(id);await until(page,file,60000);console.log(`  ${id}: its own music after ${((Date.now()-t)/1000).toFixed(1)} s`);}
+   const void_=await told();console.log('  Kaleidovoid, ms: quiet after Play',void_.first,'longest silence later',void_.gap);assert(void_.gap<250,'the music never stops again');
+   await page.evaluate(()=>{clearInterval(ear);ShooterGame.close();});await page.locator('.arcade-bar .is-next').click();await watch();await page.locator('#play-game').click();await until(page,'maze/street',60000);await page.waitForTimeout(500);
+   const maze=await told();console.log('  aMAZEment, ms: quiet after Play',maze.first,'longest silence later',maze.gap);assert(maze.gap<250);await context.close();
   });
   await part('maze',async()=>{
    const {context,page,asked}=await open();await page.waitForFunction(()=>window.addMazeRecordings&&window.createMazeScreens);await page.evaluate(()=>{const make=PacmanCore.createGame;PacmanCore.createGame=o=>{const g=make(o);if(!o.pilot)window.run=g;return g;};});await page.waitForTimeout(500);assert.deepEqual(asked,[],'nothing before Play');
-   await page.locator('#play-game').click();await until(page,'maze/street');assert.match(asked[0],/^fx\//,'effects first');
+   await page.locator('#play-game').click();await until(page,'maze/street');assert(asked.slice(0,2).includes('maze/street'),'the music first');
    await page.waitForFunction(()=>window.run?.state==='play');await page.evaluate(()=>{heard.tones=0;});await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>heard.tones>3,null,{timeout:6000});
    await page.locator('[data-act="pause"]').click();await page.waitForFunction(()=>heard.context.state==='suspended');const a=(await playing(page)).place;await page.waitForTimeout(300);assert.equal((await playing(page)).place,a,'pause holds the tape');
    await page.locator('[data-act="resume"]').click();await page.keyboard.press('Escape');await page.evaluate(()=>document.querySelector('.maze-dialog').close());await page.waitForFunction(()=>!samples.music.playing&&heard.context.state==='suspended');

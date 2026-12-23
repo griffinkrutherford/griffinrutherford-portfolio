@@ -128,10 +128,8 @@ test('effects keep to their fixed lists', () => {
     for (let i = 0; i < 400; i++) fx.step(1 / 60, {...game, state: 'over'}, false); drawn = 0; fx.draw(ctx); assert.equal(drawn, 0, 'everything fades'); fx.clear();
 });
 
-test('every cue is written out in full', () => {
-    for (const name of [...WORLDS.flatMap(w => w.id === 'w10' ? [w.music, 'w10back'] : [w.music, w.bossMusic]), 'final', 'last', 'off', 'title', 'ending']) {
-        const c = CUES[name]; assert.ok(c, name); for (const v of c.voices) assert.ok(VOICES[v], v);
-        for (const drum of ['kick', 'snare', 'hat', 'bass']) assert.equal(c[drum].length, 16, `${name} ${drum}`); assert.equal(c.arp.length, 8, `${name} arp`);
-        for (const part of c.lead) for (const bar of part) assert.match(bar, /^[0-9a-f.-]{8}$/, `${name} lead`);
-    }
+test('every cue has a key, and every voice an effect asks for is there', () => {
+    for (const name of [...WORLDS.flatMap(w => [w.music, w.bossMusic]), 'w10back', 'final', 'last', 'title', 'ending']) { const c = CUES[name]; assert.ok(c, name); assert.ok(c.root > 40 && c.root < 70, name); assert.equal(c.scale.length, 7, name); }
+    const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/shooter-music.js'), 'utf8'), sounds = source.slice(source.indexOf('const SOUNDS'));
+    for (const [, voice] of [...sounds.matchAll(/tone\('([a-z]+)'/g), ...sounds.matchAll(/run\([^;]*?\], [\d.]+, '([a-z]+)'/g)]) assert.ok(VOICES[voice], voice);
 });

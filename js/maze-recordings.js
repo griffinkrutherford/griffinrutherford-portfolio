@@ -1,6 +1,6 @@
 /*
- * Recorded music and effects for the maze, laid over the sounds it makes itself. Those still play whenever a recording
- * is missing or on its way, and always where the pitch means something: chains, warnings, codes.
+ * Recorded music and effects for the maze. The maze's own sounds stay where the pitch means something (chains, warnings,
+ * codes) and behind every effect whose file is missing. Music is recorded or it is quiet; only the last boss adds its low tones.
  * Nothing is fetched before the Play button has woken the sound.
  */
 window.addMazeRecordings = function (sound) {
@@ -22,8 +22,8 @@ window.addMazeRecordings = function (sound) {
         letter: ['key', 0.6, 1, 0.06], erase: ['key', 0.5, 1.4, 0.06], signed: ['key', 0.7, 0.6], nameless: ['nameless', 1]
     };
     const made = {wake: sound.wake, play: sound.play, ambient: sound.ambient, mood: sound.mood};
-    let samples = null, bus = null, ahead = false, timer = 0;
-    /* What should be playing: the file, the room the game would make itself, and how it is played. */
+    let samples = null, bus = null, asked = false, timer = 0;
+    /* What should be playing, what is needed soon, and how it is played. */
     let scene = null, loud = 1, sagged = -99;
 
     function connect() {
@@ -32,7 +32,11 @@ window.addMazeRecordings = function (sound) {
         bus = context.createDynamicsCompressor(); bus.threshold.value = -9; bus.ratio.value = 8; bus.attack.value = 0.002; bus.connect(context.destination);
         const music = context.createGain(), effects = context.createGain(); music.gain.value = MUSIC_LEVEL; effects.gain.value = EFFECT_LEVEL; music.connect(bus); effects.connect(bus);
         samples = window.ArcadeSamples.create(context, {music, effects});
-        samples.effects.load([...new Set([...Object.values(BITES), ...Object.values(RECORDED)].map(([file]) => file))]).then(() => { ahead = true; if (scene) samples.music.want(scene.soon); });
+    }
+    /* The first music before anything else: an effect that is not there yet is made by the maze, music is not. */
+    function want(files) {
+        const first = samples.music.want(files); if (asked) return;
+        asked = true; first.then(() => samples.effects.load([...new Set([...Object.values(BITES), ...Object.values(RECORDED)].map(([file]) => file))]));
     }
     const now = () => sound.context.currentTime;
     /* The last one sags like a tape, level 256 skips, and everybody else keeps time. */
@@ -42,12 +46,12 @@ window.addMazeRecordings = function (sound) {
         if (!scene.last) return scene.pace;
         return Math.max(0.35, 0.96 + 0.02 * Math.sin(t * 0.6) + 0.012 * Math.sin(t * 1.7) - 0.28 * Math.max(0, Math.sin(t * 0.47) * Math.sin(t * 0.29) - 0.7) / 0.3 - 0.5 * Math.max(0, 1 - (t - sagged) / 3));
     }
+    const under = () => made.mood(loud * (scene?.heard ? UNDER : 1));
     function roll() {
         if (!scene || !samples) return;
         if (sound.muted) { samples.music.stop(0.1); return; }
-        if (!samples.music.follow(scene.file, {bend: bend(), loud}) || scene.rolling) return;
-        scene.rolling = true;
-        if (scene.last) made.mood(loud * UNDER); else made.ambient(null);
+        const heard = !!samples.music.follow(scene.file, {bend: bend(), loud});
+        if (scene.last && heard !== scene.heard) { scene.heard = heard; under(); }
     }
     Object.assign(sound, {
         wake() { made.wake.call(this); connect(); },
@@ -57,14 +61,13 @@ window.addMazeRecordings = function (sound) {
             if (!name) { scene = null; samples?.music.stop(0.5); made.ambient(null); return; }
             const world = ORDER.indexOf(name), file = last ? 'maze/last' : boss ? 'maze/boss' : name === 'theme' ? 'maze/theme' : `maze/${name === 'glitch' ? 'street' : name}`;
             const next = ORDER[world + 1], soon = [file, name === 'hum' ? 'maze/last' : 'maze/boss', ...(next ? [`maze/${next}`] : []), 'maze/theme'];
-            const rolling = !!samples?.music.ready(file);
-            scene = {file, last, soon, rolling, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
-            made.ambient(rolling && !last || name === 'theme' ? null : name); if (rolling && last) made.mood(UNDER);
-            if (ahead) samples.music.want(soon);
+            scene = {file, last, heard: false, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
+            made.ambient(last ? name : null);
+            if (samples) want(soon);
             roll(); timer = setInterval(roll, 50);
         },
         /* 0 is silence, 1 is how it always sounds. */
-        mood(much) { loud = much; made.mood(scene?.last && scene.rolling ? much * UNDER : much); roll(); },
+        mood(much) { loud = much; under(); roll(); },
         /* The window has closed: nothing stays in memory but the small effects. */
         leave() { this.ambient(null); samples?.music.want([]); },
         play(type, points = 0, kind = '') {

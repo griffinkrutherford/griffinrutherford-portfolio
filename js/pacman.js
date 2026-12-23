@@ -344,7 +344,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 8 : 3; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 9 : 4; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -414,7 +414,7 @@
             if (type === 'life') run([523, 659, 784, 1047, 1319], 0.08, 0.2, 'triangle', 0.8);
             if (type === 'death') { this.note(520, 70, 1, 'sawtooth', 0.32); this.note(390, 52, 1.1, 'triangle', 0.8, 0.06); }
             if (type === 'clear') run([392, 494, 587, 784, 988], 0.1, 0.24, 'triangle', 0.8);
-            if (type === 'start') run(tune, 0.13, 0.16, wave, 0.7 * soft);
+            if (type === 'start') this.note(power[0], power[1], 0.3, wave, 0.5 * soft); // one slide, not a tune
             if (type === 'chain') run([880, 1175], 0.05, 0.1, 'triangle', 0.5);
             if (type === 'item') run([523, 784, 1047, 1568], 0.05, 0.12, 'square', 0.25);
             if (type === 'portal') this.note(300, 1200, 0.16, 'sine', 0.6);

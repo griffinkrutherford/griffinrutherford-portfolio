@@ -1,5 +1,5 @@
 /*
- * What worlds 7 to 9 sound like: their bites and tunes, a quiet room tone for each, and the last boss.
+ * What worlds 7 to 9 sound like: their bites, and the last boss with its low tones.
  * Everything is made of the same few oscillators as the rest of the game and goes through the same mute button.
  */
 window.addMazeDreamSound = function (sound) {
@@ -10,11 +10,8 @@ window.addMazeDreamSound = function (sound) {
         hum: {wave: 'sine', bite: [220, 440, 330, 660], tune: [110, 165, 220, 233, 220, 110], power: [55, 880]},
         hollow: {wave: 'sine', bite: [147, 139, 156, 147], tune: [98, 92, 98, 104, 98, 82], power: [70, 66]}
     });
-    /* Two or three slow tones that beat against each other. [frequency, waveform, loudness], how fast they swell, how deep. */
+    /* The last boss: three slow tones that beat against each other. Worlds have recorded music instead. [frequency, waveform, loudness], how fast they swell, how deep. */
     const ROOMS = {
-        flesh: {tones: [[65, 'sine', 0.5], [98.4, 'sine', 0.22], [131, 'triangle', 0.05]], swell: 0.2, deep: 0.75},
-        house: {tones: [[110, 'triangle', 0.13], [110.7, 'triangle', 0.13], [164.2, 'sine', 0.06]], swell: 0.07, deep: 0.5},
-        hum: {tones: [[60, 'sawtooth', 0.045], [120.4, 'sine', 0.24], [180.9, 'sine', 0.12]], swell: 0.11, deep: 0.45},
         hollow: {tones: [[41, 'sine', 0.8], [43.4, 'sine', 0.7], [61.7, 'triangle', 0.16]], swell: 0.06, deep: 0.6}
     };
     let room = null, playing = null;

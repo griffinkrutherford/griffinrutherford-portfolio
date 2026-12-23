@@ -132,7 +132,7 @@
 @media (min-width: 560px) {
     .arcade-screen[data-cabinet="shooter"] { grid-template-columns: minmax(0, 1fr) auto; }
     .arcade-screen .kv-marquee { display: grid; align-content: center; justify-items: center; gap: 12px; align-self: stretch; color: #fff; font: 400 12px/1.4 var(--pixel-font); background: radial-gradient(circle at 50% 38%, #6c1aff 0 18%, #3a0b8f 18% 34%, #a3105c 34% 50%, #4a0a3e 50% 68%, #160a2e 68%); }
-    .arcade-screen .kv-marquee b { font: 400 32px/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: 2px 0 0 #1f8fa0, -2px 0 0 #b0206a, 0 4px 0 #07040f; }
+    .arcade-screen .kv-marquee b { font: 400 26px/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: 2px 0 0 #1f8fa0, -2px 0 0 #b0206a, 0 4px 0 #07040f; }
 }
 @media (prefers-reduced-motion: reduce) { .kv-panel { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .kv-panel { background: rgb(var(--glass-base)); } .kv-dialog::backdrop { background: #07040f; } }

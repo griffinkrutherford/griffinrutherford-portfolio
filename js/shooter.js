@@ -42,7 +42,7 @@
 
     /* A veil in the sky's own dark tone softens it behind the action: shots, small enemies and the ship come first.
        The strengths were set with the readability measure in tests/shooter.browser.cjs. */
-    const VEILS = {w1: 'rgba(8, 10, 52, .42)', w2: 'rgba(22, 8, 40, .3)', w3: 'rgba(14, 7, 26, .5)', w4: 'rgba(18, 8, 32, .22)', w5: 'rgba(10, 14, 44, .52)', w6: 'rgba(9, 5, 22, .3)', w7: 'rgba(6, 4, 14, .26)'};
+    const VEILS = {w1: 'rgba(8, 10, 52, .3)', w2: 'rgba(22, 8, 40, .16)', w3: 'rgba(14, 7, 26, .4)', w4: 'rgba(18, 8, 32, .1)', w5: 'rgba(10, 14, 44, .4)', w6: 'rgba(9, 5, 22, .16)', w7: 'rgba(6, 4, 14, .24)'};
     function sky(ctx, world, time, intensity, sight) {
         world.draw(ctx, time, intensity, sight);
         ctx.fillStyle = world.veil || VEILS[world.id]; ctx.fillRect(0, 0, W, H);

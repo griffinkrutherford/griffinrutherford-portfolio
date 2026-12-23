@@ -124,7 +124,7 @@
             if (g.world !== world) g.beat = 0;
             g.stage = stage; g.world = world; g.rules = rules; g.bpm = world.bpm;
             g.newRules = Object.keys(rules).filter(r => rules[r] && !shown.has(r)); g.newRules.forEach(r => shown.add(r));
-            g.state = 'ready'; g.timer = 2.4 + g.newRules.length * 1.8; g.stageTime = 0; g.danced = 0; g.dancers = 0; g.bonus = 0;
+            g.state = 'ready'; g.timer = 2.4 + Math.min(3.4, g.newRules.length * 1.8); g.stageTime = 0; g.danced = 0; g.dancers = 0; g.bonus = 0;
             g.scrollSpeed = stage.speed || (stage.kind === 'boss' ? 26 : 16);
             for (const list of [g.shots, g.bullets, g.items, g.beams, g.wells]) for (const thing of list) thing.on = false;
             for (const e of g.enemies) e.state = OFF;

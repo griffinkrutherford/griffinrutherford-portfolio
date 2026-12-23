@@ -84,9 +84,9 @@
         ramp(pal, 0, 64, ['#0c1260', '#0e2580', '#1240a0', '#1c7ab8', '#6fe9e0'], 0.076);
         ramp(pal, 64, 64, ['#083a66', '#0a4c7c', '#0c6090', '#139aa0', '#a0ffe0'], 0.076);
         ramp(pal, 128, 64, ['#2c1070', '#431688', '#6a22a0', '#b0409f', '#ffb0c0'], 0.076);
-        ramp(pal, 192, 32, ['#2c1a66', '#7a3a9c', '#c2607a', '#f2a65a'], CAP);
-        ramp(pal, 224, 32, ['#0e2a66', '#1f6a9c', '#4fc0c8'], CAP);
-        const moons = Array.from({length: 5}, (_, i) => ({x: (0.08 + 0.21 * i + next() * 0.06) * w, r: 12 + next() * 15, y: (i * 0.37 % 1) * (h + 120), v: 0.25 + next() * 0.4, p: next(), bank: i % 2 ? 224 : 192}));
+        ramp(pal, 192, 32, ['#2c1a66', '#6a3494', '#94467e', '#a85a5c', '#f2a65a'], CAP);
+        ramp(pal, 224, 32, ['#0e2a66', '#1c5088', '#1f6a92', '#4fc0c8'], CAP);
+        const moons = Array.from({length: 5}, (_, i) => ({x: (0.08 + 0.21 * i + next() * 0.06) * w, r: 11 + next() * 12, y: (i * 0.37 % 1) * (h + 120), v: 0.25 + next() * 0.4, p: next(), bank: i % 2 ? 224 : 192}));
         return {pal, paint(ix, t, live) {
             const ay = 25600000 - Math.floor(live.s * 0.8), ax = Math.floor(20 * wave(t * 0.02)) + 256, by = 25600000 - Math.floor(live.s * 1.25), bx = Math.floor(t * 5);
             for (let y = 0, i = 0; y < h; y++) {

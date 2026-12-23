@@ -1,0 +1,159 @@
+/* The shooter and the game selector. Serve the site, then: node tests/shooter.browser.cjs  (BROWSER=webkit for Safari's engine) */
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+(async()=>{
+ const engine=process.env.BROWSER==='webkit'?webkit:chromium;
+ const browser=await engine.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/shooter-review';fs.mkdirSync(out,{recursive:true});
+ const errors=[],only=process.env.PART;
+ const open=async(options={},setup)=>{
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control/.test(m.text()))errors.push(m.text());});
+  page.on('request',r=>asked.push(r.url()));page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
+  await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
+  if(setup)await page.addInitScript(setup);
+  await page.goto(new URL('index.html',root).href);
+  return {context,page,asked};
+ };
+ const pick=async page=>{await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');};
+ const state=page=>page.locator('.kv-dialog').getAttribute('data-state');
+ const title=async page=>{await pick(page);await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');};
+ const play=async page=>{await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');};
+ const game=(page,fn,arg)=>page.evaluate(([f,a])=>new Function('g','a',`return (${f})(g,a)`)(window.ShooterGame.game,a),[fn.toString(),arg]);
+ const part=async(name,work)=>{if(only&&only!==name)return;const t=Date.now();await work();console.log(`ok: ${name} (${((Date.now()-t)/1000).toFixed(1)} s)`);};
+ try{
+  await part('selector',async()=>{
+   const {context,page,asked}=await open();
+   assert(!asked.some(u=>/shooter/.test(u)),'the shooter is not loaded with the page');
+   assert.equal(await page.locator('.arcade-name strong').textContent(),'Maze');
+   await pick(page);
+   assert(asked.some(u=>/shooter-core/.test(u)));assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Kaleidovoid');
+   assert.match(await page.locator('.maze-card .arcade-status').textContent(),/Kaleidovoid/);assert.match(await page.locator('.arcade-bar .is-next').getAttribute('aria-label'),/Next game: Maze/);
+   const canvas=page.locator('.arcade-screen canvas');await page.waitForFunction(()=>document.querySelector('.arcade-screen canvas').dataset.running==='true');
+   const one=await canvas.evaluate(c=>c.toDataURL());await page.waitForTimeout(400);assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),one,'the cabinet plays itself');
+   assert.equal(await page.locator('#pacman-maze').getAttribute('data-running'),'false','the other cabinet rests');
+   const grid=await canvas.evaluate(c=>({w:c.width,s:c.getBoundingClientRect().width*devicePixelRatio/c.width}));assert.equal(grid.w,180);assert(Math.abs(grid.s-Math.round(grid.s))<.02);
+   await page.locator('.maze-card').screenshot({path:`${out}/card.png`});
+   await page.locator('.arcade-bar .is-next').focus();await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
+   assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Maze');
+   await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>localStorage.getItem('arcadeGame')==='shooter');
+   await page.reload();assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Kaleidovoid','the last choice is remembered');
+   await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForSelector('.arcade-screen[data-state="ready"]');
+   await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[open]');await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>!document.querySelector('.kv-dialog').open&&document.querySelector('.maze-dialog')?.open);
+   await context.close();
+  });
+  await part('game',async()=>{
+   const {context,page}=await open({},()=>{window.themes=[];addEventListener('portfolio:theme',e=>themes.push(e.detail.primary));});
+   const saved=await page.evaluate(()=>[localStorage.primaryColor,localStorage.secondaryColor]);
+   await title(page);await page.screenshot({path:`${out}/title.png`});
+   assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),'play');
+   const top=await page.evaluate(()=>scrollY);
+   await page.locator('[data-value="fever"]').click();assert.equal(await page.locator('[data-value="fever"]').getAttribute('aria-pressed'),'true');
+   await play(page);assert(await page.locator('.kv-stage').evaluate(el=>document.activeElement===el));
+   assert.equal(await page.evaluate(()=>themes.at(-1)),await page.evaluate(()=>ShooterWorlds.WORLDS[0].palette.primary),'the world lends its colors');
+   const grid=await page.locator('.kv-stage canvas').evaluate(c=>c.getBoundingClientRect().width*devicePixelRatio/c.width);assert(Math.abs(grid-Math.round(grid))<.02,'whole-number scale');
+   const x=()=>game(page,g=>g.ship.x);
+   await page.keyboard.down('ArrowLeft');await page.waitForTimeout(300);await page.keyboard.up('ArrowLeft');const left=await x();assert(left<85,`moved to ${left}`);
+   await page.keyboard.down('d');await page.waitForTimeout(300);await page.keyboard.up('d');assert(await x()>left+8);
+   await page.waitForFunction(()=>ShooterGame.game.state==='play');await page.keyboard.down(' ');await page.waitForFunction(()=>ShooterGame.game.shots.some(s=>s.on));
+   for(const key of ['ArrowDown','PageDown','End'])await page.keyboard.press(key);assert.equal(await page.evaluate(()=>scrollY),top,'the page stays still');
+   await page.keyboard.up(' ');
+   await page.keyboard.press('p');assert.equal(await state(page),'paused');const t=await game(page,g=>g.time);await page.waitForTimeout(200);assert.equal(await game(page,g=>g.time),t,'pause stops the game');
+   for(const key of ['Tab','Shift+Tab'])for(let i=0;i<8;i++){await page.keyboard.press(key);assert(await page.locator('.kv-dialog').evaluate(el=>el.contains(document.activeElement)),'focus stays in the game');}
+   await page.keyboard.press('p');assert.equal(await state(page),'playing');await page.keyboard.press('Escape');assert.equal(await state(page),'paused');await page.locator('[data-act="resume"]').click();
+   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;});assert.equal(await state(page),'paused','a hidden tab pauses');
+   await page.locator('[data-act="mute"]').click();assert.equal(await page.evaluate(()=>localStorage.mazeMuted),'true','one sound switch for the whole arcade');
+   await page.locator('[data-act="resume"]').click();
+
+   // A lost game that makes the board asks for initials and shows the place.
+   await game(page,g=>{g.score=12340;g.lives=1;g.ship.safe=0;g.state='play';g.bullets[0]=Object.assign(g.bullets[0],{on:true,x:g.ship.x,y:245,vx:0,vy:10,size:1,t:0});});
+   await page.waitForSelector('.arcade-entry');await page.keyboard.type('KVD');await page.keyboard.press('Enter');
+   await page.waitForSelector('.arcade-board .is-new');assert.match(await page.locator('.arcade-board .is-new').textContent(),/KVD.*12,3\d0.*Fever/);
+   assert.match(await page.locator('.arcade-note').textContent(),/this device only/);await page.screenshot({path:`${out}/board.png`});
+
+   // Practice: every stage is open, says so, and leaves no trace.
+   await page.locator('[data-act="title"]').click();await page.locator('[data-act="map"]').click();
+   assert.equal(await page.locator('.kv-stop').count(),30);assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
+   await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);
+   await page.screenshot({path:`${out}/map.png`});
+   const board=await page.evaluate(()=>localStorage['arcadeScores.shooter']);
+   await page.locator('[data-value="1-3"]').click();await page.locator('[data-act="practice"]').click();assert(await page.locator('.kv-practice').isVisible());
+   await game(page,g=>{g.score=999990;g.state='clear';g.timer=0;});await page.waitForSelector('.kv-dialog[data-state="over"]');
+   assert.match(await page.locator('.kv-screen').innerText(),/not scored/i);assert.equal(await page.locator('.arcade-entry').count(),0);
+   assert.equal(await page.evaluate(()=>localStorage['arcadeScores.shooter']),board,'practice is not scored');assert.equal(await page.evaluate(()=>localStorage.shooterCleared||''),'','and marks nothing');
+
+   // The ending, and round two.
+   await page.locator('[data-act="map"]').click();await page.keyboard.press('Escape');await play(page);await game(page,g=>{g.state='ending';});await page.waitForSelector('.kv-dialog[data-state="ending"]');await page.screenshot({path:`${out}/ending.png`});
+   await page.locator('[data-act="again"]').click();assert.equal(await game(page,g=>g.loop),1);
+   await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.kv-dialog').open);
+   assert(await page.locator('#play-game').evaluate(el=>document.activeElement===el),'focus returns to Play');
+   assert.deepEqual(await page.evaluate(()=>[localStorage.primaryColor,localStorage.secondaryColor]),saved,'saved colors are untouched');assert.equal((await page.evaluate(()=>themes.at(-1))).toUpperCase(),'#6C1AFF','and back on the page');
+   await context.close();
+  });
+  await part('touch',async()=>{
+   const {context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3});
+   await title(page);await page.screenshot({path:`${out}/phone-title.png`});await play(page);
+   const inside=async(w,h)=>{for(const b of await page.locator('.kv-tools button, .kv-stage canvas, .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
+   await inside(390,844);
+   const x=await game(page,g=>g.ship.x);
+   await page.locator('.kv-panel').evaluate(async el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:780,bubbles:true}));el.setPointerCapture=()=>{};go('pointerdown',200);for(let i=1;i<=10;i++){go('pointermove',200+i*8);await new Promise(r=>setTimeout(r,16));}go('pointerup',280);});
+   await page.waitForTimeout(150);const moved=await game(page,g=>g.ship.x)-x;assert(moved>30&&moved<60,`80 px of finger moved the ship ${moved}`);
+   await page.waitForFunction(()=>ShooterGame.game.state==='play'&&ShooterGame.game.shots.some(s=>s.on),null,{timeout:9000}); // auto-fire
+   await game(page,g=>g.begin('3-1'));await page.waitForSelector('[data-act="shift"]:visible');await inside(390,844);await page.locator('[data-act="shift"]').tap();await page.waitForFunction(()=>ShooterGame.game.ship.hue===1);
+   await page.screenshot({path:`${out}/phone-game.png`});
+   await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);await inside(844,390);await page.screenshot({path:`${out}/phone-landscape.png`});
+   await context.close();
+   for(const [width,height] of [[320,568],[768,1024],[1440,700]]){
+    const {context,page}=await open({viewport:{width,height},hasTouch:width<800});
+    await pick(page);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),`no overflow at ${width}`);
+    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('[data-act="help"]').click();await page.locator('[data-act="title"]').click();await play(page);
+    assert(await page.locator('.kv-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-.5&&b.right<=innerWidth+.5&&b.top>=-.5&&b.bottom<=innerHeight+.5;}),`the game fits ${width}x${height}`);
+    await page.screenshot({path:`${out}/size-${width}.png`});await context.close();
+   }
+  });
+  await part('calm',async()=>{
+   const {context,page}=await open({reducedMotion:'reduce'});await title(page);assert.equal(await page.locator('.arcade-screen canvas').getAttribute('data-running'),'false','the cabinet holds still');
+   await play(page);await page.waitForFunction(()=>ShooterGame.game.state==='play');await context.close();
+   // Blocked storage never stops the game.
+   const b=await open({},()=>{const real=window.localStorage;const deny=()=>{throw new DOMException('blocked','SecurityError');};Object.defineProperty(window,'localStorage',{get:()=>new Proxy(real,{get:(t,k)=>k==='getItem'?key=>/^(arcade|shooter|maze)/.test(key)?deny():t.getItem(key):k==='setItem'?(key,v)=>/^(arcade|shooter|maze)/.test(key)?deny():t.setItem(key,v):Reflect.get(t,k)})});});
+   await title(b.page);await play(b.page);await b.context.close();
+  });
+  await part('eyes',async()=>{
+   // Every sky as drawn behind the action, watched for 20 seconds: bullets, the dimmest enemy and the ship stand out, and nothing flashes.
+   const {context,page}=await open();await pick(page);
+   const report=await page.evaluate(()=>{
+    const W=180,H=270;
+    const LUT=Float32Array.from({length:256},(_,v)=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d',{willReadFrequently:true}),rows=[];
+    // Mean brightness of a sprite's body, without its dark outline.
+    const body=name=>{const s=ShooterArt.SPRITES[name];let sum=0,n=0;for(const row of s.frames[0])for(const k of row)if(k!=='.'){const c=s.palette[k]||'#ffffff',l=.2126*LUT[parseInt(c.slice(1,3),16)]+.7152*LUT[parseInt(c.slice(3,5),16)]+.0722*LUT[parseInt(c.slice(5,7),16)];if(l>.03){sum+=l;n++;}}return sum/n;};
+    const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+    for(const world of ShooterWorlds.WORLDS)for(const final of world.id==='w7'?[false,true]:[false]){
+     world.prepare?.(make);
+     const view={W,H,scroll:0,beat:0,calm:false,final,stageKind:'boss',bossPhase:0,ship:90};let peak=0,all=0,flashes=0,grain=0;const seen=[];
+     const tiles=12,last=Array(tiles).fill(null),turns=Array.from({length:tiles},()=>[]);let ms=0;
+     for(let n=0;n<400;n++){
+      const t=n/20;view.scroll=t*60;view.beat=t*world.bpm/60;view.bossPhase=Math.floor(t/5);if(n%20===10)world.ripple?.(90,80,2);
+      const t0=performance.now();ShooterGame.sky(ctx,world,t,1,view);ms+=performance.now()-t0;
+      const d=ctx.getImageData(0,0,W,H).data,sum=new Float64Array(tiles);
+      for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const i=(y*W+x)*4,l=.2126*LUT[d[i]]+.7152*LUT[d[i+1]]+.0722*LUT[d[i+2]];if(l>peak)peak=l;all++;if(n%10===0){seen.push(l);grain+=Math.abs(l-.2126*LUT[d[i+4]]-.7152*LUT[d[i+5]]-.0722*LUT[d[i+6]]);}sum[Math.floor(y/67.5)*3+Math.floor(x/60)]+=l;}
+      for(let k=0;k<tiles;k++){const v=sum[k]/(all/(n+1)/tiles),s=last[k];if(!s){last[k]={low:v,high:v,up:0};continue;}
+       // a flash: a rise and a fall of a tenth of full brightness
+       s.low=Math.min(s.low,v);s.high=Math.max(s.high,v);if(s.up!==1&&v-s.low>.1){s.up=1;s.high=v;turns[k].push(t);}else if(s.up!==-1&&s.high-v>.1){s.up=-1;s.low=v;}}
+     }
+     for(const list of turns)for(let i=0;i<list.length;i++)flashes=Math.max(flashes,list.filter(t=>t>=list[i]&&t<list[i]+1).length);
+     seen.sort((a,b)=>a-b);const p95=seen[Math.floor(seen.length*.95)],over=l=>+((l+.05)/(p95+.05)).toFixed(1);
+     const enemies=Object.values(world.looks).filter(n=>!/rock/.test(n)).map(n=>[n,body(n)]).sort((a,b)=>a[1]-b[1]);
+     rows.push({world:world.id+(final?' final':''),peak:+peak.toFixed(3),p95:+p95.toFixed(3),core:+(1.05/(peak+.05)).toFixed(1),dimmest:enemies[0][0],enemy:over(enemies[0][1]),ship:over(body('ship')),detail:+(grain/seen.length*1000).toFixed(1),flashes,drawMs:+(ms/400).toFixed(2)});
+    }
+    return rows;
+   });
+   console.table(report);
+   for(const r of report){assert(r.core>=6,`${r.world}: a white bullet core has only ${r.core}:1 on the brightest pixel`);assert(r.enemy>=3.9,`${r.world}: the ${r.dimmest} has only ${r.enemy}:1 against the sky`);assert(r.ship>=5);assert(r.detail<=7.5,`${r.world} is too busy: ${r.detail}`);assert(r.flashes<=3);}
+   await context.close();
+  });
+  assert.deepEqual(errors,[]);console.log('PASS');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -47,14 +47,15 @@
         drop: [[60, -14], ...curve(0, 1, 40, k => [60 + 40 * sin(k * TAU * 2), 10 + 170 * sin(k * Math.PI)]), [60, -16]]
     };
 
-    /* What each rule says before it starts. Shown once per game, and again whenever the stage is tried anew. */
+    /* What each rule says before it starts. Shown once per game, and again whenever the stage is tried anew.
+       Title, sentence, and a few words for stages that start with many rules at once. */
     const RULES = {
-        beat: ['Fire on the beat', 'Tap fire with the pulse: hits score double.'],
-        hue: ['Two colors', 'A shot only hurts its own color. Press Shift, or the color button, to change yours.'],
-        wells: ['Bent space', 'Every shot curves near a well. Yours too.'],
-        wrap: ['No edges', 'Leave on the left, come back on the right.'],
-        mirror: ['Mirror stretches', 'When the arrows glow, left is right. You get two seconds of warning.'],
-        dark: ['Lights out', 'You see what is near you. Shots always glow.']
+        beat: ['Fire on the beat', 'Tap fire with the pulse: hits score double.', 'Fire on the beat.'],
+        hue: ['Two colors', 'A shot only hurts its own color. Press Shift, or the color button, to change yours.', 'Match the colors.'],
+        wells: ['Bent space', 'Every shot curves near a well. Yours too.', 'Shots bend near wells.'],
+        wrap: ['No edges', 'Leave on the left, come back on the right.', 'The edges join.'],
+        mirror: ['Mirror stretches', 'When the arrows glow, left is right. You get two seconds of warning.', 'Glowing arrows: left is right.'],
+        dark: ['Lights out', 'You see what is near you. Shots always glow.', 'Lights are out.']
     };
 
     const e = (path, n = 8, gap = .14, wait = .6) => ({path, n, gap, wait});

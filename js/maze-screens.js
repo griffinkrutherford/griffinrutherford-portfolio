@@ -234,7 +234,7 @@ window.createMazeScreens = function (game) {
             d.pac(walk - 36, LEFT);
             if (t > 0.56) d.words('The e d', 'Everybody goes home at'); if (t > 0.76) d.words('The e', 'no. not yet. come in.');
             if (t > 0.5 && !still.matches) skin.dream.warp(d.c, y => Math.sin(y / 17 + t * 30) * (t - 0.5) * 26);
-            const shut = Math.max(0, Math.min(1, (t - 0.56) / 0.2)) - Math.max(0, Math.min(1, (t - 0.82) / 0.08)) * 0.45;
+            const shut = Math.max(0, Math.min(1, (t - 0.56) / 0.2)) - Math.max(0, Math.min(1, (t - 0.82) / 0.08)) * 0.3;
             if (shut > 0) lids(d, shut, t > 0.82);
         }},
         {title: 'Act 7. Back to sleep', text: 'Quiet. It has only just dropped off.', draw(d, t) {
@@ -289,8 +289,10 @@ window.createMazeScreens = function (game) {
         c.drawImage(dawn, 0, 0); c.fillStyle = `rgba(12, 9, 34, ${(0.6 * (1 - light)).toFixed(2)})`; c.fillRect(0, 0, w, h);
         const mid = w / 2, floor = y + 20, wide = Math.min(w * 0.43, 104), breath = i => still.matches ? 0 : Math.round(Math.sin(t * 24 + i) * 0.9);
         const shade = (x, at, r) => { c.fillStyle = 'rgba(20, 12, 44, .4)'; c.fillRect(Math.round(x - r), Math.round(at), r * 2, 3); };
-        for (let i = 0; i < 9; i++) { const a = Math.PI * (1 + (i + 0.5) / 9), x = mid + Math.cos(a) * wide, at = floor - 6 + Math.sin(a) * 30; shade(x, at + 9, 9); d.put(skin.bosses[i].normal, x, at - 3 + breath(i)); }
-        for (let i = 0; i < 4; i++) { const a = [2.86, 2.36, 0.78, 0.28][i], x = mid + Math.cos(a) * wide * 0.78, at = floor + 6 + Math.sin(a) * 22; shade(x, at + 5, 6); d.ghost(i, x, at - y + breath(i + 9), x < mid ? RIGHT : LEFT); }
+        // Nobody hides anybody: one bowed row where there is room, else five behind and two on each side.
+        const seats = w > h ? Array.from({length: 9}, (_, i) => [(i - 4) * 29.5, floor - 34 + ((i - 4) / 4) ** 2 * 20]) : [[-70, floor - 8], [-64, floor - 38], [-41, floor - 8], [-32, floor - 38], [0, floor - 38], [32, floor - 38], [41, floor - 8], [64, floor - 38], [70, floor - 8]];
+        seats.forEach(([dx, at], i) => { shade(mid + dx, at + 12, 9); d.put(skin.bosses[i].normal, mid + dx, at + breath(i)); });
+        for (let i = 0; i < 4; i++) { const a = [2.86, 2.36, 0.78, 0.28][i], x = mid + Math.cos(a) * wide * 0.78, at = floor + (w > h ? 6 : 14) + Math.sin(a) * 22; shade(x, at + 5, 6); d.ghost(i, x, at - y + breath(i + 9), x < mid ? RIGHT : LEFT); }
         const arrive = Math.min(1, t / 0.3), x = -14 + (mid + 14) * arrive, seat = floor + 32;
         shade(x, seat + 5, 6); d.put(art.pac[arrive < 1 ? RIGHT : 0][arrive < 1 ? [0, 1, 2, 1][Math.floor(d.time * 10) % 4] : 0], x, seat);
         const dot = floor + 7;

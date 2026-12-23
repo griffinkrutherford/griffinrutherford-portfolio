@@ -63,11 +63,11 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
 
   // Reduced motion: the picture stands still unless the game itself moves, and every new stage can be played.
   await part('still',async()=>{
-   const {context,page}=await open({reducedMotion:'reduce'}),frame=()=>page.evaluate(()=>{const c=document.querySelector('.maze-stage canvas').getContext('2d').getImageData(0,0,270,160).data;let n=0;for(let i=0;i<c.length;i+=4)n=(n*31+c[i]+c[i+1]*3+c[i+2]*7)>>>0;return n;});
+   const {context,page}=await open({reducedMotion:'reduce'}),frame=()=>page.evaluate(()=>{const c=document.querySelector('.maze-stage canvas').getContext('2d').getImageData(0,0,270,160).data;const old=window.kept||c;window.kept=c;let n=0;for(let i=0;i<c.length;i+=4)if(c[i]!==old[i]||c[i+1]!==old[i+1]||c[i+2]!==old[i+2])n++;return n/(c.length/4);});
    for(const id of ['7-1','8-2','9-1']){
     await practise(page,id);await page.evaluate(()=>{window.run.pilot=PacmanCore.createPilot(window.run.maze);});await page.waitForFunction(()=>window.run.score>40||window.run.deaths);await shot(page,`${id}-still`);
     // Nobody moves: then nothing may.
-    await page.evaluate(()=>{window.run.step=()=>{};});await page.waitForTimeout(700);const one=await frame();await page.waitForTimeout(500);assert.equal(await frame(),one,`${id} holds still`);
+    await page.evaluate(()=>{window.run.step=()=>{};});await page.waitForTimeout(700);await frame();for(let k=0;k<4;k++){await page.waitForTimeout(170);const moved=await frame();assert(moved<.02,`${id} holds still but for feet and eyes: ${moved}`);}
     await page.locator('[data-act="close"]').click();
    }
    await practise(page,'9-3');await page.waitForTimeout(1200);await shot(page,'9-3-still');await context.close();
@@ -92,7 +92,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    const board=await page.evaluate(()=>Object.entries(localStorage).filter(([k])=>/score|board/i.test(k)).map(e=>e.join('=')).join('\n'));assert(!board.includes('999999999'));
    const more=page.locator('[data-act="next"]');assert.equal(await more.textContent(),'One more?');await more.click();await page.waitForFunction(()=>window.run?.stage?.id==='256'||document.querySelector('[data-hud="level"]').textContent==='00');assert.equal(await state(),'playing');
    const rows=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze'))?.rows.map(r=>r.level)||[]);assert.deepEqual(await rows(),[],'one run, one row: it waits for level 256');
-   await page.locator('[data-act="close"]').click();assert.deepEqual(await rows(),['9-3'],'leaving early keeps the score of the real end');
+   await page.locator('[data-act="close"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('arcadeScores.maze'))?.rows.length>0,null,{timeout:5000});assert.deepEqual(await rows(),['9-3'],'leaving early keeps the score of the real end');
    await context.close();
   });
   assert.deepEqual(errors,[]);

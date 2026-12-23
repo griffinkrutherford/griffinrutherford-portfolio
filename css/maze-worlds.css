@@ -104,6 +104,7 @@
     .maze-worlds, .maze-awards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .maze-title-card p:first-child { font-size: 14px; }
     .maze-title-card { padding: 12px 14px 8px; }
+    .maze-title-card.is-scene { top: 4%; }
     .maze-title-card p, .maze-boss { font-size: 10px; }
     .maze-boss-bar i { width: 18px; }
     .maze-naming-slot { width: 72px; height: 84px; font-size: 52px; }

@@ -50,6 +50,8 @@ window.createMazeFinaleView = function (kit, skin) {
 
     const irises = [5, 9, 13, 17].map(size => disc(size, (x, y) => { const r = Math.hypot(x, y) / size * 2; return r > 1.02 ? null : x < 0 && y < 0 && r > 0.35 && r < 0.75 ? '#ffd9c8' : r < 0.6 ? '#050207' : '#b0484a'; }));
     const glance = disc(9, (x, y) => { const r = Math.hypot(x, y); return r > 4.4 ? null : r > 3.6 ? '#7a2a30' : '#ffe9dc'; }), shutEye = disc(9, (x, y) => Math.hypot(x, y) > 4.4 ? null : Math.abs(y - 1) < 0.6 ? '#2a0a14' : '#8d3a40');
+    /* Where they stand: how many tiles from you, and how far to the side of the line to the face. */
+    const NEAR = [[2.3, -0.33], [2.3, 0.33], [2.3, -1], [2.3, 1]], FAR = [[4.9, 0], [4.9, -0.62], [4.9, 0.62], [7.9, 0], [7.9, -0.38], [7.9, 0.38], [7.9, -0.76], [7.9, 0.76]];
     const friendly = look => look < 4 ? null : skin.bosses[look - 10].normal;
 
     function look(stage, maze) {
@@ -133,13 +135,13 @@ window.createMazeFinaleView = function (kit, skin) {
                 c.beginPath(); c.rect(0, 0, W, H); c.arc(x, y, Math.max(17, far * (1 - quiet * 0.9)), 0, Math.PI * 2, true); c.fill();
             }
         }
-        /* Everybody you called comes through the walls and stands around you, facing out. */
+        /* Everybody you called comes through the walls and stands between you and the face, looking at it. */
         function company(c, game, f, pac, time) {
             const step = follow && Math.hypot(follow.x - pac.x, follow.y - pac.y) < 9 ? 0.09 : 1;
             follow = follow ? {x: follow.x + (pac.x - follow.x) * step, y: follow.y + (pac.y - follow.y) * step} : {x: pac.x, y: pac.y};
-            const small = f.friends.filter(one => one.look < 4).length, big = f.friends.length - small, turn = still.matches ? 0 : time * 0.12;
+            const small = f.friends.filter(one => one.look < 4).length, towards = Math.atan2(H * mood.high / TILE - 0.5 - follow.y, W / 2 / TILE - 0.5 - follow.x);
             for (const one of f.friends) {
-                const tiny = one.look < 4, a = tiny ? one.place / small * Math.PI * 2 + turn : (one.place - small) / big * Math.PI * 2 + 0.6 - turn * 0.6, r = tiny ? 1.9 : 3.7, k = Math.min(1, one.age / 3.2), near = 1 - (1 - k) ** 2, away = 14 * (1 - near);
+                const tiny = one.look < 4, [r, off] = tiny ? NEAR[one.place] : FAR[one.place - small], a = towards + off, k = Math.min(1, one.age / 3.2), near = 1 - (1 - k) ** 2, away = 14 * (1 - near);
                 const back = one.hit > 0 ? Math.sin(one.hit * 9) * 0.25 : 0, at = {x: follow.x + Math.cos(a) * (r + away + back), y: follow.y + Math.sin(a) * (r + away + back)}, half = tiny ? 7 : 12;
                 const x = Math.max(half, Math.min(W - half, (at.x + 0.5) * TILE)), y = Math.max(half, Math.min(H - half, (at.y + 0.5) * TILE)), bob = still.matches ? 0 : Math.round(Math.abs(Math.sin(time * (k < 1 ? 9 : 2) + one.place)) * -2);
                 const picture = tiny ? art.ghosts[one.look][Math.floor(time * 5 + one.place) % 2] : friendly(one.look), px = Math.round(x - picture.width / 2), py = Math.round(y - picture.height / 2) + bob;
@@ -193,6 +195,7 @@ window.createMazeFinaleView = function (kit, skin) {
                 if (written < line.length || spoken !== line) { written = still.matches ? line.length : Math.min(line.length, written + steps / 120 * 26); const text = line.slice(0, Math.ceil(written)); if (voice.textContent !== text) { voice.textContent = text; if (text.length % 3 === 1) sound.play('murmur'); } if (written >= line.length) spoken = line; }
                 const mood = f.phase === 1 && f.doubt > 0.5 ? 'maze-voice is-near' : 'maze-voice'; if (voice.className !== mood) voice.className = mood;
                 ui.pause.classList.toggle('is-ringing', f.phase === 2 && f.arriving <= 0 && f.clock > 2);
+                if (f.phase === 3 && f.clock < 2) return; // first look who came
                 if (f.phase === 3 && panel.hidden) { panel.hidden = false; ui.stage.classList.add('is-naming'); eraser.focus({preventScroll: true}); }
                 if (f.phase !== 3) { if (!panel.hidden) { panel.hidden = true; ui.stage.classList.remove('is-naming'); } return; }
                 const state = `${f.ink}|${f.known}`;

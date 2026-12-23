@@ -506,7 +506,6 @@
     let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
     const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
-    const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
         const dialog = document.createElement('dialog');
         dialog.className = 'kv-dialog'; dialog.setAttribute('aria-labelledby', 'kv-title');
@@ -668,12 +667,12 @@
         practice = false; game = null; ui.practice.hidden = true; showBest(); themed = ''; window.Arcade?.theme.restore();
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
-            <p class="kv-logo">${LOGO}</p>
+            <p class="kv-logo">Kaleidovoid</p>
             <p class="kv-line">One small ship, and more sky than there should be.</p>
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
             <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');
-        if (window.Arcade) { window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter'); window.Arcade.letter?.(ui.screen.querySelector('.kv-logo'), 'shooter', 2.5); }
+        if (window.Arcade) window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter');
         ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[difficulty].line;
         if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
         loop.start(); sound.cue('title');
@@ -1083,7 +1082,9 @@
     function snug() {
         const {screen} = ui, over = () => screen.scrollWidth > screen.clientWidth + 1 || state === 'title' && innerWidth >= 700 && screen.scrollHeight > screen.clientHeight + 1;
         screen.dataset.snug = '0'; if (screen.hidden) return;
+        const logo = screen.querySelector('.kv-logo'); if (logo) window.Arcade?.letter(logo, 'shooter', Math.min(2.5, (screen.clientWidth - 8) / window.ArcadeLettering.W));
         for (let n = 1; n < 4 && over(); n++) screen.dataset.snug = String(n);
+        if (logo) window.Arcade?.pixels.snap(logo);
     }
     /* The panel beside the picture never grows out of the window: first the list of keys goes, then what each fighter does, then the space between. */
     function trim() {

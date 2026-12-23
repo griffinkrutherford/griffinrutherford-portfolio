@@ -15,6 +15,7 @@ const SIZES=[['desk1',1440,900,1],['laptop1',1280,720,1],['desk125',1440,900,1.2
    await page.waitForTimeout(250);if(out)await page.screenshot({path:`${out}/${name}-${screen}.png`});
    const bad=await page.evaluate(({screen,phone})=>{
     const d=devicePixelRatio,bad=[],whole=v=>Math.abs(v-Math.round(v))<.03,box=document.querySelector('.kv-stage canvas').getBoundingClientRect(),panel=document.querySelector('.kv-panel').getBoundingClientRect(),sheet=document.querySelector('.kv-screen'),named=e=>`${e.className||e.tagName} "${e.textContent.trim().slice(0,20)}"`;
+    const logo=document.querySelector('.kv-logo');if(logo){const b=logo.getBoundingClientRect(),dot=parseFloat(logo.style.getPropertyValue('--dot'));if(!logo.matches('.is-sign')||![b.left*d,b.top*d,dot*d].every(whole)||b.width<dot*ArcadeLettering.W-.1)bad.push(`the title: ${b.left*d}, ${b.top*d}, a dot of ${dot*d}, ${b.width/dot} dots wide`);}
     if(![box.left*d,box.top*d,box.width*d/180,box.height*d/270].every(whole))bad.push(`the picture: ${box.left*d}, ${box.top*d}, ${box.width*d/180} to a pixel`);
     if(panel.top<-1||panel.bottom>innerHeight+1)bad.push(`the panel: ${panel.top} to ${panel.bottom} of ${innerHeight}`);
     for(const e of document.querySelectorAll('.kv-dialog *')){

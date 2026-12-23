@@ -241,24 +241,22 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
             for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
-        /* Many shots close by: then the small middle, the part that can be hit, shows. */
-        const dense = g => { let n = 0; for (const b of g.bullets) if (b.on && Math.abs(b.x - g.ship.x) < 34 && Math.abs(b.y - g.ship.y) < 40 && ++n > 3) return true; return false; };
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
-            if (s.dead > 0 || g.state === 'over') return;
-            const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1, middle = s.x + (lead - (s.ships - 1) / 2) * WING;
-            powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
+            if (g.state === 'over') return;
+            const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1;
+            if (s.dead <= 0) powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
             for (let i = 0; i < s.ships; i++) if (i !== lead) {
-                const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - (s.ships - 1) / 2) * WING;
+                const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - lead) * WING;
                 if (kind && kind !== 'own') place(squadLook.beside(g, n, time, sight.calm), x + (i < lead ? -1 : 1) * squadLook.aside(kind), s.y, wrap); else place(me, x, s.y, wrap);
             }
-            place(me, middle, s.y, wrap); squadLook.covers(ctx, g);
-            if (!(s.safe > 0) && dense(g)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(middle) - 1, Math.round(s.y) - 1, 2, 2); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(Math.round(middle) - 2, Math.round(s.y) - 1, 1, 2); ctx.fillRect(Math.round(middle) + 1, Math.round(s.y) - 1, 1, 2); }
-            const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
+            if (s.dead > 0) return;
+            place(me, s.x, s.y, wrap); squadLook.covers(ctx, g);
+            const x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
                 ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
-                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * half), Math.round(s.y + Math.sin(a) * 12), 1, 1); }
+                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * 11), Math.round(s.y + Math.sin(a) * 12), 1, 1); }
             }
             if (g.rules.beat && g.state !== 'clear') { // two ticks meet under the ship on the beat
                 const off = Math.round((1 - g.beat % 1) * 16), near = off < 3 || off > 14, y = Math.round(s.y) + 16;
@@ -268,7 +266,7 @@
             }
             if (g.mirrored || g.mirrorWarn) { // arrows that point the way the ship will really go
                 ctx.fillStyle = g.mirrored ? '#ffd93d' : '#fff';
-                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (half + 9 - k * (g.mirrored ? 1 : -1)), Math.round(s.y) - k, 1, 1 + k * 2);
+                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (20 + (s.ships > 1 ? WING : 0) - k * (g.mirrored ? 1 : -1)), Math.round(s.y) - k, 1, 1 + k * 2);
             }
         }
         /* The name of what was caught or mixed, for a moment, over the ship. */
@@ -334,8 +332,9 @@
             const lead = s2.ships >> 1, me = squadLook.plain('', 1, 0, s2.tilt < -.4 ? -1 : s2.tilt > .4 ? 1 : 0, 0, s2.safe > 0 ? 1 : 0, '', s2.ships > 1 ? 1 : 0);
             for (let i = 0; i < s2.ships; i++) {
                 const n = i < lead ? i : i - 1, kind = i !== lead && g.wings[n], crew = kind && kind !== 'own', c = crew ? squadLook.beside(g, n, time, stillMotion.matches) : me;
-                to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING + (crew ? (i < lead ? -1 : 1) * squadLook.aside(kind) : 0) - c.width / 2), Math.round(s2.y - up - c.height / 2));
+                to.drawImage(c, Math.round(s2.x + (i - lead) * WING + (crew ? (i < lead ? -1 : 1) * squadLook.aside(kind) : 0) - c.width / 2), Math.round(s2.y - up - c.height / 2));
             }
+            squadLook.orb(to, s2.x, s2.y - up, time, stillMotion.matches);
         }
         function drawBossBar(g) {
             const b = g.boss, n = b.def.phases.length, wide = Math.floor((W - 20 - (n - 1) * 2) / n);
@@ -375,6 +374,7 @@
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
+            if (g.ship.dead <= 0 && g.state !== 'over') squadLook.orb(ctx, g.ship.x, g.ship.y, time, calm); // over everything: the one place that can be hit
             if (note.t < 1.5) drawNote(g);
             if (g.outcome && g.state === 'clear') { ctx.globalAlpha = steps(g.timer / 1.6); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
@@ -727,10 +727,10 @@
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, in every direction.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} The further forward you are, the more each hit pays, up to double. There is less time to dodge up there.</li>
+                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, in every direction.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} The further forward you are, the more each hit pays, up to double. There is less time to dodge up there. Only the small light in the middle of your ship can be hit.</li>
                 <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
                 <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
-                <li><b>Captors</b> They pull in your ships, and they hold fighters of their own world. Shoot a captor down, and what it holds flies beside you, up to three in a row. A hit knocks one loose: catch it again before its ring closes.</li>
+                <li><b>Captors</b> They pull in your ships, and they hold fighters of their own world. Shoot a captor down, and what it holds flies beside you, up to three in a row.</li>
                 <li><b>Fuse</b> Two captured fighters can become one of another kind: ${fingers.matches ? 'the Fuse button' : 'F'}. That frees a place. Or keep both, for more shots.</li>
                 <li><b>Power-ups</b> Eight kinds fall, and some hang far forward. Catch a second one while the first still works and they mix into something new. A third takes the place of the older one, so mind what you catch.</li>
                 <li><b>Capsules</b> Two of them open the high road at the next fork: harder, and worth more.</li>
@@ -1063,7 +1063,6 @@
             if (e.type === 'item') learn(known, 'shooterPowers', e.role);
             if (e.type === 'mix') { learn(mixed, 'shooterMixtures', e.role); ui.status.textContent = `${MIXTURES[e.role].name}. ${MIXTURES[e.role].line}`; }
             if (e.type === 'captured' || e.type === 'fuse') { learn(fighters, 'shooterFighters', e.role); ui.status.textContent = `${FIGHTERS[e.role].name}. ${FIGHTERS[e.role].line}`; }
-            if (e.type === 'loose') ui.status.textContent = `${FIGHTERS[e.role].name} was knocked loose. Catch it.`;
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
             if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }

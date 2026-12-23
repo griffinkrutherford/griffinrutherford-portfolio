@@ -100,9 +100,9 @@
                 s.key = 'frame'; s.stuck += dt; s.door = min(1, s.door + dt * .5);
                 s.ix += clamp(ship.x - s.ix, -70 * dt, 70 * dt); s.iy += clamp(ship.y - s.iy, -70 * dt, 70 * dt);
                 if (s.reopen) { s.iris = min(OPEN, s.iris + dt * 160); if (s.iris >= OPEN) s.reopen = false; }
-                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.ships > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, ship.y); } }
+                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, ship.y); } }
                 if (s.wordT > 3.6) say(s, 'closing', api);
-                const push = (hands.move || 0) + clamp((hands.drag || 0) * 3, -1, 1), half = (ship.ships - 1) * 8 + 11, edge = ship.x < half ? -1 : ship.x > W - half ? 1 : 0;
+                const push = (hands.move || 0) + clamp((hands.drag || 0) * 3, -1, 1), edge = ship.x < (ship.ships > 1 ? 25 : 11) ? -1 : ship.x > W - (ship.ships > 2 ? 25 : 11) ? 1 : 0;
                 s.push = edge && push * edge > .2 && s.door > .4 && ship.dead <= 0 ? s.push + dt : max(0, s.push - dt * .5);
                 if (s.push > .12) { api.clear(); g.out = true; ship.x = edge < 0 ? g.outside.w - 12 : 12; ship.safe = max(ship.safe, 1.2); s.stuck = 0; s.hop = 1.6; s.at = slots(g) >> 1; s.wordT = 9; api.emit('exit', ship.x, ship.y, edge); }
             },
@@ -136,7 +136,7 @@
                 if (s.dotT > WAIT) finish(api, 'kept');
             }
         };
-        function blocked(g, w) { const {ship} = g; return abs(ship.x - w.gap) + (ship.ships - 1) * 8 > w.wide / 2 - 2; }
+        function blocked(g, w) { const {ship} = g; return abs(ship.x - w.gap) > w.wide / 2 - 2; }
         function finish(api, outcome) { api.g.outcome = outcome; api.g.safety = false; api.boss.x = api.boss.last.dotX; api.boss.y = api.boss.last.dotY; api.boss.last.end = outcome; api.emit(outcome === 'out' ? 'dotOut' : 'dotKept', api.boss.x, api.boss.y); api.endPhase(); }
 
         const heart = {id: 'heart', x: 0, y: 0, w: 120, h: 96, weak: true};

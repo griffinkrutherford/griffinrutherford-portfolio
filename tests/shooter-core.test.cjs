@@ -63,7 +63,7 @@ test('a captor takes a reserve ship; winning it back gives two, then three side 
     }
     assert(types(g).includes('capture') && types(g).includes('rescue'));
     const x = g.ship.x, before = g.lives; g.ship.safe = 0; for (const b of g.bullets) b.on = false; bullet(g, x, SHIP_Y - 1, 0, 40); run(g, .05);
-    assert.equal(g.ship.ships, 2, 'a hit costs one wing'); assert.equal(g.lives, before, 'and no life');
+    assert.equal(g.lives, before - 1, 'a hit costs a ship of the reserve'); assert.equal(g.ship.ships, 3, 'and nobody at its side');
 });
 
 test('the last ship is never taken', () => {
@@ -144,7 +144,8 @@ test('no place in the upper half beats a boss for free: whoever hovers there is 
     for (const s of STAGES.filter(s => s.kind === 'boss')) for (const x of [9, 90, 171]) for (const y of [HIGH, 200]) {
         let hits = 0;
         for (const seed of [7, 8, 9]) { const g = start(s.id, {seed}); g.lives = 1e6; run(g, 40, still, () => { g.ship.x = x; g.ship.y = y; g.ship.dead = 0; g.ship.safe = Math.min(g.ship.safe, .6); g.out = false; g.boss.hp = Math.max(g.boss.hp, 5); for (let i = 0; i < g.eventCount; i++) if (g.events[i].type === 'playerHit') hits++; }); }
-        assert(hits >= 4, `${s.id} at ${x}, ${y}: ${hits}`);
+        assert(hits >= 3, // once in 40 seconds: only the orb can be hit
+            `${s.id} at ${x}, ${y}: ${hits}`);
     }
 });
 

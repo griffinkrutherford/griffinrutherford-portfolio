@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-23: In Kaleidovoid only the small glowing orb in the middle of your ship can be hit, and what you see of it is exactly what counts. Shots and bodies pass through its hull and through the fighters beside it, which nothing takes away any more.
 - 2026-12-23: Everything in Kaleidovoid, the picture as well as the panel, sits on one grid of whole pixels at every screen scale and fits its window, with every letter, icon, and border drawn in the same steps.
 - 2026-12-23: Choosing a game is now a visit to two arcade machines, modelled and rendered in Blender for this site: aMAZEment is a small street house with a tiled roof, a lit window and a front door, Kaleidovoid a showpiece that ripples. Each game plays itself behind its machine's glass. Drag a machine to turn it all the way round, press its buttons, or drop a coin to play. The maze game's new name is aMAZEment.
 - 2026-12-23: Kaleidovoid's last boss is fair now: while the picture closes, the squeeze never takes the last ship, so the hints about the way out always come in time, the last one with arrows.

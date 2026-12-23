@@ -55,6 +55,7 @@
                     case 'kill': burst(e.x, e.y, e.role === 'mote' ? 6 : big ? 18 : 12, big ? 88 : 70, style, !!e.beat); break;
                     case 'hit': burst(e.x, e.y, 3, 46, style, false); break;
                     case 'deflect': piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#dfe9ff', 0.2); piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#9db4e8', 0.2); break;
+                    case 'bulletNear': piece(e.x, e.y, chance() * TAU, 40, SHIP, '#dfe9ff', 0.16); break;
                     case 'playerHit': burst(e.x, e.y, 26, 96, SHIP, false); break;
                     case 'capture': ring(e.x, e.y, 34, '#b48cff'); burst(e.x, e.y, 8, 40, SHIP, true); break;
                     case 'rescue': case 'extraLife': burst(e.x, e.y, 18, 80, GIFT, true); break;

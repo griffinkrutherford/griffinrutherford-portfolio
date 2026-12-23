@@ -23,7 +23,7 @@
         const onWay = (from, to, t, speed) => { const go = speed * t, d = to - from; return Math.abs(d) <= go ? to : from + Math.sign(d) * go; };
 
         function think(g) {
-            const {ship} = g, half = (ship.ships - 1) / 2 * WING, low = 9 + half, span = (g.out ? g.outside.w : W) - 18 - half * 2;
+            const {ship} = g, low = ship.ships > 1 ? 9 + WING : 9, span = (g.out ? g.outside.w : W) - 9 - (ship.ships > 2 ? WING : 0) - low;
             let target = 90, worth = -1e9, hue = -1;
             const wants = g.lives > 2 && ship.ships < 3; // a ship in reserve is worth more at one's side
             const consider = (x, y, vx, value, itsHue) => {
@@ -42,11 +42,10 @@
             else if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && g.boss.def.lure) { const worth = g.boss.def.lure(g.boss, p); if (worth) consider(g.boss.x + p.x, g.boss.y + p.y, 0, worth, -1); } else if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
             const at = target, sureOf = worth; let wish = SHIP_Y;
             for (const item of g.items) if (item.on && item.y > 90) { const v = 85 - gap(g, item.x, ship.x) * .3; if (v > worth) { worth = v; target = item.x; wish = item.high ? Math.min(SHIP_Y, Math.max(g.roof, item.y)) : SHIP_Y; } }
-            for (const s of g.strays) if (s.on && s.loose) { const v = 130 - gap(g, s.x, ship.x) * .3; if (v > worth) { worth = v; target = s.x; wish = Math.min(SHIP_Y, Math.max(g.roof, s.y)); } }
             if (hue >= 0 && hue !== ship.hue && shiftWait <= 0) { input.shift = true; shiftWait = .25; }
 
             const near = Math.abs(at - ship.x);
-            sure = sureOf > -1e8 && (near < 7 || ship.ships === 2 && Math.abs(near - WING / 2) < 6 || ship.ships === 3 && Math.abs(near - WING) < 6);
+            sure = sureOf > -1e8 && (near < 7 || ship.ships > 1 && Math.abs(near - WING) < 6 && (ship.ships > 2 || at < ship.x));
             /* What each course costs on the way to height `to`. */
             let toY = wish, speed = SHIP_SPEED;
             const danger = (x0, y0, vx, vy, rx, ry, weight, ax = 0, ay = 0) => {
@@ -58,7 +57,7 @@
                 for (let c = 0; n && c < COURSES; c++) {
                     const to = low + span * c / (COURSES - 1);
                     for (let k = 0; k < n; k++) {
-                        const t = level[k], d = gap(g, onWay(ship.x, to, t, speed), x0 + (vx + ax * t / 2) * t), room = 5 + rx + half;
+                        const t = level[k], d = gap(g, onWay(ship.x, to, t, speed), x0 + (vx + ax * t / 2) * t), room = 5 + rx;
                         if (d < room) { cost[c] += weight * (1.3 - t) * (1.4 - d / room * .7); break; }
                         if (d < room + 5) cost[c] += 6 * (1.2 - t);
                     }
@@ -80,7 +79,7 @@
                     if (e.state === SNARE && !e.carry && g.lives <= 2) danger(e.x, ship.y, 0, 0, 12, 4, 500);
                 }
                 /* A wave leaves one quiet place; the first to arrive counts most. */
-                if (g.boss.on && g.boss.last) for (const w of g.boss.last.waves) if (w.on && w.y < toY) { const t = (toY - w.y) / w.speed; for (let c = 0; c < COURSES; c++) { const off = Math.abs(low + span * c / (COURSES - 1) - w.gap) + half - w.wide / 2 + 6; if (off > 0) cost[c] += (600 + off * 9) / (.3 + t); } }
+                if (g.boss.on && g.boss.last) for (const w of g.boss.last.waves) if (w.on && w.y < toY) { const t = (toY - w.y) / w.speed; for (let c = 0; c < COURSES; c++) { const off = Math.abs(low + span * c / (COURSES - 1) - w.gap) - w.wide / 2 + 6; if (off > 0) cost[c] += (600 + off * 9) / (.3 + t); } }
                 for (const b of g.beams) if (b.on) danger(b.x, toY, 0, 0, b.width / 2 + 3, 4, 1200);
                 let best = 0;
                 for (let c = 1; c < COURSES; c++) if (cost[c] < cost[best]) best = c;

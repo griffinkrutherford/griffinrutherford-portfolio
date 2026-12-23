@@ -106,7 +106,7 @@
         }
         const dream = makeDream(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring});
         const powers = Powers.create(g, {W, H, WING, SHOT_SPEED, SHIP_Y, OFF, BACK, emit, gain, hurt});
-        const flank = Squad.create(g, {W, WING, SHOT_SPEED, LEFT, RIGHT, powers, emit, gain, link, touches, drop(x, y) { if (!g.out && boss.last?.kind !== 'power') dropItem(x, y); }});
+        const flank = Squad.create(g, {W, WING, SHOT_SPEED, LEFT, RIGHT, powers, emit, gain, link, drop(x, y) { if (!g.out && boss.last?.kind !== 'power') dropItem(x, y); }});
         const free = list => { for (let i = 0; i < list.length; i++) if (!list[i].on) return list[i]; return null; };
 
         /* ---------- Scoring ---------- */
@@ -540,8 +540,8 @@
             if (live >= many * ship.ships + (echo ? 5 * echo.n : 0)) return;
             const part = g.beat % 1, off = Math.min(part, 1 - part) * 60 / g.bpm, beat = tap && !!g.rules.beat && off < .085;
             volley++;
-            for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley, i === ship.ships >> 1, i === ship.ships >> 1 ? 1 : .6);
-            for (let i = 0; i < ship.ships; i++) if (i !== ship.ships >> 1) flank.fire(flank.wingAt(i), ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley);
+            for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships >> 1)) * WING, ship.y, beat, volley, i === ship.ships >> 1, i === ship.ships >> 1 ? 1 : .6);
+            for (let i = 0; i < ship.ships; i++) if (i !== ship.ships >> 1) flank.fire(flank.wingAt(i), ship.x + (i - (ship.ships >> 1)) * WING, ship.y, beat, volley);
             if (echo) for (const e of g.echoes) if (e.on) powers.volleyFrom(e.x, e.y, beat, volley, true);
             ship.cool = cool; g.firedAt = g.time;
             emit('shot', ship.x, ship.y - 8, 0, '', ship.hue, beat);
@@ -556,7 +556,7 @@
                 if (g.lives <= 0) { g.state = 'over'; emit('over'); return; }
                 ship.x = g.out ? g.outside.w / 2 : 90; ship.y = SHIP_Y; ship.safe = 2.6;
             }
-            const flip = g.mirrored ? -1 : 1, x0 = ship.x, y0 = ship.y, half = (ship.ships - 1) / 2 * WING;
+            const flip = g.mirrored ? -1 : 1, x0 = ship.x, y0 = ship.y;
             // Slanting is no faster than straight, for keys, sticks and fingers alike.
             const mx = input.move || 0, my = input.climb || 0, dx = input.drag || 0, dy = input.lift || 0, most = SHIP_SPEED * 2.4 * dt;
             const keys = SHIP_SPEED * dt / Math.max(1, Math.hypot(mx, my)), finger = Math.min(1, most / (Math.hypot(dx, dy) || 1));
@@ -568,7 +568,7 @@
             ship.y = clamp(ship.y - rise, g.out ? Math.min(SHIP_Y, 320 - g.outside.tall + g.outside.line) : g.roof, SHIP_Y); // outside it keeps under the number
             let low = LEFT, high = g.out ? g.outside.w - LEFT : RIGHT;
             if (g.rules.throat) { dream.throat(ship.y); low = Math.max(low, g.wallL + 8); high = Math.min(high, g.wallR - 8); }
-            ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + half, high - half);
+            ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + (ship.ships > 1 ? WING : 0), high - (ship.ships > 2 ? WING : 0));
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14); ship.climb += (clamp((y0 - ship.y) / (dt * SHIP_SPEED), -1, 1) - ship.climb) * Math.min(1, dt * 14);
             powers.follow(dt, x0, y0); flank.tick(dt);
@@ -583,18 +583,15 @@
             if (ship.safe > 0 || ship.dead > 0 || ship.taken > 0 || g.state !== 'play' || boss.dying > 0) return;
             unlink();
             if (ship.halo) { ship.halo = false; ship.safe = 1.4; emit('playerHit', ship.x, ship.y, 0, 'halo'); return; }
-            if (ship.ships > 1) { flank.lose(); ship.safe = 1.8; emit('playerHit', ship.x, ship.y, 0, 'wing'); return; }
             g.lives--; ship.dead = 1.7; powers.clear();
             emit('playerHit', ship.x, ship.y, g.lives, 'ship');
         }
-        /* Is anything at x,y (with half size r) inside one of the ships? The body is kind: smaller than it looks. */
-        function touches(x, y, rx, ry) {
-            if (Math.abs(y - ship.y) > 4 + ry) return false;
-            for (let i = 0; i < ship.ships; i++) {
-                let dx = Math.abs(x - ship.x - (i - (ship.ships - 1) / 2) * WING);
-                if (g.rules.wrap && dx > W / 2) dx = W - dx;
-                if (dx < 2.6 + rx) return true;
-            }
+        const apart = (a, b) => { const d = Math.abs(a - b); return g.rules.wrap && d > W / 2 ? W - d : d; };
+        /* Is the orb hit by a box round x,y (half its size: rx, ry) or, with r, by a ball? Nothing else of the ship can be. */
+        const touches = (x, y, rx, ry, r = 0) => Math.hypot(Math.max(0, apart(x, ship.x) - rx), Math.max(0, Math.abs(y - ship.y) - ry)) < Squad.ORB + r;
+        /* The whole row reaches for items. */
+        function catches(x, y, rx, ry) {
+            for (let i = 0; i < ship.ships; i++) if (Math.abs(y - ship.y) <= 4 + ry && apart(x, ship.x + (i - (ship.ships >> 1)) * WING) < 2.6 + rx) return true;
             return false;
         }
 
@@ -668,8 +665,9 @@
                 if (g.rules.wrap && b.x >= -1 && b.x <= W + 1) b.x = wrapX(b.x);
                 if (b.t < 0 || b.y > floor || b.y < -30 || b.x < -12 || b.x > W + 12 || b.t > 9) { b.on = false; continue; }
                 if (Math.abs(b.y - ship.y) > 16 + near || ship.dead > 0) continue;
-                if (touches(b.x, b.y, b.size, b.size)) { if (ship.safe <= 0 && ship.taken <= 0) b.on = false; struck(); }
-                else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, b.size + 5 + near, b.size + 2 + near)) { b.near = true; powers.grazed(); flank.grazed(); gain(10 * pay * g.multiplier * (1 + height())); emit('bulletNear', b.x, b.y); }
+                flank.pass(b.x, b.y, b.size, b.size);
+                if (touches(b.x, b.y, 0, 0, b.size)) { if (ship.safe <= 0 && ship.taken <= 0) b.on = false; struck(); }
+                else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, 0, 0, b.size + 5 + near)) { b.near = true; powers.grazed(); flank.grazed(); gain(10 * pay * g.multiplier * (1 + height())); emit('bulletNear', b.x, b.y); }
             }
         }
         function moveItems(dt) {
@@ -680,7 +678,7 @@
                 else if (item.t < 9) { item.y += (HANG_Y - item.y) * Math.min(1, dt * 1.6); item.x += 14 * Math.cos(item.t * 1.4) * dt; } else item.y -= dt * 60; // it hangs there, and leaves again
                 powers.draw(item, dt);
                 if (item.y > H + 8 || item.y < -20) { item.on = false; continue; }
-                if (g.out || ship.dead > 0 || !(touches(item.x, item.y, 9, 8) || powers.reaches(item))) continue;
+                if (g.out || ship.dead > 0 || !(catches(item.x, item.y, 9, 8) || powers.reaches(item))) continue;
                 item.on = false;
                 if (item.kind === 'capsule') { g.capsules++; emit('capsule', item.x, item.y, gain(300), 'capsule'); continue; }
                 emit('item', item.x, item.y, gain(500), item.kind);
@@ -754,6 +752,7 @@
                 moveEnemy(e, dt);
                 if (e.state === OFF || e.state === BACK || e.dancer || ship.dead > 0) continue;
                 const r = ROLES[e.role];
+                if (Math.abs(e.y - ship.y) < 20) flank.pass(e.x, e.y, r.w - 2, r.h - 2);
                 if (Math.abs(e.y - ship.y) < 20 && !(e.home && (e.state === PATH || e.state === JOIN)) && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
             }
             moveShots(dt);
@@ -763,7 +762,8 @@
                 if (!b.on) continue;
                 b.t += dt; b.x = boss.x + b.dx; b.y = boss.y;
                 if (b.t > b.tell + b.hold || !boss.on) { b.on = false; continue; }
-                if (b.t > b.tell && ship.y > b.y && touches(b.x, ship.y, b.width / 2, 1)) struck();
+                if (b.t > b.tell && ship.y > b.y) flank.pass(b.x, ship.y, b.width / 2, 1);
+                if (b.t > b.tell && ship.y > b.y && touches(b.x, ship.y, b.width / 2, 0)) struck();
             }
             moveBullets(dt);
             moveItems(dt); flank.drift(dt);

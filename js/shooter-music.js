@@ -182,7 +182,7 @@
             /* Captured fighters: a lock and relief; two that grow into one; one that comes off the wing. And a mixture that has run out. */
             captured() { tone('deep', pitch(0), now(), 0.12, 0.25, fx, 0); run([4, 7, 11], 0.08, 'box', 0.18); },
             fuse() { sweep(90, 700, now(), 0.6, 0.16, 'triangle'); run([0, 1, 4, 5, 7], 0.09, 'glass', 0.14); [0, 7, 11].forEach(s => tone('box', pitch(s), now() + 0.55, 0.8, 0.2, fx, 0)); },
-            loose() { run([4, 1], 0.12, 'drop', 0.18); }, ebb() { sweep(620, 300, now(), 0.4, 0.07, 'triangle'); },
+            ebb() { sweep(620, 300, now(), 0.4, 0.07, 'triangle'); },
             rescue() { run([0, 2, 4, 7, 9, 11], 0.07); }, extraLife() { run([0, 4, 7, 11, 14], 0.08); },
             lost() { sweep(400, 90, now(), 0.6, 0.2, 'triangle'); },
             item(v, kind) { const n = noteOf(kind); [0, 5, 9].forEach((s, i) => tone('box', pitch(4) * 2 ** ((n + s) / 12), now() + i * 0.05, 0.1, 0.22, fx, 0)); },

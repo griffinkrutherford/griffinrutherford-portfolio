@@ -41,7 +41,7 @@ const SIZES=[['desk1',1440,900,1],['laptop1',1280,720,1],['desk125',1440,900,1.2
   const act=a=>page.locator(`.kv-screen [data-act="${a}"]`).first().click();
   await check('title');for(const s of ['map','mixtures','help','scores']){await act(s);await check(s);await act('title');}
   await act('play');await page.evaluate(()=>{const g=ShooterGame.game;g.begin('3-1');g.timer=.05;g.ship.safe=1e9;});await page.waitForFunction(()=>ShooterGame.game.state==='play');
-  await page.evaluate(()=>{const g=ShooterGame.game;['star','crab'].forEach((kind,i)=>Object.assign(g.strays[i],{on:true,kind,x:g.ship.x,y:g.ship.y,vx:0,vy:0,t:0,loose:false,waits:false}));});await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);
+  await page.evaluate(()=>{const g=ShooterGame.game;['star','crab'].forEach((kind,i)=>Object.assign(g.strays[i],{on:true,kind,x:g.ship.x,y:g.ship.y,vx:0,vy:0,t:0,waits:false}));});await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);
   await page.evaluate(()=>{ShooterGame.game.ship.safe=1e9;ShooterGame.game.take('prism');ShooterGame.game.take('echo');});await page.waitForTimeout(500);await check('play');await page.keyboard.press('p');await check('paused');
   await page.locator('.kv-screen [data-act="resume"]').click();await page.evaluate(()=>{ShooterGame.game.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await check('over');
   found.push(...errors.map(e=>`${name}: ${e}`));await context.close();console.log('looked at',name);

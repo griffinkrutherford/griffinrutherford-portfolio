@@ -1,15 +1,15 @@
 /*
  * The player's fleet, cut and placed: the ship in the form its power-up gives it, and the fighters at its side with their covers.
  * The drawings are in shooter-hull-art.js and shooter-fleet-art.js. What happens to every ship alike is done here, in whole pixels:
- * leaning, coming into being, being knocked loose, fading, changing form. A pose is cut once and kept.
+ * leaning, coming into being, fading, changing form. A pose is cut once and kept.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-fleet-art.js'), require('./shooter-hull-art.js'), require('./shooter-powers.js')); else root.ShooterSquadLook = make(root.ShooterFleetArt, root.ShooterHullArt, root.ShooterPowers);
-})(typeof self !== 'undefined' ? self : this, function (Fleet, Hull, Powers) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-fleet-art.js'), require('./shooter-hull-art.js'), require('./shooter-powers.js'), require('./shooter-squad.js')); else root.ShooterSquadLook = make(root.ShooterFleetArt, root.ShooterHullArt, root.ShooterPowers, root.ShooterSquad);
+})(typeof self !== 'undefined' ? self : this, function (Fleet, Hull, Powers, Squad) {
     'use strict';
 
     const {R, SIZE, SHIPS, CREW} = Fleet, {CORE, PLAIN, FORMS, ENGINES} = Hull, {round, floor, abs, cos, sin, min, max} = Math;
-    const DARK = '#07040f', OURS = '#5ff2ff', FUSED = '#ffd93d', OWN = 'own', CHANGE = .3, BIRTH = .5, LOOSENS = 2.4;
+    const DARK = '#07040f', OURS = '#5ff2ff', FUSED = '#ffd93d', OWN = 'own', CHANGE = .3, BIRTH = .5, LOOSENS = 2.4, PASSING = .35;
     const GLASS = {W: '#ffffff', L: '#dfe9ff', S: '#9db4e8', D: '#4a5a9a', K: DARK, A: '#ff5fa2', C: '#5ff2ff', O: '#ff9a3d', Y: '#ffe066', G: '#7dffb0', V: '#b48cff'}, STOLEN = {...GLASS, L: '#ffc2d6', S: '#e0608f', D: '#7a2456', C: '#ffe066', V: '#ff9a3d', A: '#b48cff'};
     const at = (cells, w, x, y) => x >= 0 && y >= 0 && x < w && y < cells.length / w ? cells[y * w + x] : '';
     /* One line all the way round. */
@@ -59,6 +59,12 @@
         book: ['5555555555555|6777777777776|6666666666666', '6|7|6'], 'star+book': ['..111111111..|1122222222211|33.........33', '1|2|3'], 'crab+book': ['5.5.5.5.5.5.5|6666666666666|W.W.W.W.W.W.W', '5|6|W'],
         'book+moth': ['......1......|..111122222..|1112222333333', '.|1|3'], 'book+bell': ['1111111111111|2.2.2.2.2.2.2|3.3...3...3.3', '1|2|3'], 'book+ring': ['1111115111111|2222256522222|3333336333333', '1|2|3'], 'book+book': ['5111111111115|6222266622226|7333333333337', '5|6|7']
     };
+    /* The orb: every pixel that its circle touches, so that what is seen is what can be hit. Then a dark rim, and light around it. */
+    const ORB = [], GLOW = [[[0, -4], [3, 0], [0, 3], [-4, 0]], [[0, -5], [4, 0], [0, 4], [-5, 0], [2, -4], [2, 2], [-4, 2], [-4, -4]]];
+    for (let y = -4; y < 4; y++) for (let x = -4; x < 4; x++) {
+        const far = Math.hypot(x < 0 ? x + 1 : x, y < 0 ? y + 1 : y), out = Math.hypot(x + .5, y + .5);
+        if (far < Squad.ORB) ORB.push([x, y, out < 1 ? '#ffffff' : out < 2 ? '#7dffb0' : '#2fd08a']); else if (out < Squad.ORB + 1.2) ORB.push([x, y, DARK]);
+    }
     function create(makeCanvas) {
         const kept = new Map();
         function cut(key, w, cells) {
@@ -102,7 +108,12 @@
                 const s = g.ship, id = g.wings[i], act = g.time - g.acts[i], age = g.time - g.bornAt, f = calm ? 0 : floor(time * 8 + i * 2) & 3;
                 let rest = 0; for (const o of g.plates) if (o.on && o.wing === i) { rest = 1; if (o.rest <= 0) { rest = 0; break; } }
                 const birth = i === 0 && age < BIRTH ? floor(age / BIRTH * 3) : 3, sand = g.power.t > 0 ? min(6, Math.ceil(g.power.t / g.power.full * 6)) : 0;
-                return side(id, f, g.time - g.firedAt < .09 ? 1 : 0, act < .28 ? 1 : 0, rest, id === 'bell+ring' ? sand : 3, s.tilt < -.4 ? -1 : s.tilt > .4 ? 1 : 0, birth, 4, s.safe > 0 && birth === 3 ? 1 : 0);
+                return side(id, f, g.time - g.firedAt < .09 ? 1 : 0, act < .28 ? 1 : 0, rest, id === 'bell+ring' ? sand : 3, s.tilt < -.4 ? -1 : s.tilt > .4 ? 1 : 0, birth, 4, g.time - g.passed[i] < PASSING ? 2 : 0); // it shimmers while something goes through it
+            },
+            orb(ctx, x, y, time, calm) {
+                x = round(x); y = round(y); const light = calm ? 1 : round(1 + sin(time * 3));
+                ctx.fillStyle = '#7dffb0'; for (let k = 0; k < light; k++) for (const [dx, dy] of GLOW[k]) ctx.fillRect(x + dx, y + dy, 1, 1);
+                for (const [dx, dy, colour] of ORB) { ctx.fillStyle = colour; ctx.fillRect(x + dx, y + dy, 1, 1); }
             },
             /* How far a fighter's picture stands outside its place in the row, which is narrower than its wings. */
             aside: id => SHIPS[id] ? 5 : 2,
@@ -110,13 +121,12 @@
                 if (g.ship.dead > 0) return;
                 for (const o of g.plates) if (o.on) { const id = g.wings[o.wing]; if (id && id !== OWN) ctx.drawImage(cover(id, o.rest <= 0), round(o.x) - 7, round(o.y) - 2); }
             },
-            /* A fighter on its way: to the ship, waiting for a place, or knocked loose. The ring closes as its time runs out. */
+            /* A fighter on its way to the ship, or waiting for a place. The ring closes as its time runs out. */
             strays(ctx, g, time, calm) {
                 for (const s of g.strays) if (s.on) {
-                    const left = 5.5 - s.t, turn = s.loose ? calm ? 0 : floor(s.t * 2) & 3 : 4, fade = s.loose && left < 1.8 ? left < .6 ? 3 : left < 1.2 ? 2 : 1 : 0;
-                    const c = s.kind === OWN ? own('', 1, 0, 0, 0, fade, '') : side(s.kind, calm ? 0 : floor(time * 8) & 3, 0, 0, 0, 3, 0, 3, turn, fade);
+                    const c = s.kind === OWN ? own('', 1, 0, 0, 0, 0, '') : side(s.kind, calm ? 0 : floor(time * 8) & 3, 0, 0, 0, 3, 0, 3, 4, 0);
                     ctx.drawImage(c, round(s.x - c.width / 2), round(s.y - c.height / 2));
-                    if (s.loose || s.waits) dots(ctx, s.x, s.y, 13 + 9 * (1 - min(1, s.t / (s.loose ? 5.5 : 9))), 16, calm ? 0 : time * 1.5, s.loose ? '#ffffff' : FUSED);
+                    if (s.waits) dots(ctx, s.x, s.y, 13 + 9 * (1 - min(1, s.t / 9)), 16, calm ? 0 : time * 1.5, FUSED);
                 }
             },
             /* Above a captor: what it holds, on a line. */
@@ -127,5 +137,5 @@
             }
         };
     }
-    return {create, fighter, hull, WIDE, TALL};
+    return {create, fighter, hull, ORB, WIDE, TALL};
 });

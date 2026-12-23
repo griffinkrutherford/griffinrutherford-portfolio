@@ -17,7 +17,7 @@
     'use strict';
 
     const folder = typeof document === 'undefined' ? '' : document.currentScript.src.replace(/js\/arcade-samples\.js.*$/, 'audio/arcade/');
-    const PAD = list.pad, MP3_DELAY = 1105 / 44100, PATIENCE = 20000;
+    const PAD = list.pad, PATIENCE = 20000;
     const FADE = 0.12, LOST = 0.12, NUDGE = 0.008; // seconds, seconds off the beat before it jumps, largest change of speed to catch up
     const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -30,8 +30,14 @@
             return await new Promise((done, fail) => { context.decodeAudioData(data, done, fail)?.catch?.(fail); });
         } finally { clearTimeout(timer); }
     }
-    /* An mp3 begins with a little silence. Most browsers take it off; where the sound is too long, nobody did. */
-    const lead = (buffer, seconds) => buffer.duration - seconds > MP3_DELAY * 0.8 ? MP3_DELAY : 0;
+    /* An mp3 begins with a little silence. Some browsers take all of it off, some a part, some nothing. A file with several
+       takes starts with a blow whose place is known, so the first one that is decoded tells which kind of browser this is. */
+    const DELAYS = [0, 576 / 44100, 1105 / 44100]; let delay = null;
+    function listen(buffer, [from]) {
+        const data = buffer.getChannelData(0); let top = 0; for (let i = 0; i < data.length; i++) top = Math.max(top, Math.abs(data[i]));
+        const late = data.findIndex(v => Math.abs(v) > top * 0.1) / buffer.sampleRate - from - 0.001;
+        delay = DELAYS.reduce((best, d) => Math.abs(d - late) < Math.abs(best - late) ? d : best);
+    }
     function turned(context, buffer) {
         const back = context.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
         for (let c = 0; c < buffer.numberOfChannels; c++) back.copyToChannel(buffer.getChannelData(c).slice().reverse(), c);
@@ -46,13 +52,14 @@
         function next() {
             while (busy < 4 && queue.length) {
                 const name = queue.shift(), sound = kept.get(name); busy++;
-                fetchSound(context, `fx/${name}`).then(buffer => { sound.buffer = buffer; sound.lead = lead(buffer, list.effects[name].seconds); }, () => kept.delete(name)).then(() => { busy--; next(); });
+                fetchSound(context, `fx/${name}`).then(buffer => { sound.buffer = buffer; const {hits} = list.effects[name]; if (delay === null && hits.length > 1) listen(buffer, hits[0]); }, () => kept.delete(name)).then(() => { busy--; next(); });
             }
             if (!busy && !queue.length) { waiting.forEach(done => done()); waiting = []; }
         }
         return {
             load(names) {
-                for (const name of names) if (list.effects[name] && !kept.has(name)) { kept.set(name, {buffer: null, back: null, lead: 0}); queue.push(name); }
+                for (const name of names) if (list.effects[name] && !kept.has(name)) { kept.set(name, {buffer: null, back: null}); queue.push(name); }
+                queue.sort((a, b) => list.effects[b].hits.length - list.effects[a].hits.length);
                 return new Promise(done => { waiting.push(done); next(); });
             },
             ready: name => !!kept.get(name)?.buffer,
@@ -65,7 +72,7 @@
                 if (back && !sound.back) sound.back = turned(context, sound.buffer);
                 source.buffer = back ? sound.back : sound.buffer; source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); level.gain.value = gain;
                 source.connect(level).connect(output); sounding++; source.onended = () => { sounding--; level.disconnect(); };
-                source.start(at ? context.currentTime + at : 0, back ? sound.buffer.duration - sound.lead - from - length : sound.lead + from, length);
+                source.start(at ? context.currentTime + at : 0, back ? sound.buffer.duration - delay - from - length : delay + from, length);
                 return true;
             }
         };
@@ -76,8 +83,8 @@
         level.connect(output);
         async function fetchNext() {
             const file = wanted.find(f => !tracks.has(f)); if (loading || !file) return;
-            const track = {buffer: null, back: null, lead: 0}; loading = true; tracks.set(file, track);
-            try { track.buffer = await fetchSound(context, file); track.lead = lead(track.buffer, list.music[file].seconds + 2 * PAD); } catch (e) { track.failed = true; }
+            const track = {buffer: null, back: null}; loading = true; tracks.set(file, track);
+            try { track.buffer = await fetchSound(context, file); } catch (e) { track.failed = true; }
             loading = false; release(); fetchNext();
         }
         const release = () => { for (const file of tracks.keys()) if (!wanted.includes(file) && voice?.file !== file) tracks.delete(file); };
@@ -98,7 +105,7 @@
             const track = tracks.get(file), {seconds} = list.music[file], source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
             if (back && !track.back) track.back = turned(context, track.buffer);
             source.buffer = back ? track.back : track.buffer; source.loop = true; source.playbackRate.value = rate;
-            source.loopStart = back ? track.buffer.duration - track.lead - PAD - seconds : track.lead + PAD; source.loopEnd = source.loopStart + seconds;
+            source.loopStart = back ? track.buffer.duration - delay - PAD - seconds : delay + PAD; source.loopEnd = source.loopStart + seconds;
             gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + fade);
             source.connect(gain).connect(level); source.start(0, source.loopStart + (back ? mod(seconds - at, seconds) : at));
             voice = {file, source, gain, back, seconds, rate, place: at, since: now, shift: 0}; error = 0;
@@ -130,5 +137,5 @@
     }
 
     const create = (context, {effects, music}) => ({effects: createEffects(context, effects), music: createMusic(context, music), list});
-    return {create, list};
+    return {create, list, get delay() { return delay; }};
 });

@@ -382,9 +382,10 @@
                 try { this.context = new Audio(); } catch (error) { return; }
                 this.out = this.context.createGain(); this.out.gain.value = 0.16; this.out.connect(this.context.destination);
             }
-            if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+            this.context.resume().catch(() => {});
         },
-        rest() { if (this.context && this.context.state === 'running') this.context.suspend().catch(() => {}); },
+        /* Asked for even while the context is still waking, or music would come up under the Pause screen. */
+        rest() { this.context?.suspend().catch(() => {}); },
         note(from, to, length, type = 'triangle', gain = 1, delay = 0) {
             if (!this.context || this.muted) return;
             const start = this.context.currentTime + delay, tone = this.context.createOscillator(), level = this.context.createGain();

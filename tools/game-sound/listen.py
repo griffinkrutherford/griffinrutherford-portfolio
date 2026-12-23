@@ -29,6 +29,6 @@ open(f'{OUT}/listen.html', 'w').write(f'''<!doctype html><html lang="en"><meta c
 <script>const S={json.dumps(sounds)},PAD=.1;let c,now=null,on=null;
 const stop=()=>{{now?.stop();now=null;on?.setAttribute('aria-pressed','false');if(on)on.textContent='Play';on=null;}};
 document.addEventListener('click',async e=>{{const b=e.target.closest('button');if(!b)return;const same=b===on;stop();if(same)return;c=c||new AudioContext();const raw=Uint8Array.from(atob(S[b.dataset.path]),x=>x.charCodeAt(0)),buffer=await c.decodeAudioData(raw.buffer),s=c.createBufferSource(),loop=+b.dataset.seconds;s.buffer=buffer;s.connect(c.destination);
-if(loop){{const lead=buffer.duration-loop-2*PAD>.02?1105/44100:0;s.loop=true;s.loopStart=lead+PAD;s.loopEnd=lead+PAD+loop;s.start(0,s.loopStart);}}else s.start();
+if(loop){{const lead=buffer.duration-loop-2*PAD>.02?576/44100:0;s.loop=true;s.loopStart=lead+PAD;s.loopEnd=lead+PAD+loop;s.start(0,s.loopStart);}}else s.start();
 now=s;on=b;b.setAttribute('aria-pressed','true');b.textContent='Stop';s.onended=()=>{{if(now===s)stop();}};}});</script></html>''')
 print(os.path.getsize(f'{OUT}/listen.html'))

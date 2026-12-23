@@ -1,6 +1,6 @@
 /*
  * The recorded sound of both games in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/arcade-sound.browser.cjs
- *   PART=shooter|missing|maze runs one part, BROWSER=webkit uses Safari's engine.
+ *   PART=shooter|decode|missing|maze runs one part, BROWSER=webkit uses Safari's engine.
  * Every sound source the games start is written down, with the time it was asked for and the time it was due.
  */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
@@ -51,11 +51,17 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    await page.evaluate(()=>ShooterGame.close());await page.waitForFunction(()=>heard.context.state==='suspended');assert.equal(await page.evaluate(()=>['void/last','void/theme','void/w10'].some(f=>samples.music.ready(f))),false,'closing lets the music go');
    await context.close();
   });
+  await part('decode',async()=>{
+   // Browsers differ in what they do with the silence an mp3 adds. Wherever a file is cut, its blow has to be where the list says.
+   const {context,page}=await open();await shooter(page);await until(page,'void/theme');
+   const found=await page.evaluate(async()=>{const list=ArcadeSoundList,c=new OfflineAudioContext(1,44100,44100),out=[];for(const name of ['hit','pop','start','rescue','bite-hum']){const b=await c.decodeAudioData(await(await fetch(`audio/arcade/fx/${name}.mp3`)).arrayBuffer()),d=b.getChannelData(0),{seconds,hits}=list.effects[name],lead=ArcadeSamples.delay;let top=0;for(const v of d)top=Math.max(top,Math.abs(v));out.push([name,(d.findIndex(v=>Math.abs(v)>top*.1)/b.sampleRate-lead-hits[0][0])*1000,(b.duration-seconds)*1000]);}return out;});
+   console.log('  ms from the list, ms longer:',found.map(([n,a,l])=>`${n} ${a.toFixed(1)} ${l.toFixed(1)}`).join(', '));for(const [name,ms] of found)assert(ms>=-1&&ms<8,`${name} ${ms}`);await context.close();
+  });
   await part('missing',async()=>{
    // Files that are not there, or never come: the games make their own sounds.
    for(const [name,route] of [['missing',r=>r.fulfill({status:404,body:''})],['broken',r=>r.fulfill({status:200,contentType:'audio/mpeg',body:'not a sound'})],['slow',()=>{}]]){
     const {context,page}=await open(route);await shooter(page);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');
-    await page.evaluate(()=>{heard.tones=0;});await page.keyboard.down(' ');await page.waitForTimeout(1500);await page.keyboard.up(' ');assert(await page.evaluate(()=>heard.tones)>20,`${name}: the written music plays`);assert.equal(await page.evaluate(()=>samples.music.playing),null);
+    await page.evaluate(()=>{heard.tones=0;});await page.keyboard.down(' ');await page.waitForFunction(()=>heard.tones>40,null,{timeout:8000}).catch(()=>{throw new Error(`${name}: the written music does not play`);});await page.keyboard.up(' ');assert.equal(await page.evaluate(()=>samples.music.playing),null);
     await page.evaluate(()=>ShooterGame.close());
     await page.locator('.arcade-bar .is-next').click();await page.locator('#play-game').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await page.evaluate(()=>{heard.tones=0;});await page.waitForTimeout(3500);assert(await page.evaluate(()=>heard.tones)>1,`${name}: the maze bites aloud`);await context.close();
    }

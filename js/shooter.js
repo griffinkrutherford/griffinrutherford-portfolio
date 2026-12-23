@@ -436,10 +436,10 @@
                 this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
                 this.music = window.ShooterMusic.create(this.context, this.out, window.ArcadeSamples);
             }
-            if (this.context.state !== 'running') this.context.resume().catch(() => {});
+            this.context.resume().catch(() => {});
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { if (this.context?.state === 'running') this.context.suspend().catch(() => {}); },
+        rest() { this.context?.suspend().catch(() => {}); }, // even while it is still waking
         play(type, value, kind) { if (this.music && !this.muted) this.music.sound(type, value, kind); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };

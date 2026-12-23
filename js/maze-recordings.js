@@ -5,7 +5,7 @@
  */
 window.addMazeRecordings = function (sound) {
     'use strict';
-    const MUSIC_LEVEL = 0.28, EFFECT_LEVEL = 0.3;
+    const MUSIC_LEVEL = 0.28, EFFECT_LEVEL = 0.3, UNDER = 0.4; // the last one keeps its own low tones under its recording, which nearly dies away
     const ORDER = ['street', 'ice', 'cellar', 'factory', 'moon', 'clock', 'flesh', 'house', 'hum'];
     /* The boss of a stranger world drags its feet. */
     const BOSS_PACE = {flesh: 0.86, house: 0.9, ice: 0.96, moon: 0.95};
@@ -43,7 +43,9 @@ window.addMazeRecordings = function (sound) {
     function roll() {
         if (!scene || !samples) return;
         if (sound.muted) { samples.music.stop(0.1); return; }
-        if (samples.music.follow(scene.file, {bend: bend(), loud}) && !scene.rolling) { scene.rolling = true; made.ambient(null); }
+        if (!samples.music.follow(scene.file, {bend: bend(), loud}) || scene.rolling) return;
+        scene.rolling = true;
+        if (scene.last) made.mood(loud * UNDER); else made.ambient(null);
     }
     Object.assign(sound, {
         wake() { made.wake.call(this); connect(); },
@@ -55,12 +57,12 @@ window.addMazeRecordings = function (sound) {
             const next = ORDER[world + 1], soon = [file, name === 'hum' ? 'maze/last' : 'maze/boss', ...(next ? [`maze/${next}`] : []), 'maze/theme'];
             const rolling = !!samples?.music.ready(file);
             scene = {file, last, soon, rolling, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
-            made.ambient(rolling || name === 'theme' ? null : name);
+            made.ambient(rolling && !last || name === 'theme' ? null : name); if (rolling && last) made.mood(UNDER);
             if (ahead) samples.music.want(soon);
             roll(); timer = setInterval(roll, 50);
         },
         /* 0 is silence, 1 is how it always sounds. */
-        mood(much) { loud = much; made.mood(much); roll(); },
+        mood(much) { loud = much; made.mood(scene?.last && scene.rolling ? much * UNDER : much); roll(); },
         /* The window has closed: nothing stays in memory but the small effects. */
         leave() { this.ambient(null); samples?.music.want([]); },
         play(type, points = 0) {

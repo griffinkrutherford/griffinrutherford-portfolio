@@ -43,12 +43,14 @@ def loop(name):
             sound = through(sound, '-af', f'atempo={bpm / found:.6f}')
         times, rise = onsets(sound)
         first = (-np.angle(pulse(times, rise, bpm)[1][0]) / (2 * np.pi) % 1) * 60 / bpm
+        # The pulse may sit on the hats between the beats. Every take starts on its first beat, some 27 ms in, so take the sixteenth nearest to that.
+        first = 0.027 + (first - 0.027 + step / 8) % (step / 4) - step / 8
         for _ in range(3):
             errors = [e for _, e in beat_errors(sound, bpm, first)]
-            first = (first + (float(np.median(errors)) if errors else 0)) % step
+            first += float(np.median(errors)) if errors else 0
         errors = [e for _, e in beat_errors(sound, bpm, first)]
-        # A first beat that lies a hair before the file: cut from the second one on, and turn the loop back by a beat afterwards.
-        turn = 1 if first > step - 0.12 else 0
+        if first < 0:  # it lies a hair before the file: cut from the second beat on, and turn the loop back by a beat afterwards
+            first, turn = first + step, 1
         note.update(first=round(first * 1000), spread=[round(float(np.percentile(errors, p)) * 1000) for p in (10, 50, 90)] if errors else None)
     lead = min(first, 0.015)  # the join sits just before a beat, where the music is quietest
     start = int(round((first - lead) * RATE))

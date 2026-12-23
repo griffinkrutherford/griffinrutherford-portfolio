@@ -208,7 +208,7 @@
         };
         /* The last one plays with the tape: it sags, it sinks as it is fed, and now and then it nearly stops. */
         let weight = 0, sagged = -99, tapeOn = false, cut = 0, ahead = false;
-        const bend = () => { const t = now(), dip = Math.max(0, Math.sin(t * 0.53) * Math.sin(t * 0.31) - 0.7) / 0.3; sag = Math.max(0, 1 - (t - sagged) / 3.5); return Math.max(0.4, 0.97 + 0.018 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9) - 0.3 * dip - 0.14 * weight - 0.45 * sag); };
+        const bend = () => { const t = now(), dip = Math.max(0, Math.sin(t * 0.53) * Math.sin(t * 0.31) - 0.7) / 0.3, sag = Math.max(0, 1 - (t - sagged) / 3.5); return Math.max(0.4, 0.97 + 0.018 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9) - 0.3 * dip - 0.14 * weight - 0.45 * sag); };
         const tape = {
             feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, starve() { sagged = now(); weight = 0; }, hush() { sagged = now() - 1; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
         };

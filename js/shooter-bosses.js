@@ -1,11 +1,12 @@
 /*
- * The eight bosses of the homepage shooter: how they move, what they throw and how they look.
+ * The first eight bosses of the homepage shooter: how they move, what they throw and how they look.
+ * The ones after the end are in shooter-dream-bosses.js.
  * Moves and attacks depend only on time, the difficulty and the engine's seeded chance, so a fight can be replayed exactly.
  * Each one is painted pixel by pixel on a small canvas the first time it is drawn; after that a frame only puts pieces together.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterBosses = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js')); else root.ShooterBosses = make(root.ShooterDreamBosses);
+})(typeof self !== 'undefined' ? self : this, function (after) {
     'use strict';
 
     const DOWN = Math.PI / 2, TAU = Math.PI * 2, {sin, cos, abs, floor, round, hypot, max, min, PI} = Math;
@@ -604,5 +605,6 @@
         const ORDER = ['pool', 'pierside', 'margin', 'regard', 'steps', 'verse'], ECHO = id => max(0, ORDER.indexOf(id));
     }
 
+    Object.assign(BOSSES, after.bosses({paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, DARK, WHITE, WARN}));
     return {BOSSES, prepare(makeCanvas) { newCanvas = makeCanvas; }};
 });

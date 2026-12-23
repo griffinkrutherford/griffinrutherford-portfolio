@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {core, data, playStage, playRun} = require('./shooter-sim.cjs');
 const {W, H, STEP, SHIP_Y, DIFFICULTIES, STATES} = core, {STAGES, WORLDS, BOSSES, PATHS, RULES} = data;
-const still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
+const TOTAL = 34, still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
 const start = (id, more) => { const g = core.createGame({data, seed: 7, start: id, practice: true, ...more}); g.timer = 0; g.step(still); return g; };
 const run = (g, seconds, input = still, watch) => { for (let i = 0; i < seconds / STEP; i++) { g.step(input); watch?.(g); for (let k = 0; k < g.eventCount; k++) seen(g).push({...g.events[k]}); g.drain(); } };
 const log = new WeakMap(), seen = g => { if (!log.has(g)) log.set(g, []); return log.get(g); };
@@ -11,13 +11,14 @@ const enemy = (g, role, x, y, more) => Object.assign(g.enemies.find(e => e.state
 const shot = (g, x, y, more) => Object.assign(g.shots.find(s => !s.on), {on: true, x, y, vx: 0, vy: -core.SHOT_SPEED, hue: -1, beat: false, life: 0, volley: 9999, ...more});
 const bullet = (g, x, y, vx, vy) => Object.assign(g.bullets.find(b => !b.on), {on: true, x, y, vx, vy, speed: Math.hypot(vx, vy), accel: 0, turn: 0, wobble: 0, size: 1, hue: -1, t: 0, near: false});
 
-test('the journey: 30 stages, seven worlds, a boss each and a final one, every road leads to the end', () => {
-    assert.equal(STAGES.length, 30); assert.equal(WORLDS.length, 7); assert.equal(new Set(STAGES.map(s => s.id)).size, 30);
+test('the journey: 30 stages and seven worlds to the end, then more worlds after it, a boss each, no stage left out', () => {
+    assert.equal(STAGES.length, TOTAL); assert.equal(WORLDS.length, 7 + (TOTAL - 30) / 4); assert.equal(new Set(STAGES.map(s => s.id)).size, TOTAL);
     const byId = Object.fromEntries(STAGES.map(s => [s.id, s])), reached = new Set();
     const walk = id => { if (!id || reached.has(id)) return; reached.add(id); const {next} = byId[id]; typeof next === 'object' && next ? (walk(next.low), walk(next.high)) : walk(next); };
     walk('1-1'); assert.equal(reached.size, 30);
+    walk(byId['7-F'].onward); assert.equal(reached.size, TOTAL);
     for (const w of WORLDS) assert(STAGES.some(s => s.world === w.id && s.kind === 'boss'), w.id);
-    assert.equal(byId['7-F'].next, null); assert.equal(Object.keys(BOSSES).length, 8);
+    assert.equal(byId['7-F'].next, null); assert.equal(Object.keys(BOSSES).length, 8 + WORLDS.length - 7);
     for (const s of STAGES) {
         if (s.kind === 'boss') assert(BOSSES[s.boss], s.id);
         for (const e of s.entries || []) for (const p of [].concat(e.path)) assert(PATHS[p.replace('~', '')], `${s.id} ${p}`);
@@ -112,6 +113,29 @@ test('mirror stretches warn for two seconds before they flip the controls', () =
     const g = start('6-1'); g.ship.safe = 1e9; let warned = 0, flipped = false;
     run(g, 9.3, still, () => { if (g.mirrorWarn) warned += STEP; if (g.mirrored) flipped = true; });
     assert(flipped); assert(warned > 1.9); const x = g.ship.x; run(g, .2, {...still, move: 1}); assert(g.ship.x < x);
+});
+
+test('the room: the wall that looks is down, for the formation, for shots and for dances', () => {
+    const g = start('8-1'), {walls, first, every} = g.rules.room; g.ship.safe = 1e9;
+    run(g, first - .1); assert.equal(g.wall, 0); assert(g.wallWarn > .9, 'it warns first'); assert(types(g).includes('wall'));
+    const middle = () => { const n = g.enemies.filter(e => e.state === STATES.SLOT); return n.reduce((a, e) => a + e.x, 0) / n.length; };
+    assert(Math.abs(middle() - 90) < 20); run(g, 3); assert.equal(g.wall, walls[0]); assert(middle() < 60, `they fell to the left wall: ${middle()}`);
+    const s = shot(g, 150, 200), b = bullet(g, 150, 60, 0, 30); run(g, .5); assert(s.vx < -10 && b.vx < -5, 'shots lean the same way');
+    run(g, every * 2); assert.equal(g.wall, walls[2]); assert(middle() > 120, 'then to the right one');
+    const d = start('8-3'); let turned = 0; run(d, 20, still, () => { turned = Math.max(turned, d.wall); for (const e of d.enemies) if (e.state !== STATES.OFF) assert(e.wall < 4 && Number.isFinite(e.x)); }); assert.equal(turned, 3);
+});
+
+test('The Good Room is hurt by falling: wake an eye, and it goes there', () => {
+    const g = start('8-B'), {boss} = g; g.ship.safe = 1e9; run(g, 4);
+    const hp = boss.hp; shot(g, 90, 110); run(g, .3); assert.equal(boss.hp, hp, 'its doors keep shots out');
+    for (let i = 0; i < 4; i++) { shot(g, 171, 130); run(g, .2); }
+    assert.equal(g.wall, 1); run(g, 1.2); assert(types(g).includes('crash')); assert(boss.hp < hp); assert(boss.x > 120);
+    const open = boss.hp; shot(g, boss.x, 150); run(g, .3); assert(boss.hp < open, 'and it lies open');
+});
+
+test('a boss with a trick gives three hints, the last one plain, and only to a player who is stuck', () => {
+    for (const [id, b] of Object.entries(BOSSES)) if (b.trick) for (const list of Array.isArray(b.hints) ? [b.hints] : Object.values(b.hints)) { assert.equal(list.length, 3, id); for (const h of list) assert(h.length < 110, h); }
+    const g = start('8-B'), at = []; g.ship.safe = 1e9; let was = 0; run(g, 66, still, () => { if (g.hint !== was) { was = g.hint; at.push(Math.round(g.boss.room.stuck)); } }); assert.deepEqual(at, core.HINTS_AT);
 });
 
 test('capsules open the high road once', () => {

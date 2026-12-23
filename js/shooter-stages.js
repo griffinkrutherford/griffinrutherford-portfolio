@@ -1,6 +1,6 @@
 /*
  * The journey of the shooter: 30 stages in 7 worlds, the flight paths and the rules that bend in each world.
- * Pure data. js/shooter-core.js plays it. The screen is 180 x 270; angles and curves use canvas directions.
+ * What comes after the end is in shooter-dream-stages.js. Pure data. js/shooter-core.js plays it. The screen is 180 x 270; angles and curves use canvas directions.
  *
  * Stage kinds
  *   formation  enemies fly in along `entries`, settle into `grid` and dive from there; when few are left, a second
@@ -11,8 +11,8 @@
  * Grid letters: g grunt, w wing, h heavy, k captor, c courier, s splitter, . empty
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterStages = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-stages.js')); else root.ShooterStages = make(root.ShooterDreamStages);
+})(typeof self !== 'undefined' ? self : this, function (after) {
     'use strict';
 
     const curve = (from, to, steps, fn) => Array.from({length: steps + 1}, (_, i) => fn(from + (to - from) * i / steps));
@@ -126,8 +126,8 @@
             grid: ['.hkhhkh.', 'wwwwwwww', 'wsggggsw', '.gsggsg.'], entries: [e(['coil', '~coil']), e(['orbit', '~orbit']), e(['snake', '~snake'], 7), e('dive', 7)]},
         {id: '7-2', world: 'w7', kind: 'dance', name: 'Dance for Nobody', intensity: .75, rules: {wrap: true, hue: 'halves'}, next: '7-B', waves: dance(['spiral', ['knot', '~knot'], ['petals', '~petals'], 'rose', ['spiral', '~spiral']])},
         {id: '7-B', world: 'w7', kind: 'boss', boss: 'b7', name: 'Boss', intensity: .9, rules: {beat: true}, next: '7-F'},
-        {id: '7-F', world: 'w7', kind: 'boss', boss: 'final', name: 'Boss', intensity: 1, final: true, rules: {beat: true}, next: null}
+        {id: '7-F', world: 'w7', kind: 'boss', boss: 'final', name: 'Boss', intensity: 1, final: true, rules: {beat: true}, next: null, onward: '8-1'}
     ];
 
-    return {STAGES, PATHS, RULES};
+    return {STAGES: [...STAGES, ...after.STAGES], PATHS: {...PATHS, ...after.PATHS}, RULES: {...RULES, ...after.RULES}};
 });

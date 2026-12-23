@@ -1,0 +1,89 @@
+/*
+ * The skies of the worlds after the end. Made with the same tools as the first seven (shooter-worlds.js hands them over),
+ * and under the same limits: no colour brighter than CAP, nothing allocated while a frame is drawn.
+ * live.view is what the engine shows: here also which wall looks and which way the room leans.
+ */
+(function (root, make) {
+    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterDreamSkies = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    return function skies({w, h, SIZE, CAP, ramp, clamp, wave, BAYER, random}) {
+
+        /* 8. A room at night. The wallpaper swims toward the wall that is down, and that wall has an eye in it. */
+        const TW = 36, TH = 48, AWAKE = [1, 0, 0, 0];
+        function room(seed) {
+            const pal = new Uint32Array(256), tile = new Uint8Array(TW * TH), next = random(seed), shiftX = new Int32Array(h), shiftY = new Int32Array(w);
+            ramp(pal, 0, 16, ['#070d14', '#0c1c22', '#14302f']); ramp(pal, 16, 16, ['#10262a', '#1f4a40', '#3a6a48']);
+            ramp(pal, 32, 16, ['#241c1a', '#5a4824', '#9a7a34'], 0.08); ramp(pal, 48, 16, ['#08040e', '#1c0c20', '#48203a']);
+            /* The same paper where the moon falls on it. */
+            ramp(pal, 64, 16, ['#101c3a', '#18305a', '#24487a']); ramp(pal, 80, 16, ['#1a3a5c', '#2a5f84', '#4a86a0'], 0.08);
+            ramp(pal, 96, 16, ['#2c3050', '#6a6a78', '#b0a890'], 0.09); ramp(pal, 112, 16, ['#0c0818', '#241838', '#543a5c']);
+            ramp(pal, 128, 32, ['#12060c', '#4a1c2c', '#9a7a72', '#e8d8c0'], CAP); ramp(pal, 160, 16, ['#14060a', '#8a2a1c', '#ffb040'], CAP); ramp(pal, 176, 8, ['#1a0a14', '#5a2438', '#8a4050']);
+            /* One bouquet of the paper: a stem, leaves, and a flower that is nearly a face. */
+            for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+                const u = Math.abs(x - 17.5), v = y - 15, r = Math.hypot(u / 1.05, v), petals = 9.5 + 2.6 * Math.cos(Math.atan2(v, u) * 6);
+                let c = 3 + ((x + y * 2) % 6 < 1 ? 3 : 0);
+                if (r < petals) c = 16 + clamp(4 + (petals - r) * 1.5, 0, 15);
+                if (Math.hypot(u - 4, v + 1.5) < 1.9 || (Math.hypot(u, v - 5) < 2.6 && v > 4)) c = 50;
+                if (r > petals && r < petals + 1) c = 1;
+                if (y > 25 && u < 1) c = 38;
+                for (const [ly, wide] of [[32, 9], [40, 12]]) { const a = u - 1, b = y - ly + a * 0.7; if (a > 0 && a < wide && Math.abs(b) < 2.4 * Math.sin(a / wide * Math.PI)) c = 34 + (b > 0 ? 0 : 5); }
+                if (Math.hypot((u - 17.5) / 1.2, y - 40) < 2.6 || Math.hypot(u - 17.5, y - 16) < 1.6) c = 42;
+                tile[y * TW + x] = c;
+            }
+            const frames = Array.from({length: 5}, (_, i) => ({x: 18 + (i * 67 % 140), y: i * 74, w: 13 + Math.floor(next() * 6), h: 17 + Math.floor(next() * 7), p: next()}));
+            const eye = (ix, wall, open, live) => {
+                /* It bulges out of the middle of its wall: along the wall from -46 to 46, up to 30 deep. */
+                const side = wall & 1, far = 46, lookAt = clamp(((side ? 246 - 100 : live.ship * w - 90)) / 90, -1, 1) * (wall === 3 ? 1 : wall === 1 ? 1 : 1) * 14;
+                for (let a = -far; a <= far; a++) {
+                    const u = a / far, lid = (1 - u * u) * 32, wide = lid * open, socket = lid + 5;
+                    for (let d = 0; d < socket; d++) {
+                        const x = side ? wall === 1 ? w - 1 - d : d : 90 + a, y = side ? 100 + a : wall ? h - 1 - d : d;
+                        if (x < 0 || x >= w || y < 0 || y >= h) continue;
+                        const i = y * w + x;
+                        if (d > lid) { if (BAYER[(y & 3) << 2 | x & 3] < (socket - d) * 4) ix[i] = 177; continue; }
+                        if (d > wide) { ix[i] = d > lid - 2 ? 183 : d < wide + 2 ? 176 : 178 + ((d - wide) % 7 < 1.4 ? 2 : 0); continue; }
+                        const p = a - lookAt * open, q = d - 9, r = Math.sqrt(p * p + q * q);
+                        ix[i] = r < 5.5 ? 128 : r < 14 ? 160 + clamp(5 + (14 - r) * 1.3, 0, 15) : r < 15.5 ? 161 : d > wide - 2 ? 134 : 128 + clamp(27 - Math.abs(u) * 13 - (wide - d < 6 ? 5 : 0), 8, 31);
+                    }
+                }
+            };
+            return {pal, paint(ix, t, live) {
+                const {view} = live, fx = view.flowX === undefined ? 0 : view.flowX, fy = view.flowY === undefined ? t * 7 : view.flowY, swim = 3 + live.open * 7;
+                for (let y = 0; y < h; y++) shiftX[y] = 36000 + Math.floor(-fx + swim * wave(y / 97 + t * 0.07) + 3 * wave(y / 41 - t * 0.11));
+                for (let x = 0; x < w; x++) shiftY[x] = 48000 + Math.floor(-fy + swim * wave(x / 83 - t * 0.06) + 2 * wave(x / 37 + t * 0.09));
+                /* Moonlight through a window that is not there. */
+                const mx = 62 + 26 * wave(t * 0.017), my = 118 + 18 * wave(t * 0.013 + 0.2);
+                for (let y = 0, i = 0; y < h; y++) {
+                    const sx = shiftX[y], lean = (y - my) * 0.32, row = (y & 3) << 2, dy = Math.abs(y - my), dim = y < 26 ? 26 - y : y > 236 ? y - 236 : 0;
+                    for (let x = 0; x < w; x++, i++) {
+                        let c = tile[(y + shiftY[x]) % TH * TW + (x + sx) % TW];
+                        const m = Math.abs(x - mx - lean);
+                        if (m < 30 && dy < 60 && m > 1.5 && Math.abs(dy - 18) > 1.5) c += 64;
+                        const edge = Math.max(dim, x < 14 ? 14 - x : x > 165 ? x - 165 : 0);
+                        if (edge && (c & 15) > 0) c = (c & 240) + Math.max(0, (c & 15) - (edge * 3 + BAYER[row | x & 3] >> 3));
+                        ix[i] = c;
+                    }
+                }
+                /* Pictures on the wall. The people have stepped out, all but one. */
+                for (let k = 0; k < frames.length; k++) {
+                    const f = frames[k], cy = Math.floor((f.y + live.s * 0.3) % 370 - 50), cx = Math.floor(f.x + 2 * wave(t * 0.05 + f.p)), tilt = (view.flowX === undefined ? 0 : (view.leanX || 0) * 0.016) + 0.05 * wave(t * 0.08 + f.p);
+                    for (let y = -f.h; y <= f.h; y++) for (let x = -f.w; x <= f.w; x++) {
+                        const px = cx + x - Math.round(y * tilt), py = cy + y + Math.round(x * tilt); if (px < 0 || px >= w || py < 0 || py >= h) continue;
+                        const e = Math.min(f.w - Math.abs(x), f.h - Math.abs(y));
+                        let c = e < 1 ? 33 : e < 3 ? 43 - (x + y > 0 ? 5 : 0) : e < 4 ? 32 : 49 + (y > f.h * 0.4 ? 3 : 0);
+                        if (e >= 4 && k === 2) { const r = Math.hypot(x / 5, (y + 3) / 6.5); if (r < 1) c = Math.abs(Math.abs(x) - 2) < 1 && y > -5 && y < -2 ? 48 : 58; else if (y > 5 && Math.abs(x) < 5 + (y - 5) * 0.7) c = 55; }
+                        ix[py * w + px] = c;
+                    }
+                }
+                const eyes = view.eyes || AWAKE, nap = (t * 0.17) % 1, blink = live.move && nap > 0.93 ? Math.max(0.08, Math.abs(nap - 0.965) / 0.035) : 1;
+                if (!view.held) for (let wall = 0; wall < 4; wall++) if (eyes[wall] > 0.02) eye(ix, wall, eyes[wall] * blink, live);
+            }};
+        }
+
+        return [
+            [room, {name: 'Room Tone', line: 'The sound a house makes when it thinks you have left.', bpm: 96, veil: 'rgba(6, 6, 16, .3)', palette: {primary: '#2f6a50', secondary: '#7a4a1c', hues: ['#a8ffd8', '#ffc46a'], bullet: '#ff6a4a', dark: '#070d14'}}]
+        ];
+    };
+});

@@ -4,8 +4,8 @@
  * Everything here is original; nothing is copied from an arcade game.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterEnemies = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-enemies.js')); else root.ShooterEnemies = make(root.ShooterDreamEnemies);
+})(typeof self !== 'undefined' ? self : this, function (after) {
     'use strict';
 
     /* L light, B body, D shade, K ink, W white, A and C accents, E glow. */
@@ -306,6 +306,7 @@
             'LL......LL', 'LBLL..LLBB', 'LBBBLLBBBB', '.LBBBBBBBB', '.LBBBWBBBB', '..LBWWWBBB', '..LBBWBBBD', '.LBBBBBBDD', 'LBBBBBBBDA', 'LBBDBBBDAW', '.DBDDBBBDA', '..DBBBBBBD', '..DBBWBBBB', '.LBBBBBBBB', 'LBBBDDBBBB', 'DBBD..DBBB', 'DDD....DDB', '.........D'
         ]]
     };
+    Object.assign(PALETTES, after.PALETTES); Object.assign(SPRITES, after.SPRITES);
     const WHOLE = {bookmark: true};
 
     /* The full rows of one frame. */
@@ -315,5 +316,5 @@
         return WHOLE[kind] ? half.map(row => ('....' + row).slice(0, 16)) : half.map(row => row + [...row].reverse().join(''));
     }
 
-    return {SIZE: 16, PALETTES, SPRITES, WHOLE, KINDS: Object.keys(SPRITES), frames: kind => SPRITES[kind].length, rows};
+    return {after, SIZE: 16, PALETTES, SPRITES, WHOLE, KINDS: Object.keys(SPRITES), frames: kind => SPRITES[kind].length, rows};
 });

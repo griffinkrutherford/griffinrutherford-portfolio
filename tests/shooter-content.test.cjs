@@ -29,7 +29,7 @@ test('every sprite is a clean, even grid with known colours, and every role in e
         assert.ok(bright >= 6 && bright / cells.length > 0.08, `${world.id} ${role} has a light part`); assert.ok(dark > 12, `${world.id} ${role} has a dark edge`);
     }
     const outline = role => WORLDS.map(w => SPRITES[w.looks[role]].frames[0].join('|').replace(/[^.|]/g, '#'));
-    for (const role of ['grunt', 'wing', 'heavy', 'captor']) assert.equal(new Set(outline(role)).size, 7, `${role} has seven shapes`);
+    for (const role of ['grunt', 'wing', 'heavy', 'captor']) assert.equal(new Set(outline(role)).size, WORLDS.length, `${role} has a shape for every world`);
 });
 
 test('skies stay dark enough for shots, never flash, and look the same every time', () => {
@@ -61,7 +61,7 @@ test('with less motion the skies only drift', () => {
 });
 
 test('bosses are complete and every attack is announced', () => {
-    assert.deepEqual(Object.keys(BOSSES), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'final']);
+    assert.deepEqual(Object.keys(BOSSES), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'final', 'b8']);
     for (const [id, boss] of Object.entries(BOSSES)) {
         assert.equal(boss.id, id); assert.ok(boss.name && boss.line && boss.enter > 0 && boss.w <= 135 && boss.h <= 100, id);
         assert.ok(boss.phases.length >= 2 && boss.phases.length <= 4, id);

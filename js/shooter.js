@@ -69,7 +69,7 @@
 
     function createView(canvas) {
         const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
-        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false};
+        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
         const prepared = new Set();
         let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
@@ -125,9 +125,22 @@
             }
             ctx.globalAlpha = 1;
         }
+        /* In the house everybody keeps their feet on the wall that is down. */
+        const TURNS = [2, 3, 0, 1], turnedArt = new Map();
+        function turned(picture, wall) {
+            const quarters = TURNS[wall];
+            if (!quarters) return picture;
+            let set = turnedArt.get(picture);
+            if (!set) turnedArt.set(picture, set = []);
+            if (!set[quarters]) {
+                const odd = quarters & 1, c = set[quarters] = makeCanvas(odd ? picture.height : picture.width, odd ? picture.width : picture.height), to = c.getContext('2d');
+                to.translate(c.width / 2, c.height / 2); to.rotate(quarters * Math.PI / 2); to.drawImage(picture, -picture.width / 2, -picture.height / 2);
+            }
+            return set[quarters];
+        }
         function drawEnemy(e, g, time) {
-            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain;
-            place(frames[frameOf(set, time, e.n * .37)], e.x, e.y, wrap);
+            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
+            place(g.rules.room ? turned(picture, g.fall < .5 ? g.wallFrom : g.wall) : picture, e.x, e.y, wrap);
             if (e.hue >= 0) { // a mark under it says the colour in shape: a bar or two dots
                 ctx.fillStyle = '#fff';
                 const x = Math.round(e.x), y = Math.round(e.y) + 9;
@@ -212,6 +225,7 @@
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
             sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.dark = !!g.rules.dark;
+            sight.eyes = g.eyes; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.held = !!g.rules.room?.held;
             sky(ctx, world, time, intensity, sight);
             world.under?.(ctx, g, time, STATES.SLOT, calm);
             drawWells(g, time);
@@ -275,7 +289,7 @@
 
     /* ---------- The game playing itself ---------- */
 
-    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1'];
+    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1', '8-1', '8-B'];
     function createDemo(view) {
         const pilot = window.ShooterPilot.create();
         let game, at = Math.floor(Math.random() * REEL.length);
@@ -371,6 +385,7 @@
                 <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys move, Space fires, Shift changes color, P pauses.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
+                    <p class="kv-hint" hidden></p>
                     <div class="kv-screen" hidden></div>
                 </div>
                 <div class="kv-pad"><p></p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button></div>
@@ -379,7 +394,7 @@
         document.body.append(dialog);
         window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
-        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), tip: find('.kv-pad p'), practice: find('.kv-practice'),
+        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), status: part('status')};
         view = createView(find('canvas')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
@@ -468,7 +483,7 @@
 
     function showScreen(name, html, focus) {
         state = name; ui.dialog.dataset.state = name;
-        ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = true; bannerKey = '';
+        ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
         ui.pause.disabled = name !== 'paused'; ui.pause.textContent = name === 'paused' ? 'Resume' : 'Pause';
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         ui.screen.scrollTop = 0;
@@ -651,6 +666,15 @@
         strong.textContent = title; span.textContent = small; p.textContent = text; p.hidden = !text;
         if (game.state === 'ready') ui.status.textContent = `${small}: ${title}. ${text}`;
     }
+    /* A boss with a trick gives itself away, a little more each time. */
+    let hintKey = '';
+    function showHint() {
+        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = hints && game.hint ? hintText(hints) : '';
+        if (text === hintKey) return;
+        hintKey = text; ui.hint.hidden = !text; ui.hint.textContent = text;
+        if (text) ui.status.textContent = text;
+    }
+    function hintText(hints) { return hints[game.hint - 1]; }
     function dress() {
         const {world, stage} = game;
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
@@ -684,7 +708,7 @@
             if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
         }
         game.drain();
-        dress(); showHud(); showBanner();
+        dress(); showHud(); showBanner(); showHint();
         sound.music?.sync(game.beat, game.bpm, !sound.muted);
         view.step(steps * STEP, game); view.draw(game, time);
         if (game.state === 'over' || game.state === 'done') finish();

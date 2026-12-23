@@ -1,11 +1,11 @@
 /*
- * Seven moving skies for the homepage shooter. Each one is painted like an old 256-colour screen: every pixel holds a
+ * The moving skies of the homepage shooter; the ones after the end come from shooter-dream-skies.js. Each one is painted like an old 256-colour screen: every pixel holds a
  * colour number, most of it looked up from maps made once, and a palette turns the numbers into colours at the end.
  * No sky colour is brighter than CAP, so shots and ships always stand out. Nothing is allocated while a frame is drawn.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterWorlds = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-skies.js')); else root.ShooterWorlds = make(root.ShooterDreamSkies);
+})(typeof self !== 'undefined' ? self : this, function (after) {
     'use strict';
 
     const w = 180, h = 270, SIZE = w * h, TAU = Math.PI * 2;
@@ -412,7 +412,7 @@
     /* Joins a sky to the engine. `paint` fills a plain array of pixels, so tests can look at it without a canvas. */
     function world(index, make, facts) {
         let sky = null, ix = null, image = null, own = null, turn = 0, last = -1, now = 0, quiet = false;
-        const live = {s: 0, beat: 0, count: 0, open: 0.2, ship: 0.5, move: 1, final: 0}, rings = Array.from({length: 6}, () => ({x: 0, y: 0, at: -9, big: 1}));
+        const live = {s: 0, beat: 0, count: 0, open: 0.2, ship: 0.5, move: 1, final: 0, view: null}, rings = Array.from({length: 6}, () => ({x: 0, y: 0, at: -9, big: 1}));
         const build = () => { if (!sky) { sky = make(index * 977 + 88); ix = new Uint8Array(SIZE); } };
         function paint(pixels, t, intensity, view) {
             build();
@@ -421,8 +421,8 @@
             live.move = calm ? 0 : 1; live.final = view.final ? 1 : 0; live.count = calm ? 0 : beat; live.beat = calm ? 0 : (1 - part) * (1 - part);
             live.s = calm ? 40 + t * 3 : 40 + (view.scroll || 0);
             live.open = first || calm ? intensity : live.open + (intensity - live.open) * 0.06; live.ship = calm ? 0.5 : first ? ship : live.ship + (ship - live.ship) * 0.08;
-            const time = calm ? 7 : t;
-            sky.paint(ix, time, live); watchers(ix, sky.pal, index, time, live);
+            const time = calm ? 7 : t; live.view = view;
+            sky.paint(ix, time, live); if (index < 7) watchers(ix, sky.pal, index, time, live); // later, nobody is watching
             const pal = sky.pal;
             for (let i = 0; i < SIZE; i++) pixels[i] = pal[ix[i]];
             if (!calm) for (let k = 0; k < rings.length; k++) {
@@ -472,5 +472,6 @@
         world(6, behind, {name: 'What Was Behind It', line: 'It was there in every sky. You flew past it six times.', bpm: 92, palette: {primary: '#3a2f9a', secondary: '#8a2a5a', hues: ['#c4ccff', '#ffd27a'], bullet: '#b47bff', dark: '#04020c'}})
     ];
     WORLDS[5].under = threads;
+    after({w, h, SIZE, CAP, WIDE, ramp, clamp, wave, SIN, BAYER, random, noise, hex, pack}).forEach(([make, facts]) => WORLDS.push(world(WORLDS.length, make, facts)));
     return {WORLDS, W: w, H: h, CAP, WIDE, EYES: {x: EYE_X, y: EYE_Y}, random, noise, luminance: (r, g, b) => luminance([r, g, b].map(v => toLinear(v / 255)))};
 });

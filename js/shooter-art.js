@@ -1,6 +1,6 @@
 /*
  * Every sprite of the homepage shooter, as rows of characters: the ship, what it can pick up, and ten roles for each of
- * the seven worlds. The enemies are drawn in shooter-enemies.js; here they get a dark outline and their job.
+ * the worlds. The enemies are drawn in shooter-enemies.js and shooter-dream-enemies.js; here they get a dark outline and their job.
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-enemies.js')); else root.ShooterArt = make(root.ShooterEnemies);
@@ -15,14 +15,15 @@
         {grunt: 'regardflower', wing: 'petalmoth', heavy: 'stalkeye', captor: 'pitcher', courier: 'seedpod', splitter: 'twinbud', mote: 'sprite', dancer: 'petalmoth party', drifter: 'seedpod dusk', rock: 'bramble'},
         {grunt: 'taper', wing: 'bellringer', heavy: 'rosepane', captor: 'censer', courier: 'pilgrim', splitter: 'stepcube', mote: 'halfstep', dancer: 'bellringer party', drifter: 'pilgrim dusk', rock: 'capital'},
         {grunt: 'seamnode', wing: 'seamhand', heavy: 'choirmouth', captor: 'spool', courier: 'seamrib', splitter: 'knot', mote: 'bead', dancer: 'seamnode party', drifter: 'choirmouth dusk', rock: 'button'},
-        {grunt: 'starpair', wing: 'foldling', heavy: 'nobody', captor: 'eclipse', courier: 'bubblet void', splitter: 'twostars', mote: 'onestar', dancer: 'moonjelly void', drifter: 'paperbird void', rock: 'skypiece'}
+        {grunt: 'starpair', wing: 'foldling', heavy: 'nobody', captor: 'eclipse', courier: 'bubblet void', splitter: 'twostars', mote: 'onestar', dancer: 'moonjelly void', drifter: 'paperbird void', rock: 'skypiece'},
+        ...enemies.after.CAST
     ];
     const TINTS = {
         party: {L: '#fffbd0', B: '#ffe066', D: '#e88a3a', A: '#ff7fb0', C: '#7fffe0'},
         dusk: {L: '#e6d6ff', B: '#b592f5', D: '#6a48b0', A: '#ffb36b', C: '#7fe6ff'},
         void: {L: '#ffffff', B: '#8f86ff', D: '#4a3fb8', K: '#0b0718', A: '#ffe7a3', C: '#c4ccff'}
     };
-    const FPS = {windkey: 7, tinfish: 6, tome: 3, paperbird: 6, regardflower: 2, stalkeye: 2, petalmoth: 8, moonjelly: 3, starlet: 3, seamhand: 3, choirmouth: 3, rosepane: 2, starpair: 2, nobody: 2, clam: 2, nesting: 2};
+    const FPS = {windkey: 7, tinfish: 6, tome: 3, paperbird: 6, regardflower: 2, stalkeye: 2, petalmoth: 8, moonjelly: 3, starlet: 3, seamhand: 3, choirmouth: 3, rosepane: 2, starpair: 2, nobody: 2, clam: 2, nesting: 2, ...enemies.after.FPS};
 
     /* Adds one dark pixel all the way round. */
     function outlined(rows) {

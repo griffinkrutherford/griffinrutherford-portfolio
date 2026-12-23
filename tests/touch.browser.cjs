@@ -5,10 +5,12 @@ const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 (async()=>{
- const safari=process.env.BROWSER==='webkit',browser=await (safari?webkit:chromium).launch({headless:true});
+ const safari=process.env.BROWSER==='webkit',engine=safari?webkit:chromium;let browser;
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/touch-review',tag=safari?'webkit':'chromium';fs.mkdirSync(out,{recursive:true});
  const errors=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
+ // A new browser for every game: Playwright's WebKit drops to a few frames a second after some pages with film in them.
  const open=async(w,h)=>{
+  await browser?.close();browser=await engine.launch({headless:true});
   const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
@@ -27,7 +29,7 @@ const fs=require('node:fs');
   return {context,page,touch,line};
  };
  const quiet=page=>page.evaluate(()=>[scrollX,scrollY,visualViewport.scale,String(getSelection())].join());
- const ship=page=>page.evaluate(()=>{const g=ShooterGame.game;return {x:g.ship.x,y:g.ship.y,hue:g.ship.hue,shots:g.shots.filter(s=>s.on).length,pixel:parseFloat(document.querySelector('.kv-stage').style.getPropertyValue('--pixel'))};});
+ const ship=page=>page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);const g=ShooterGame.game;return {at:document.querySelector('.kv-dialog').dataset.state+' '+g.state,x:g.ship.x,y:g.ship.y,hue:g.ship.hue,shots:g.shots.filter(s=>s.on).length,pixel:parseFloat(document.querySelector('.kv-stage').style.getPropertyValue('--pixel'))};});
  const middle=async(page,css)=>{const b=await page.locator(css).boundingBox();return [b.x+b.width/2,b.y+b.height/2];};
  try{
   for(const [w,h,name] of [[390,844,'portrait'],[844,390,'landscape']]){
@@ -96,5 +98,5 @@ const fs=require('node:fs');
    }
   }
   assert.deepEqual(errors,[]);console.log(`PASS (${tag})`);
- }finally{await browser.close();}
+ }finally{await browser?.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

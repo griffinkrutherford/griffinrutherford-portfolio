@@ -52,7 +52,7 @@ const fs=require('node:fs');
    const top=await page.evaluate(()=>scrollY);
    await page.locator('[data-value="fever"]').click();assert.equal(await page.locator('[data-value="fever"]').getAttribute('aria-pressed'),'true');
    await play(page);assert(await page.locator('.kv-stage').evaluate(el=>document.activeElement===el));
-   assert.equal(await page.evaluate(()=>themes.at(-1)),await page.evaluate(()=>ShooterWorlds.WORLDS[0].palette.primary),'the world lends its colors');
+   await page.waitForFunction(()=>themes.at(-1)===ShooterWorlds.WORLDS[0].palette.primary,null,{timeout:3000}); // the world lends its colors, a frame later
    const grid=await page.locator('.kv-stage canvas').evaluate(c=>c.getBoundingClientRect().width*devicePixelRatio/c.width);assert(Math.abs(grid-Math.round(grid))<.02,'whole-number scale');
    const x=()=>game(page,g=>g.ship.x);
    await page.keyboard.down('ArrowLeft');await page.waitForTimeout(300);await page.keyboard.up('ArrowLeft');const left=await x();assert(left<85,`moved to ${left}`);

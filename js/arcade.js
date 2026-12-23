@@ -46,7 +46,34 @@
             onChange(run) { heard.add(run); return () => heard.delete(run); }
         };
     })();
-    window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
+    /* A game on a phone or a tablet has the whole screen while its dialog is open. The back gesture runs `back`: it pauses,
+       or goes one screen back, as Escape does. Leaving full screen runs `pause`. */
+    const full = (() => {
+        const touch = matchMedia('(pointer: coarse)'), meta = document.querySelector('meta[name="viewport"]'), plain = meta?.content;
+        let back = null, pause = null, going = false, wide = false, timer = 0;
+        const mark = () => { if (!going && !history.state?.arcade) history.pushState({arcade: true}, ''); };
+        const ask = () => { // only Android: iPhones have no full screen for a page, and iPads lay a button over it
+            if (!back || document.fullscreenElement || !/Android/.test(navigator.userAgent)) return;
+            document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.(screen.orientation.type.split('-')[0])).catch(() => {});
+        };
+        window.addEventListener('popstate', () => {
+            const ours = going; going = false;
+            if (back && !ours) back();
+            if (back) mark();
+        });
+        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause(); });
+        return {
+            take(onBack, onLeave) { if (!touch.matches) return; clearTimeout(timer); back = onBack; pause = onLeave; if (meta) meta.content = `${plain}, viewport-fit=cover`; mark(); ask(); },
+            ask,
+            leave() {
+                if (!back) return;
+                back = null; if (meta) meta.content = plain;
+                if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+                timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); // not when the other game opens at once
+            }
+        };
+    })();
+    window.Arcade = {pixels, full}; // the rest is added below, on pages with the arcade card
     const VERSION = '16';
     const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
@@ -258,7 +285,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {pixels,
+    window.Arcade = {pixels, full,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

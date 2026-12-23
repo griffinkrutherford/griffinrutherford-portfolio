@@ -31,6 +31,8 @@ const fs=require('node:fs');
  };
  const quiet=page=>page.evaluate(()=>[scrollX,scrollY,visualViewport.scale,String(getSelection())].join());
  const ship=page=>page.evaluate(async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);const g=ShooterGame.game;return {at:document.querySelector('.kv-dialog').dataset.state+' '+g.state,x:g.ship.x,y:g.ship.y,hue:g.ship.hue,shots:g.shots.filter(s=>s.on).length,pixel:parseFloat(document.querySelector('.kv-stage').style.getPropertyValue('--pixel'))};});
+ // The game's own picture reaches every edge, and everything that is up lies on the screen.
+ const fills=async(page,css,w,h)=>{const all=await page.locator(css).evaluateAll(l=>l.filter(e=>e.offsetWidth).map(e=>e.getBoundingClientRect().toJSON()));assert(Math.min(...all.map(b=>b.left))<=.5&&Math.min(...all.map(b=>b.top))<=.5&&Math.max(...all.map(b=>b.right))>=w-.5&&Math.max(...all.map(b=>b.bottom))>=h-.5,'edge to edge '+JSON.stringify(all));};
  const middle=async(page,css)=>{const b=await page.locator(css).boundingBox();return [b.x+b.width/2,b.y+b.height/2];};
  try{
   for(const [w,h,name] of [[390,844,'portrait'],[844,390,'landscape']]){
@@ -53,10 +55,6 @@ const fs=require('node:fs');
     await page.evaluate(()=>{ShooterGame.game.begin('3-1');ShooterGame.game.timer=.05;});await page.waitForFunction(()=>ShooterGame.game.state==='play',null,{timeout:45000});await page.waitForSelector('.kv-pad [data-act="shift"]:visible');await calm();a=await ship(page);
     const now=[base[0]-40,base[1]-30];await touch('down',2,...await middle(page,'.kv-pad [data-act="shift"]'));await page.waitForFunction(hue=>ShooterGame.game.ship.hue!==hue,a.hue,{timeout:3000}); // second finger, other color
     await line(1,now,[now[0]+30,now[1]],5);await touch('up',2);await wait(60);b=await ship(page);assert(Math.abs(b.x-a.x-30*step)<1,'and the first still flies');
-    // Sound, Fuse, Hold fire and the last boss's Pause: each under a second thumb, and the drag goes on.
-    const thumb=async(css,done)=>{await touch('down',2,...await middle(page,css));await wait(40);await touch('up',2);await page.waitForFunction(done,null,{timeout:3000});};
-    const loud=await page.evaluate(()=>document.querySelector('.kv-tools [data-act="mute"]').getAttribute('aria-pressed'));await thumb('.kv-tools [data-act="mute"]',()=>true);await wait(150);
-    assert.notEqual(await page.evaluate(()=>document.querySelector('.kv-tools [data-act="mute"]').getAttribute('aria-pressed')),loud,'sound, once');assert.equal(await page.locator('.kv-dialog').getAttribute('data-state'),'playing');
     await line(1,[now[0]+30,now[1]],[now[0],now[1]],4);b=await ship(page);assert(Math.abs(b.x-a.x)<1,'still flying after it');
     await touch('down',3,w/2,h/2);await line(3,[w/2,h/2],[w/2+60,h/2],4);await wait(40);assert(Math.abs((await ship(page)).x-b.x)<.01,'only one finger flies');
     await touch('up',3);await touch('cancel',1);
@@ -69,7 +67,15 @@ const fs=require('node:fs');
     // A flick across the whole stage arrives at the edge within a few frames, and turns back at once.
     await calm();await line(4,base,[base[0]-160,base[1]],2,0);await wait(80);assert((await ship(page)).x<=a.x-60,'a flick is followed all the way');
     assert.equal(await quiet(page),still,'the page did not move, zoom or select');if(safari)assert.equal(await page.evaluate(()=>window.__held[4].free),false,'Safari may not start its own gesture');
-    await touch('up',4);await context.close();
+    await touch('up',4);
+    // Pause under a second thumb, while the first finger flies. The menu has the sound and Close.
+    await touch('down',5,...base);await wait(30);await touch('down',6,...await middle(page,'.kv-tools [data-act="pause"]'));await wait(40);await touch('up',6);await touch('up',5);await page.waitForSelector('.kv-dialog[data-state="paused"]');
+    const muted=()=>page.locator('.kv-tools [data-act="mute"]').getAttribute('aria-pressed'),was=await muted();await page.locator('.kv-tools [data-act="mute"]').tap();assert.notEqual(await muted(),was);assert(await page.locator('.kv-tools [data-act="close"]').isVisible());await page.screenshot({path:`${out}/kaleidovoid-paused-${name}-${tag}.png`});
+    // The back gesture pauses, and leaves only from the pause.
+    await page.locator('[data-act="resume"]').tap();await page.waitForSelector('.kv-dialog[data-state="playing"]');await fills(page,'.kv-stage canvas',w,h);
+    await page.evaluate(()=>history.back());await page.waitForSelector('.kv-dialog[data-state="paused"]');await page.evaluate(()=>history.back());await page.waitForFunction(()=>!document.querySelector('.kv-dialog').open);
+    await wait(150);assert.equal(await page.evaluate(()=>history.state?.arcade),undefined,'nothing stays in the history');assert(!/viewport-fit/.test(await page.locator('meta[name=viewport]').getAttribute('content')));
+    await context.close();
    }
    {
     const {context,page,touch,line}=await open(w,h);
@@ -94,13 +100,14 @@ const fs=require('node:fs');
     await turns();const late=page.evaluate(()=>new Promise(done=>{const all=[];let t=0;addEventListener('pointermove',()=>{t=performance.now();const n=window.__turns.length;queueMicrotask(()=>0);setTimeout(()=>{if(window.__turns.length>n)all.push(window.__at-t);},0);},true);setTimeout(()=>done(all),1500);}));
     for(let i=0;i<8;i++){await touch('down',7,w/2,h/2);await touch('move',7,w/2+(i%2?-20:20),h/2);await touch('up',7);await wait(60);}
     const ms=(await late).sort((p,q)=>p-q);console.log(`${tag} ${name}: finger to turn ${ms.at(-1).toFixed(1)} ms at most, of ${ms.length}`);assert(ms.length>3&&ms.at(-1)<16);
-    // The pad steers too, and can be put away for good.
-    const [up,foot]=[await page.locator('[data-dir="0"]').boundingBox(),await page.locator('[data-dir="2"]').boundingBox()];assert(foot.y+foot.height-up.y<=110,'a small pad');await turns();await page.evaluate(()=>{const g=window.__maze;g.pac.p=0;});await page.locator('[data-dir="1"]').tap();assert.match(await turns(),/1/);
+    // The maze has the screen; the pad waits in the pause menu, and stays once it is asked for.
+    await fills(page,'.maze-stage canvas',w,h);assert(await page.locator('.maze-pad').isHidden());const large=await page.locator('.maze-stage canvas').first().boundingBox();if(h>w)assert(large.width>=w*.85,`the maze fills the width: ${large.width}`);
     assert.equal(await quiet(page),still,'the page did not move, zoom or select');
-    await page.locator('.maze-tools [data-act="pause"]').tap();const tall=(await page.locator('.maze-stage').boundingBox());await page.screenshot({path:`${out}/amazement-paused-${name}-${tag}.png`});
-    await page.locator('.maze-overlay [data-act="pad"]').tap();assert(await page.locator('.maze-pad').isHidden());const more=await page.locator('.maze-stage').boundingBox();assert(more.height*more.width>tall.height*tall.width,'its room goes to the maze');
-    await page.locator('.maze-overlay [data-act="resume"]').tap();await wait(150);await page.screenshot({path:`${out}/amazement-nopad-${name}-${tag}.png`});
-    await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await wait(100);assert(await page.locator('.maze-pad').isHidden(),'remembered');assert(await page.locator('.maze-swipe').isHidden());
+    await page.evaluate(()=>history.back());await page.waitForSelector('.maze-dialog[data-state="paused"]');await page.screenshot({path:`${out}/amazement-paused-${name}-${tag}.png`});
+    await page.locator('.maze-overlay [data-act="pad"]').tap();await page.locator('.maze-overlay [data-act="resume"]').tap();await wait(150);assert(await page.locator('.maze-pad').isVisible());await page.screenshot({path:`${out}/amazement-pad-${name}-${tag}.png`});
+    const [up,foot]=[await page.locator('[data-dir="0"]').boundingBox(),await page.locator('[data-dir="2"]').boundingBox()],board=await page.locator('.maze-stage canvas').first().boundingBox();assert(foot.y+foot.height-up.y<=110,'a small pad');assert(h>w?board.y+board.height<=up.y:board.x+board.width<=(await page.locator('[data-dir="1"]').boundingBox()).x,'beside the maze, not on it');
+    await turns();await page.evaluate(()=>{const g=window.__maze;g.pac.p=0;});await page.locator('[data-dir="1"]').tap();assert.match(await turns(),/1/);
+    await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await wait(100);assert(await page.locator('.maze-pad').isVisible(),'remembered');assert(await page.locator('.maze-swipe').isHidden());
     await context.close();
    }
   }

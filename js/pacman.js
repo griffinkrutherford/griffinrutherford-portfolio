@@ -285,9 +285,9 @@
     let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, overSince = 0, tour = 0;
     const demoView = createView(demoCanvas), pilots = new Map();
     const pilotFor = maze => { if (!pilots.has(maze)) pilots.set(maze, core.createPilot(maze)); return pilots.get(maze); };
-    /* Attract mode: the pilot starts in the classic maze and then tours the normal levels. */
+    /* Attract mode: the pilot starts in the classic maze and then tours the first three worlds. What comes later is a surprise. */
     function newDemo() {
-        const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss) : [];
+        const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss && /^[123]-/.test(stage.id)) : [];
         demoStage = stages.length && tour ? stages[(tour * 5) % stages.length] : null; // five steps at a time: a new world each time
         tour++;
         if (demoStage) {
@@ -344,7 +344,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 7 : 3; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 8 : 3; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -354,7 +354,7 @@
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'arcade-codes.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
             'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
@@ -703,6 +703,7 @@
     /* A counted run earns the code of every later level it reaches. */
     const codeLine = () => { const code = stage && !run.practice && codes.code(stage.id); return code ? `Code for ${stage.id}: ${code}` : ''; };
 
+    const lunaPlace = title => { const state = ui.dialog.dataset.state; return state === 'over' ? {'Game over': 'lost', 'The end': 'ending'}[title] || 'boss' : state === 'cleared' && game.boss ? 'boss' : ''; };
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
         for (const name of ['resume', 'next', 'call', 'restart', 'map', 'scoresButton', 'keep']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
@@ -710,6 +711,7 @@
         ui.entry.hidden = !entry;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
         ui[first].focus({preventScroll: true});
+        window.ArcadeLuna?.visit(ui.overlay, 'amazement', lunaPlace(title));
     }
 
     function pause() {

@@ -422,7 +422,8 @@
 
     /* ---------- The game playing itself ---------- */
 
-    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1', '8-1', '9-2', '8-B', '9-1', '10-1', '10-2'];
+    /* Only stages everybody can choose from the start, and no bosses: what comes later is a surprise. */
+    const REEL = ['1-2', '3-1', '2-2', '1-3', '3-2', '2-1', '1-1', '3-3'];
     function createDemo(view) {
         const pilot = window.ShooterPilot.create();
         let game, at = Math.floor(Math.random() * REEL.length);
@@ -438,7 +439,7 @@
         };
     }
     function attract(host) {
-        host.innerHTML = `<div class="kv-marquee" aria-hidden="true"><b>Kaleido<wbr>void</b><span>Ten skies</span><span>Eleven bosses</span><span>Four speeds</span></div><span class="kv-tube"><canvas role="img" aria-label="A space shooter playing itself"></canvas></span>`;
+        host.innerHTML = `<div class="kv-marquee" aria-hidden="true"><b>Kaleido<wbr>void</b><span>Strange skies</span><span>Stranger bosses</span><span>Four speeds</span></div><span class="kv-tube"><canvas role="img" aria-label="A space shooter playing itself"></canvas></span>`;
         const canvas = host.querySelector('canvas'), view = createView(canvas), demo = createDemo(view);
         const loop = createLoop((steps, time) => demo.run(steps, time));
         const size = () => {
@@ -638,6 +639,7 @@
 
     /* ---------- Screens ---------- */
 
+    const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : game.state !== 'done' ? 'lost' : game.stage.kind === 'boss' ? 'boss' : '';
     function showScreen(name, html, focus) {
         state = name; ui.dialog.dataset.state = name;
         ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
@@ -647,6 +649,7 @@
         ui.screen.scrollTop = 0;
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
+        window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 

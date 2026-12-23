@@ -76,7 +76,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   // After 6-3 it only seems to be over. After 9-3 it is, with the real score and initials; one more level is there for whoever wants it.
   await part('end',async()=>{
    const {context,page}=await open(),state=()=>page.locator('.maze-dialog').getAttribute('data-state');
-   await page.locator('#maze-levels').click();await page.locator('.maze-start .glass-btn-primary').click();await page.waitForFunction(()=>window.run?.state==='play');
+   await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').click();await page.waitForFunction(()=>window.run?.state==='play');
    const win=()=>page.evaluate(()=>{const g=window.run;window.run=null;if(g.finale){g.finale.phase=3;g.boss.hp=1;g.finale.known=0;g.finale.gone=3;return;}if(g.boss){while(g.boss.hp>0)g.hurtBoss(g.ghosts.find(x=>x.kind.boss));return;}const last=[...g.maze.pellets.keys()].find(t=>g.maze.pellets[t]===1&&g.maze.pellets[t+1]===1&&g.maze.next[(t+1)*4+1]===t);g.pellets.fill(0);g.pellets[last]=1;g.left=1;g.ghosts.forEach(x=>{x.state='house';x.wait=1e9;});Object.assign(g.pac,{t:last+1,d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
    for(let i=0;i<27;i++){
     await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>.2&&document.querySelector('.maze-dialog').dataset.state==='playing',null,{timeout:20000});await win();

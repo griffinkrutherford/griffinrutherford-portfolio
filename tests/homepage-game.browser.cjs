@@ -22,6 +22,8 @@ const fs=require('node:fs');
  const state=page=>page.locator('.maze-dialog').getAttribute('data-state');
  const picture=page=>page.locator('.maze-stage canvas').evaluate(c=>c.toDataURL());
  const score=page=>page.locator('.maze-dialog').getAttribute('data-score').then(Number);
+ /* The start street stands between the card and the game: one more press, on Play. */
+ const begin=async(page,how='click')=>{await page.locator('#play-game')[how]();await page.locator('.maze-screens [data-act="play"]')[how]();};
  const settle=page=>page.waitForFunction(()=>document.querySelector('.maze-ready').hidden);
  try{
   // A slow load: the site color can change before the demo has been measured. It must wait, not throw.
@@ -44,7 +46,7 @@ const fs=require('node:fs');
 
   // Play opens the dialog and moves focus into it.
   const scrolled=await page.evaluate(()=>scrollY);
-  await play.focus();await page.keyboard.press('Enter');
+  await play.focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>document.activeElement?.matches('.maze-screens [data-act="play"]'));await page.keyboard.press('Enter');
   assert(await page.locator('.maze-dialog').isVisible());assert.equal(await state(page),'playing');
   assert(await page.locator('.maze-stage').evaluate(el=>document.activeElement===el));
   assert.equal(await demo.getAttribute('data-running'),'false','the demo rests during the game');
@@ -82,7 +84,7 @@ const fs=require('node:fs');
   assert.equal(await page.evaluate(()=>scrollY),scrolled,'closing does not move the page');
 
   // Left alone, the game ends, offers another go and keeps the best score.
-  await play.click();await settle(page);await page.keyboard.press('ArrowLeft');
+  await begin(page);await settle(page);await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:90000});
   assert.match(await page.locator('.maze-overlay').innerText(),/Game over[\s\S]*Play again/i);
   assert(Number(await page.evaluate(()=>localStorage.getItem('mazeHighScore')))>0);
@@ -95,7 +97,7 @@ const fs=require('node:fs');
 
   // Touch: the pad and swipes both steer.
   ({context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true}));
-  await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await settle(page);
+  await page.locator('#play-game').scrollIntoViewIfNeeded();await begin(page,'tap');await settle(page);
   assert(await page.locator('.maze-pad').isHidden(),'a phone starts with swipes');
   await page.locator('.maze-tools [data-act="pause"]').tap();for(const box of await page.locator('.maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390);
   await page.locator('.maze-stats [data-hud="score"]').evaluate(e=>{e.dataset.was=e.textContent;e.textContent='1,234,560';});for(const box of await page.locator('.maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=390,'a long score leaves Close on the screen');await page.locator('.maze-stats [data-hud="score"]').evaluate(e=>{e.textContent=e.dataset.was;});
@@ -112,7 +114,7 @@ const fs=require('node:fs');
 
   // Blocked storage never stops the page or the game.
   ({context,page}=await open({},()=>{const real=window.localStorage;const deny=()=>{throw new DOMException('blocked','SecurityError');};Object.defineProperty(window,'localStorage',{get:()=>new Proxy(real,{get:(t,k)=>/^maze/.test(String(k))?undefined:k==='getItem'?key=>/^maze/.test(key)?deny():t.getItem(key):k==='setItem'?(key,v)=>/^maze/.test(key)?deny():t.setItem(key,v):Reflect.get(t,k)})});}));
-  await page.locator('#play-game').click();await settle(page);await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);
+  await begin(page);await settle(page);await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);
   await page.locator('[data-act="close"]').click();await page.locator('#play-game').click();
   assert.notEqual(await page.locator('[data-hud="best"]').textContent(),'0','the best score lasts for the visit');await context.close();
 
@@ -123,7 +125,7 @@ const fs=require('node:fs');
    assert(await fits(),`no horizontal overflow at ${width}`);
    const height=await page.evaluate(()=>document.documentElement.scrollHeight);
    for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count(),panes=await page.locator('.glass-lens').count();assert(live<=(width<=768?0:4),`${live} live filters at ${width}`);assert(panes<=(width<=768?7:13),`${panes} glass panes at ${width}`);}
-   await page.locator('#play-game').click();assert(await fits());
+   await page.locator('#play-game').click();assert(await fits(),`the start street fits ${width}`);await page.locator('.maze-screens [data-act="play"]').click();assert(await fits());
    assert(await page.locator('.maze-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+.5&&b.top>=0&&b.bottom<=innerHeight+.5;}),`the game fits ${width}`);
    assert(await page.locator('.maze-stats > div:visible').evaluateAll(all=>{const row=document.querySelector('.maze-stats').getBoundingClientRect();return all.every(d=>{const b=d.getBoundingClientRect();return b.left>=row.left&&b.right<=row.right+.5&&d.scrollWidth<=d.clientWidth+1;});}),`score, best, level and lives fit ${width}`);
    if(await page.locator('.maze-dialog[data-full]').count()){assert.equal(await page.locator('.maze-stats > div:visible').count(),2,'score and lives');await settle(page);await page.locator('.maze-tools [data-act="pause"]').click();assert.match(await page.locator('.maze-overlay-text').textContent(),/Level \S+\. Best [\d,]+\./,'level and best wait in Pause');}else assert.equal(await page.locator('.maze-stats > div:visible').count(),4);
@@ -146,7 +148,7 @@ const fs=require('node:fs');
   ({context,page}=await open({reducedMotion:'reduce'}));
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForTimeout(200);assert.equal(await page.locator('#pacman-maze').getAttribute('data-running'),'false');
   assert.equal(await page.locator('.ambient-view > i').first().evaluate(el=>getComputedStyle(el).animationName),'none');
-  await page.locator('#play-game').click();await settle(page);await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);await context.close();
+  await begin(page);await settle(page);await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);await context.close();
 
   // The worlds arrive only when the card comes near.
   ({context,page}=await open());
@@ -164,9 +166,9 @@ const fs=require('node:fs');
   const focused=()=>page.evaluate(()=>document.activeElement.dataset.level);
   assert.equal(await focused(),'1-1');await page.keyboard.press('ArrowRight');assert.equal(await focused(),'1-2');
   await page.locator('[data-level="6-3"]').focus();await page.keyboard.press('Enter');assert.equal(await state(page),'playing','any open level can be practised');assert.equal(await page.locator('[data-hud="level"]').textContent(),'6-3');
-  await page.keyboard.press('Escape');await page.locator('[data-act="map"]').click();
+  await page.keyboard.press('Escape');await page.locator('.maze-overlay [data-act="map"]').click();
   for(let i=0;i<30;i++){await page.keyboard.press('Tab');assert(await page.locator('.maze-dialog').evaluate(el=>el.contains(document.activeElement)),'focus stays in the map');}
-  assert.match(await page.locator('.maze-start').innerText(),/Practice on any level does not count/i);
+  assert.match(await page.locator('.maze-detail').innerText(),/Practice on any level does not count/i);
 
   // The secret number opens level 256, for practice.
   for(const key of ['2','5','6'])await page.keyboard.press(key);
@@ -186,8 +188,8 @@ const fs=require('node:fs');
   await page.waitForFunction(old=>document.documentElement.style.getPropertyValue('--tint-primary')===old,mine);
 
   // A counted run on one life: initials, the board, clearing it.
-  await page.locator('#maze-levels').click();await page.locator('[data-mode="eater"]').click();assert.equal(await page.locator('[data-mode="eater"]').getAttribute('aria-pressed'),'true');
-  await page.locator('.maze-start .glass-btn-primary').click();assert.equal(await state(page),'playing');assert.equal(await page.locator('[data-hud="lives"]').textContent(),'1');
+  await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="modes"]').click();await page.locator('[data-mode="eater"]').click();await page.locator('.maze-screens [data-act="modes"]').click();assert.equal(await page.locator('[data-mode="eater"]').getAttribute('aria-pressed'),'true');
+  await page.locator('.maze-screens [data-act="title"]').click();await page.locator('.maze-screens [data-act="play"]').click();assert.equal(await state(page),'playing');assert.equal(await page.locator('[data-hud="lives"]').textContent(),'1');
   await settle(page);await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:90000});
   await page.keyboard.type('kkk');await page.keyboard.press('Enter');assert.match(await page.locator('.arcade-hint').innerText(),/other letters/i);
@@ -196,32 +198,37 @@ const fs=require('node:fs');
   await page.locator('.arcade-board tr.is-new').waitFor();const row=await page.locator('.arcade-board tr.is-new').innerText();assert.match(row,/1st\s+GKL\s+[\d,]+\s+1-1\s+Pickpocket/);
   assert.match(await page.locator('.arcade-board').innerText(),/kept on this device/i);await page.screenshot({path:`${out}/scores.png`});
   assert(await page.evaluate(()=>Number(localStorage.getItem('mazeHighScore'))>0));
-  await page.getByRole('button',{name:'Clear scores'}).click();assert.match(await page.locator('.maze-board-tools').innerText(),/Clear all/);
+  await page.getByRole('button',{name:'Clear scores'}).click();assert.match(await page.locator('.maze-ask').innerText(),/Clear all/);
   await page.getByRole('button',{name:'No',exact:true}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),1);
   await page.getByRole('button',{name:'Clear scores'}).click();await page.getByRole('button',{name:'Yes, clear'}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),0);
-  await page.keyboard.press('Escape');assert.equal(await page.locator('.maze-worlds').count(),1,'Escape goes back to the map');
+  await page.keyboard.press('Escape');assert.equal(await state(page),'screen');assert.equal(await page.locator('.maze-screens').getAttribute('data-screen'),'title','Escape goes back to the start street');
 
   // Keeping a look is the only thing that changes the saved colours.
-  await page.locator('.maze-start .glass-btn-primary').click();await settle(page);await page.keyboard.press('p');await page.locator('[data-act="keep"]').click();
+  await page.locator('.maze-screens [data-act="play"]').click();await settle(page);await page.keyboard.press('p');await page.locator('[data-act="keep"]').click();
   assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('primaryColor'),localStorage.getItem('secondaryColor')]),['#8a3b6e','#e88a5a']);
   await page.locator('[data-act="close"]').click();await page.waitForTimeout(900);assert.notEqual(await ink(),mine,'the look stays after the game');
   assert.deepEqual(asked.filter(url=>new URL(url).origin!==new URL(root).origin&&!/calendly|token-stats|googleapis|gstatic|cdnjs|jsdelivr|fontawesome/.test(url)),[],'the game sends nothing');await context.close();
 
-  // The map on a phone: everything fits, and it scrolls.
+  // The start street and the map on a phone: everything fits on one screen, and nothing has to be scrolled to.
   ({context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true}));
-  await page.locator('#maze-levels').tap();await page.locator('.maze-worlds').waitFor();
-  const tops=await page.evaluate(()=>['.maze-games','.maze-modes','.maze-worlds'].map(s=>document.querySelector(s).getBoundingClientRect().top));assert.deepEqual([...tops].sort((a,b)=>a-b),tops,'games, then difficulty, then levels');
-  assert(await page.locator('.maze-screens').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight>el.clientHeight));
-  await page.waitForFunction(()=>document.querySelector('.maze-dialog').getAnimations({subtree:true}).every(a=>a.playState!=='running')); // it opens with a little zoom
-  for(const box of await page.locator('.maze-screens button').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390,'comfortable targets on the map');
-  await page.locator('[data-level="1-1"]').tap();await page.getByRole('button',{name:'Practice level'}).tap();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing');
+  const whole=async(name,least)=>{
+   await page.waitForFunction(()=>document.querySelector('.maze-dialog').getAnimations({subtree:true}).every(a=>a.playState!=='running')); // it opens with a little zoom
+   assert(await page.locator('.maze-screens').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight),`${name} needs no scrolling`);
+   const boxes=await page.locator('.maze-screens :is(button,input).is-laid').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON()));assert(boxes.length>=least,`${name}: ${boxes.length} targets`);
+   for(const box of boxes)assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390&&box.top>=0&&box.bottom<=844,`comfortable targets: ${name} ${JSON.stringify(box)}`);
+   for(const [i,a] of boxes.entries())for(const b of boxes.slice(i+1))assert(a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5,`${name}: no target covers another`);
+  };
+  await page.locator('#play-game').tap();await page.locator('.maze-screens [data-act="play"]').waitFor();await whole('the start street',5);
+  await page.locator('.maze-screens [data-act="modes"]').tap();await whole('the difficulty',5);await page.locator('.maze-screens [data-act="title"]').tap();
+  await page.locator('.maze-screens [data-act="map"]').tap();await page.locator('.maze-worlds').waitFor();await whole('the map',12);assert.equal(await page.locator('.maze-level.is-laid').count(),9,'three worlds in sight');
+  await page.locator('[data-level="1-2"]').tap();assert.equal(await state(page),'screen','the first tap only chooses');await page.getByRole('button',{name:'Practice level'}).tap();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing');assert.equal(await page.locator('[data-hud="level"]').textContent(),'1-2');
   await page.screenshot({path:`${out}/practice-phone.png`});await context.close();
 
   // A whole counted run, with every level ended early: all scenes play, times and marks are kept, and the run ends in level 256.
   ({context,page}=await open());
   await page.evaluate(()=>{const make=PacmanCore.createGame;PacmanCore.createGame=options=>{const game=make(options);if(!options.pilot)window.run=game;return game;};});
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin);
-  await page.locator('#maze-levels').click();await page.locator('.maze-start .glass-btn-primary').click();
+  await begin(page);
   const seen=[];let scenes=0;
   for(let i=0;i<27;i++){
    await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>0.2&&document.querySelector('.maze-dialog').dataset.state==='playing'&&document.querySelector('.maze-ready').hidden,null,{timeout:20000});seen.push(await page.locator('[data-hud="level"]').textContent());

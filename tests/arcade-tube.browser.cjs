@@ -17,7 +17,7 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
   return {shown:layer.display!=='none'&&layer.backgroundImage!=='none',still:layer.animationName==='none',sizes:['--pixel','--lit-rows','--third','--line-top','--line-left'].map(device),blend:layer.mixBlendMode,edge:getComputedStyle(box,'::before').display!=='none',glow:!!box.querySelector('.arcade-glow')&&getComputedStyle(box.querySelector('.arcade-glow')).display!=='none',gray:['--lit','--dark'].map(n=>parseInt(style.getPropertyValue(n).slice(4)))};
  },selector);
  const whole=({sizes},where)=>{for(const n of sizes)assert(Math.abs(n-Math.round(n))<.02,`${where}: whole device pixels, not ${sizes}`);};
- const maze=async page=>{await page.locator('#play-game').click();await page.waitForSelector('.maze-dialog[data-state="playing"]');};
+ const maze=async page=>{await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').click();await page.waitForSelector('.maze-dialog[data-state="playing"]');};
  const shooter=async page=>{await page.evaluate(()=>window.Arcade.pick('shooter'));await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');};
  try{
   for(const deviceScaleFactor of [1,1.25,1.5,2,3])for(const [name,start,box] of [['aMAZEment',maze,'.maze-stage'],['Kaleidovoid',shooter,'.kv-stage']]){

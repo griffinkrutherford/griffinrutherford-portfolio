@@ -80,7 +80,7 @@ const fs=require('node:fs');
    {
     const {context,page,touch,line}=await open(w,h);
     await page.evaluate(()=>{const core=window.PacmanCore,make=core.createGame;window.__turns=[];core.createGame=(...a)=>{const g=make(...a),turn=g.turn;g.turn=d=>{window.__turns.push(d);window.__at=performance.now();turn(d);};return window.__maze=g;};});
-    await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.waitForSelector('.maze-swipe:not([hidden])');const still=await quiet(page);await page.waitForFunction(()=>document.querySelector('.maze-ready').hidden);
+    await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.locator('.maze-screens [data-act="play"]').tap();await page.waitForSelector('.maze-swipe:not([hidden])');const still=await quiet(page);await page.waitForFunction(()=>document.querySelector('.maze-ready').hidden);
     await page.screenshot({path:`${out}/amazement-${name}-${tag}.png`});
     const turns=()=>page.evaluate(()=>window.__turns.splice(0).join('')),free=()=>page.evaluate(()=>{const g=window.__maze;g.lives=9;});await free();
     const base=h>w?[60,h-70]:[w-60,h-16];await turns(); // beside the pad, or under it
@@ -107,7 +107,7 @@ const fs=require('node:fs');
     await page.locator('.maze-overlay [data-act="pad"]').tap();await page.locator('.maze-overlay [data-act="resume"]').tap();await wait(150);assert(await page.locator('.maze-pad').isVisible());await page.screenshot({path:`${out}/amazement-pad-${name}-${tag}.png`});
     const [up,foot]=[await page.locator('[data-dir="0"]').boundingBox(),await page.locator('[data-dir="2"]').boundingBox()],board=await page.locator('.maze-stage canvas').boundingBox();assert(foot.y+foot.height-up.y<=110,'a small pad');assert(h>w?board.y+board.height<=up.y:board.x+board.width<=(await page.locator('[data-dir="1"]').boundingBox()).x,'beside the maze, not on it');
     await turns();await page.evaluate(()=>{const g=window.__maze;g.pac.p=0;});await page.locator('[data-dir="1"]').tap();assert.match(await turns(),/1/);
-    await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await wait(100);assert(await page.locator('.maze-pad').isVisible(),'remembered');assert(await page.locator('.maze-swipe').isHidden());
+    await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.locator('.maze-screens [data-act="play"]').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await wait(100);assert(await page.locator('.maze-pad').isVisible(),'remembered');assert(await page.locator('.maze-swipe').isHidden());
     await context.close();
    }
   }

@@ -95,7 +95,7 @@ window.createMazeScreens = function (game) {
         if (isOpen(KILL)) grid.append(world(KILL.name, [KILL]));
         const box = el('div', 'maze-detail');
         detail = {name: el('p', 'maze-detail-name'), hint: el('p'), best: el('p', 'maze-detail-best'), cast: el('ul', 'maze-cast'), hang: start('hang')};
-        box.append(detail.name, detail.hint, detail.best, detail.cast, start('practice'), detail.hang, el('p', '', 'Practice does not count for the high scores.'));
+        box.append(detail.name, detail.hint, detail.best, detail.cast, start('practice'), detail.hang, el('p', '', 'Practice on any level does not count for the high scores.'));
         ui.screens.append(el('h3', '', 'Levels'), start('title'), grid, box, window.ArcadeCodes.form(unlock).element);
         pick(picked && isOpen(picked) ? picked : furthest());
         ui.screens.querySelector(`[data-level="${picked.id}"]`).focus({preventScroll: true});

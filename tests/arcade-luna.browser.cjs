@@ -40,9 +40,9 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('maze',async()=>{
    const {context,page}=await open();assert.equal(away.length,0);
    await page.locator('#maze-levels').click();await check(page,'amazement','map');await shot(page,'maze-map-1440');
-   assert(await page.evaluate(()=>{const q=document.querySelector('.maze-world.is-locked').getBoundingClientRect(),c=document.querySelector('.luna-card').getBoundingClientRect();return Math.abs(q.top-c.top)<2&&c.left>q.right;}),'beside the question mark');
-   await inSight(page,'.maze-start .glass-btn-primary');await tabTo(page);await shot(page,'maze-focus-1440');await follow(page,()=>page.keyboard.press('Enter'));assert.equal(await page.locator('.maze-dialog').getAttribute('data-state'),'screen');
-   await page.getByRole('button',{name:'New game'}).click();await page.waitForFunction(()=>window.run?.state==='play');assert.equal(await page.locator('.luna-card:visible').count(),0,'never during play');
+   assert(await page.evaluate(()=>{const c=document.querySelector('.luna-card').getBoundingClientRect(),all=[...document.querySelectorAll('.maze-screens .maze-level.is-laid')].map(b=>b.getBoundingClientRect());return !!document.querySelector('.maze-world.is-locked')&&all.length===9&&all.every(b=>c.left>b.right)&&c.top<=Math.min(...all.map(b=>b.top));}),'beside the map and its unknown part');
+   await inSight(page,'.maze-screens [data-act="practice"]');await tabTo(page);await shot(page,'maze-focus-1440');await follow(page,()=>page.keyboard.press('Enter'));assert.equal(await page.locator('.maze-dialog').getAttribute('data-state'),'screen');
+   await page.locator('.maze-screens [data-act="title"]').click();await page.locator('.maze-screens [data-act="play"]').click();await page.waitForFunction(()=>window.run?.state==='play');assert.equal(await page.locator('.luna-card:visible').count(),0,'never during play');
    await page.keyboard.press('p');assert.equal(await page.locator('.luna-card:visible').count(),0,'nor on pause');await page.keyboard.press('p');
    let last='';for(let i=0;i<4;i++){await loseMaze(page);await check(page,'amazement','lost');assert(await page.locator('[data-act="restart"]').evaluate(el=>el===document.activeElement),'Play again has the focus');const now=await words(page);assert.notEqual(now,last);last=now;assert(['encourage','curious'].includes(await mood(page)));if(i<3)await page.keyboard.press('Enter');}
    await shot(page,'maze-lost-1440');await follow(page,()=>page.locator('.luna-link:visible').click());assert.equal(await page.locator('.maze-dialog').getAttribute('data-state'),'over');
@@ -68,9 +68,9 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('phone',async()=>{
    for(const [width,height,deviceScaleFactor] of [[390,844,3],[320,568,2],[844,390,3]]){
     const {context,page}=await open({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor}),name=`${width}`;
-    await page.locator('#maze-levels').tap();await check(page,'amazement','map');await shot(page,`maze-map-${name}`);if(height>500)await inSight(page,'.maze-start .glass-btn-primary');
+    await page.locator('#maze-levels').tap();await check(page,'amazement','map');await shot(page,`maze-map-${name}`);if(height>500)await inSight(page,'.maze-screens [data-act="practice"]');
     await page.locator('.luna-card').scrollIntoViewIfNeeded();await shot(page,`maze-map-luna-${name}`);
-    await page.getByRole('button',{name:'New game'}).tap();await loseMaze(page);await check(page,'amazement','lost');await inSight(page,'[data-act="restart"]');await shot(page,`maze-lost-${name}`);
+    await page.locator('.maze-screens [data-act="title"]').tap();await page.locator('.maze-screens [data-act="play"]').tap();await loseMaze(page);await check(page,'amazement','lost');await inSight(page,'[data-act="restart"]');await shot(page,`maze-lost-${name}`);
     await follow(page,()=>page.locator('.luna-link:visible').tap());await page.locator('.maze-dialog [data-act="close"]').tap();await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
     await toShooter(page);await check(page,'kaleidovoid','title');await pushesNothing(page,'.kv-screen [data-act="play"]');await shot(page,`kv-title-${name}`);
     await page.locator('.kv-screen [data-act="map"]').tap();await check(page,'kaleidovoid','map');await inSight(page,'[data-act="practice"]');await shot(page,`kv-map-${name}`);
@@ -87,7 +87,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    }
    // With every level open there is no question mark to wonder about.
    const {context,page}=await open();await unlock(page,'maze','9-3');await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.ArcadeLuna&&window.createMazeScreens);await page.locator('#maze-levels').click();
-   for(let i=0;i<8;i++){await check(page,'amazement','map');assert.doesNotMatch(await words(page),/question mark/);await page.getByRole('button',{name:'Scores'}).first().click();await page.locator('.maze-screens').getByRole('button',{name:'Levels'}).click();}
+   for(let i=0;i<8;i++){await check(page,'amazement','map');assert.doesNotMatch(await words(page),/question mark/);for(const act of ['title','scores','title','map'])await page.locator(`.maze-screens [data-act="${act}"]`).click();}
    await page.locator('.luna-card').scrollIntoViewIfNeeded();await shot(page,'maze-map-open-1440');await context.close();
   });
   assert(away.every(url=>url.startsWith('https://lunesynth.com/?utm_source=')));assert.deepEqual(errors,[]);console.log('PASS');

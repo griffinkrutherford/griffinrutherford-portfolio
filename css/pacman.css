@@ -19,6 +19,7 @@
     background: repeating-linear-gradient(transparent 0 calc(var(--pixel, 4px) - var(--line, 1px)), rgba(0, 0, 0, .2) calc(var(--pixel, 4px) - var(--line, 1px)) var(--pixel, 4px)) 0 var(--line-top, 0px);
 }
 .nineties-button-container:has(.maze-card) { overflow: visible; padding: 10px 0; }
+.retro-line { margin: 22px 0 28px; text-align: center; }
 
 html.maze-open { overflow: hidden; }
 html.maze-open body { padding-right: var(--scrollbar-gap, 0); }

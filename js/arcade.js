@@ -44,7 +44,7 @@
         };
     })();
     window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
-    const VERSION = '10';
+    const VERSION = '11';
     const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbours.', builtIn: true},

@@ -350,14 +350,14 @@
         demoCanvas.dataset.running = String(run);
     }
     const demoBox = demoCanvas.parentElement;
-    new ResizeObserver(([entry]) => {
+    new ResizeObserver(([entry]) => requestAnimationFrame(() => { // not in the same turn: the picture can change the box that is being watched
         // The screen hugs the maze, because a whole-number size rarely fills the width.
         const card = demoBox.matches('.maze-screen');
         demoSize = [entry.contentRect.width, card ? Infinity : entry.contentRect.height];
         demoView.fit(...demoSize, demoMaze, demoStage);
-        if (card) requestAnimationFrame(() => { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; demoView.settle(); });
+        if (card) { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; demoView.settle(); }
         if (!demoLoop.running) demoView.draw(demo, 0);
-    }).observe(demoBox);
+    })).observe(demoBox);
     new IntersectionObserver(entries => { demoVisible = entries[entries.length - 1].isIntersecting; updateDemo(); }).observe(demoCanvas);
     document.addEventListener('visibilitychange', updateDemo);
     stillMotion.addEventListener('change', updateDemo);
@@ -378,7 +378,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 11 : 6; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 12 : 7; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');

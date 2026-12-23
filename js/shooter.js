@@ -496,7 +496,7 @@
             window.Arcade?.pixels.snap(canvas.parentElement);
             if (!loop.running) view.draw(demo.game, 5);
         };
-        new ResizeObserver(() => requestAnimationFrame(size)).observe(host); size(); // not in the same turn: size changes the height
+        new ResizeObserver(() => requestAnimationFrame(size)).observe(host); size(); // not in the same turn: size changes the host's own height
         return {
             start() { if (stillMotion.matches) { canvas.dataset.running = 'false'; view.draw(demo.game, 5); return; } canvas.dataset.running = 'true'; loop.start(); },
             stop() { canvas.dataset.running = 'false'; loop.stop(); }

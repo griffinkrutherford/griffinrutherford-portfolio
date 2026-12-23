@@ -50,10 +50,16 @@ test('every world and event of the maze has a recording, or the sound it always 
 });
 
 test('sounds heard all the time are short and start at once', () => {
-    for (const name of ['shot', 'hit', 'bite', 'bite-ice', 'bite-metal', 'bite-soft', 'bite-hum']) { const {hits} = list.effects[name]; assert.ok(hits.length >= 3, `${name} varies`); for (const [, length] of hits) assert.ok(length <= 0.2, `${name} ${length}`); }
+    for (const name of ['shot', 'hit', 'bite-ice', 'bite-metal', 'bite-soft', 'bite-hum']) { const {hits} = list.effects[name]; assert.ok(hits.length >= 3, `${name} varies`); for (const [, length] of hits) assert.ok(length <= 0.2, `${name} ${length}`); }
     for (const [name, {seconds, hits}] of Object.entries(list.effects)) for (const [from, length] of hits) assert.ok(from + length <= seconds + 0.001, name);
 });
 
 test('nothing on the page needs the key', () => {
     for (const f of ['index.html', ...fs.readdirSync(path.join(root, 'js')).map(f => `js/${f}`)]) assert.doesNotMatch(read(f), /elevenlabs\.io|xi-api-key|ELEVENLABS_API_KEY/i, f);
+});
+
+test('nothing in the maze sounds like the famous one', () => {
+    const {bites, recorded} = maze();
+    assert.equal(recorded.death, undefined); assert.doesNotMatch(read('js/pacman.js') + read('js/maze-recordings.js'), /bite \^= 1/, 'no two tones in turn');
+    for (const [name, rate] of Object.values(bites).map(b => [b[0], b[2]])) assert.ok(name && rate > 0);
 });

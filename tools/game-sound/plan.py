@@ -61,10 +61,8 @@ EFFECTS = {
     'murmur': (0.5, 'One single short low inhuman murmur behind a wall, muffled, no words'),
     'howl': (1.6, 'A distant formless being cries out, a mournful warped howl that sinks and dies away'),
     'tube': (1, 'An old television is switched off, a loud click, an electric thump and a falling whine to silence'),
-    'bite': (0.5, 'One single very short soft munching blip, a small round creature eats one dot'),
     'power': (0.9, 'Power up, a fast rising buzzing synth sweep with a glowing tail'),
     'ghost': (0.8, 'A ghost is eaten, a quick chomp and a comic upward squeal'),
-    'death': (1.5, 'A small arcade hero is caught, a tumbling falling warble that ends in a sad pop'),
     'fruit': (0.6, 'A juicy bite and a happy sparkle chime'),
     'portal': (0.8, 'A teleport warp, a quick whoosh bending up in pitch'),
     'begin': (1.3, 'A short playful spooky chiptune jingle, a maze game begins'),
@@ -109,4 +107,4 @@ EFFECTS = {
 }
 
 # Heard so often that one take would grate: this many are made, and the games take turns with them.
-TAKES = {'shot': 3, 'pop': 3, 'hit': 3, 'gulp': 2, 'murmur': 3, 'said': 3, 'bite': 4, 'bite-ice': 3, 'bite-metal': 3, 'bite-soft': 3, 'bite-hum': 3}
+TAKES = {'shot': 3, 'pop': 3, 'hit': 3, 'gulp': 2, 'murmur': 3, 'said': 3, 'bite-ice': 3, 'bite-metal': 3, 'bite-soft': 3, 'bite-hum': 3}

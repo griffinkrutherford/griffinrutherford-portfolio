@@ -138,7 +138,7 @@ def effect(name):
 
 
 SWELL = {'hush', 'time', 'howl', 'power', 'repay', 'squeeze', 'beam', 'capture', 'boss-in', 'sing', 'nameless'}
-SHORT = {'murmur': 0.4, 'said': 0.6, 'gulp': 0.4, 'shot': 0.16, 'hit': 0.12, 'bite': 0.14, 'bite-ice': 0.14, 'bite-metal': 0.12, 'bite-soft': 0.16, 'bite-hum': 0.18, 'pop': 0.4, 'menu': 0.2, 'key': 0.2, 'tooth': 0.16}
+SHORT = {'murmur': 0.4, 'said': 0.6, 'gulp': 0.4, 'shot': 0.16, 'hit': 0.12, 'bite-ice': 0.14, 'bite-metal': 0.12, 'bite-soft': 0.16, 'bite-hum': 0.18, 'pop': 0.4, 'menu': 0.2, 'key': 0.2, 'tooth': 0.16}
 
 if __name__ == '__main__':
     notes, listed = {'music': {}, 'effects': {}}, {'music': {}, 'effects': {}}

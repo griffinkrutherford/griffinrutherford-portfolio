@@ -373,7 +373,7 @@
         return null;
     };
     const sound = {
-        context: null, out: null, muted: setting('mazeMuted') === 'true', bite: 0,
+        context: null, out: null, muted: setting('mazeMuted') === 'true',
         /* Called only from the Play button, so nothing can sound before a gesture. */
         wake() {
             const Audio = window.AudioContext || window.webkitAudioContext;
@@ -393,7 +393,7 @@
             level.gain.setValueAtTime(0.0001, start); level.gain.linearRampToValueAtTime(gain, start + 0.008); level.gain.exponentialRampToValueAtTime(0.0001, start + length);
             tone.connect(level).connect(this.out); tone.start(start); tone.stop(start + length + 0.02);
         },
-        /* Each world has its own bite, tune and waveform. */
+        /* Each world has its own tune, waveform and tick for a dot: the first note of `bite`, always the same one, never two in turn. */
         voices: {
             classic: {wave: 'triangle', bite: [330, 392, 415, 349], tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
             ice: {wave: 'sine', bite: [784, 988, 880, 1047], tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
@@ -407,7 +407,7 @@
         play(type, points = 0) {
             const run = (notes, gap, length, wave, gain) => notes.forEach((n, i) => this.note(n, n * 1.01, length, wave, gain, i * gap));
             const {wave, bite, tune, power, soft = 1} = this.voice || this.voices.classic;
-            if (type === 'pellet') { this.bite ^= 1; this.note(bite[this.bite * 2], bite[this.bite * 2 + 1], 0.06, wave, 0.55 * soft); }
+            if (type === 'pellet') { this.note(bite[0], bite[0] * 1.02, 0.05, wave, 0.5 * soft); }
             if (type === 'power') { this.note(power[0], power[1], 0.32, 'sawtooth', 0.35); this.note(power[0] * 1.5, power[1] * 1.5, 0.32, wave, 0.6 * soft); }
             if (type === 'ghost') { const f = 300 + Math.log2(points / 100) * 90; this.note(f, f * 3, 0.24, 'square', 0.3); this.note(f * 1.5, f * 4, 0.3, 'triangle', 0.7, 0.05); }
             if (type === 'fruit') run([659, 784, 1047], 0.07, 0.14, 'triangle', 0.8);

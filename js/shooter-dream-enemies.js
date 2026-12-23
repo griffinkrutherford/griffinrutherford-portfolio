@@ -105,10 +105,10 @@
             '...DDBBB', '.....DBB', '......LB', '......LB', '.....LBB', '.....LLL', '........', '........'
         ], {2: '........', 3: '........', 4: '..LLL...', 5: 'LLBBBLL.', 6: 'DBBBBBBL', 7: '.DDDBBBB', 8: '....DBBB'},
         {2: '........', 3: '........', 4: '........', 5: '.....LLL', 6: '..LLLBBB', 7: '.LBBBBBB', 8: 'LBBBBBBB', 9: 'LBBDDDBB', 10: 'LBD...LB', 11: 'DD....LB'}],
-        nobody: [[
+        onlooker: [[
             '...LLLLL', '..LBBBBB', '.LBBBBBB', 'LBBBBBBB', 'LBBKKKBB', 'LBKKKKKB', 'LBKKKKKB', 'LBBKKKBB',
-            'LBBBBBBB', '.LBBBBBB', '.LBBBBKK', '..LBBKKK', '..LBBKKK', '...LBBKK', '....LBBB', '.....LLL'
-        ], {4: 'LBBBBBBB', 5: 'LBBKKKBB', 6: 'LBKKKKKB', 10: '.LBBBBBB', 11: '..LBBBKK', 12: '..LBBBBK', 13: '...LBBBB'}],
+            '.LBBBBBB', '..LBBBBB', '..LBBBKK', '..LBBKKK', '..LBBKKK', '..LBBBKK', '...LBBBB', '....LLLL'
+        ], {4: 'LBBBBBBB', 5: 'LBBKKKBB', 6: 'LBKKKKKB', 10: '..LBBBBB', 11: '..LBBBKK', 12: '..LBBBBK', 13: '..LBBBBB'}],
         reach: [[
             '.......L', '...L..LB', '..LBL.LB', '..LBL.LB', '..LBBLBB', 'L..LBBBB', 'BL.LBBBB', 'LBLLBBBB',
             '.LBBBBBB', '..LBBBBB', '...LBBBB', '...LBBBB', '....LBBB', '....LBBB', '....LBBB', '....LLLL'
@@ -132,15 +132,15 @@
         ]]
     };
 
-    for (const name of ['keyhole', 'cutbird', 'nobody', 'reach', 'gapstar', 'rent', 'speck', 'doll', 'absence']) PALETTES[name] = PALETTES.hole;
+    for (const name of ['keyhole', 'cutbird', 'onlooker', 'reach', 'gapstar', 'rent', 'speck', 'doll', 'absence']) PALETTES[name] = PALETTES.hole;
 
     /* Who does which job, world by world from the eighth on; see CAST in shooter-art.js. */
     const CAST = [
         {grunt: 'chair', wing: 'lampmoth', heavy: 'dresser', captor: 'chandelier', courier: 'doors', splitter: 'teacup', mote: 'spoon', dancer: 'chair party', drifter: 'lampmoth dusk', rock: 'armchair'},
         {grunt: 'molar', wing: 'lipmoth', heavy: 'gumjaw', captor: 'uvula', courier: 'lozenge', splitter: 'wisdom', mote: 'mouthful', dancer: 'molar party', drifter: 'lipmoth dusk', rock: 'gumstone'},
-        {grunt: 'keyhole', wing: 'cutbird', heavy: 'nobody', captor: 'reach', courier: 'gapstar', splitter: 'rent', mote: 'speck', dancer: 'doll', drifter: 'cutbird', rock: 'absence'}
+        {grunt: 'keyhole', wing: 'cutbird', heavy: 'onlooker', captor: 'reach', courier: 'gapstar', splitter: 'rent', mote: 'speck', dancer: 'doll', drifter: 'cutbird', rock: 'absence'}
     ];
-    const FPS = {chair: 7, lampmoth: 8, dresser: 2, chandelier: 3, doors: 2, teacup: 3, molar: 3, lipmoth: 9, gumjaw: 3, uvula: 3, lozenge: 2, wisdom: 2, mouthful: 6, keyhole: 2, cutbird: 7, nobody: 1.6, reach: 2.5, gapstar: 3, rent: 3, speck: 5, doll: 3};
+    const FPS = {chair: 7, lampmoth: 8, dresser: 2, chandelier: 3, doors: 2, teacup: 3, molar: 3, lipmoth: 9, gumjaw: 3, uvula: 3, lozenge: 2, wisdom: 2, mouthful: 6, keyhole: 2, cutbird: 7, onlooker: 1.6, reach: 2.5, gapstar: 3, rent: 3, speck: 5, doll: 3};
 
     return {PALETTES, SPRITES, CAST, FPS};
 });

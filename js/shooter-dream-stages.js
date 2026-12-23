@@ -48,8 +48,9 @@
             grid: ['...kk...', '.hw..wh.', 'gg.gg.gg', 'g.g..g.g', '..s..s..'], entries: [e('spiral'), e('~spiral'), e(['hook', '~hook']), e(['coil', '~coil'])]},
         {id: '10-2', world: 'w10', kind: 'scroll', name: 'It Un-Arrives', intensity: .6, rules: {time: {first: 7, every: 11, lasts: 3.4}}, fire: 1.05, speed: 60, next: '10-3',
             waves: [w(0, 'wing', 'arrive', 7, .3), w(3, 'wing', '~arrive', 7, .3), w(6, 'drifter', 'weave', 6, .4), w(9, 'rock', null, 4, .5, {xs: [40, 140, 90, 60]}), w(11.5, 'heavy', 'arrive', 3, 1), w(14.5, 'splitter', '~weave', 5, .5), w(17.5, 'courier', 'slide', 2, .8), w(19.5, 'wing', 'arrive', 8, .24), w(19.6, 'wing', '~arrive', 8, .24), w(23.5, 'heavy', '~arrive', 3, .9), w(26, 'drifter', 'arrive', 8, .3)]},
-        {id: '10-3', world: 'w10', kind: 'dance', name: 'Forwards, Back', intensity: .6, rules: {time: {first: 4, every: 8.4, lasts: 2.6}}, next: null,
-            waves: [w(0, 'dancer', 'petals', 8, .28), w(6, 'dancer', 'arrive', 4, .3), w(6, 'dancer', '~arrive', 4, .3), w(12, 'dancer', 'rose', 8, .28), w(18, 'dancer', 'halo', 8, .26), w(24, 'dancer', 'spiral', 4, .3), w(24, 'dancer', '~spiral', 4, .3)]}
+        {id: '10-3', world: 'w10', kind: 'dance', name: 'Forwards, Back', intensity: .6, rules: {time: {first: 4, every: 8.4, lasts: 2.6}}, next: '10-F',
+            waves: [w(0, 'dancer', 'petals', 8, .28), w(6, 'dancer', 'arrive', 4, .3), w(6, 'dancer', '~arrive', 4, .3), w(12, 'dancer', 'rose', 8, .28), w(18, 'dancer', 'halo', 8, .26), w(24, 'dancer', 'spiral', 4, .3), w(24, 'dancer', '~spiral', 4, .3)]},
+        {id: '10-F', world: 'w10', kind: 'boss', boss: 'last', name: 'Final boss', intensity: 1, final: true, next: null}
     ];
 
     const curve = (from, to, steps, fn) => Array.from({length: steps + 1}, (_, i) => fn(from + (to - from) * i / steps)), {sin, cos, PI} = Math;

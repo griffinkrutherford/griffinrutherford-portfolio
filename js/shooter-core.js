@@ -77,7 +77,8 @@
             state: 'ready', timer: 0, stage: null, world: null, stageTime: 0, stagesCleared: 0, loop: 0, highRoad: false,
             score: 0, lives: mode.lives, nextLife: 60000, capsules: 0,
             chain: 0, chainTime: 0, bestChain: 0, multiplier: 1,
-            slow: 0, kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0, rules: NONE, newRules: [],
+            slow: 0, kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0,
+            out: false, outside: {w: 79, tall: 110, line: 14}, safety: false, outcome: '', rules: NONE, newRules: [],
             ship: {x: 90, tilt: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, prism: 0, echo: 0, echoX: 90, cool: 0},
             enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
             shots: pool(64, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0})),
@@ -133,7 +134,7 @@
             boss.on = false; g.rescue.on = false; g.slow = 0; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
             (rules.wells || []).forEach((w, i) => { const well = g.wells[i]; well.on = true; well.x = well.x0 = w.x; well.y = w.y; well.pull = w.pull; well.sway = w.sway || 0; well.rate = w.rate || 0; well.t = 0; well.left = Infinity; });
             entries = []; formationOrder = []; g.left = 0; squad = 0; hunt = false;
-            dream.begin(); g.hint = 0;
+            dream.begin(); g.hint = 0; g.out = g.safety = false; g.outcome = ''; // out: the ship has left the picture; outside: the room it has there
             if (stage.kind === 'formation') lineUp(stage);
             launched.fill(0);
             if (stage.kind === 'dance') for (const w of stage.waves) g.dancers += w.n;
@@ -474,6 +475,7 @@
         }
         /* Returns true when the shot is used up. */
         function hitBoss(s) {
+            if (boss.def.shot) return boss.def.shot(api, s);
             for (const p of boss.parts) {
                 if (!p.alive || Math.abs(s.x - boss.x - p.x) > p.w / 2 + 1 || Math.abs(s.y - boss.y - p.y) > p.h / 2 + 2) continue;
                 const own = boss.entering > 0 || boss.ease > 0 ? '' : boss.def.hit?.(api, p, s);
@@ -503,7 +505,7 @@
             if (boss.phase + 1 < boss.def.phases.length) { setPhase(boss.phase + 1); emit('bossPhase', boss.x, boss.y, boss.phase); return; }
             boss.hp = 0; boss.dying = .001;
             for (const e of g.enemies) if (e.state !== OFF) { e.state = OFF; emit('kill', e.x, e.y, 0, e.role, e.hue); }
-            emit('bossDown', boss.x, boss.y, gain((3000 + 1000 * WORLDS.indexOf(g.world) + (g.stage.final ? 20000 : 0)) * (boss.t < 60 ? 2 : 1)));
+            emit('bossDown', boss.x, boss.y, gain((3000 + 1000 * WORLDS.indexOf(g.world) + (g.stage.final ? 20000 : 0)) * (boss.t < 60 && !boss.def.whole ? 2 : 1)));
         }
 
         /* ---------- The player ---------- */
@@ -536,19 +538,19 @@
                 ship.dead -= dt;
                 if (ship.dead > 0) return;
                 if (g.lives <= 0) { g.state = 'over'; emit('over'); return; }
-                ship.x = 90; ship.safe = 2.6; ship.ships = 1;
+                ship.x = g.out ? g.outside.w / 2 : 90; ship.safe = 2.6; ship.ships = 1;
             }
             const flip = g.mirrored ? -1 : 1, x0 = ship.x, half = (ship.ships - 1) / 2 * WING;
             let go = clamp(input.move || 0, -1, 1) * SHIP_SPEED * dt + clamp(input.drag || 0, -SHIP_SPEED * 2.4 * dt, SHIP_SPEED * 2.4 * dt);
             go *= flip;
-            let low = LEFT, high = RIGHT;
+            let low = LEFT, high = g.out ? g.outside.w - LEFT : RIGHT;
             if (g.rules.throat) { dream.throat(SHIP_Y); low = Math.max(low, g.wallL + 8); high = Math.min(high, g.wallR - 8); }
             ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + half, high - half);
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14);
             trail[trailAt] = x0; trailAt = (trailAt + 1) % trail.length; ship.echoX = trail[trailAt];
             if (input.shift && g.rules.hue) { ship.hue ^= 1; emit('shift', ship.x, SHIP_Y, ship.hue, '', ship.hue); }
-            if (g.state === 'play' && ship.taken <= 0 && ((input.tap && ship.cool < .07) || (input.fire && ship.cool <= 0))) fire(!!input.tap);
+            if ((g.state === 'play' || g.state === 'credits') && !g.safety && ship.taken <= 0 && ((input.tap && ship.cool < .07) || (input.fire && ship.cool <= 0))) fire(!!input.tap);
         }
         function struck() {
             if (ship.safe > 0 || ship.dead > 0 || ship.taken > 0 || g.state !== 'play' || boss.dying > 0) return;
@@ -640,7 +642,7 @@
                 if (!item.on) continue;
                 item.t += dt; item.y += dt * 46;
                 if (item.y > H + 8) { item.on = false; continue; }
-                if (ship.dead > 0 || !touches(item.x, item.y, 9, 8)) continue;
+                if (g.out || ship.dead > 0 || !touches(item.x, item.y, 9, 8)) continue;
                 item.on = false;
                 if (item.kind === 'capsule') { g.capsules++; emit('capsule', item.x, item.y, gain(300), 'capsule'); continue; }
                 if (item.kind === 'halo') ship.halo = true;
@@ -684,6 +686,7 @@
             api.hands = input;
             g.time += dt; g.beat += dt * g.bpm / 60; g.scroll += g.scrollSpeed * dt; dream.flow(dt);
             halfBeat = Math.floor(g.beat * 2) !== Math.floor(before * 2);
+            if (g.state === 'credits') { movePlayer(input, dt); moveShots(dt); return; }
             if (g.state === 'ready') { g.timer -= dt; movePlayer(input, dt); moveItems(dt); dream.idle(dt); if (g.timer <= 0) g.state = 'play'; return; }
             for (const w of g.wells) if (w.on) { w.t += dt; w.left -= dt; w.x = w.x0 + w.sway * Math.sin(w.t * w.rate); if (w.left <= 0) w.on = false; }
             movePlayer(input, dt);
@@ -750,6 +753,9 @@
 
         /* After the ending: the same journey again, a little faster, with everything you earned. */
         g.again = () => { if (g.state !== 'ending') return; g.loop++; g.lives++; g.world = null; begin(STAGES[0].id); };
+        /* Past the ending: the credits, with the ship still in the player's hands, and the worlds behind them. */
+        g.credits = () => { if (g.state === 'ending' && g.stage.onward) { g.state = 'credits'; ship.safe = 1e9; for (const s of g.shots) s.on = false; } };
+        g.onward = () => { const {onward} = g.stage; if ((g.state === 'ending' || g.state === 'credits') && onward) { ship.safe = 0; begin(onward); } };
         g.drain = () => { g.eventCount = 0; };
         g.begin = begin;
         begin(start || STAGES[0].id);

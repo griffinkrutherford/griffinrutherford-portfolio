@@ -63,6 +63,9 @@
                     case 'combo': ring(e.x, e.y + 12, 16, '#ffe066'); break;
                     case 'shift': ring(e.x, e.y, 13, e.hue === 1 ? '#ffb03a' : '#4df3ff'); break;
                     case 'bossPart': burst(e.x, e.y, 24, 100, style, true); break;
+                    case 'feed': ring(e.x, e.y, 14, style.inks[1]); break;
+                    case 'squeeze': ring(e.x, e.y, 34, style.inks[0]); break;
+                    case 'dotOut': ring(e.x, e.y, 50, style.inks[2]); break;
                     case 'swallow': burst(e.x, e.y, 4, 26, style, false); break;
                     case 'hatch': ring(e.x, e.y, 20, style.inks[1]); burst(e.x, e.y, 10, 60, style, false); break;
                     case 'back': ring(e.x, e.y, 12, style.inks[2]); break;

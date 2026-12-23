@@ -17,8 +17,9 @@ function playStage(id, difficulty, seed, limit = 240) {
 function playRun(difficulty, seed, limit = 3600) {
     const game = core.createGame({data, difficulty, seed}), pilot = pilots.create(), route = [game.stage.id];
     let captures = 0, rescues = 0;
-    while (game.time < limit && game.state !== 'over' && game.state !== 'ending') {
+    while (game.time < limit && game.state !== 'over' && (game.state !== 'ending' || game.stage.onward)) {
         const before = game.stage.id;
+        if (game.state === 'ending') game.onward(); // past the false ending
         game.step(pilot.fly(game));
         for (let i = 0; i < game.eventCount; i++) { if (game.events[i].type === 'capture') captures++; if (game.events[i].type === 'rescue') rescues++; }
         game.drain();

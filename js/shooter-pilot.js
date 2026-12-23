@@ -22,7 +22,7 @@
         const onWay = (from, to, t) => { const go = SHIP_SPEED * t, d = to - from; return Math.abs(d) <= go ? to : from + Math.sign(d) * go; };
 
         function think(g) {
-            const {ship} = g, half = (ship.ships - 1) / 2 * WING, low = 9 + half, span = W - 18 - half * 2;
+            const {ship} = g, half = (ship.ships - 1) / 2 * WING, low = 9 + half, span = (g.out ? g.outside.w : W) - 18 - half * 2;
             let target = 90, worth = -1e9, hue = -1;
             const wants = g.lives > 2 && ship.ships < 3; // a ship in reserve is worth more at one's side
             const consider = (x, y, vx, value, itsHue) => {
@@ -37,7 +37,8 @@
                 if (e.state === OFF || e.y > SHIP_Y - 26 || e.y < 0) continue;
                 consider(e.x, e.y, e.vx, (e.state === SLOT ? 40 : e.y > 60 ? 60 : 30) + (e.carry ? 60 : 0) + (e.role === 'captor' && wants && !e.carry ? -70 : 0) + (e.role === 'rock' ? -45 : 0) + (e.role === 'courier' ? 20 : 0), e.hue);
             }
-            if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && g.boss.def.lure) { const worth = g.boss.def.lure(g.boss, p); if (worth) consider(g.boss.x + p.x, g.boss.y + p.y, 0, worth, -1); } else if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
+            if (g.boss.on && g.boss.def.targets) g.boss.def.targets(g, consider);
+            else if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && g.boss.def.lure) { const worth = g.boss.def.lure(g.boss, p); if (worth) consider(g.boss.x + p.x, g.boss.y + p.y, 0, worth, -1); } else if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
             const at = target, sureOf = worth;
             for (const item of g.items) if (item.on && item.y > 90) { const v = 85 - gap(g, item.x, ship.x) * .3; if (v > worth) { worth = v; target = item.x; } }
             if (hue >= 0 && hue !== ship.hue && shiftWait <= 0) { input.shift = true; shiftWait = .25; }
@@ -69,6 +70,8 @@
                 if (e.y > 120 && e.state !== SLOT) danger(e.x, e.y, e.vx, g.reversed ? e.vy : Math.max(e.vy, 20), ROLES[e.role].w, ROLES[e.role].h, 900);
                 if (e.state === SNARE && !e.carry && g.lives <= 2) danger(e.x, SHIP_Y, 0, 0, 12, 4, 500);
             }
+            /* A wave leaves one quiet place; the first to arrive counts most. */
+            if (g.boss.on && g.boss.last) for (const w of g.boss.last.waves) if (w.on && w.y < SHIP_Y) { const t = (SHIP_Y - w.y) / w.speed; for (let c = 0; c < COURSES; c++) { const off = Math.abs(low + span * c / (COURSES - 1) - w.gap) + half - w.wide / 2 + 6; if (off > 0) cost[c] += (600 + off * 9) / (.3 + t); } }
             for (const b of g.beams) if (b.on) danger(b.x, SHIP_Y, 0, 0, b.width / 2 + 3, 4, 1200);
             let best = 0;
             for (let c = 1; c < COURSES; c++) if (cost[c] < cost[best]) best = c;
@@ -90,6 +93,7 @@
                 const quiet = hold || (g.rules.swallow || g.boss.on && g.boss.def.picky) && !sure;
                 input.fire = !quiet;
                 input.tap = !quiet && !!g.rules.beat && part < .06;
+                if (g.boss.on && g.boss.def.hand) g.boss.def.hand(g, input);
                 return input;
             }
         };

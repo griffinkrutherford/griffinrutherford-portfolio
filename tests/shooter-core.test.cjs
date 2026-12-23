@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {core, data, playStage, playRun} = require('./shooter-sim.cjs');
 const {W, H, STEP, SHIP_Y, DIFFICULTIES, STATES} = core, {STAGES, WORLDS, BOSSES, PATHS, RULES} = data;
-const TOTAL = 38, still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
+const TOTAL = 42, still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
 const start = (id, more) => { const g = core.createGame({data, seed: 7, start: id, practice: true, ...more}); g.timer = 0; g.step(still); return g; };
 const run = (g, seconds, input = still, watch) => { for (let i = 0; i < seconds / STEP; i++) { g.step(input); watch?.(g); for (let k = 0; k < g.eventCount; k++) seen(g).push({...g.events[k]}); g.drain(); } };
 const log = new WeakMap(), seen = g => { if (!log.has(g)) log.set(g, []); return log.get(g); };
@@ -16,7 +16,7 @@ test('the journey: 30 stages and seven worlds to the end, then more worlds after
     const byId = Object.fromEntries(STAGES.map(s => [s.id, s])), reached = new Set();
     const walk = id => { if (!id || reached.has(id)) return; reached.add(id); const {next} = byId[id]; typeof next === 'object' && next ? (walk(next.low), walk(next.high)) : walk(next); };
     walk('1-1'); assert.equal(reached.size, 30);
-    walk(byId['7-F'].onward); assert.equal(reached.size, TOTAL);
+    walk(byId['7-F'].onward); assert.equal(reached.size, TOTAL); assert.equal(byId['10-F'].next, null);
     for (const w of WORLDS) assert(STAGES.some(s => s.world === w.id && s.kind === 'boss'), w.id);
     assert.equal(byId['7-F'].next, null); assert.equal(Object.keys(BOSSES).length, 8 + WORLDS.length - 7);
     for (const s of STAGES) {
@@ -160,6 +160,50 @@ test('time turns back: everything retraces its way, nothing dead returns, and th
     const s = shot(g, 20, 200); run(g, .3); assert(e.y < low[0] - 3 && b.y < low[1] - 3, 'up again'); assert(s.y < 170, 'your shots fly on'); assert(g.stageTime < first, 'the stage clock runs back as well');
     e.state = STATES.OFF; run(g, lasts); assert(!g.reversed); assert.equal(e.state === STATES.FALL, false); assert.equal(g.kills, dead);
     const below = start('10-2'); below.ship.safe = 1e9; run(below, first - .9); clearSky(below); const past = bullet(below, 40, 240, 0, 60); past.speed = 60; run(below, .9); assert(past.on && past.y > H, 'it waits below'); run(below, 1.5); assert(past.y < H, 'and comes back');
+});
+
+/* The last boss, one phase at a time. */
+const last = (phase, input = still, difficulty = 'drift') => { const g = start('10-F', {difficulty}); g.ship.safe = 1e9; run(g, 4.2, input); for (let i = 0; i < phase; i++) { g.boss.hp = 0; const s = g.boss.last; s.kind === 'feed' ? s.hunger = 0 : 0; if (s.kind !== 'feed') skip(g); run(g, 2, input); } assert.equal(g.boss.last.kind, ['feed', 'frame', 'voice', 'power'][phase]); return g; };
+const skip = g => { const s = g.boss.last; if (s.kind === 'frame') { g.out = true; s.loose = 0; g.boss.hp = 1; run(g, .02); const def = g.boss.def; shot(g, def.slotX(g, s.at), def.lineY(g)); run(g, .02); } else if (s.kind === 'voice') { g.boss.hp = 1; const other = {...still, heard: !s.home}; run(g, .1, other); shot(g, g.boss.x, g.boss.y); run(g, .1, other); } };
+
+test('the last boss, 1: shots feed it, and nothing starves it but silence', () => {
+    const g = last(0), s = g.boss.last, before = s.hunger;
+    run(g, 6, {...still, fire: true}); assert(s.hunger > before, `${before} to ${s.hunger}`); assert.equal(g.boss.phase, 0);
+    run(g, 20); assert.equal(g.boss.phase, 1, 'it starved');
+});
+test('the last boss, 2: the ship flies out over the page, the shown score falls, the real one never does, and it is paid back twice', () => {
+    const g = last(1); g.score = 40000; g.outside.w = 60; g.outside.tall = 90; g.outside.line = 16; const {boss} = g, s = boss.last, def = boss.def;
+    run(g, 2, {...still, move: -1}); assert(g.out, 'it is out'); assert(g.ship.x < 60);
+    let least = g.score; const real = [];
+    for (let i = 0; i < 60 && g.out; i++) { shot(g, def.slotX(g, i % 3 ? s.at : 0), def.lineY(g) + 2); run(g, .05); if (g.out) { least = Math.min(least, def.shown(g)); real.push(g.score); } }
+    assert(!g.out && boss.phase === 2); assert(least < 40000 - 4000, `${least} shown`); assert(real.every(v => v === 40000), 'the score is safe'); const back = seen(g).find(e => e.type === 'repay').value; assert(back > 8000 && g.score >= 40000 + back); assert(g.ship.x > 60);
+    const slow = last(1), hits = () => types(slow).filter(t => t === 'squeeze').length; run(slow, 45); assert(hits() >= 1, 'staying inside costs ships'); assert(!slow.out); assert.equal(slow.hint, 2);
+});
+test('the last boss, 3: only the other setting of the sound lets it out, whichever the player came with', () => {
+    for (const home of [true, false]) {
+        const kept = {...still, heard: home}, other = {...still, heard: !home}, g = last(2, kept), {boss} = g; assert.equal(boss.last.home, home);
+        const hp = boss.hp; shot(g, boss.x, boss.y); run(g, .3, kept); assert.equal(boss.hp, hp, 'not while it is in there');
+        run(g, 3, kept); assert(boss.last.waves.some(w => w.on), 'its notes can be seen');
+        run(g, 1, other); assert(boss.last.bare); assert(boss.last.waves.every(w => !w.on)); shot(g, boss.x, boss.y); run(g, .3, other); assert(boss.hp < hp, `${home} ${hp} ${boss.hp} ${boss.last.bare} ${boss.phase} ${g.state} ${boss.ease}`);
+        boss.hp = .5; shot(g, boss.x, boss.y); run(g, .2, other);
+        if (home) assert.equal(boss.phase, 3); else { assert.equal(boss.phase, 2, 'it has to be shut in again'); run(g, .2, kept); assert.equal(boss.phase, 3); }
+    }
+});
+test('the last boss, 4: the switch, and then a dot that may be shot or waited for; both end the journey, worth the same', () => {
+    const worth = {};
+    for (const outcome of ['out', 'kept']) {
+        const g = last(3), {boss} = g; shot(g, boss.x, boss.y); run(g, .5); assert.equal(boss.last.off, 0, 'a picture cannot be shot');
+        run(g, STEP, {...still, power: true, fire: true}); assert(boss.last.off > 0); run(g, 2.5, {...still, fire: true}); assert(boss.last.dotT > 0); assert(!g.shots.some(s => s.on && s.life < .3), 'a held trigger does not decide');
+        const before = g.score; if (outcome === 'out') { run(g, .1); shot(g, boss.last.dotX, boss.last.dotY + 4); run(g, .1); } else run(g, 11);
+        assert.equal(g.outcome, outcome); worth[outcome] = seen(g).find(e => e.type === 'bossDown').value; assert(g.score > before);
+    }
+    assert.equal(worth.out, worth.kept);
+});
+test('after the seven skies: the credits can be flown through, and the journey goes on or ends there', () => {
+    const g = core.createGame({data, seed: 3}); g.begin('7-F'); g.state = 'ending'; g.score = 1234; g.credits(); assert.equal(g.state, 'credits');
+    const roll = require('../js/shooter-credits.js').create(['One Boss', 'Another']); let hits = 0; for (let t = 0; t < 90 && !roll.done; t += STEP) { g.step({...still, fire: true}); hits += roll.run(STEP, g.shots); g.drain(); } assert(roll.done, 'they end'); assert(hits > 5, 'letters can be shot'); assert.equal(g.score, 1234);
+    g.onward(); assert.equal(g.stage.id, '8-1'); assert.equal(g.state, 'ready'); assert.equal(g.score, 1234);
+    const plain = core.createGame({data, seed: 3}); plain.state = 'ending'; plain.credits(); assert.equal(plain.state, 'ending'); plain.onward(); assert.equal(plain.stage.id, '1-1');
 });
 
 test('a boss with a trick gives three hints, the last one plain, and only to a player who is stuck', () => {

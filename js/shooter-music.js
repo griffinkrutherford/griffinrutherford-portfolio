@@ -45,6 +45,9 @@
         /* The tune of the journey, heard through the wall of the next room. When time turns, so does it. */
         w10: {root: 52, scale: MINOR, chords: [0, 0, 5, 3], bass: '0...............', arp: '0...7...', lead: [TIDE, ['........', '....4---', '3-------', '........']], voices: ['glass', 'box', 'deep'], kick: HEART, snare: '................', hat: '................', pad: 1, hall: 0.7},
         w10back: {root: 52, scale: MINOR, chords: [3, 5, 0, 0], bass: '..............0.', arp: '...7...0', lead: [backwards(TIDE)], voices: ['reed', 'glass', 'deep'], kick: '............x..x', snare: '................', hat: '................', pad: 1, hall: 0.8, whole: true},
+        /* The last one hums the tune of the journey a little too slowly, with too many voices. */
+        last: {root: 46, scale: PHRYGIAN, chords: [0, 0, 1, 0, 0, 0, 5, 1], bass: '0.......0...1...', arp: '0.1.0...', lead: [[...TIDE], backwards(TIDE), ['0---1---', '0-------', '4---5---', '1-------']], voices: ['choir', 'glass', 'saw'], kick: HEART, snare: '................', hat: '................', pad: 1, hall: 0.8, whole: true},
+        off: {root: 46, scale: MINOR, chords: [0], bass: '................', arp: '........', lead: [['........']], voices: ['glass', 'glass', 'deep'], kick: '................', snare: '................', hat: '................', pad: 0, hall: 0.6, whole: true},
         title: {root: 63, scale: LYDIAN, chords: [0, 2, 4, 0], bass: '0...............', arp: '0.4.7.4.', lead: [TIDE, ['........', '........', '........', '........']], voices: ['glass', 'drop', 'round'], kick: '................', snare: '................', hat: '................', pad: 0.7, hall: 0.4, whole: true},
         ending: {root: 63, scale: MAJOR, chords: [0, 2, 4, 0, 0, 5, 3, 0], bass: '0.......4.......', arp: '02474747', lead: [[...TIDE, ...TIDE2]], voices: ['box', 'harp', 'round'], kick: SOFT, snare: LATE, hat: HATS, pad: 0.9, hall: 0.4, whole: true}
     };
@@ -131,6 +134,7 @@
         /* Sounds that could pile up wait their turn. */
         const free = (type, gap) => { const t = now(); if (t - (recent[type] || -9) < gap) return false; recent[type] = t; return true; };
         const run = (steps, gap, voice = 'box', loud = 0.22, octave = 0) => steps.forEach((s, i) => tone(voice, pitch(s, octave), now() + i * gap, gap * 2, loud, fx, 0));
+        const floorStep = v => Math.floor((v || 0) * 6);
         const SOUNDS = {
             shot() { if (free('shot', 0.05)) sweep(1250, 420, now(), 0.06, 0.045, 'thin'); },
             hit() { if (free('hit', 0.05)) { sweep(330, 220, now(), 0.05, 0.1, 'triangle'); } },
@@ -148,6 +152,13 @@
             wall(v) { if (free('wall', 0.4)) { sweep(110, 52, now(), 0.9, 0.22, 'sawtooth'); noise(now(), 0.5, 260, 0.12, 'bandpass', fx); run(v === 2 ? [2, 0] : [0, 1], 0.2, 'deep', 0.25, 0); } },
             crash() { for (let i = 0; i < 4; i++) noise(now() + i * 0.07, 0.3, 240 + i * 420, 0.3, 'bandpass', fx); sweep(120, 30, now(), 0.5, 0.42, 'triangle'); run([9, 4, 6, 1], 0.05, 'box', 0.12); },
             time(v) { if (v === 2) run([7, 4], 0.18, 'glass', 0.14); else { sweep(v ? 700 : 120, v ? 120 : 700, now(), 0.8, 0.16, 'triangle'); noise(now(), 0.6, v ? 900 : 1600, 0.08, 'bandpass', fx); } },
+            feed(v) { if (free('feed', 0.09)) { sweep(90 + (v || 0) * 90, 60 + (v || 0) * 60, now(), 0.22, 0.14, 'triangle'); tone('choir', pitch(floorStep(v), -1), now(), 0.12, 0.08, fx, 0); } },
+            murmur(v) { if (free('murmur', 0.8)) [0, 1, 0].forEach((s, i) => tone('choir', pitch(s + (v || 0) % 3, -1) * (1 + 0.01 * i), now() + i * 0.21, 0.24, 0.07, fx, 0)); },
+            starve() { run([4, 3, 1, 0], 0.22, 'choir', 0.14, -1); sweep(140, 30, now(), 1.4, 0.24, 'triangle'); },
+            squeeze() { sweep(60, 30, now(), 0.6, 0.35, 'sawtooth'); noise(now(), 0.4, 200, 0.2, 'bandpass', fx); },
+            exit() { sweep(200, 2400, now(), 0.5, 0.1, 'sine'); run([0, 4, 9, 11], 0.07, 'glass', 0.18); }, scoreHit(v) { if (free('score', 0.05)) run(v ? [7, 11, 14] : [2], 0.04, 'box', 0.16); }, repay() { run([0, 2, 4, 7, 9, 11, 14, 16, 18], 0.05, 'box', 0.18); },
+            note(v) { tone('choir', pitch(v || 0, 0), now(), 0.7, 0.2, fx, 0); tone('organ', pitch((v || 0) + 1, -1), now(), 0.7, 0.08, fx, 0); }, hush(v) { if (v) sweep(600, 40, now(), 0.5, 0.2, 'thin'); },
+            power() { noise(now(), 0.05, 3000, 0.3, 'highpass', fx); sweep(6000, 60, now(), 0.7, 0.2, 'sine'); sweep(15000, 9000, now(), 1.2, 0.02, 'sine'); }, dot() { run([7], 0.3, 'glass', 0.14); }, dotOut() { sweep(1800, 200, now(), 0.3, 0.14, 'sine'); }, dotKept() { run([0, 2, 4, 7], 0.2, 'box', 0.18); },
             swallow(v) { if (free('swallow', 0.06)) { sweep(190 + (v || 0) * 14, 70, now(), 0.14, 0.13, 'sine'); } },
             hatch() { sweep(60, 240, now(), 0.35, 0.22, 'triangle'); run([1, 0], 0.09, 'reed', 0.16, 0); },
             say(v) { if (free('say', 0.1)) tone('choir', pitch([0, 4, 1, 5, 3, 7][(v || 0) % 6], -1), now(), 0.28, 0.24, fx, 0); },

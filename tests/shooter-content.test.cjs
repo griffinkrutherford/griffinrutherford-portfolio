@@ -18,6 +18,8 @@ test('every sprite is a clean, even grid with known colours, and every role in e
         assert.equal(rows.length, s.frames[0].length, name);
         for (const row of rows) { assert.equal(row.length, rows[0].length, `${name} is a rectangle`); for (const key of row) assert.ok(key === '.' || /^#[0-9a-f]{6}$/i.test(s.palette[key]), `${name} knows ${key}`); }
     }
+    const first = require('node:fs').readFileSync(require.resolve('../js/shooter-enemies.js'), 'utf8'), {after} = require('../js/shooter-enemies.js');
+    for (const name of Object.keys(after.SPRITES)) assert.ok(!new RegExp(`\\b${name}: \\[`).test(first), `${name} is a new name`);
     for (const name of ['ship', 'stolen', 'echo', 'capsule', 'item-halo', 'item-prism', 'item-slow', 'item-echo', 'life']) assert.ok(SPRITES[name], name);
     assert.equal(SPRITES.ship.frames.length, 3);
     for (const world of WORLDS) for (const [role, most] of Object.entries(ROLES)) {
@@ -61,7 +63,7 @@ test('with less motion the skies only drift', () => {
 });
 
 test('bosses are complete and every attack is announced', () => {
-    assert.deepEqual(Object.keys(BOSSES), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'final', 'b8', 'b9']);
+    assert.deepEqual(Object.keys(BOSSES), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'final', 'b8', 'b9', 'last']);
     for (const [id, boss] of Object.entries(BOSSES)) {
         assert.equal(boss.id, id); assert.ok(boss.name && boss.line && boss.enter > 0 && boss.w <= 135 && boss.h <= 100, id);
         assert.ok(boss.phases.length >= 2 && boss.phases.length <= 4, id);
@@ -88,6 +90,8 @@ function record(id, phase, difficulty, seed, steer, seconds = 36) {
         let live = 0; for (const b of game.bullets) if (b.on) live++; most = Math.max(most, live);
         if (n % 4) continue;
         const row = []; for (const b of game.bullets) if (b.on && Math.abs(b.y - core.SHIP_Y) < 5 + b.size + 1.5) row.push(b.x, 2.6 + b.size); for (const b of game.beams) if (b.on && b.t > b.tell - 0.05) row.push(b.x, 2.6 + b.width / 2);
+        /* A wave of sound shuts everything but its one gap. */
+        for (const w of game.boss.last?.waves || []) if (w.on && Math.abs(w.y - core.SHIP_Y) < 5) { const low = w.gap - w.wide / 2 + 2, high = w.gap + w.wide / 2 - 2; row.push(low / 2 - 45, low / 2 + 45, (high + 270) / 2, (270 - high) / 2); }
         rows.push(row); shape.push(live);
     }
     return {rows, most, shape, wrap: !!game.rules.wrap};
@@ -125,7 +129,7 @@ test('effects keep to their fixed lists', () => {
 });
 
 test('every cue is written out in full', () => {
-    for (const name of [...WORLDS.flatMap(w => [w.music, w.bossMusic]), 'final', 'title', 'ending']) {
+    for (const name of [...WORLDS.flatMap(w => w.id === 'w10' ? [w.music, 'w10back'] : [w.music, w.bossMusic]), 'final', 'last', 'off', 'title', 'ending']) {
         const c = CUES[name]; assert.ok(c, name); for (const v of c.voices) assert.ok(VOICES[v], v);
         for (const drum of ['kick', 'snare', 'hat', 'bass']) assert.equal(c[drum].length, 16, `${name} ${drum}`); assert.equal(c.arp.length, 8, `${name} arp`);
         for (const part of c.lead) for (const bar of part) assert.match(bar, /^[0-9a-f.-]{8}$/, `${name} lead`);

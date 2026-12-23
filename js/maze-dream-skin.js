@@ -136,6 +136,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     const heads = [portrait(eyes[0], x => x.drawImage(iris, 9, 10)), portrait(stayed[0], x => { for (const i of [4, 13]) { x.drawImage(stare, i, 5); x.drawImage(pupil, i + 3, 8); } })];
     heads.forEach((picture, i) => { skin.bosses[7 + i] = {normal: picture, blue: washed(picture), pale: pale(picture), turns: [picture, picture, picture, picture]}; });
 
+    const blueEye = [washed(eyes[0]), pale(eyes[0])], blueStayed = [washed(stayed[0]), pale(stayed[0])];
     const looking = (from, to, reach) => { const dx = to.x - from.x, dy = to.y - from.y, far = Math.hypot(dx, dy) || 1, k = Math.min(1, far / 2) * reach / far; return [Math.round(dx * k), Math.round(dy * k)]; };
     const alarm = (place, at, dy) => { place(kit.bar('#ff4a2e', 2, 5), at, 0, dy); place(kit.bar('#ff4a2e', 2, 2), at, 0, dy + 5); };
 
@@ -146,16 +147,21 @@ window.createMazeDreamSkin = function (kit, skin) {
         if (g.state === 'eyes') return false;
         const late = g.scared && game.fright < 2 && Math.floor(game.fright * 4) % 2 === 1, walk = Math.floor(time * 7 + g.i * 0.5) % 2;
         const target = game.position(game.pac), bob = moving ? Math.round(Math.sin(time * 4 + g.i)) : 0;
+        const looks = g.scared && (kind.key === 'awake' ? blueEye : kind.key === 'stayed' ? blueStayed : null);
+        if (looks) { // blue, like everybody else
+            place(looks[late ? 1 : 0], at, 0, bob); place(late ? faces.ending : faces.scared, at, 0, bob + 1);
+            return true;
+        }
         if (kind.key === 'awake') {
-            const asleep = game.boss.max - game.boss.hp, dizzy = g.stun > 0, blink = moving && !dizzy && time % 5 < 0.12;
+            const asleep = Math.floor(3 * (1 - game.boss.hp / game.boss.max)), dizzy = g.daze > 0 || (g.stun > 0 && g.flee <= 0), blink = moving && !dizzy && time % 5 < 0.12;
             place(eyes[blink ? 3 : dizzy ? Math.min(3, asleep + 1) : asleep], at, 0, bob);
             if (asleep < 3 && !blink && !(dizzy && asleep > 1)) { const [dx, dy] = dizzy ? [Math.round(Math.cos(time * 5) * 3), 3] : looking(at, target, 4); place(iris, at, dx, bob + Math.max(asleep * 2, dy + 2)); }
             if (dizzy) kit.word(place, at, 12 + (moving ? Math.floor(time * 2) % 3 : 1), -13 - (moving ? Math.floor(time * 2) % 3 : 1));
             return true;
         }
         if (kind.key === 'stayed') {
-            const dizzy = g.stun > 0;
-            place(stayed[dizzy && Math.floor(g.stun * 4) % 2 ? 1 : 0], at, 0, bob);
+            const dizzy = g.daze > 0 || g.stun > 0;
+            place(stayed[dizzy && Math.floor((g.daze + g.stun) * 4) % 2 ? 1 : 0], at, 0, bob);
             const [dx, dy] = dizzy ? [0, -1] : looking(at, target, 2);
             for (const side of [-4, 5]) { place(stare, at, side, bob - 3); place(pupil, at, side + dx, bob - 3 + dy); }
             return true;
@@ -259,7 +265,7 @@ window.createMazeDreamSkin = function (kit, skin) {
                 const pac = game.position(game.pac), staring = game.boss && game.boss.hp > 0;
                 spots.forEach((spot, i) => {
                     const turn = time / 6.5 + hash(i) * 9, part = turn % 1, wakes = !still.matches && hash(Math.floor(turn), i) > 0.72;
-                    const open = staring ? game.boss.max - game.boss.hp < 1 + i % 3 ? 2 : 0 : wakes && part < 0.3 ? part < 0.03 || part > 0.27 ? 1 : 2 : 0, picture = lids[open];
+                    const open = staring ? 3 * (1 - game.boss.hp / game.boss.max) < 1 + i % 3 ? 2 : 0 : wakes && part < 0.3 ? part < 0.03 || part > 0.27 ? 1 : 2 : 0, picture = lids[open];
                     c.drawImage(picture, Math.round(spot.x - 7), Math.round(spot.y - 5));
                     if (open === 2) { const [dx, dy] = looking({x: spot.x / TILE - 0.5, y: spot.y / TILE - 0.5}, pac, 2); c.fillStyle = '#1a0d2c'; c.fillRect(Math.round(spot.x) - 1 + dx, Math.round(spot.y) - 1 + (dy > 0 ? 1 : 0), 3, 3); }
                 });

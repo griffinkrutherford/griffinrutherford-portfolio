@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-23: Maze bosses are all beaten the same way now: eat a bright pellet, then bite the boss while it is blue. Bright pellets grow back during a boss fight, so no fight can get stuck. Icicles, presses, gates, and the rest leave a boss dazed, which makes the bite easier.
 - 2026-12-23: The maze goes on after its end: three stranger worlds (walls that swallow, a house where your own past walks behind you, a dark maze lit by sound), nine more levels, two bosses, and a last one with no body that is beaten without a fight. Old saves, scores, and awards stay as they were, and level 256 is still the secret after everything.
 - 2026-12-22: The maze has six worlds with 18 levels, seven new ghosts, six bosses, four difficulties, power-ups, awards, short scenes, and a level 256 that is broken on purpose. Every level is open for practice; only a game from level 1 counts for the top ten, which stays in the browser. Each level lends the page its colors, and "Keep this look" saves them.
 - 2026-12-23: Kaleidovoid goes on after its end: three more worlds (42 stages in all), three more bosses that cannot simply be shot down, a false ending and two true ones. The last boss borrows the score panel, the Sound button and the Pause button; it never changes a stored score or setting.

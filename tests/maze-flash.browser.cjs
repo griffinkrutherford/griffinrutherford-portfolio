@@ -1,5 +1,5 @@
 /*
- * Flashing in worlds 7 to 9 of the maze, by WCAG 2.3.1, and how long a frame takes. Serve the site, then: node tests/maze-flash.browser.cjs
+ * Flashing in worlds 7 to 9 of the maze and in every boss fight, by WCAG 2.3.1, and how long a frame takes. Serve the site, then: node tests/maze-flash.browser.cjs
  *   ONLY=7-1,9-3 films some levels. SPEED=1 measures frame times on a four times slower processor instead.
  * Frames are stepped, not timed: the page's own clock is replaced, 60 pictures a second. The meter is the one of
  * shooter-flash.browser.cjs, which explains it and checks it against flicker whose answer is known.
@@ -7,7 +7,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',LIMIT=3,SPEED=!!process.env.SPEED;
 const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'utf8'),start=source.indexOf('function meterSource()'),meter=source.slice(start,source.indexOf('\n}\n',start)+2);
-const films=(process.env.ONLY||'7-1,7-2,7-3,8-1,8-2,8-3,9-1,9-2,9-3,9-3 swallowed').split(',');
+const films=(process.env.ONLY||'1-3,2-3,3-3,4-3,5-3,6-3,7-1,7-2,7-3,8-1,8-2,8-3,9-1,9-2,9-3,9-3 swallowed').split(',');
 
 /* Plays one level through the game's own loop and measures every picture. */
 async function film({name,seconds,speed}){

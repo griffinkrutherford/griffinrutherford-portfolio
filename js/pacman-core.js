@@ -260,6 +260,8 @@
      * One game. Without options.stage it is the endless classic: the same maze again and again, a little harder each time.
      * With a stage (maze-levels.js) it is a single board with its own ghosts, rules, power-ups and perhaps a boss, and ends as 'won'.
      */
+    /* On a boss level an eaten bright pellet is back after REGROW seconds; a bitten boss runs away for ESCAPE seconds. */
+    const REGROW = 10, ESCAPE = 2.8, NUDGE = 25;
     const CHAIN_STEP = 20, ITEM_TIME = {magnet: 9, freeze: 4.5, double: 12};
     function createGame(options = {}) {
         let maze = options.maze;
@@ -272,11 +274,11 @@
             pac: {t: 0, d: LEFT, want: LEFT, p: 0, moving: false},
             ghosts: cast.map((kind, i) => ({
                 i, kind, name: kind.name, boss: !!kind.boss, t: 0, d: LEFT, p: 0, state: 'house', scared: false, turn: false, wait: 0,
-                hold: 0, boost: 1, run: false, stun: 0, clock: 0
+                hold: 0, boost: 1, run: false, stun: 0, clock: 0, daze: 0, flee: 0
             })),
             // Stage extras; in the classic game they never change.
             item: null, itemsShown: 0, magnet: 0, frozen: 0, double: 0, shield: false, chain: 0, chainLeft: 0, bestChain: 0, caught: 0, deaths: 0,
-            bricks: [], regrow: [], marks: [], press: 0, beltFlip: false, light: 5.5, gate: 0, gateLeft: Infinity, gateWarned: false, boss: null, code: 0, short: false
+            bricks: [], regrow: [], marks: [], press: 0, beltFlip: false, light: 5.5, gate: 0, gateLeft: Infinity, gateWarned: false, boss: null, unhurt: 0, code: 0, short: false
         };
 
         const emit = (type, data) => { game.events.push({type, ...data}); };
@@ -313,7 +315,7 @@
                 const out = i === 0;
                 Object.assign(g, {
                     t: maze.ghostStart[i] ?? maze.home, d: out ? LEFT : UP, p: 0, state: g.kind.partner ? 'gone' : out ? 'hunt' : 'house', scared: false, turn: false,
-                    wait: game.rules.release[Math.min(i, 3)] + Math.max(0, i - 3) * 3, hold: 0, boost: 1, run: false, stun: 0, clock: 0
+                    wait: game.rules.release[Math.min(i, 3)] + Math.max(0, i - 3) * 3, hold: 0, boost: 1, run: false, stun: 0, clock: 0, daze: 0, flee: 0
                 });
             });
             game.fright = 0; game.combo = 0; game.freeze = 0; game.phase = 0; game.fruit = null; game.item = null;
@@ -347,17 +349,24 @@
                 g.scared = true; g.hold = 0; g.run = false; g.boost = 1;
                 if (g.state === 'hunt') g.turn = true; // the one moment, with a phase change, when ghosts turn back
             }
+            if (game.boss && !stage.once) emit('boss-blue');
         }
         game.startFright = startFright;
 
-        /* A boss loses one part of its health bar and is dazed for a moment. */
+        /* A boss that ran into something cannot move or catch anybody for a while. Only a bite takes health. */
+        game.daze = (g, seconds) => {
+            Object.assign(g, {daze: seconds, run: false, hold: 0, boost: 1, turn: false});
+            emit('dazed', {i: g.i, t: g.t});
+        };
+        /* A bite: the boss loses one part of its health bar and gets away, so that the next bite takes another bright pellet. */
         game.hurtBoss = g => {
             const boss = game.boss;
             if (!boss || boss.hp <= 0) return;
-            boss.hp--;
-            addScore(1000 * (boss.max - boss.hp));
-            emit('boss-hit', {points: 1000 * (boss.max - boss.hp), i: g.i, t: g.t});
-            for (const other of game.ghosts) if (other.boss) Object.assign(other, {stun: 2.2, scared: false, run: false, hold: 1.6, boost: 1, half: false});
+            boss.hp--; game.unhurt = 0;
+            const points = 1000 * Math.min(3, boss.max - boss.hp);
+            addScore(points);
+            emit('boss-hit', {points, i: g.i, t: g.t});
+            for (const other of game.ghosts) if (other.boss) Object.assign(other, {stun: ESCAPE, flee: ESCAPE, daze: 0, scared: false, turn: true, run: false, hold: 0.5, boost: 1});
             game.freeze = options.quick ? 0 : 0.35;
             if (boss.hp === 0) { emit('boss-down', {i: g.i, t: g.t}); win(); }
         };
@@ -382,7 +391,7 @@
                 const points = Math.min(1000, 50 * game.chain / CHAIN_STEP);
                 addScore(points); emit('chain', {points, n: game.chain, t});
             }
-            if (what === 2 && game.boss && !stage.once) game.regrow.push({t, left: 11});
+            if (what === 2 && game.boss && !stage.once) game.regrow.push({t, left: REGROW, time: REGROW});
             if (what === 2 && stage.powerFlipsBelts) { game.beltFlip = !game.beltFlip; emit('belts'); }
         }
 
@@ -483,6 +492,19 @@
             g.d = ways.length ? ways[(rnd() * ways.length) | 0] : reverse(g.d);
         }
 
+        /* The way that leads farthest from the runner. */
+        function escape(g) {
+            let best = -1, pick = reverse(g.d);
+            for (let d = 0; d < 4; d++) {
+                const n = maze.next[g.t * 4 + d];
+                if (n < 0 || (d === reverse(g.d) && !g.turn)) continue;
+                const far = maze.dist[game.pac.t * maze.N + n];
+                if (far > best) { best = far; pick = d; }
+            }
+            g.turn = false;
+            return pick;
+        }
+
         function chooseGhostWay(g) {
             if (g.state === 'eyes') {
                 if (g.t === maze.home) { g.state = 'house'; g.wait = 0.7; g.scared = false; return false; }
@@ -500,8 +522,9 @@
                 if (maze.next[g.t * 4 + g.d] >= 0) return true;
                 g.run = false; g.boost = 1;
                 g.kind.crash?.(game, g);
-                if (g.hold > 0 || game.state !== 'play') return false;
+                if (g.hold > 0 || g.daze > 0 || game.state !== 'play') return false;
             }
+            if (g.flee > 0) { g.d = escape(g); return maze.next[g.t * 4 + g.d] >= 0; }
             if (!g.scared && g.kind.spot && g.kind.spot(game, g)) return false; // crouches here before a charge
             if (g.turn) {
                 g.turn = false;
@@ -517,6 +540,7 @@
             if (g.state === 'eyes') return r.eyesSpeed;
             if (g.state === 'leave') return 3.2;
             if (maze.tunnel[g.t]) return r.tunnelSpeed;
+            if (g.flee > 0) return r.pacSpeed * 1.15;
             return g.scared ? r.frightSpeed : r.ghostSpeed[Math.min(g.i, 3)] * (g.kind.speed || 1) * g.boost;
         };
 
@@ -529,6 +553,8 @@
                 g.state = 'leave';
             }
             if (g.stun > 0) g.stun -= dt;
+            if (g.flee > 0) g.flee -= dt;
+            if (g.daze > 0) { g.daze -= dt; return; }
             if (g.state === 'hunt' && !g.scared && g.kind.think) g.kind.think(game, g, dt);
             if (g.hold > 0) { g.hold -= dt; return; }
             let time = dt;
@@ -545,13 +571,13 @@
         }
 
         function meet(g, before, after, ghostBefore) {
-            if ((g.state !== 'hunt' && g.state !== 'leave') || g.stun > 0) return false;
+            if ((g.state !== 'hunt' && g.state !== 'leave') || g.stun > 0 || (g.daze > 0 && !g.scared)) return false;
             const now = game.position(g);
             // A trip through a portal is not a flight across the board.
             if (stage && Math.hypot(now.x - ghostBefore.x, now.y - ghostBefore.y) > 1.5 && Math.abs(now.x - ghostBefore.x) < maze.W - 2) ghostBefore = now;
             if (closestApproach(maze, before, after, ghostBefore, now) >= (g.boss ? 0.8 : 0.6)) return false;
             if (g.scared) {
-                if (g.kind.caught && g.kind.caught(game, g)) return game.state !== 'play';
+                if (g.boss) { g.kind.bitten?.(game, g); game.hurtBoss(g); return game.state !== 'play'; }
                 game.combo++; game.caught++;
                 const points = 100 * 2 ** game.combo;
                 g.state = 'eyes'; g.scared = false; g.turn = false;
@@ -589,6 +615,7 @@
                 game.regrow.splice(i, 1);
                 if (!game.pellets[t]) { game.pellets[t] = 2; game.left++; emit('regrow', {t}); }
             }
+            if (game.boss && !stage.once && (game.unhurt += dt) >= NUDGE) { game.unhurt = 0; emit('nudge'); }
             for (const mark of game.marks) if (mark.left > 0 && (mark.left -= dt) <= 0) { mark.left = 0; mark.on = false; }
             if (maze.variants.length > 1) {
                 game.gateLeft -= dt;
@@ -624,7 +651,7 @@
             game.time += dt;
             if (game.fright > 0) {
                 game.fright -= dt;
-                if (game.fright <= 0) { game.fright = 0; game.ghosts.forEach(g => { g.scared = false; g.half = false; }); }
+                if (game.fright <= 0) { game.fright = 0; game.ghosts.forEach(g => { g.scared = false; }); }
             } else {
                 game.phaseLeft -= dt;
                 if (game.phaseLeft <= 0) {
@@ -780,6 +807,14 @@
             return 40 - room;
         }
 
+        /* Against a boss: a bright pellet, and then the boss. */
+        function bossGoals(game) {
+            const blue = game.ghosts.filter(g => g.boss && g.scared), out = [];
+            if (blue.length) return blue.map(g => g.t);
+            for (let t = 0; t < N; t++) if (game.pellets[t] === 2) out.push(t);
+            return out;
+        }
+
         return function pilot(game) {
             const {pac, rules, pellets, ghosts} = game;
             if (ghosts.length !== G) { G = ghosts.length; now = make(MAX, G); then = make(MAX, G); }
@@ -787,7 +822,7 @@
             const step = 1 / rules.pacSpeed, gates = maze.variants.length > 1;
             next = game.maze.next; dist = game.maze.dist;
             let foodCount = 0;
-            const goals = tuning.goals && game.stage.goals ? game.stage.goals(game) : null;
+            const goals = tuning.goals ? game.stage.goals ? game.stage.goals(game) : bossGoals(game) : null;
             if (tuning.goals) goal.fill(0);
             if (goals && goals.length) for (const t of goals) { goal[t] = 1; foodTiles[foodCount++] = t; }
             else for (let t = 0; t < N; t++) if (pellets[t]) foodTiles[foodCount++] = t;
@@ -800,7 +835,7 @@
             for (let i = 0; i < G; i++) {
                 const g = ghosts[i];
                 now.gt[i] = g.t; now.gd[i] = g.d; now.gp[i] = g.p; now.gs[i] = NAMES[g.state];
-                now.wait[i] = g.state === 'house' ? g.wait : Math.max(g.hold, game.frozen);
+                now.wait[i] = g.state === 'house' ? g.wait : Math.max(g.hold, g.daze, game.frozen);
                 now.scared[i] = g.scared ? 1 : 0; now.turn[i] = g.turn ? 1 : 0; now.run[i] = g.run ? 1 : 0;
             }
             let alive = 1, best = pac.d, phase = game.phase, phaseLeft = game.phaseLeft, gate = game.gate, gateLeft = game.gateLeft;

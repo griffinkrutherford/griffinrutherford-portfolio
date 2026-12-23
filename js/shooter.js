@@ -592,6 +592,7 @@
 
     /* ---------- Screens ---------- */
 
+    const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : game.state !== 'done' ? 'lost' : game.stage.kind === 'boss' ? 'boss' : '';
     function showScreen(name, html, focus) {
         state = name; ui.dialog.dataset.state = name;
         ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
@@ -600,6 +601,7 @@
         ui.screen.scrollTop = 0;
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
+        window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 

@@ -1,0 +1,55 @@
+/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel and the letters' pixel are set there. */
+.luna-card {
+    --luna-pixel: 1px; --luna-font: 12px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'face says' 'face about' 'face link'; align-content: center; gap: 8px 16px;
+    box-sizing: border-box; flex: none; width: 100%; margin: 0; padding: 10px 12px;
+    background: #0d0a1e; box-shadow: 0 0 0 2px #3d4a72; color: #fff; text-align: left;
+    font: 400 var(--luna-font)/1.4 var(--pixel-font); -webkit-font-smoothing: none;
+}
+.luna-face {
+    grid-area: face; align-self: center; width: calc(var(--luna-pixel) * 114); height: calc(var(--luna-pixel) * 114);
+    background-size: calc(var(--luna-pixel) * 456) calc(var(--luna-pixel) * 114); background-position: 0 0; background-repeat: no-repeat; image-rendering: pixelated;
+}
+.luna-card p.luna-says, .luna-card p.luna-about { max-width: none; margin: 0; font: inherit; } /* whichever game's style sheet came last */
+.luna-card .luna-says { grid-area: says; align-self: end; color: #ffd9a8; }
+.luna-card .luna-about { grid-area: about; color: #c6c9e2; }
+.luna-link {
+    grid-area: link; justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; box-sizing: border-box; min-height: 44px; padding: 6px 12px;
+    background: #1b2547; box-shadow: inset 0 0 0 2px #6d86c9; color: #fff; font: 400 var(--luna-font)/1.4 var(--pixel-font); text-decoration: none; cursor: pointer;
+}
+.luna-link b { font-weight: 400; }
+.luna-link span:not(.visually-hidden) { color: #ffb45e; text-decoration: underline; text-underline-offset: 3px; }
+.luna-link:hover { background: #28366a; color: #fff; }
+.luna-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* A blink, a flick of an ear, now and then a wave. */
+@keyframes luna-idle {
+    0%, 8%, 12%, 38%, 41%, 57%, 60%, 63%, 100% { background-position-x: 0; }
+    4%, 10% { background-position-x: calc(var(--luna-pixel) * -342); }
+    39%, 80% { background-position-x: calc(var(--luna-pixel) * -114); }
+    82% { background-position-x: 0; }
+    58%, 61% { background-position-x: calc(var(--luna-pixel) * -228); }
+}
+@media (prefers-reduced-motion: no-preference) { .luna-face { animation: luna-idle 7s step-end infinite; } }
+
+/* The title screen: one quiet line, and only her helmet. */
+.luna-card.is-title { display: flex; justify-content: center; align-items: center; gap: 10px; width: auto; padding: 0; background: none; box-shadow: none; }
+.is-title .luna-face { flex: none; clip-path: inset(calc(var(--luna-pixel) * 14) calc(var(--luna-pixel) * 24) calc(var(--luna-pixel) * 40)); margin: calc(var(--luna-pixel) * -14) calc(var(--luna-pixel) * -24) calc(var(--luna-pixel) * -40); }
+.luna-card.is-title .luna-link { flex-direction: column; flex-wrap: nowrap; align-items: start; justify-content: center; padding: 4px; background: none; box-shadow: none; }
+
+/* aMAZEment: beside the question mark on the map, and at the foot of the box after a game. */
+.maze-worlds > .luna-card { grid-column: span var(--luna-span, 1); }
+@media (max-width: 980px) { .maze-worlds > .luna-card { grid-column: 1 / -1; } }
+.maze-overlay > .luna-card { margin-top: 6px; }
+.maze-overlay:has(> .luna-card) { width: min(560px, calc(100% - 28px)); }
+
+/* Kaleidovoid */
+.kv-screen > .luna-card:not(.is-title) { width: min(100%, 520px); }
+.kv-screen.is-map > .luna-card { width: min(100%, 470px); row-gap: 5px; padding-block: 6px; }
+.kv-screen.is-map .kv-actions:has(+ .luna-card) { margin-bottom: 0; }
+
+/* Narrow screens (set by size() in the script): her words beside her, the rest below; in a very narrow one all in a column. */
+.luna-card.is-narrow { grid-template-areas: 'face says' 'about about' 'link link'; gap: 6px 10px; padding: 8px 10px; }
+.is-narrow .luna-says { align-self: center; }
+.is-narrow .luna-link { justify-self: stretch; justify-content: center; }
+.luna-card.is-slim { grid-template: 'face' 'says' 'about' 'link' / minmax(0, 1fr); justify-items: center; text-align: center; }

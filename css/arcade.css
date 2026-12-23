@@ -77,8 +77,9 @@
 
 /* In the start screens a small machine stands beside the name. */
 .arcade-mini { position: relative; height: 84px; width: auto; }
-.maze-games .arcade-name { grid-template-columns: auto auto; justify-content: center; column-gap: 12px; }
-.maze-games .arcade-mini { grid-row: 1 / span 3; height: 60px; }
+:is(.maze-games, .kv-cabinet) .arcade-name { grid-template-columns: auto auto; justify-content: center; column-gap: 12px; }
+:is(.maze-games, .kv-cabinet) .arcade-mini { grid-row: 1 / span 3; height: 60px; }
+@media (max-height: 800px), (max-width: 380px) { .kv-cabinet .arcade-mini { display: none; } } /* no room beside the name */
 @media (max-width: 640px) {
     .arcade-stage { height: clamp(400px, 100vh - 290px, 620px); height: clamp(400px, 100svh - 290px, 620px); margin: 0 -14px; border-radius: 0; }
     .has-cabinets .arcade-name span { min-height: 4.2em; display: grid; place-items: center; }

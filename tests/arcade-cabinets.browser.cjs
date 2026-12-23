@@ -139,7 +139,12 @@ const fs=require('node:fs'),path=require('node:path');
    await page.locator('#maze-levels').click();const mini=page.locator('.maze-games .arcade-mini');await mini.waitFor();await page.waitForFunction(()=>document.querySelector('.maze-games .arcade-mini').naturalWidth>0);
    assert.equal(await mini.getAttribute('alt'),'');await page.screenshot({path:`${out}/inside-maze.png`});
    await page.locator('.maze-games .is-next').click();await page.waitForSelector('.kv-dialog[open] .kv-cabinet .arcade-mini');await page.waitForTimeout(500);await page.screenshot({path:`${out}/inside-kaleidovoid.png`});
-   assert(await page.locator('.kv-screen').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'the start screen still fits');
+   for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,640]]){
+    await page.setViewportSize({width,height});await page.waitForTimeout(500);
+    const seen=await page.evaluate(()=>{const screen=document.querySelector('.kv-screen'),mini=screen.querySelector('.arcade-mini'),tall=screen.scrollHeight,box=el=>el.getBoundingClientRect(),name=box(screen.querySelector('.arcade-name')),[a,b]=[...screen.querySelectorAll('.arcade-arrow')].map(box),m=box(mini);
+     mini.style.display='none';const without=screen.scrollHeight;mini.style.display='';return {extra:tall-without,clear:!m.width||m.left>=a.right-1&&m.right<=b.left+1,shown:!!m.width};});
+    assert(seen.extra<=1,`${width}: the small machine makes the start screen ${seen.extra} pixels longer`);assert(seen.clear,`${width}: the small machine is clear of the arrows`);if(width===1440)assert(seen.shown);
+   }
    await context.close();
   }
  };

@@ -24,8 +24,13 @@ const fs=require('node:fs');
  const score=page=>page.locator('.maze-dialog').getAttribute('data-score').then(Number);
  const settle=page=>page.waitForFunction(()=>document.querySelector('.maze-ready').hidden);
  try{
+  // A slow load: the site color can change before the demo has been measured. It must wait, not throw.
+  let {context,page}=await open({},()=>{const Real=window.ResizeObserver;window.ResizeObserver=class extends Real{constructor(run){super((...seen)=>setTimeout(()=>run(...seen),900));}};});
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio:theme',{detail:{primary:'#22aa88',secondary:'#aa2288'}})));
+  await page.waitForTimeout(400);assert.deepEqual(errors,[],'a color change before the demo is measured');await context.close();
+
   // Desktop: the demo runs only while it is on screen.
-  let {context,page}=await open();
+  ({context,page}=await open());
   const demo=page.locator('#pacman-maze'),play=page.locator('#play-game');
   assert.equal(await demo.getAttribute('data-running'),'false','the demo rests off screen');
   await play.scrollIntoViewIfNeeded();

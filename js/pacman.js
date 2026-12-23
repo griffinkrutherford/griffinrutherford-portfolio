@@ -180,6 +180,7 @@
         }
 
         function draw(game, time, blend = 1) {
+            if (!maze) return; // Hidden behind the other game, it has no size yet.
             const W = maze.W * TILE, H = maze.H * TILE;
             ctx.fillStyle = '#07040f'; ctx.fillRect(0, 0, W, H);
             if (ground) ctx.drawImage(ground, 0, 0);
@@ -228,7 +229,7 @@
         /* Pixels that fly off when something is eaten or caught. */
         const BURSTS = {pellet: [2, 26, 1], power: [14, 60, 2], ghost: [16, 70, 2], fruit: [12, 55, 2], death: [18, 60, 2], item: [14, 55, 2], brick: [10, 45, 2], shield: [16, 70, 2], crash: [18, 80, 2], 'boss-hit': [22, 90, 2], 'boss-down': [40, 110, 2], split: [8, 50, 1], portal: [8, 40, 1], lamp: [12, 50, 1], press: [20, 90, 2], overflow: [40, 110, 2]};
         function burst(event, game) {
-            if (!(event.type in BURSTS) || stillMotion.matches || sparks.length > 90) return;
+            if (!maze || !(event.type in BURSTS) || stillMotion.matches || sparks.length > 90) return;
             const whose = event.i !== undefined && event.type !== 'death' ? skin ? skin.colourOf(game.ghosts[event.i].kind) : pixels.BODIES[event.i] : null;
             const [count, speed, size] = BURSTS[event.type], at = event.t === undefined ? game.position(game.pac) : {x: event.t % maze.W, y: (event.t / maze.W) | 0};
             const colour = whose ? whose.B : event.type === 'death' ? pixels.PALETTE.Y : colours.dot;

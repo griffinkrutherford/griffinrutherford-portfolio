@@ -1,0 +1,208 @@
+/*
+ * The arcade on the homepage: which game stands in the card and in the start screens, and the arrows to change it.
+ *
+ * To add a game: append an entry to GAMES. `files` are loaded only when somebody picks the game, and then
+ * window[global] must offer
+ *   open({focus})      shows the game's own dialog on its start screen
+ *   close()            closes it without a question
+ *   attract(host)      builds a self-playing demo inside `host`; returns {start(), stop()}
+ * A game that is part of the page already (the maze) says so with `builtIn`.
+ *
+ * Start screens show the same arrows with Arcade.selector(host, id).
+ * Arcade.theme.set(primary, secondary) lends the page a game's colours, Arcade.theme.restore() gives the visitor's back.
+ * The visitor's saved colours are never written.
+ */
+(function () {
+    'use strict';
+    const VERSION = '1';
+    const shooter = ['core', 'stages', 'enemies', 'art', 'worlds', 'bosses', 'effects', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
+    const GAMES = [
+        {id: 'maze', name: 'Maze', line: 'Eat every dot, mind the ghosts.', builtIn: true},
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Seven strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', ...shooter, 'js/shooter.js']}
+    ];
+    const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
+    if (!card || !playButton) return;
+
+    /* ---------- The visitor's colours ---------- */
+
+    const theme = (() => {
+        let own = null, lent = false, sending = false;
+        const send = detail => { sending = true; window.dispatchEvent(new CustomEvent('portfolio:theme', {detail})); sending = false; };
+        const saved = () => {
+            const value = id => document.getElementById(id)?.value;
+            return {primary: value('primary-color') || '#6C1AFF', secondary: value('secondary-color') || '#FF1A4D'};
+        };
+        // While a game lends its colours, changes from the page (rainbow mode never rests) wait until it closes.
+        window.addEventListener('portfolio:theme', event => {
+            if (sending) return;
+            own = {...event.detail};
+            if (lent) event.stopImmediatePropagation();
+        }, true);
+        return {
+            set(primary, secondary) { if (!own) own = saved(); lent = true; send({primary, secondary}); },
+            restore() { if (!lent) return; lent = false; send(own || saved()); }
+        };
+    })();
+
+    /* ---------- Loading a game when it is picked ---------- */
+
+    const base = document.currentScript.src.replace(/js\/arcade\.js.*$/, '');
+    const once = new Map();
+    const fetchFile = path => {
+        if (!once.has(path)) once.set(path, new Promise((done, fail) => {
+            const css = path.endsWith('.css'), known = document.querySelector(css ? `link[href*="${path}"]` : `script[src*="${path}"]`);
+            if (known) { done(); return; }
+            const el = document.createElement(css ? 'link' : 'script');
+            if (css) { el.rel = 'stylesheet'; el.href = `${base}${path}?v=${VERSION}`; } else { el.src = `${base}${path}?v=${VERSION}`; el.async = false; }
+            el.onload = () => done(); el.onerror = () => { once.delete(path); el.remove(); fail(new Error(`Could not load ${path}`)); };
+            document.head.append(el);
+        }));
+        return once.get(path);
+    };
+    const load = game => game.builtIn ? Promise.resolve() : Promise.all([...game.styles, ...game.files].map(fetchFile)).then(() => window[game.global]);
+
+    /* ---------- Which game is up ---------- */
+
+    const remember = value => { try { if (value === undefined) return localStorage.getItem('arcadeGame'); localStorage.setItem('arcadeGame', value); } catch (error) { /* storage is blocked */ } return null; };
+    const at = id => GAMES.findIndex(game => game.id === id);
+    const step = (id, by) => GAMES[(at(id) + by + GAMES.length) % GAMES.length];
+    let current = GAMES[Math.max(0, at(remember()))], demos = {}, dialogOpen = false, inView = false;
+
+    const mazeScreen = card.querySelector('.maze-screen'), actions = card.querySelector('.maze-actions');
+    const bar = document.createElement('div'), note = document.createElement('p');
+    bar.className = 'arcade-bar'; note.className = 'arcade-status visually-hidden'; note.setAttribute('role', 'status');
+    mazeScreen.before(bar); card.append(note);
+
+    const ARROW = '<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h1v8h-1zM4 1h1v6h-1zM3 2h1v4h-1zM2 3h1v2h-1z" fill="currentColor"/></svg>';
+    /* Arrows, the name between them and a dot per game. onPick(id) hears about every change. */
+    function selector(host, id, onPick) {
+        host.innerHTML = `
+            <button type="button" class="glass-btn arcade-arrow" data-step="-1">${ARROW}</button>
+            <div class="arcade-name"><strong></strong><span></span><i aria-hidden="true">${GAMES.map(() => '<b></b>').join('')}</i></div>
+            <button type="button" class="glass-btn arcade-arrow is-next" data-step="1">${ARROW}</button>`;
+        host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'Choose a game');
+        const show = now => {
+            const game = GAMES[at(now)];
+            host.dataset.game = id = now;
+            host.querySelector('strong').textContent = game.name; host.querySelector('span').textContent = game.line;
+            host.querySelectorAll('b').forEach((dot, i) => dot.classList.toggle('is-on', GAMES[i] === game));
+            host.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-label', `${button.dataset.step < 0 ? 'Previous' : 'Next'} game: ${step(now, Number(button.dataset.step)).name}`));
+        };
+        host.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => onPick(step(id, Number(button.dataset.step)).id, Number(button.dataset.step))));
+        show(id);
+        return {show};
+    }
+
+    async function pick(id, by = 1) {
+        const game = GAMES[at(id)];
+        if (!game || game === current) return;
+        demos[current.id]?.stop();
+        current = game; remember(id);
+        cardSelector.show(id);
+        note.textContent = `${game.name}. ${game.line}`;
+        playButton.setAttribute('aria-label', `Play ${game.name}`);
+        await showCabinet(by);
+    }
+
+    function hostFor(game) {
+        if (game.builtIn) return mazeScreen;
+        let host = card.querySelector(`[data-cabinet="${game.id}"]`);
+        if (!host) { host = document.createElement('div'); host.className = 'arcade-screen'; host.dataset.cabinet = game.id; mazeScreen.after(host); }
+        return host;
+    }
+    async function showCabinet(by) {
+        const game = current;
+        for (const other of GAMES) if (other !== game && (other.builtIn || card.querySelector(`[data-cabinet="${other.id}"]`))) hostFor(other).hidden = true;
+        const host = hostFor(game);
+        host.hidden = false;
+        host.classList.remove('from-left', 'from-right');
+        if (by) { void host.offsetWidth; host.classList.add(by < 0 ? 'from-left' : 'from-right'); }
+        if (game.builtIn) return;
+        host.dataset.state = demos[game.id] ? 'ready' : 'loading';
+        try {
+            const api = await load(game);
+            if (!demos[game.id]) { demos[game.id] = api.attract(host); host.addEventListener('click', () => playButton.click()); }
+            host.dataset.state = 'ready';
+        } catch (error) { host.dataset.state = 'failed'; note.textContent = `${game.name} could not be loaded. Check the connection and try again.`; }
+        runDemos();
+    }
+    function runDemos() {
+        for (const game of GAMES) {
+            const demo = demos[game.id];
+            if (!demo) continue;
+            if (game === current && inView && !dialogOpen && !document.hidden) demo.start(); else demo.stop();
+        }
+    }
+
+    const cardSelector = selector(bar, current.id, pick);
+    playButton.setAttribute('aria-label', `Play ${current.name}`);
+    bar.addEventListener('keydown', event => {
+        const by = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+        if (!by) return;
+        event.preventDefault(); event.stopPropagation();
+        bar.querySelector(`[data-step="${by}"]`).focus();
+        pick(step(current.id, by).id, by);
+    });
+    swipe(card, by => pick(step(current.id, by).id, by));
+
+    /* A quick sideways swipe; anything slower or steeper stays a scroll or a tap. */
+    function swipe(el, onSwipe) {
+        let from = null;
+        el.addEventListener('pointerdown', event => { from = event.pointerType === 'mouse' ? null : {x: event.clientX, y: event.clientY, t: event.timeStamp}; });
+        el.addEventListener('pointerup', event => {
+            if (!from) return;
+            const dx = event.clientX - from.x, dy = event.clientY - from.y, fast = event.timeStamp - from.t < 600;
+            from = null;
+            if (!fast || Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+            el.addEventListener('click', stop, {capture: true, once: true}); setTimeout(() => el.removeEventListener('click', stop, true), 80);
+            onSwipe(dx < 0 ? 1 : -1);
+        });
+        el.addEventListener('pointercancel', () => { from = null; });
+        const stop = event => { event.preventDefault(); event.stopPropagation(); };
+    }
+
+    /* Play opens the game in the card. The maze listens to the button itself, so its own click passes through. */
+    async function open(id, options) {
+        const game = GAMES[at(id)];
+        if (game.builtIn) { playButton.click(); return; }
+        try {
+            const api = await load(game);
+            dialogOpen = true; runDemos();
+            api.open(options);
+        } catch (error) { note.textContent = `${game.name} could not be loaded. Check the connection and try again.`; }
+    }
+    playButton.addEventListener('click', event => {
+        if (current.builtIn) return;
+        event.stopImmediatePropagation(); event.preventDefault();
+        open(current.id);
+    }, true);
+
+    new IntersectionObserver(entries => {
+        inView = entries[entries.length - 1].isIntersecting;
+        // A remembered game loads only when the card comes near.
+        if (inView && !current.builtIn && !demos[current.id]) showCabinet(0);
+        runDemos();
+    }, {rootMargin: '200px'}).observe(card);
+    document.addEventListener('visibilitychange', runDemos);
+    if (!current.builtIn) { mazeScreen.hidden = true; hostFor(current).dataset.state = 'loading'; }
+
+    window.Arcade = {
+        games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
+        get current() { return current.id; },
+        pick,
+        /* For start screens: arrows that close this game's dialog and open the next one's. */
+        selector(host, id) {
+            return selector(host, id, async (next, by) => { await this.change(id, next, by); });
+        },
+        async change(from, to, by) {
+            const game = GAMES[at(from)];
+            if (to === from) return;
+            if (game.builtIn) window.MazeGame?.close?.(); else window[game.global].close();
+            await pick(to, by);
+            await open(to, {focus: by < 0 ? 'previous' : 'next'});
+        },
+        neighbour: (id, by) => step(id, by).id,
+        /* Games call this when their dialog has closed. */
+        closed() { dialogOpen = false; theme.restore(); runDemos(); playButton.focus({preventScroll: true}); }
+    };
+})();

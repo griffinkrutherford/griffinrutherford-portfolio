@@ -387,7 +387,7 @@
                 effects.event(event, g);
                 if (event.type === 'kill' || event.type === 'bossPart') world?.ripple?.(event.x, event.y, event.type === 'kill' ? 1 : 2);
                 if (event.type === 'mix' || event.type === 'item' || event.type === 'captured' || event.type === 'fuse') { const p = (event.type === 'mix' ? MIXTURES : event.type === 'item' ? POWERS : FIGHTERS)[event.role]; note.text = plainText(p.name); note.ink = event.type === 'mix' || event.type === 'fuse' ? '#ffd93d' : '#ffffff'; note.t = event.type === 'item' ? .5 : 0; }
-                if (event.type === 'luna' || event.type === 'lunaSeen') { note.text = plainText(event.role || window.ShooterLuna.name); note.ink = '#ffbe70'; note.t = event.role ? -1.2 : 0; }
+                if (event.type === 'luna' || event.type === 'lunaSeen' && event.role) { note.text = plainText(event.role || window.ShooterLuna.name); note.ink = '#ffbe70'; note.t = event.role ? -1.2 : 0; }
                 if (event.type === 'bossDown') world?.ripple?.(event.x, event.y, 2);
                 if (event.value >= 200 && (event.type === 'kill' || event.type === 'bossPart' || event.type === 'item' || event.type === 'capsule' || event.type === 'rescue' || event.type === 'captured' || event.type === 'bossDown')) {
                     const p = pops[popAt = (popAt + 1) % pops.length];

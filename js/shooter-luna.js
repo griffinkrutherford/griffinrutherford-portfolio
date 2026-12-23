@@ -87,7 +87,7 @@
         function seen(dt) {
             const line = NOTICED[g.stage.boss];
             if (!line || told || !boss.on || boss.entering > 0 || boss.dying > 0 || (notice -= dt) > 0) return;
-            told = line; emit('lunaSeen', boss.x, boss.y, 0, line);
+            told = line; emit('lunaSeen', boss.x, boss.y, 0, boss.last ? '' : line); // the last one says it itself
             if (boss.last) { boss.last.word = line; boss.last.wordT = -1.2; }
         }
 

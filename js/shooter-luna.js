@@ -69,7 +69,7 @@
             }
             const b = nearest(g.bullets, coming);
             if (b && !g.reversed) go(b.x + b.vx * .12, b.y + b.vy * .12, dt);
-            else go(max(14, min(W - 14, ship.x + luna.side * (24 + (ship.ships - 1) * 7))), ship.y - 12 + 2 * sin(g.time * 3), dt);
+            else go(max(14, min(W - 14, ship.x + luna.side * (28 + (ship.ships - 1) * 7))), ship.y - 12 + 2 * sin(g.time * 3), dt);
             if (ship.x > W - 44) luna.side = -1; else if (ship.x < 44) luna.side = 1;
         }
         function guard(dt) {

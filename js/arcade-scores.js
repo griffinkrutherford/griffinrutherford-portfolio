@@ -101,7 +101,7 @@
         const ends = ['1st', '2nd', '3rd'];
         for (let i = 0; i < SIZE; i++) {
             const row = rows[i], line = make('tr', !row ? 'is-empty' : i + 1 === place ? 'is-new' : '');
-            const cells = row ? [row.initials, row.score.toLocaleString('en-US'), row.level || '-', row.difficulty || '-', row.date.slice(2).replace(/-/g, '.') || '-'] : ['---', '0', '-', '-', '-'];
+            const cells = row ? [row.initials, row.score.toLocaleString('en-US'), row.level || '-', row.difficulty || '-', row.date ? new Date(`${row.date}T12:00`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : '-'] : ['---', '0', '-', '-', '-'];
             for (const text of [ends[i] || `${i + 1}th`, ...cells]) line.append(make('td', '', text));
             grid.tBodies[0].append(line);
         }

@@ -1,7 +1,7 @@
 /*
  * The homepage maze: a self-playing demo in #pacman-maze and a playable game in a dialog.
  * Rules and AI live in pacman-core.js, the hand-drawn sprites in pacman-art.js. Sounds are synthesised here.
- * The six worlds, their art and the level map (maze-*.js) are loaded when the card comes near the screen.
+ * The nine worlds, their art and the level map (maze-*.js) are loaded when the card comes near the screen.
  *
  * window.MazeGame: start() opens a new game from level 1, levels() opens the level map, stop() and close() close the game,
  * attract(false) rests the self-playing demo and attract(true) lets it run again while it is on screen.
@@ -68,7 +68,7 @@
     /* Everything is drawn at 10 pixels per tile; the browser enlarges the canvas by a whole number without smoothing. */
     function createView(canvas) {
         const ctx = canvas.getContext('2d');
-        let maze = null, stage = null, walls = null, wallsLit = null, ground = null, noise = null, noiseAt = -1, before = [], popups = [], sparks = [], colours = {}, lastTime = 0;
+        let maze = null, stage = null, deep = null, walls = null, wallsLit = null, ground = null, noise = null, noiseAt = -1, before = [], popups = [], sparks = [], colours = {}, lastTime = 0;
 
         function readColours() {
             if (stage) { colours = skin.palette(stage); return; } // a stage has its own colours, whatever the page wears
@@ -111,14 +111,15 @@
         }
         function paint() {
             readColours();
-            walls = drawWalls(colours);
-            wallsLit = drawWalls({light: '#fff', body: colours.light, speck: colours.light, dark: colours.body});
-            ground = stage ? skin.floor(maze, stage, colours) : null;
+            deep = stage ? skin.dream.look(stage, maze, colours) : null; // worlds 7 to 9 paint themselves
+            walls = deep?.ownWalls ? null : drawWalls(colours);
+            wallsLit = deep?.ownWalls ? null : drawWalls({light: '#fff', body: colours.light, speck: colours.light, dark: colours.body});
+            ground = stage && !deep ? skin.floor(maze, stage, colours) : null;
             noise = null; noiseAt = -1;
         }
 
         function fit(width, height, nextMaze, nextStage = null) {
-            const same = maze === nextMaze && stage === nextStage && walls;
+            const same = maze === nextMaze && stage === nextStage && (walls || deep);
             maze = nextMaze || maze; stage = nextStage;
             const ratio = window.devicePixelRatio || 1, W = maze.W * TILE, H = maze.H * TILE;
             const room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
@@ -183,17 +184,19 @@
             if (!maze) return; // Hidden behind the other game, it has no size yet.
             const W = maze.W * TILE, H = maze.H * TILE;
             ctx.fillStyle = '#07040f'; ctx.fillRect(0, 0, W, H);
-            if (ground) ctx.drawImage(ground, 0, 0);
+            if (deep) deep.back(ctx, game, time); else if (ground) ctx.drawImage(ground, 0, 0);
             if (stage) skin.under(ctx, game, time, colours);
-            ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 4) % 2 && !stillMotion.matches ? wallsLit : walls, 0, 0);
+            if (walls) ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 4) % 2 && !stillMotion.matches ? wallsLit : walls, 0, 0);
             if (stage && stage.rule === 'glitch') {
                 const now = stillMotion.matches ? 0 : Math.floor(time / 1.6); // the mess shifts slowly: no flashing
                 if (now !== noiseAt) { noise = skin.noise(maze, now % 5); noiseAt = now; }
                 ctx.drawImage(noise, 0, 0);
             }
             if (stage) skin.slam(ctx, maze, time);
+            deep?.over?.(ctx, game, time);
             const big = Math.floor(time * 4) % 2;
-            for (let t = 0; t < maze.N; t++) {
+            if (deep?.dots) deep.dots(ctx, game, time);
+            else for (let t = 0; t < maze.N; t++) {
                 const kind = game.pellets[t];
                 if (!kind) continue;
                 const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5;
@@ -216,6 +219,7 @@
                 skin.effects(ctx, game, pac, time);
                 if (stage.rule === 'dark' && game.state !== 'clear') skin.darkness(ctx, game, pac, game.ghosts.filter(g => !g.scared && g.state !== 'gone' && !g.asleep).map(g => () => place(art.eyes[g.d], between(game, g, g.i + 1, blend), 0, -1)), time);
             }
+            deep?.front?.(ctx, game, pac, time, place);
             const passed = Math.min(0.05, Math.max(0, time - lastTime)); lastTime = time;
             sparks = sparks.filter(s => (s.life -= passed) > 0);
             for (const s of sparks) {
@@ -227,7 +231,7 @@
         }
 
         /* Pixels that fly off when something is eaten or caught. */
-        const BURSTS = {pellet: [2, 26, 1], power: [14, 60, 2], ghost: [16, 70, 2], fruit: [12, 55, 2], death: [18, 60, 2], item: [14, 55, 2], brick: [10, 45, 2], shield: [16, 70, 2], crash: [18, 80, 2], 'boss-hit': [22, 90, 2], 'boss-down': [40, 110, 2], split: [8, 50, 1], portal: [8, 40, 1], lamp: [12, 50, 1], press: [20, 90, 2], overflow: [40, 110, 2]};
+        const BURSTS = {pellet: [2, 26, 1], power: [14, 60, 2], ghost: [16, 70, 2], fruit: [12, 55, 2], death: [18, 60, 2], item: [14, 55, 2], brick: [10, 45, 2], shield: [16, 70, 2], crash: [18, 80, 2], 'boss-hit': [22, 90, 2], 'boss-down': [40, 110, 2], split: [8, 50, 1], portal: [8, 40, 1], lamp: [12, 50, 1], press: [20, 90, 2], overflow: [40, 110, 2], bowled: [18, 90, 2], tooth: [5, 30, 1], 'forgot-self': [16, 60, 1], knock: [6, 40, 1], erase: [0, 0, 1], helped: [30, 110, 2]};
         function burst(event, game) {
             if (!maze || !(event.type in BURSTS) || stillMotion.matches || sparks.length > 90) return;
             const whose = event.i !== undefined && event.type !== 'death' ? skin ? skin.colourOf(game.ghosts[event.i].kind) : pixels.BODIES[event.i] : null;
@@ -246,6 +250,7 @@
             show(event, game, time) {
                 if (event.points) popups.push({points: event.points, t: event.t, time});
                 if (event.type === 'press') { skin.pressed.tiles = game.zone.slice(); skin.pressed.until = time + 0.35; }
+                deep?.hear?.(event, game);
                 burst(event, game);
             },
             clear() { popups = []; sparks = []; },
@@ -338,17 +343,24 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
+    const tag = file => file.startsWith('maze-') ? 2 : 1; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
             if (document.querySelector(css ? `link[href*="${file}"]` : `script[src*="js/${file}"]`)) { done(); return; } // the shooter shares some
             const el = document.createElement(css ? 'link' : 'script');
-            if (css) { el.rel = 'stylesheet'; el.href = new URL(`../css/${file}?v=1`, here).href; } else { el.async = false; el.src = `${here}${file}?v=1`; }
+            if (css) { el.rel = 'stylesheet'; el.href = new URL(`../css/${file}?v=${tag(file)}`, here).href; } else { el.async = false; el.src = `${here}${file}?v=${tag(file)}`; }
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'maze-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-levels.js', 'maze-progress.js', 'maze-art.js', 'maze-skin.js', 'maze-screens.js'].map(add))
-            .then(() => { skin = window.createMazeSkin(kit); return true; })
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-scores.js', 'maze-layouts.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
+            'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'maze-screens.js'].map(add))
+            .then(() => {
+                const made = window.createMazeSkin(kit);
+                made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
+                window.addMazeDreamSound(sound); skin = made;
+                return true;
+            })
             .catch(() => false)); // without them the classic maze still plays
     }
     new IntersectionObserver((entries, watcher) => { if (entries.some(entry => entry.isIntersecting)) { watcher.disconnect(); loadExtras(); } }, {rootMargin: '900px'}).observe(demoCanvas);
@@ -461,7 +473,7 @@
     const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
     let ui = null, view, game, maze, loop, paused = false, shownBest = 0, hud = '';
     /* The run: one try from level 1 that counts, or practice on a chosen level that does not. */
-    let run = null, stage = null, board = null, progress = null, screens = null, entry = null, waiting = 0;
+    let again = null, owed = null, run = null, stage = null, board = null, progress = null, screens = null, entry = null, waiting = 0, finale = null;
 
     function build() {
         const dialog = document.createElement('dialog');
@@ -495,6 +507,7 @@
                         <div class="maze-overlay-actions">
                             <button type="button" class="glass-btn glass-btn-primary" data-act="resume">Resume</button>
                             <button type="button" class="glass-btn glass-btn-primary" data-act="next">Next level</button>
+                            <button type="button" class="glass-btn glass-btn-primary maze-call" data-act="call" hidden>Call someone</button>
                             <button type="button" class="glass-btn" data-act="restart">Restart</button>
                             <button type="button" class="glass-btn" data-act="map">Levels</button>
                             <button type="button" class="glass-btn" data-act="scores">Scores</button>
@@ -518,7 +531,7 @@
         ui = {
             dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('canvas'), ready: find('.maze-ready'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
-            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'),
+            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint')
         };
@@ -532,8 +545,8 @@
         dialog.addEventListener('close', onClosed);
         const actions = {
             pause: () => paused ? resume() : pause(),
-            mute() { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); showMute(); if (!paused && game.state !== 'over') ui.stage.focus(); },
-            close: () => dialog.close(), resume, next: () => advance(),
+            mute() { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); showMute(); sound.mood?.(1); if (!paused && game.state !== 'over') ui.stage.focus(); },
+            close: () => dialog.close(), resume, next: () => advance(), call: () => callSomeone(),
             restart() { if (saveEntry()) begin(run); },
             map() { if (saveEntry()) openScreen('map'); },
             scores() { if (saveEntry()) openScreen('scores'); },
@@ -578,6 +591,7 @@
         }
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (key === 'escape') { event.preventDefault(); if (!event.repeat) escape(); return; }
+        if (finale?.naming && !paused && state === 'playing' && finale.key(event)) return;
         if (state === 'screen') { screens.key(event); return; }
         if (state === 'scene') { event.preventDefault(); if (!event.repeat) screens.skipScene(); return; }
         if (entry && key !== 'enter' && key !== ' ' && (key.length === 1 || key.startsWith('arrow'))) { // typing a name works from any button
@@ -647,7 +661,7 @@
     /* Starts a new try: from level 1, or on one level for practice. */
     function begin({practice = false, index = 0, difficulty} = {}) {
         const levels = skin && window.MazeLevels;
-        run = {practice, index, start: index, difficulty: difficulty || progress?.difficulty || 'normal', fruit: 0, deaths: 0};
+        settle(); again = null; run = {practice, index, start: index, difficulty: difficulty || progress?.difficulty || 'normal', fruit: 0, deaths: 0};
         startStage(levels ? {} : null);
         sound.play('start');
     }
@@ -673,6 +687,8 @@
         ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Keep this look';
         ui.boss.hidden = !game.boss; if (game.boss) ui.bossName.textContent = game.boss.name;
         ui.ready.textContent = 'Ready!';
+        if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();
+        sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null);
         ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);
         view.clear(); fitGame(); view.remember(game); showHud(); showMute();
         ui.stage.focus({preventScroll: true});
@@ -681,7 +697,7 @@
 
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'next', 'restart', 'map', 'scoresButton', 'keep']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
+        for (const name of ['resume', 'next', 'call', 'restart', 'map', 'scoresButton', 'keep']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
         ui.restart.classList.toggle('glass-btn-primary', first === 'restart');
         ui.entry.hidden = !entry;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
@@ -695,13 +711,27 @@
         paused = true; loop.stop(); sound.rest();
         ui.dialog.dataset.state = 'paused'; ui.pause.textContent = 'Resume'; ui.restart.textContent = 'Restart';
         const how = matchMedia('(pointer: coarse)').matches ? 'Swipe the maze or use the pad to move.' : 'Move with the arrow keys or W\u00a0A\u00a0S\u00a0D. Press P to carry on, Esc to close.';
-        showOverlay('Paused', run.practice ? `Practice: this does not count for the high scores. ${how}` : how, ['resume', 'restart', 'map', 'scoresButton', 'keep'], 'resume');
+        ui.resume.textContent = 'Resume';
+        const someone = finale?.caller();
+        if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
+        const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : run.practice ? `Practice: this does not count for the high scores. ${how}` : how;
+        showOverlay('Paused', text, ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep'])], 'resume');
+        if (someone) ui.call.focus({preventScroll: true});
+    }
+    /* Only against the last boss, and only when it cannot be done alone. */
+    function callSomeone() {
+        const answer = finale?.call();
+        if (!answer) return;
+        sound.wake(); sound.play('ring');
+        ui.resume.textContent = 'Hang up';
+        say(`You call ${answer.name}. ${answer.line}`);
+        showOverlay(answer.name, answer.line, ['resume'], 'resume');
     }
 
     function resume() {
         if (!paused) return;
         paused = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing';
-        sound.wake(); ui.stage.focus({preventScroll: true}); loop.start();
+        sound.wake(); (finale?.naming ? ui.stage.querySelector('[data-erase]') : ui.stage).focus({preventScroll: true}); loop.start();
     }
 
     /* The initials go on the board however the player leaves the end screen. False: these letters are refused. */
@@ -713,8 +743,12 @@
         return anyway;
     }
 
+    /* Someone who leaves level 256 halfway keeps the score they had when they beat the game. */
+    function settle() { const waiting = owed; owed = null; waiting?.save(); }
+
     function finish(title = 'Game over') {
-        loop.stop();
+        owed = null;
+        loop.stop(); finale?.stop(); sound.ambient?.(null);
         const {score} = game, where = stage ? stage.id : String(game.level);
         let text, record = false;
         if (run.practice) {
@@ -737,13 +771,14 @@
         showHud();
         ui.dialog.dataset.state = 'over'; ui.pause.disabled = true; ui.restart.textContent = 'Play again';
         say(`${title}. ${text}`);
-        showOverlay(title, text, ['restart', 'map', 'scoresButton', 'keep'], 'restart');
+        ui.next.textContent = again ? 'One more?' : 'Next level';
+        showOverlay(title, text, [...(again ? ['next'] : []), 'restart', 'map', 'scoresButton', 'keep'], 'restart');
     }
 
     /* A level is done: on to the next one, with a short scene when a new world begins. */
     function cleared() {
         loop.stop();
-        const {ALL} = window.MazeLevels, last = stage.index === 17, kill = stage.index === 18;
+        const levels = window.MazeLevels, following = levels.after(stage), last = stage.id === '6-3', kill = stage === levels.KILL, home = stage.id === '9-3';
         award(game.boss ? 'boss' : 'first'); if (!run.practice) { progress.clear(run.index, !!game.boss, game.time); if (progress.bosses() === 6) award('bosses'); }
         if (!game.caught && !game.boss && !kill) award('calm');
         if (run.difficulty === 'eater') award('eater');
@@ -753,19 +788,26 @@
             ui.dialog.dataset.state = 'cleared'; ui.pause.disabled = true; ui.restart.textContent = 'Again';
             const text = `${record ? 'New practice best' : 'Score'}: ${game.score.toLocaleString('en-US')}. Practice does not count for the high scores.`;
             say(`Level cleared. ${text}`);
-            const more = progress.isOpen(run.index + 1) && run.index < 17;
+            const more = following && following !== levels.KILL;
+            ui.next.textContent = 'Next level';
             showOverlay('Level clear', text, [...(more ? ['next'] : []), 'restart', 'map', 'keep'], more ? 'next' : 'restart');
             return;
         }
         if (last) award('end');
+        if (home) award('home');
         const world = stage.world, carry = {score: game.score, lives: game.lives, nextLife: game.nextLife};
-        run.index++;
-        if (ALL[run.index].world === world) { startStage(carry); return; }
+        run.index = following.index;
+        if (following.world === world) { startStage(carry); return; }
         ui.dialog.dataset.state = 'scene'; ui.pause.disabled = true; ui.boss.hidden = true; ui.card.hidden = true;
         ui.stage.focus({preventScroll: true});
-        screens.scene(world, () => startStage(carry));
+        finale?.stop(); sound.ambient?.(null);
+        // After the real end the score counts; level 256 is there for whoever wants one more.
+        screens.scene(world, home ? () => { again = carry; finish('The end'); } : () => startStage(carry));
     }
-    function advance() { begin({practice: true, index: run.index + 1, difficulty: run.difficulty}); }
+    function advance() {
+        if (again) { const carry = again; owed = entry; entry = null; again = null; startStage(carry); return; } // the initials wait for the last score
+        begin({practice: true, index: window.MazeLevels.after(stage).index, difficulty: run.difficulty});
+    }
 
     function award(key) {
         const prize = progress?.earn(key);
@@ -774,16 +816,17 @@
     }
 
     function showHud() {
-        const now = `${game.score}|${game.lives}|${game.level}|${game.state === 'ready'}|${game.boss?.hp}`;
+        const now = `${game.score}|${game.lives}|${game.finale?.lives}|${game.finale?.phase}|${game.level}|${game.state === 'ready'}|${game.boss?.hp}`;
         if (now === hud) return; // touch the page only when something changed
         hud = now;
         ui.score.textContent = game.score.toLocaleString('en-US');
         ui.best.textContent = Math.max(shownBest, game.score).toLocaleString('en-US');
         // The last level's number does not fit in one byte.
         ui.level.textContent = !stage ? game.level : stage.level === 256 ? game.state === 'ready' ? '255' : '00' : stage.id;
-        ui.lives.textContent = game.lives;
-        while (ui.pips.children.length > Math.min(5, game.lives)) ui.pips.lastChild.remove();
-        while (ui.pips.children.length < Math.min(5, game.lives)) ui.pips.append(document.createElement('i'));
+        const odd = finale?.lives() ?? null, lives = odd ?? game.lives; // the last boss does not respect the counter
+        ui.lives.textContent = lives; ui.pips.dataset.count = odd !== null && odd < 1 ? String(odd).replace('-', '\u2212') : '';
+        while (ui.pips.children.length > Math.max(0, Math.min(5, lives))) ui.pips.lastChild.remove();
+        while (ui.pips.children.length < Math.min(5, lives)) ui.pips.append(document.createElement('i'));
         ui.ready.hidden = game.state !== 'ready';
         ui.card.hidden = !stage || game.state !== 'ready' || game.deaths > 0;
         if (game.boss) {
@@ -795,6 +838,7 @@
 
     const NEWS = {
         belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', half: 'One down. Quick, the other one.',
+        bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
         short: 'No dots left, and still not enough. The counter wants its number.', refill: 'More dots.'
     };
     const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: dots come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
@@ -808,12 +852,18 @@
         if (event.type === 'fruit' && ++run.fruit === 5) award('fruit');
         if (event.type === 'ghost' && game.combo === 4) award('four');
         if (event.type === 'chain' && event.n >= 60) award('chain');
+        if (event.type === 'bowled') award('cork');
+        if (event.type === 'forgot-self' && event.points) award('past');
+        if (event.type === 'helped' && event.n === 5) award('help');
+        if (event.type === 'death' && game.met) { game.met = false; screens?.note('That was you, a moment ago.'); }
+        if (game.finale) finale.hear(event);
     }
 
     function tick(steps, blend, time) {
         for (let i = 0; i < steps; i++) { view.remember(game); game.step(); }
         const events = game.events.splice(0);
         for (const event of events) { sound.play(event.type, event.points); view.show(event, game, time); hear(event); }
+        if (game.finale) finale.frame(steps);
         showHud();
         view.draw(game, time, blend);
         if (game.state === 'over') finish();
@@ -822,7 +872,7 @@
 
     /* The level map, the high scores and the awards fill the whole panel. */
     function openScreen(name, details) {
-        loop.stop(); paused = false; entry = null;
+        settle(); loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.(null);
         ui.overlay.hidden = true; ui.dialog.dataset.state = 'screen';
         ui.screens.hidden = false;
         screens.open(name, details);
@@ -854,9 +904,9 @@
     }
 
     function onClosed() {
-        loop.stop(); sound.rest(); clearInterval(padTimer); screens?.stop();
+        loop.stop(); finale?.stop(); sound.ambient?.(null); sound.rest(); clearInterval(padTimer); screens?.stop();
         if (game && run && !run.practice) best.set(game.score);
-        gameOpen = false; paused = false; game = null; maze = null; entry = null;
+        settle(); gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
         document.documentElement.classList.remove('maze-open');
         wear(null);
         updateDemo();

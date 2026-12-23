@@ -1,12 +1,15 @@
 /*
- * The worlds: 18 stages in 6 worlds, and level 256. Pure data and the numbers for each difficulty.
+ * The worlds: 27 stages in 9 worlds, and level 256. Pure data and the numbers for each difficulty.
+ * Worlds 7 to 9 come from maze-dreams.js. They are saved after level 256, which was here first, so index 18 is still that one.
  * A stage's cast, layout and special rule are played by pacman-core.js; pictures are in maze-art.js.
  */
 (function (root, make) {
     const node = typeof module === 'object' && module.exports;
-    const made = make(node ? require('./pacman-core.js') : root.PacmanCore, node ? require('./maze-layouts.js') : root.MazeLayouts, node ? require('./maze-ghosts.js') : root.MazeGhosts, node ? require('./maze-bosses.js') : root.MazeBosses);
+    const need = (file, name) => node ? require(file) : root[name];
+    const made = make(need('./pacman-core.js', 'PacmanCore'), {...need('./maze-layouts.js', 'MazeLayouts'), ...need('./maze-dream-layouts.js', 'MazeDreamLayouts')},
+        need('./maze-ghosts.js', 'MazeGhosts'), need('./maze-bosses.js', 'MazeBosses'), need('./maze-dreams.js', 'MazeDreams'));
     if (node) module.exports = made; else root.MazeLevels = made;
-})(typeof self !== 'undefined' ? self : this, function (core, layouts, ghosts, bosses) {
+})(typeof self !== 'undefined' ? self : this, function (core, layouts, ghosts, bosses, dreams) {
     'use strict';
     const {chaser, ambusher, flanker, shy, echo, mason, peep, twofer, other, bolt, doze, moth} = ghosts;
 
@@ -16,7 +19,8 @@
         {name: 'Lights Out', art: 'cellar', rule: 'dark', hint: 'Your lantern burns down. Every dot feeds it.', fruit: 'bulb'},
         {name: 'Night Shift', art: 'factory', rule: 'belts', hint: 'Belts carry you. Bright pellets throw them into reverse.', fruit: 'donut'},
         {name: 'Far Side', art: 'moon', rule: 'portals', hint: 'Rings of the same colour are the same place.', fruit: 'comet'},
-        {name: 'Clock Tower', art: 'clock', rule: 'gates', hint: 'Two sets of gates take turns. They blink before they move.', fruit: 'key'}
+        {name: 'Clock Tower', art: 'clock', rule: 'gates', hint: 'Two sets of gates take turns. They blink before they move.', fruit: 'key'},
+        ...dreams.WORLDS
     ];
     const plain = [chaser, ambusher, flanker, shy];
     /* world, name, layout, cast, page colours, power-ups */
@@ -41,23 +45,26 @@
         [5, 'Closing Time', 'overwound', [bosses.clock, bolt, shy], ['#7a1f8a', '#ffb84a']]
     ];
 
-    const STAGES = LIST.map(([world, name, layout, cast, theme, items], index) => {
-        const boss = cast.find(kind => kind.boss), {rule} = WORLDS[world], fight = boss ? boss.fight : {};
+    const KILLED = LIST.length; // where level 256 is saved
+    const STAGES = [...LIST, ...dreams.LIST].map(([world, name, layout, cast, theme, items, hard, hooks], n) => {
+        const boss = cast.find(kind => kind.boss), {rule} = WORLDS[world], fight = boss ? boss.fight : {}, index = n < KILLED ? n : n + 1;
         return {
-            index, id: `${world + 1}-${index % 3 + 1}`, level: index + 1, world, name, layout, cast, rule, items: items || null, boss: boss || null,
+            index, id: `${world + 1}-${n % 3 + 1}`, level: n + 1, world, hard, name, layout, cast, rule, items: items || null, boss: boss || null,
             theme: {primary: theme[0], secondary: theme[1]}, art: WORLDS[world].art, fruit: WORLDS[world].fruit,
             hint: boss ? boss.note : WORLDS[world].hint,
-            gate: rule === 'gates' ? {period: boss ? 5 : 7, warn: 1.5} : null,
-            powerFlipsBelts: rule === 'belts' && !boss, ...fight
+            gate: rule === 'gates' ? {period: boss ? 5 : 7, warn: 1.5} : rule === 'soft' ? {period: boss ? 4.2 : 5, warn: 1.6} : layout === 'allatonce' ? {period: 6, warn: 1.5} : null,
+            powerFlipsBelts: (rule === 'belts' && !boss) || layout === 'allatonce', ...(hooks ? dreams.together(hooks, fight) : fight)
         };
     });
     /* The last level. It counts dots in one byte and there are not enough of them. */
     const KILL = {
-        index: 18, id: '256', level: 256, world: 6, name: 'Out of Memory', layout: 'killscreen', cast: plain, rule: 'glitch', items: ['shield'], boss: null,
+        index: KILLED, id: '256', level: 256, world: 9, hard: 0.96, points: 2560, name: 'Out of Memory', layout: 'killscreen', cast: plain, rule: 'glitch', items: ['shield'], boss: null,
         theme: {primary: '#00a85a', secondary: '#ff2fa0'}, art: 'glitch', fruit: 'key', hint: 'This level cannot be finished. Everybody knows that.', missing: 9, gate: null,
         goals: game => [[2, 5, 6][game.code]].map(n => game.maze.key.indexOf(n)) // for the pilot in the tests
     };
-    const ALL = [...STAGES, KILL];
+    const ALL = [...STAGES.slice(0, KILLED), KILL, ...STAGES.slice(KILLED)]; // by index
+    /* What comes after a stage in a game that counts; level 256 is the end of it. */
+    const after = stage => stage === KILL ? null : STAGES[STAGES.indexOf(stage) + 1] || KILL;
 
     const DIFFICULTIES = [
         {key: 'easy', name: 'Easy', speed: 0.86, cunning: 0.72, fright: 1.35, lives: 5, factor: 0.5, note: 'Slower ghosts, five lives, half the points.'},
@@ -65,11 +72,11 @@
         {key: 'hard', name: 'Hard', speed: 1.07, cunning: 1, fright: 0.72, lives: 3, factor: 1.5, note: 'Quick, sharp ghosts. Points times 1.5.'},
         {key: 'eater', name: 'Quarter Eater', speed: 1.15, cunning: 1, fright: 0.5, lives: 1, factor: 2.5, note: 'One life. This is how arcades paid the rent. Points times 2.5.'}
     ];
-    const POINTS = [100, 300, 500, 700, 1000, 2000, 2560];
+    const POINTS = [100, 300, 500, 700, 1000, 2000, 3000, 4000, 5000];
 
     /* Later stages are faster and rest less, but each new world starts a little gentler than the last one ended. */
     function rules(stage, difficulty) {
-        const step = Math.min(18, stage.index), curve = Math.min(1, (stage.world * 2.4 + step % 3 * 1.5) / 15);
+        const curve = stage.hard ?? Math.min(1, (stage.world * 2.4 + stage.index % 3 * 1.5) / 15);
         const ghost = (5.35 + 1.35 * curve) * difficulty.speed;
         return {
             pacSpeed: 6.6 + 0.7 * curve,
@@ -79,7 +86,7 @@
             release: [0, 2, 5.5, 9].map(s => s * (1 - 0.45 * curve)),
             scatterScale: 1 - 0.5 * curve,
             cunning: Math.min(1, difficulty.cunning + 0.1 * curve),
-            fruit: {name: stage.fruit, points: POINTS[stage.world]}
+            fruit: {name: stage.fruit, points: stage.points || POINTS[stage.world]}
         };
     }
 
@@ -94,5 +101,5 @@
     /* Everything createGame needs for a stage. */
     const setup = (stage, difficulty, shape) => ({stage, maze: maze(stage, shape), rules: rules(stage, difficulty), factor: difficulty.factor, lives: difficulty.lives, level: stage.level});
 
-    return {WORLDS, STAGES, KILL, ALL, DIFFICULTIES, rules, maze, find, setup};
+    return {WORLDS, STAGES, KILL, ALL, DIFFICULTIES, after, rules, maze, find, setup};
 });

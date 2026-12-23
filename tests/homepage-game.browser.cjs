@@ -96,15 +96,18 @@ const fs=require('node:fs');
   // Touch: the pad and swipes both steer.
   ({context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true}));
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await settle(page);
-  assert(await page.locator('.maze-pad').isVisible());
-  for(const box of await page.locator('.maze-pad button, .maze-tools button').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390&&box.bottom<=844,'comfortable touch targets on screen');
+  assert(await page.locator('.maze-pad').isHidden(),'a phone starts with swipes');
+  await page.locator('.maze-tools [data-act="pause"]').tap();for(const box of await page.locator('.maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390);
+  await page.locator('.maze-stats [data-hud="score"]').evaluate(e=>{e.dataset.was=e.textContent;e.textContent='1,234,560';});for(const box of await page.locator('.maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=390,'a long score leaves Close on the screen');await page.locator('.maze-stats [data-hud="score"]').evaluate(e=>{e.textContent=e.dataset.was;});
+  await page.locator('.maze-overlay [data-act="pad"]').tap();await page.locator('.maze-overlay [data-act="resume"]').tap();assert(await page.locator('.maze-pad').isVisible());
+  for(const box of await page.locator('.maze-pad button, .maze-tools button:visible').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390&&box.bottom<=844,'comfortable touch targets on screen');
   await page.locator('[data-dir="1"]').tap();await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=20);
   const before=await score(page);
   await page.locator('.maze-stage').evaluate(el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:400,bubbles:true}));go('pointerdown',120);go('pointermove',150);go('pointerup',150);});
   await page.waitForFunction(n=>Number(document.querySelector('.maze-dialog').dataset.score)>=n+20,before);
   await page.screenshot({path:`${out}/game-phone.png`});
   await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);
-  for(const box of await page.locator('.maze-pad button, .maze-tools button, .maze-stage canvas').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=845&&box.top>=0&&box.bottom<=391,'fits a phone on its side');
+  for(const box of await page.locator('.maze-pad button, .maze-tools button:visible, .maze-stage canvas').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=845&&box.top>=0&&box.bottom<=391,'fits a phone on its side');
   await page.screenshot({path:`${out}/game-phone-landscape.png`});await context.close();
 
   // Blocked storage never stops the page or the game.

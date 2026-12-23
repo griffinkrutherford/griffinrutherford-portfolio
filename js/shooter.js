@@ -72,8 +72,8 @@
 
     /* ---------- One screen: the playable game and every demo use it ---------- */
 
-    function createView(canvas) {
-        const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
+    function createView(canvas, rim = null) {
+        const ctx = canvas.getContext('2d', {alpha: false}), edge = rim?.getContext('2d'), effects = window.ShooterEffects.create();
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
@@ -347,6 +347,31 @@
             }
         }
 
+        /* On a phone the sky goes on past the picture, folded back at its edges as in a kaleidoscope. Nothing flies there, so a tall
+           screen shows more sky but never more of the fight; it is darker, so that the edges can be seen. */
+        let around = null;
+        const FOLDS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        function surround(cols, rows, left, top) {
+            if (!cols) { around = null; rim.hidden = true; return; }
+            if (around && around.cols === cols && around.rows === rows && around.left === left && around.top === top) return;
+            const shade = makeCanvas(cols, rows), c = shade.getContext('2d'), image = c.createImageData(cols, rows);
+            for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+                const far = Math.max(left - x, x - left - W + 1, top - y, y - top - H + 1);
+                if (far > 0) image.data.set([5, 2, 12, far === 1 ? 205 : 88 + Math.floor(Math.min(3, far / 26) + FOLDS[(y % 4) * 4 + x % 4] / 16) * 28], (y * cols + x) * 4);
+            }
+            c.putImageData(image, 0, 0);
+            around = {cols, rows, left, top, shade}; rim.hidden = false; rim.width = cols; rim.height = rows;
+        }
+        function drawAround() {
+            const {cols, rows, left, top, shade} = around, right = Math.ceil((cols - left) / W), low = Math.ceil((rows - top) / H);
+            for (let j = -Math.ceil(top / H); j < low; j++) for (let i = -Math.ceil(left / W); i < right; i++) {
+                if (!i && !j) continue;
+                const turnX = i & 1 ? -1 : 1, turnY = j & 1 ? -1 : 1;
+                edge.setTransform(turnX, 0, 0, turnY, left + (i + (turnX < 0 ? 1 : 0)) * W, top + (j + (turnY < 0 ? 1 : 0)) * H); edge.drawImage(canvas, 0, 0);
+            }
+            edge.setTransform(1, 0, 0, 1, 0, 0); edge.drawImage(shade, 0, 0);
+        }
+
         function draw(g, time, credits) {
             if (g.world !== world) enter(g.world);
             const calm = stillMotion.matches, aim = g.stage.intensity;
@@ -356,6 +381,7 @@
             const whole = g.boss.on && g.boss.def.whole; // it is the picture
             if (whole) drawWhole(g, time, calm);
             else { sky(ctx, world, time, intensity, sight); world.under?.(ctx, g, time, STATES.SLOT, calm); }
+            if (around) drawAround();
             if (g.rules.throat) drawThroat(g);
             drawWells(g, time);
             if (credits) credits.draw(ctx);
@@ -383,7 +409,7 @@
         }
 
         return {
-            draw, drawOutside, prepare: enter,
+            draw, drawOutside, surround, prepare: enter,
             fit(width, height) {
                 const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
                 if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
@@ -504,7 +530,7 @@
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
     let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
-    const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
+    const input = {move: 0, climb: 0, drag: 0, lift: 0, reach: 24, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
     function build() {
         const dialog = document.createElement('dialog');
@@ -535,6 +561,7 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
+                <canvas class="kv-around" aria-hidden="true" hidden></canvas>
                 <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys or W, A, S, D fly in every direction, Space fires, Shift changes color, F fuses two fighters, P pauses.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
@@ -550,7 +577,8 @@
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
-        view = createView(find('.kv-stage canvas')); demo = createDemo(view); loop = createLoop(tick);
+        ui.lives.style.setProperty('--ship', `url(${squadLook.plain('', 1, 0, 0, 0, 0, '', 0).toDataURL()})`);
+        view = createView(find('.kv-stage canvas'), find('.kv-around')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
         dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
         dialog.addEventListener('close', onClosed);
@@ -563,28 +591,38 @@
         window.addEventListener('blur', pause); window.addEventListener('pagehide', pause);
     }
 
-    /* Fingers and mouse: drag anywhere on the panel, one to one. A new touch fires at once, so tapping can hit the beat. */
+    /* Fingers and mouse: drag anywhere on the screen, one to one. The first finger flies, the others tap and change color.
+       A new touch fires at once, so tapping can hit the beat. */
+    const fingersDown = new Map(), flying = event => state === 'playing' && !event.target.closest('button');
+    let flown = setting('shooterFlown') === 'true', travelled = 0;
     function hold() {
-        const fingersDown = new Map();
-        ui.panel.addEventListener('pointerdown', event => {
-            if (state !== 'playing' || event.target.closest('button')) return;
+        ui.dialog.addEventListener('pointerdown', event => {
+            if (!flying(event)) return;
+            if (event.isPrimary) fingersDown.clear();
             fingersDown.set(event.pointerId, {x: event.clientX, y: event.clientY});
-            ui.panel.setPointerCapture?.(event.pointerId);
             pressed.tap = true; held.touch = true;
+            try { ui.panel.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ }
         });
-        ui.panel.addEventListener('pointermove', event => {
+        ui.dialog.addEventListener('pointermove', event => {
             const from = fingersDown.get(event.pointerId);
             if (from === undefined) return;
-            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2);
-            drag += (event.clientX - from.x) * scale; lift += (from.y - event.clientY) * scale;
+            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2), dx = event.clientX - from.x, dy = from.y - event.clientY;
             from.x = event.clientX; from.y = event.clientY;
+            if (fingersDown.keys().next().value !== event.pointerId) return;
+            drag += dx * scale; lift += dy * scale;
+            if (!flown && (travelled += Math.hypot(dx, dy)) > 30) { flown = true; setting('shooterFlown', 'true'); }
         });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.dialog.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        // Browsers make no click of a second finger, so Pause, sound and Fuse are pressed here while the first one flies.
+let thumb = false; // came down while the first one flew, even if that one lifts sooner
+        ui.side.addEventListener('pointerdown', () => { thumb = state === 'playing' && fingersDown.size > 0; });
+        ui.side.addEventListener('touchend', event => { const button = event.target.closest('button'); if (button && thumb && state === 'playing') { thumb = false; event.preventDefault(); button.click(); } }, {passive: false});
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
         ui.fuses[1].addEventListener('pointerdown', event => { event.preventDefault(); pressed.fuse = true; });
         ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
         ui.stage.addEventListener('contextmenu', event => event.preventDefault());
         ui.dialog.addEventListener('touchmove', event => { if (state === 'playing') event.preventDefault(); }, {passive: false});
+        ui.dialog.addEventListener('touchstart', event => { if (flying(event)) event.preventDefault(); }, {passive: false}); // or Safari takes it for its back gesture or a zoom
     }
     function watch() {
         window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
@@ -644,7 +682,7 @@
         const key = event.key.toLowerCase();
         if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (UPS.has(key)) held.up = false; if (DOWNS.has(key)) held.down = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
     }
-    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; };
+    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; fingersDown.clear(); };
 
     /* ---------- Screens ---------- */
 
@@ -668,7 +706,7 @@
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">Kaleidovoid</p>
-            <p class="kv-line">One small ship, and more sky than there should be.</p>
+            <p class="kv-line">${fingers.matches ? autoFire ? 'Drag one finger anywhere to fly. The ship fires by itself.' : 'Drag one finger anywhere to fly.' : 'One small ship, and more sky than there should be.'}</p>
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
             <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');
@@ -790,14 +828,14 @@
     function play() {
         state = 'playing'; ui.dialog.dataset.state = 'playing';
         ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
-        fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
+        window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
     }
     /* The Pause button, P and Start: while the last boss is the picture, that is its switch. Losing the window always pauses. */
     const pauseOrPower = () => { if (state === 'paused') resume(); else if (game?.state === 'credits') skipCredits = true; else if (borrowed.power) { pressed.power = true; ui.stage.focus({preventScroll: true}); } else pause(); };
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}${practice ? '. Practice: not scored' : ''}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou()));
         showAuto();
     }
@@ -972,9 +1010,11 @@
 
     /* What it has taken: the Sound button while it lives there, the Pause button while it is a switch, the room beside the picture. */
     const borrowed = {sound: null, power: false, out: false, key: ''};
+    const FRAMED = ['frame', 'voice', 'power']; // these need the score, the sound or the switch beside the picture
     const lastPhase = () => game && game.boss.on && game.boss.def.whole && !game.boss.dying ? game.boss.last.kind : '';
     function borrow() {
         const {last} = game.boss, kind = lastPhase(), ready = kind && game.boss.entering <= 0;
+        if (full !== fills()) fit();
         if (kind === 'voice') { if (borrowed.sound === null) borrowed.sound = sound.muted; } else returnSound();
         const power = kind === 'power' && !last.off;
         const key = `${kind}${power}${ready && game.hint}${last?.off > 0}`;
@@ -1020,6 +1060,7 @@
     /* Said until it has been done once on this device. */
     function lesson() {
         if (game.state !== 'play' || game.stage.kind === 'boss') return '';
+        if (!flown && fingers.matches) return 'Drag anywhere to fly.';
         if (!fighters.size && game.enemies.some(e => e.state !== STATES.OFF && e.cargo && e.y > 20)) return 'A captor holds a fighter. Shoot the captor down, and the fighter is yours.';
         if (game.fusable && !fused()) return fingers.matches ? 'Fuse makes your two fighters one of another kind. Or keep both.' : 'F fuses your two fighters into one of another kind. Or keep both.';
         return '';
@@ -1029,7 +1070,7 @@
     function dress() {
         const {world, stage} = game;
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
-        const tip = game.rules.beat ? 'Drag anywhere to fly. Tap on the beat for double.' : 'Drag anywhere to fly.';
+        const tip = game.rules.beat ? 'Tap on the beat for double.' : '';
         if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
         ui.shift.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
@@ -1047,7 +1088,7 @@
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id;
         for (let i = 0; i < steps; i++) {
-            const far = Math.hypot(drag, lift), share = far > 2.4 ? 2.4 / far : 1, part = drag * share; // as fast as the ship may follow a finger
+            const share = Math.min(1 / (steps - i), input.reach / (Math.hypot(drag, lift) || 1)), part = drag * share; // all of it within this frame
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
             drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; input.fuse = pressed.fuse; pressed.tap = pressed.shift = pressed.fuse = false;
@@ -1090,14 +1131,38 @@
         ui.side.dataset.trim = '0';
         for (let n = 1; n < 4 && ui.panel.offsetHeight > innerHeight; n++) ui.side.dataset.trim = String(n);
     }
+    /* On a phone or a tablet the picture is the screen: the sky runs to every edge, with one line over it. */
+    let full = false;
+    const fills = () => fingers.matches && !FRAMED.includes(lastPhase());
+    /* Where the playfield lies on the stage, in CSS pixels: --play-x, --play-y, --play-w and --play-h. Always 180 to 270, in menus too. */
+    function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) ui.stage.style.setProperty(`--play-${name}`, `${v}px`); }
+    function fillScreen() {
+        const {clientWidth: width, clientHeight: height} = ui.dialog, scale = view.fit(width, height), cols = Math.ceil(width / scale - .01), rows = Math.ceil(height / scale - .01), spare = rows - H;
+        ui.stage.style.width = ui.stage.style.height = ui.stage.style.translate = ui.panel.style.translate = '';
+        // Upright, most of the spare sky lies below: that is where the thumb is, and the color button.
+        const line = Math.ceil((ui.side.offsetTop + parseFloat(ui.dialog.style.getPropertyValue('--tap'))) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.max(line, Math.round(spare * .3)))) : spare >> 1, picture = canvasElement();
+        view.surround(cols, rows, left, top);
+        picture.style.left = `${left * scale}px`; picture.style.top = `${top * scale}px`; picture.style.translate = '';
+        placed(left * scale, top * scale, scale);
+        const rim = ui.panel.querySelector('.kv-around'); rim.style.width = `${cols * scale}px`; rim.style.height = `${rows * scale}px`;
+    }
     function fit() {
         if (!ui || state === 'closed') return;
-        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * (window.Arcade?.pixels.ui || 1.5));
+        full = fills(); ui.dialog.toggleAttribute('data-full', full);
+        const unit = window.Arcade?.pixels.ui || 1.5; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
+        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * unit);
+        if (full) {
+            ui.dialog.removeAttribute('data-spread'); ui.side.dataset.trim = '0'; fillScreen();
+            ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight}px`);
+            snug(); if (!loop.running) view.draw(game || demo.game, 5);
+            return;
+        }
+        view.surround(0); canvasElement().style.left = canvasElement().style.top = '';
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
-        const unit = window.Arcade?.pixels.ui || 1.5, spare = Math.ceil(16 / unit) * 2 * unit; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
+        const spare = Math.ceil(16 / unit) * 2 * unit;
         const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);
         const scale = view.fit(roomX, roomY);
-        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`;
+        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; placed(0, 0, scale);
         const spread = wide && W * scale < 250 * unit, picture = canvasElement(); ui.dialog.toggleAttribute('data-spread', spread); ui.panel.style.setProperty('--beside', `${ui.side.offsetLeft + ui.side.offsetWidth + gap}px`);
         if (wide) trim(); else ui.side.dataset.trim = '0';
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
@@ -1114,12 +1179,12 @@
         document.documentElement.style.setProperty('--scrollbar-gap', `${innerWidth - document.documentElement.clientWidth}px`);
         document.documentElement.classList.add('maze-open');
         state = 'title'; sound.muted = setting('mazeMuted') === null ? sound.muted : setting('mazeMuted') === 'true'; sound.wake(); sound.level(); sound.last = '';
-        ui.dialog.showModal(); showMute(); toTitle(focus); fit();
+        window.Arcade?.full.take(() => state === 'playing' ? pause() : back(), pause); ui.dialog.showModal(); showMute(); toTitle(focus); fit();
     }
     function onClosed() {
         giveBack(); loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
         document.documentElement.classList.remove('maze-open');
-        window.Arcade?.closed();
+        window.Arcade?.full.leave(); window.Arcade?.closed();
     }
 
     window.ShooterGame = {open, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};

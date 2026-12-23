@@ -546,7 +546,9 @@
             ship.cool = cool; g.firedAt = g.time;
             emit('shot', ship.x, ship.y - 8, 0, '', ship.hue, beat);
         }
+        let sweptX = 0, sweptY = 0; // how far a finger threw the ship in this step, 0 when no faster than it always could
         function movePlayer(input, dt) {
+            sweptX = sweptY = 0;
             if (ship.safe > 0) ship.safe -= dt;
             if (ship.cool > 0) ship.cool -= dt;
             if (ship.taken > 0) { ship.taken -= dt; ship.takenY = Math.max(156, ship.takenY - dt * 80); if (ship.taken <= 0) { ship.safe = 2.2; } }
@@ -558,7 +560,7 @@
             }
             const flip = g.mirrored ? -1 : 1, x0 = ship.x, y0 = ship.y;
             // Slanting is no faster than straight, for keys, sticks and fingers alike.
-            const mx = input.move || 0, my = input.climb || 0, dx = input.drag || 0, dy = input.lift || 0, most = SHIP_SPEED * 2.4 * dt;
+            const mx = input.move || 0, my = input.climb || 0, dx = input.drag || 0, dy = input.lift || 0, most = input.reach || SHIP_SPEED * 2.4 * dt;
             const keys = SHIP_SPEED * dt / Math.max(1, Math.hypot(mx, my)), finger = Math.min(1, most / (Math.hypot(dx, dy) || 1));
             const go = (mx * keys + dx * finger) * flip;
             let rise = my * keys + dy * finger;
@@ -569,6 +571,7 @@
             let low = LEFT, high = g.out ? g.outside.w - LEFT : RIGHT;
             if (g.rules.throat) { dream.throat(ship.y); low = Math.max(low, g.wallL + 8); high = Math.min(high, g.wallR - 8); }
             ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + (ship.ships > 1 ? WING : 0), high - (ship.ships > 2 ? WING : 0));
+            if (Math.hypot(ship.x - x0, ship.y - y0) > SHIP_SPEED * 2.4 * dt + 1e-6) { sweptX = g.rules.wrap ? go : ship.x - x0; sweptY = ship.y - y0; }
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14); ship.climb += (clamp((y0 - ship.y) / (dt * SHIP_SPEED), -1, 1) - ship.climb) * Math.min(1, dt * 14);
             powers.follow(dt, x0, y0); flank.tick(dt);
@@ -586,14 +589,19 @@
             g.lives--; ship.dead = 1.7; powers.clear();
             emit('playerHit', ship.x, ship.y, g.lives, 'ship');
         }
-        const apart = (a, b) => { const d = Math.abs(a - b); return g.rules.wrap && d > W / 2 ? W - d : d; };
-        /* Is the orb hit by a box round x,y (half its size: rx, ry) or, with r, by a ball? Nothing else of the ship can be. */
-        const touches = (x, y, rx, ry, r = 0) => Math.hypot(Math.max(0, apart(x, ship.x) - rx), Math.max(0, Math.abs(y - ship.y) - ry)) < Squad.ORB + r;
-        /* The whole row reaches for items. */
-        function catches(x, y, rx, ry) {
-            for (let i = 0; i < ship.ships; i++) if (Math.abs(y - ship.y) <= 4 + ry && apart(x, ship.x + (i - (ship.ships >> 1)) * WING) < 2.6 + rx) return true;
+        const apart = (a, b) => { const d = Math.abs(a - b); return g.rules.wrap && d > W / 2 ? Math.abs(W - d) : d; };
+        /* Does a box round x,y (half its size: rx, ry) come within reach of the ships first to last of the row (0: the one that is flown), now or on the way a finger threw them? */
+        function meets(x, y, rx, ry, reach, first, last) {
+            const n = Math.ceil(Math.hypot(sweptX, sweptY));
+            for (let k = 0; k <= n; k++) for (let i = first; i <= last; i++) {
+                const back = n && k / n, dx = Math.max(0, apart(x, ship.x - sweptX * back + i * WING) - rx), dy = Math.max(0, Math.abs(y - ship.y + sweptY * back) - ry);
+                if (dx * dx + dy * dy < reach * reach) return true;
+            }
             return false;
         }
+        /* Only the orb can be hit: by a box or, with r, by a ball. The whole row reaches for items. */
+        const touches = (x, y, rx, ry, r = 0) => meets(x, y, rx, ry, Squad.ORB + r, 0, 0);
+        const catches = (x, y, rx, ry) => meets(x, y, rx, ry + 1.4, 2.6, -(ship.ships >> 1), ship.ships - 1 - (ship.ships >> 1));
 
         /* ---------- Shots, bullets, items ---------- */
 
@@ -664,7 +672,7 @@
                 b.x += b.vx * dt; b.y += b.vy * dt;
                 if (g.rules.wrap && b.x >= -1 && b.x <= W + 1) b.x = wrapX(b.x);
                 if (b.t < 0 || b.y > floor || b.y < -30 || b.x < -12 || b.x > W + 12 || b.t > 9) { b.on = false; continue; }
-                if (Math.abs(b.y - ship.y) > 16 + near || ship.dead > 0) continue;
+                if (Math.abs(b.y - ship.y) > 16 + near + Math.abs(sweptY) || ship.dead > 0) continue;
                 flank.pass(b.x, b.y, b.size, b.size);
                 if (touches(b.x, b.y, 0, 0, b.size)) { if (ship.safe <= 0 && ship.taken <= 0) b.on = false; struck(); }
                 else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, 0, 0, b.size + 5 + near)) { b.near = true; powers.grazed(); flank.grazed(); gain(10 * pay * g.multiplier * (1 + height())); emit('bulletNear', b.x, b.y); }
@@ -752,8 +760,8 @@
                 moveEnemy(e, dt);
                 if (e.state === OFF || e.state === BACK || e.dancer || ship.dead > 0) continue;
                 const r = ROLES[e.role];
-                if (Math.abs(e.y - ship.y) < 20) flank.pass(e.x, e.y, r.w - 2, r.h - 2);
-                if (Math.abs(e.y - ship.y) < 20 && !(e.home && (e.state === PATH || e.state === JOIN)) && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
+                if (Math.abs(e.y - ship.y) < 20 + Math.abs(sweptY)) flank.pass(e.x, e.y, r.w - 2, r.h - 2);
+                if (Math.abs(e.y - ship.y) < 20 + Math.abs(sweptY) && !(e.home && (e.state === PATH || e.state === JOIN)) && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
             }
             moveShots(dt);
             if (boss.on) runBoss(dt);

@@ -108,9 +108,9 @@
     mazeScreen.before(bar); card.append(note);
 
     const ARROW = '<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h1v8h-1zM4 1h1v6h-1zM3 2h1v4h-1zM2 3h1v2h-1z" fill="currentColor"/></svg>';
-    /* Both games have lettering of their own, drawn in maze-street.js and shooter-logo.js. The name stays in the page as text. */
+    /* Both games have lettering of their own, drawn in maze-street.js and arcade-lettering.js. The name stays in the page as text. */
     const lettering = {}, LETTERERS = {
-        maze: () => window.MazeStreet && {...window.MazeStreet.WORD, draw: window.MazeStreet.wordmark}, shooter: () => window.ShooterLogo
+        maze: () => window.MazeStreet && {...window.MazeStreet.WORD, draw: window.MazeStreet.wordmark}, shooter: () => window.ArcadeLettering
     };
     function wordmark(id) {
         const own = lettering[id] || LETTERERS[id]?.(); if (!own || own.url) return own;

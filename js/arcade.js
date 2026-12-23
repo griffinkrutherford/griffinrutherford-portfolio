@@ -11,11 +11,41 @@
  * Start screens show the same arrows with Arcade.selector(host, id).
  * Arcade.theme.set(primary, secondary) lends the page a game's colours, Arcade.theme.restore() gives the visitor's back.
  * The visitor's saved colours are never written.
+ *
+ * Arcade.pixels keeps every pixel whole, whatever the screen's ratio of device pixels is:
+ *   --ui-pixel (on the page, a CSS length) is one pixel of the panels: letters are 8 of them high, titles 16 or 24, borders 1, 2 or 3.
+ *   pixels.ui             the same number
+ *   pixels.scale(room)    CSS size of one game pixel, for room CSS pixels per game pixel: the largest whole number of device pixels that fits
+ *   pixels.snap(element)  moves an element by less than a device pixel, so that its corner sits on one. Call it when the layout rests.
+ *   pixels.onChange(run)  hears when the window moves to a screen with another ratio, or the page is zoomed
  */
 (function () {
     'use strict';
-    const VERSION = '14';
-    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
+    const pixels = (() => {
+        const MIN = 1.3, heard = new Set(); // letters of 8 * 1.3 = 10.4 CSS pixels are the smallest that read well
+        const ratio = () => window.devicePixelRatio || 1;
+        const size = () => Math.ceil(MIN * ratio() - 0.01) / ratio();
+        const apply = () => document.documentElement.style.setProperty('--ui-pixel', `${size()}px`);
+        let query = null;
+        const watch = () => {
+            query = matchMedia(`(resolution: ${ratio()}dppx)`);
+            query.addEventListener('change', () => { apply(); watch(); heard.forEach(run => run()); }, {once: true});
+        };
+        apply(); watch();
+        return {
+            get ui() { return size(); },
+            scale: room => { const whole = Math.floor(room * ratio() + 0.001); return (whole < 1 ? room * ratio() : whole) / ratio(); },
+            snap(element) {
+                element.style.translate = 'none';
+                const box = element.getBoundingClientRect(), off = v => (Math.round(v * ratio()) - v * ratio()) / ratio(), x = off(box.left), y = off(box.top);
+                if (Math.abs(x) > 0.001 || Math.abs(y) > 0.001) element.style.translate = `${x}px ${y}px`;
+            },
+            onChange(run) { heard.add(run); return () => heard.delete(run); }
+        };
+    })();
+    window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
+    const VERSION = '15';
+    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'Eat every dot, mind the ghosts.', builtIn: true},
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}
@@ -186,7 +216,7 @@
     document.addEventListener('visibilitychange', runDemos);
     if (!current.builtIn) { mazeScreen.hidden = true; hostFor(current).dataset.state = 'loading'; }
 
-    window.Arcade = {
+    window.Arcade = {pixels,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

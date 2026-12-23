@@ -160,10 +160,10 @@
             start() { run([0, 4, 7, 9], 0.07); }, over() { run([7, 6, 4, 2, 0], 0.2, 'glass', 0.2); }, menu() { if (free('menu', 0.04)) tone('drop', pitch(4), now(), 0.05, 0.14, fx, 0); }
         };
         /* The last one plays with the tape: it sags, it sinks as it is fed, and now and then it nearly stops. */
-        let weight = 0, sagged = -99, tapeOn = false, cut = 0;
+        let weight = 0, hollow = 0, sagged = -99, tapeOn = false, cut = 0;
         const bend = () => { const t = now(), dip = Math.max(0, Math.sin(t * 0.53) * Math.sin(t * 0.31) - 0.7) / 0.3, sag = Math.max(0, 1 - (t - sagged) / 3.5); return Math.max(0.4, 0.97 + 0.018 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9) - 0.3 * dip - 0.14 * weight - 0.45 * sag); };
         const tape = {
-            feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, starve() { sagged = now(); weight = 0; }, hush() { sagged = now() - 1; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
+            feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, lull(v) { hollow = v || 0; }, starve() { sagged = now(); weight = hollow = 0; }, hush() { sagged = now() - 1; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
         };
         /* Follows the game with the recording of this cue, or with the one that fills in for it. */
         function roll(beat, bpm) {
@@ -171,7 +171,7 @@
             const open = cue?.whole ? 1 : Math.min(1, level + 0.25 + (bar - started) * 0.05);
             const heard = samples.music.follow(loop?.file, loop?.free ? {bend: name === 'last' ? bend() : 1} : {beat, bpm, back: !!loop?.back});
             tapeOn = !!heard; taped = heard ? keys[heard + bpm] || (keys[heard + bpm] = keyOf(heard, loop?.file === heard && !loop.free ? bpm : 0)) : null;
-            const clear = 1800 * 2 ** (3.4 * open); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
+            const clear = 1800 * 2 ** (3.4 * open - (name === 'last' ? 3 * hollow : 0)); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
         }
         function plain(value, kind, type) {
             const [, loud = 1, , , gap = 0, {kinds, tone: made} = {}] = RECORDED[type] || []; if (!made || !free(type, gap || 0.05)) return;

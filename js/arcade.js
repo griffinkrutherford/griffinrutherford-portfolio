@@ -47,7 +47,7 @@
     const VERSION = '15';
     const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'aMAZEment', line: 'Eat every dot, mind the ghosts.', builtIn: true},
+        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbours.', builtIn: true},
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}
     ];
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
@@ -104,6 +104,14 @@
     mazeScreen.before(bar); card.append(note);
 
     const ARROW = '<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h1v8h-1zM4 1h1v6h-1zM3 2h1v4h-1zM2 3h1v2h-1z" fill="currentColor"/></svg>';
+    /* aMAZEment has lettering of its own, drawn in maze-street.js. The name stays in the page as text. */
+    let lettering = '';
+    function wordmark() {
+        if (lettering || !window.MazeStreet) return lettering;
+        const {WORD, wordmark: draw} = window.MazeStreet, c = document.createElement('canvas'), x = c.getContext('2d');
+        c.width = WORD.W; c.height = WORD.H; draw((px, py, w, h, colour) => { x.fillStyle = colour; x.fillRect(px, py, w, h); }, 0, 0);
+        return (lettering = c.toDataURL());
+    }
     /* Arrows, the name between them and a dot per game. onPick(id) hears about every change. */
     function selector(host, id, onPick) {
         host.innerHTML = `
@@ -114,7 +122,10 @@
         const show = now => {
             const game = GAMES[at(now)];
             host.dataset.game = id = now;
-            host.querySelector('strong').textContent = game.name; host.querySelector('span').textContent = game.line;
+            const title = host.querySelector('strong'), sign = game.id === 'maze' && wordmark();
+            title.textContent = game.name; title.classList.toggle('is-sign', !!sign);
+            if (sign) { title.style.backgroundImage = `url(${sign})`; title.style.setProperty('--dot', `${pixels.scale(1)}px`); } else title.style.backgroundImage = '';
+            host.querySelector('span').textContent = game.line;
             host.querySelectorAll('b').forEach((dot, i) => dot.classList.toggle('is-on', GAMES[i] === game));
             host.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-label', `${button.dataset.step < 0 ? 'Previous' : 'Next'} game: ${step(now, Number(button.dataset.step)).name}`));
         };

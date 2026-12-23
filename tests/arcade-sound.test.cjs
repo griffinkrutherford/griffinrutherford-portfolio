@@ -96,6 +96,8 @@ test('nothing on the page needs the key', () => {
 
 test('nothing in the maze sounds like the famous one', () => {
     const {bites, recorded} = maze();
-    assert.equal(recorded.death, undefined); assert.doesNotMatch(read('js/pacman.js') + read('js/maze-recordings.js'), /bite \^= 1/, 'no two tones in turn');
+    for (const type of ['death', 'ghost', 'fruit', 'power', 'boss-hit']) assert.equal(recorded[type], undefined, `${type}: the maze makes the sound that fits its purse, coins and foil`);
+    for (const [file] of [...Object.values(bites), ...Object.values(recorded)]) assert.doesNotMatch(file, /^(bite|boss-bite|ghost|fruit)/, `${file} is a bite`);
+    assert.doesNotMatch(read('js/pacman.js') + read('js/maze-recordings.js'), /bite \^= 1/, 'no two tones in turn');
     for (const [name, rate] of Object.values(bites).map(b => [b[0], b[2]])) assert.ok(name && rate > 0);
 });

@@ -1,14 +1,14 @@
 /*
- * What worlds 7 to 9 sound like: their bites, and the last boss with its low tones.
+ * What worlds 7 to 9 sound like: their coins, and the last boss with its low tones.
  * Everything is made of the same few oscillators as the rest of the game and goes through the same mute button.
  */
 window.addMazeDreamSound = function (sound) {
     'use strict';
     Object.assign(sound.voices, {
-        flesh: {wave: 'sine', bite: [523, 440, 494, 392], tune: [392, 330, 294, 330, 262, 220], power: [160, 420]},
-        house: {wave: 'triangle', bite: [587, 554, 494, 466], tune: [523, 659, 784, 740, 622, 494], power: [330, 311]},
-        hum: {wave: 'sine', bite: [220, 440, 330, 660], tune: [110, 165, 220, 233, 220, 110], power: [55, 880]},
-        hollow: {wave: 'sine', bite: [147, 139, 156, 147], tune: [98, 92, 98, 104, 98, 82], power: [70, 66]}
+        flesh: {wave: 'sine', coin: 523, power: [160, 420]},
+        house: {wave: 'triangle', coin: 587, power: [330, 311]},
+        hum: {wave: 'sine', coin: 220, power: [55, 880]},
+        hollow: {wave: 'sine', coin: 147, power: [70, 66]}
     });
     /* The last boss: three slow tones that beat against each other. Worlds have recorded music instead. [frequency, waveform, loudness], how fast they swell, how deep. */
     const ROOMS = {

@@ -11,14 +11,15 @@ window.addMazeRecordings = function (sound) {
     const has = name => !!window.ArcadeSamples?.music(name);
     /* The boss of a stranger world drags its feet. */
     const BOSS_PACE = {flesh: 0.86, house: 0.9, ice: 0.96, moon: 0.95};
-    /* A dot is one small noise, never two tones in turn. Worlds that are not here, and being caught, keep the sounds the maze makes. */
-    const BITES = {ice: ['bite-ice', 0.35, 1], factory: ['bite-metal', 0.35, 1], moon: ['bite-hum', 0.35, 1.5], clock: ['bite-metal', 0.3, 1.4], flesh: ['bite-soft', 0.35, 1], hum: ['bite-hum', 0.35, 1], hollow: ['bite-soft', 0.35, 0.7]};
+    /* What a coin sounds like in a world, for worlds with a recording: one small noise, never two tones in turn. All others, and being caught, keep
+       the sounds the maze makes: they were made for the purse, the coins and the foil. The older recordings of bites do not fit them. */
+    const BITES = {};
     /* Name of the recording, loudness, speed, how much the speed varies. A new event needs one line here and its file. The last place is for
        {kinds: half tones for each kind, tone: [from, to, seconds]}; the tone is what plays without the file if the maze has no sound of its own for it. */
     const RECORDED = {
-        power: ['power', 0.8], ghost: ['ghost', 1], fruit: ['fruit', 0.9], life: ['life', 0.9], clear: ['won', 0.9], start: ['begin', 0.9], item: ['item', 0.8], portal: ['portal', 0.6, 1, 0.06],
-        gate: ['gate', 0.5, 1, 0.05], belts: ['belts', 0.5], brick: ['brick', 0.6, 1, 0.08], crash: ['crash', 1], press: ['crash', 0.9, 0.8], lamp: ['lamp', 0.7], snuff: ['snuff', 0.7], dazzle: ['award', 0.8, 1.2], dazed: ['boss-bite', 0.9, 1.2],
-        shield: ['shield', 0.8], 'boss-hit': ['boss-bite', 1], 'boss-down': ['boss-out', 1], award: ['award', 0.8],
+        life: ['life', 0.9], clear: ['won', 0.9], start: ['begin', 0.9], item: ['item', 0.8], portal: ['portal', 0.6, 1, 0.06],
+        gate: ['gate', 0.5, 1, 0.05], belts: ['belts', 0.5], brick: ['brick', 0.6, 1, 0.08], crash: ['crash', 1], press: ['crash', 0.9, 0.8], lamp: ['lamp', 0.7], snuff: ['snuff', 0.7], dazzle: ['award', 0.8, 1.2],
+        shield: ['shield', 0.8], 'boss-down': ['boss-out', 1], award: ['award', 0.8],
         swallow: ['gulp', 0.9, 0.9], spat: ['gulp', 0.8, 1.3], bowled: ['cork', 0.9], hop: ['hop', 0.4, 1, 0.1], tooth: ['tooth', 0.35, 1, 0.08], knock: ['knock', 0.8], self: ['self', 0.7], 'forgot-self': ['helped', 0.7, 1.2], sing: ['sing', 0.45, 1, 0.05],
         murmur: ['murmur', 0.3, 1, 0.12], stare: ['stare', 0.8], bluff: ['bluff', 1], doubt: ['doubt', 0.9], swallowed: ['squeeze', 1, 0.7], ring: ['ring', 0.8], called: ['called', 0.8], helped: ['helped', 0.9], blocked: ['blocked', 0.8],
         letter: ['key', 0.6, 1, 0.06], erase: ['key', 0.5, 1.4, 0.06], signed: ['key', 0.7, 0.6], nameless: ['nameless', 1]
@@ -85,8 +86,7 @@ window.addMazeRecordings = function (sound) {
             const pitch = kinds ? 2 ** ((kinds[kind] || 0) / 12) : 1;
             if (!file || !samples?.effects.ready(file)) { if (tone) this.note(tone[0] * pitch, tone[1] * pitch, tone[2], 'triangle', 0.6 * gain); else made.play.call(this, type, points); return; }
             if (type === 'pellet') { samples.effects.play(file, {gain, rate: rate * (scene?.broken && Math.random() < 0.3 ? 2 : 1), vary: 0.04}); return; }
-            // Each ghost after the first is worth twice as much, and sounds like it.
-            samples.effects.play(file, {gain, rate: type === 'ghost' ? 1 + Math.log2(Math.max(200, points) / 200) * 0.14 : rate * pitch, vary, back: type === 'spat'});
+            samples.effects.play(file, {gain, rate: rate * pitch, vary, back: type === 'spat'});
         }
     });
     sound.fileOf = fileOf;

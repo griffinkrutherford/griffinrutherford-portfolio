@@ -1,5 +1,5 @@
 /* The top-ten board and the three-letter entry shared by the arcade games (js/arcade-scores.js). */
-.arcade-board { width: 100%; font: 400 12px/1.5 var(--pixel-font, monospace); color: #fff; }
+.arcade-board { width: 100%; font: 400 calc(var(--u) * 8)/1.5 var(--pixel-font, monospace); color: #fff; }
 .arcade-board table { width: 100%; border-collapse: collapse; }
 .arcade-board th { padding: 4px 8px 10px; color: var(--ink-primary, #c9b8ff); font-weight: 400; text-align: left; text-transform: uppercase; }
 .arcade-board td { padding: 5px 8px; text-align: left; white-space: nowrap; }
@@ -9,31 +9,31 @@
 .arcade-board tbody tr:nth-child(3) { color: #ffb27a; }
 .arcade-board tbody tr.is-empty { color: #8d88a3; }
 .arcade-board tbody tr.is-new { background: #ffd93d; color: #120a24; }
-.arcade-note { margin: 12px 0 0; color: #cfc8e6; font-size: 10px; line-height: 1.7; text-align: center; }
+.arcade-note { margin: 12px 0 0; color: #cfc8e6; font-size: calc(var(--u) * 8); line-height: 1.75; text-align: center; }
 
 .arcade-entry { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 10px 22px; }
 .arcade-slots { display: flex; gap: 10px; padding: 4px; outline: none; }
-.arcade-slots:focus-visible { box-shadow: 0 0 0 2px #fff; }
+.arcade-slots:focus-visible { box-shadow: 0 0 0 calc(var(--u) * 1) #fff; }
 .arcade-slot { display: grid; justify-items: center; }
-.arcade-letter { display: grid; place-items: center; width: 44px; height: 44px; border-bottom: 4px solid #5d5478; color: #fff; font: 400 28px/1 var(--pixel-font, monospace); cursor: pointer; }
+.arcade-letter { display: grid; place-items: center; width: 44px; height: 44px; border-bottom: calc(var(--u) * 2) solid #5d5478; color: #fff; font: 400 calc(var(--u) * 16)/1 var(--pixel-font, monospace); cursor: pointer; }
 .arcade-slot.is-active .arcade-letter { border-color: #ffd93d; color: #ffd93d; }
 .arcade-step { width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-.arcade-step::before { content: ''; display: block; width: 20px; height: 12px; margin: auto; background: #cfc8e6; clip-path: polygon(40% 0, 60% 0, 60% 33%, 80% 33%, 80% 66%, 100% 66%, 100% 100%, 0 100%, 0 66%, 20% 66%, 20% 33%, 40% 33%); }
+.arcade-step::before { content: ''; display: block; width: calc(var(--u) * 10); height: calc(var(--u) * 6); margin: auto; background: #cfc8e6; clip-path: polygon(40% 0, 60% 0, 60% 33%, 80% 33%, 80% 66%, 100% 66%, 100% 100%, 0 100%, 0 66%, 20% 66%, 20% 33%, 40% 33%); }
 .arcade-step.is-down::before { transform: scaleY(-1); }
 .arcade-step:hover::before { background: #ffd93d; }
-.arcade-hint { grid-column: 1 / -1; margin: 0; color: #cfc8e6; font: 400 10px/1.7 var(--pixel-font, monospace); text-align: center; }
+.arcade-hint { grid-column: 1 / -1; margin: 0; color: #cfc8e6; font: 400 calc(var(--u) * 8)/1.75 var(--pixel-font, monospace); text-align: center; }
 @media (max-width: 640px) {
-    .arcade-board { font-size: 10px; }
+    .arcade-board { font-size: calc(var(--u) * 8); }
     .arcade-board th, .arcade-board td { padding: 5px 3px; }
     .arcade-board th:nth-child(6), .arcade-board td:nth-child(6) { display: none; }
     .arcade-entry { gap: 6px 12px; }
 }
 
 /* Level codes, in both games' level select */
-.arcade-code { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 0; padding: 4px; font: 400 11px/1.6 var(--pixel-font); }
+.arcade-code { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 0; padding: 4px; font: 400 calc(var(--u) * 8)/1.625 var(--pixel-font); }
 .arcade-code label { display: flex; align-items: center; gap: 12px; color: #ffd93d; }
-.arcade-code input { width: 190px; height: 44px; padding: 4px 10px 0; border: 0; border-radius: 0; background: #0d0818; color: #fff; box-shadow: 0 0 0 3px #5d5478; font: 400 16px/1 var(--pixel-font); text-transform: uppercase; }
-.arcade-code input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.arcade-code input { width: 190px; height: 44px; padding: 4px 10px 0; border: 0; border-radius: 0; background: #0d0818; color: #fff; box-shadow: 0 0 0 calc(var(--u) * 2) #5d5478; font: 400 calc(var(--u) * 8)/1 var(--pixel-font); text-transform: uppercase; }
+.arcade-code input:focus-visible { outline: calc(var(--u) * 2) solid #fff; outline-offset: calc(var(--u) * 2); }
 .arcade-code .glass-btn { min-height: 44px; }
 .arcade-code p { margin: 0; color: #cfc8e6; }
 .arcade-code p:empty { display: none; }

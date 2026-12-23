@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-23: Coins, tokens, snaps and found things in aMAZEment sound like a purse, change and foil in every world; the older recordings of bites are no longer played there.
 - 2026-12-23: Four more recordings for Kaleidovoid's coming worlds and the host of its last fight, lighter music files, and one simple way for a new world to borrow a recording and change it until it has its own.
 - 2026-12-23: The games no longer play any tune made on the spot. While a world's recorded music loads, the loop before it plays on; if it cannot be had, another recording takes its place, or it is quiet. The first loop now loads before all effects.
 - 2026-12-23: Kaleidovoid's last boss is fair now: while the picture closes, the squeeze never takes the last ship, so the hints about the way out always come in time, the last one with arrows.

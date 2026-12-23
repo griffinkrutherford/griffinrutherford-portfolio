@@ -50,7 +50,7 @@ const fs=require('node:fs');
   assert.equal(await demo.getAttribute('data-running'),'false','the demo rests during the game');
   await settle(page);await page.waitForTimeout(400);crisp(await grid('.maze-stage canvas'),'the game');
 
-  // Arrows and WASD both steer: left along the start row eats pellets, then D goes back through empty tiles.
+  // Arrows and WASD both steer: left along the start row takes coins, then D goes back over empty stones.
   await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=20);
   await page.keyboard.press('d');await page.waitForTimeout(900);
   await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>=50);
@@ -122,6 +122,7 @@ const fs=require('node:fs');
    for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count(),panes=await page.locator('.glass-lens').count();assert(live<=(width<=768?0:4),`${live} live filters at ${width}`);assert(panes<=(width<=768?7:13),`${panes} glass panes at ${width}`);}
    await page.locator('#play-game').click();assert(await fits());
    assert(await page.locator('.maze-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+.5&&b.top>=0&&b.bottom<=innerHeight+.5;}),`the game fits ${width}`);
+   assert(await page.locator('.maze-stats > div').evaluateAll(all=>{const row=document.querySelector('.maze-stats').getBoundingClientRect();return all.every(d=>{const b=d.getBoundingClientRect();return b.left>=row.left&&b.right<=row.right+.5&&d.scrollWidth<=d.clientWidth+1;});}),`score, best, level and lives fit ${width}`);
    await page.screenshot({path:`${out}/game-${width}.png`});await context.close();
   }
 
@@ -146,7 +147,9 @@ const fs=require('node:fs');
   // The worlds arrive only when the card comes near.
   ({context,page}=await open());
   const asked=[];page.on('request',r=>asked.push(r.url()));
-  const early=await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>/\/maze-|arcade-scores/.test(e.name)).length);assert.equal(early,0,'the big files wait');
+  const early=await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>/\/maze-|arcade-scores/.test(e.name)).map(e=>[e.name.match(/([^/?]+)(\?|$)/)[1],e.decodedBodySize]));
+  // The card's own street needs four small files at once (people, plans, walls, figures). Nothing else may come early, and they must stay small.
+  assert.deepEqual(early.map(e=>e[0]).sort(),['maze-cast.js','maze-figures.js','maze-layouts.js','maze-street.js'],'the big files wait');assert(early.reduce((n,e)=>n+e[1],0)<80000,'the early files stay small');
   await page.evaluate(()=>{localStorage.setItem('primaryColor','#123456');localStorage.setItem('secondaryColor','#abcdef');});await page.reload();
   const ink=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--tint-primary')),mine=await ink();
 
@@ -186,7 +189,7 @@ const fs=require('node:fs');
   await page.keyboard.type('kkk');await page.keyboard.press('Enter');assert.match(await page.locator('.arcade-hint').innerText(),/other letters/i);
   for(let i=0;i<3;i++)await page.keyboard.press('ArrowLeft');
   await page.keyboard.type('gk');await page.keyboard.press('ArrowUp');await page.screenshot({path:`${out}/initials.png`});await page.keyboard.press('Enter');
-  await page.locator('.arcade-board tr.is-new').waitFor();const row=await page.locator('.arcade-board tr.is-new').innerText();assert.match(row,/1st\s+GKL\s+[\d,]+\s+1-1\s+Quarter Eater/);
+  await page.locator('.arcade-board tr.is-new').waitFor();const row=await page.locator('.arcade-board tr.is-new').innerText();assert.match(row,/1st\s+GKL\s+[\d,]+\s+1-1\s+Pickpocket/);
   assert.match(await page.locator('.arcade-board').innerText(),/kept on this device/i);await page.screenshot({path:`${out}/scores.png`});
   assert(await page.evaluate(()=>Number(localStorage.getItem('mazeHighScore'))>0));
   await page.getByRole('button',{name:'Clear scores'}).click();assert.match(await page.locator('.maze-board-tools').innerText(),/Clear all/);
@@ -196,7 +199,7 @@ const fs=require('node:fs');
 
   // Keeping a look is the only thing that changes the saved colours.
   await page.locator('.maze-start .glass-btn-primary').click();await settle(page);await page.keyboard.press('p');await page.locator('[data-act="keep"]').click();
-  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('primaryColor'),localStorage.getItem('secondaryColor')]),['#3557ff','#ffc53d']);
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('primaryColor'),localStorage.getItem('secondaryColor')]),['#8a3b6e','#e88a5a']);
   await page.locator('[data-act="close"]').click();await page.waitForTimeout(900);assert.notEqual(await ink(),mine,'the look stays after the game');
   assert.deepEqual(asked.filter(url=>new URL(url).origin!==new URL(root).origin&&!/calendly|token-stats|googleapis|gstatic|cdnjs|jsdelivr|fontawesome/.test(url)),[],'the game sends nothing');await context.close();
 
@@ -218,7 +221,7 @@ const fs=require('node:fs');
   const seen=[];let scenes=0;
   for(let i=0;i<27;i++){
    await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>0.2&&document.querySelector('.maze-dialog').dataset.state==='playing'&&document.querySelector('.maze-ready').hidden,null,{timeout:20000});seen.push(await page.locator('[data-hud="level"]').textContent());
-   await page.evaluate(()=>{const game=window.run;window.run=null;if(game.finale){Object.assign(game.finale,{phase:3,known:0,gone:3});game.boss.hp=1;return;}if(game.boss){while(game.boss.hp>0)game.hurtBoss(game.ghosts.find(g=>g.kind.boss));return;}game.pellets.fill(0);game.pellets[game.maze.id(1,1)]=1;game.left=1;game.ghosts.forEach(g=>{g.state='house';g.wait=1e9;});Object.assign(game.pac,{t:game.maze.id(2,1),d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
+   await page.evaluate(()=>{const game=window.run;window.run=null;if(game.finale){Object.assign(game.finale,{phase:3,known:0,gone:3});game.boss.hp=1;return;}if(game.boss){while(game.boss.hp>0)game.hurtBoss(game.ghosts.find(g=>g.kind.boss));return;}const last=[...game.maze.pellets.keys()].find(t=>game.maze.pellets[t]===1&&game.maze.pellets[t+1]===1&&game.maze.next[(t+1)*4+1]===t);game.pellets.fill(0);game.pellets[last]=1;game.left=1;game.ghosts.forEach(g=>{g.state='house';g.wait=1e9;});Object.assign(game.pac,{t:last+1,d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
    if(i%3===2){await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene');scenes++;const before=await picture(page);await page.waitForFunction(old=>document.querySelector('.maze-stage canvas').toDataURL()!==old,before,{timeout:3000});
     if(i===2)await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing',null,{timeout:12000});else await page.keyboard.press('Enter');}
   }

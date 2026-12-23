@@ -1,5 +1,5 @@
 /*
- * Pixel art for the other worlds, drawn by hand for this site: ghosts, bosses, fruit, power-ups, and what walls and floors are made of.
+ * Pixel art for the other worlds, drawn by hand for this site: bosses, fruit, power-ups, and what walls and floors are made of.
  * One character is one pixel, like in pacman-art.js. Bosses are left halves, mirrored when they are drawn.
  */
 (function (root, make) {
@@ -7,117 +7,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    /* Looks 4 to 10, heads only; they share their feet with the first four. */
-    const HEADS = [[ // Echo: two halves that do not quite match
-        '......LD......',
-        '.....LLDD.....',
-        '....LLLDDD....',
-        '...LLLLDDDD...',
-        '..LLLLLDDDDD..',
-        '.LLLLLLDDDDDD.',
-        '.LLLLLLDDDDDD.',
-        '.LBBBBBDDDDDD.',
-        '.LBBBBBDDDDDD.',
-        '.LBBBBBDDDDDD.',
-        '.LBBBBBDDDDDD.'
-    ], [ // Brix: a hard hat and square shoulders
-        '....LLBBBB....',
-        '...LWWBWWBB...',
-        '...LBBBBBBD...',
-        'WWWWWWWWWWWWWW',
-        '.LLBBBBBBBBBB.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBBBBBBBD.',
-        '.LBBBBBBBBBBD.',
-        '.BBBBBBBBBBBD.',
-        '.BBBBBBBBBBDD.'
-    ], [ // Peep: a bow, and hands ready to hide behind
-        '..WW......WW..',
-        '..WLWW..WWLW..',
-        '..WLLWWWWLLW..',
-        '..WWWWLLWWWW..',
-        '...LLBBBBBB...',
-        '..LLBBBBBBBB..',
-        '.LLBBBBBBBBBB.',
-        '.LBBBBBBBBBBD.',
-        'LLBBBBBBBBBBDD',
-        'LLBBBBBBBBBBDD',
-        '.BBBBBBBBBBDD.'
-    ], [ // Twofer: two heads are better than one
-        '..............',
-        '..LLB....LBB..',
-        '.LLBBB..LBBBB.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBDLBBBBB.',
-        '.LBBBBDLBBBBB.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBBBBBBBD.',
-        '.LBBBBBBBBBBD.',
-        '.BBBBBBBBBBBD.',
-        '.BBBBBBBBBBDD.'
-    ], [ // Bolt: always looks a little late
-        '..........WW..',
-        '........WWW...',
-        '......LWWW....',
-        '....LLBWWWWW..',
-        '..LLLBBBBWWB..',
-        '.LLBBBBBWWBBB.',
-        '.LBBBBBBWBBBB.',
-        'LLBBBBBBBBBBD.',
-        '.LBBBBBBBBBBD.',
-        'LBBBBBBBBBBBD.',
-        '.BBBBBBBBBBDD.'
-    ], [ // Doze: a nightcap
-        '....WWWWW.....',
-        '...WLLLLWW....',
-        '..WLLWWWLWW...',
-        '..WWWLLLWWWW..',
-        '.WWWWWWWWW.WW.',
-        '.LLBBBBBBB.WW.',
-        '.LBBBBBBBBBBB.',
-        '.LBBBBBBBBBBD.',
-        '.LBBBBBBBBBBD.',
-        '.BBBBBBBBBBBD.',
-        '.BBBBBBBBBBDD.'
-    ], [ // Mothball: feelers and folded wings
-        'W..W......W..W',
-        '.W..W....W..W.',
-        '..WW.LLBB.WW..',
-        '....LLBBBB....',
-        'L..LLBBBBBB..D',
-        'LL.LBBBBBBB.DD',
-        'LLLLBBBBBBBDDD',
-        'LLLBBBBBBBBDDD',
-        '.LLBBBBBBBBDD.',
-        '..LBBBBBBBBD..',
-        '...BBBBBBBD...'
-    ]];
-    const BODIES = [
-        {L: '#d9e6ff', B: '#9db4f5', D: '#5468c9', W: '#ffffff'}, {L: '#f0a47c', B: '#c9603b', D: '#8a3a22', W: '#ffd23f'},
-        {L: '#ffe0ef', B: '#ff9ccb', D: '#c75c93', W: '#ff4d88'}, {L: '#dcff9e', B: '#a4d63f', D: '#5f8f1d', W: '#ffffff'},
-        {L: '#fff2a8', B: '#ffd02e', D: '#c78a10', W: '#ffffff'}, {L: '#c3d0f0', B: '#7d90cf', D: '#48579a', W: '#f2f4ff'},
-        {L: '#f1e4c8', B: '#cdb48a', D: '#8c7450', W: '#fff7dd'}
-    ];
-    /* Half a Twofer. */
-    const SMALL = [
-        '...LLB...',
-        '..LLBBB..',
-        '.LLBBBBB.',
-        '.LWWBWWB.',
-        '.LWPBWPB.',
-        '.LBBBBBD.',
-        '.BBBBBBD.',
-        '.BBBBBDD.',
-        '.B.BD.DD.'
-    ];
-
     /* Left halves, 11 x 22. */
-    const BOSSES = [{ // The Landlord
+    const BOSSES = [{ // The Landlord: a safe that wears a hat and keeps what it is given
         rows: [
-            '...........', '.....KKKKKK', '.....KSKKKK', '.....KSKKKK', '.....KSKKKK', '.....RRRRRR', '..KKKKKKKKK', '..KKKKKKKKK', '....LBBBBBB', '...LBBBBBBB', '..LBBWWWBBB',
-            '..LBGWPPGBB', '..LBGWPPGBB', '.LLBBGGGBBB', '.LBBBKKKKBB', '.LBKKKKKKKK', '.LBKKBBBKKB', '.LBBBBBBBBB', '.LBBBBBBBWW', '.BBBBBBBBWR', '.BBB.BBBB.B', '..B...BB...'
-        ], colours: {K: '#1f1626', S: '#5a4a68', R: '#ffc53d', L: '#ff9db5', B: '#e2466f', W: '#ffffff', P: '#24135c', G: '#ffd76a'}
+            '....KKKKKKK', '....KSKKKKK', '....KSKKKKK', '....KSKKKKK', '....RRRRRRR', '..KKKKKKKKK', '..kkkkkkkkk', '.kLLLLLLLLL', 'kLBBBBBBBBB', 'kLBkkkkkkkk', 'kLBkGGGGGGG',
+            'kLBkGWWWGGG', 'kLBkGWPWGGg', 'kLBkGWWWGgk', 'kLBkGGGGGgR', 'kLBkGKKGGGg', 'kLBkKKKKKKG', 'kLBkGKKKKKK', 'kLBkkkkkkkk', '.kBBBBBBBBB', '..kkkkkkkkk', '..kDDDk....'
+        ], colours: {K: '#1f1626', S: '#6a5878', R: '#ffc53d', k: '#2a1020', L: '#ff9db5', B: '#c2395f', D: '#7d2340', G: '#b9c3d6', g: '#7a86a0', W: '#ffffff', P: '#24135c'}
     }, { // Avalanche
         rows: [
             '......WWWWW', '....WWWWWWW', '...WWWWLWWW', '..WWWLWWWWW', '..WWWWWWWWW', '.WWKKKWWWWW', '.WWWKKKKWWW', '.WWWWWKKKWW', 'WWWWWPPWWWW', 'WWLWWPPWWWW', 'WWWWWWWWWWW',
@@ -153,11 +48,7 @@
     }];
 
     const FRUIT = {
-        icepop: ['...PPPPPP...', '..PWPPPPQP..', '..PWPPPPQP..', '..PWPPPPQP..', '..CCCCCCCC..', '..CWCCCCTC..', '..CWCCCCTC..', '..CCCCCCCC..', '.....NN.....', '.....NN.....', '.....NN.....', '............'],
-        bulb: ['....HHHH....', '...HWWYYY...', '..HWWYYYYY..', '..HWYYYYYY..', '..HYYOOYYY..', '..YYOYYOYY..', '...YOYYOY...', '...YYOOYY...', '....SSSS....', '....KKKK....', '....SSSS....', '.....KK.....'],
-        donut: ['............', '...PPPPPP...', '..PPWPPGPP..', '.PPPPPPPPPP.', '.PGPP..PPWP.', '.PPP....PPP.', '.PPW....PGP.', '.APPP..PPPA.', '.AAPPPPPPAA.', '..AAAPPAAA..', '...AAAAAA...', '............'],
-        comet: ['O...........', '.OO..O......', '..YO..OO....', '..OYYO.OO...', '...YHYYYO...', '....YHHCCC..', '.OO.YHCCWCC.', '..OYYCCWCCC.', '....OCCCCCT.', '.....CCCCTT.', '......CTTT..', '............'],
-        key: ['............', '.HYYY.......', 'HYYOYY......', 'HY..OY......', 'YY..YYYYYYYY', 'YY..YOOOOOYO', 'YO..YO...YO.', 'YYYYYO..YYO.', '.YYYO...YO..', '..OO........', '............', '............']
+        bulb: ['....HHHH....', '...HWWYYY...', '..HWWYYYYY..', '..HWYYYYYY..', '..HYYOOYYY..', '..YYOYYOYY..', '...YOYYOY...', '...YYOOYY...', '....SSSS....', '....KKKK....', '....SSSS....', '.....KK.....']
     };
     const ITEMS = {
         shield: ['..CC....CC..', '.CWWCCCCTTC.', '.CWCCCCCCTC.', '.CWCCWWCCTC.', '.CWCCWWCCTC.', '.CCWWWWWWTC.', '.CCWWWWWWTC.', '.CCCCWWCCTC.', '..CCCWWCTC..', '..CCCCCCTC..', '...CCCTTC...', '.....CC.....'],
@@ -198,5 +89,5 @@
     const GLYPHS = ['.###.|#...#|#..##|#.#.#|##..#|#...#|.###.', '#####|#....|####.|....#|....#|#...#|.###.', '..##.|.#...|#....|####.|#...#|#...#|.###.', '.###.|#...#|....#|...#.|..#..|.#...|#####',
         '#...#|##.##|#.#.#|#...#|#...#|#...#|#...#', '#####|#....|#....|####.|#....|#....|#####', '.###.|#...#|#....|#.###|#...#|#...#|.###.', '#.#.#|.#.#.|#.#.#|.#.#.|#.#.#|.#.#.|#.#.#', '#####|.....|#####|.....|#####|.....|#####', '..#..|.###.|#####|.###.|..#..|.....|#...#'].map(rows => rows.split('|'));
 
-    return {HEADS, BODIES, SMALL, BOSSES, FRUIT, ITEMS, MARKS, PALETTE, WALLS, GLYPHS, noise};
+    return {BOSSES, FRUIT, ITEMS, MARKS, PALETTE, WALLS, GLYPHS, noise};
 });

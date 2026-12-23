@@ -170,7 +170,6 @@ window.ArcadeCabinets = (function () {
                 layer.style.zIndex = 60; plate.style.visibility = 'hidden'; screenOf(machine);
             }
             if (painter) painter.draw(list.sort((a, b) => b.deep - a.deep), [left, top, stage.clientWidth / unit, stage.clientHeight / unit]);
-            for (const item of list) want(item.machine.owner, item.seenAt);
         }
         const follower = machine => { const list = [...machines.values()].filter(m => m.solid); return list.length > 1 ? list[(list.indexOf(machine) + 1) % list.length] : null; };
         function rest() {
@@ -178,7 +177,7 @@ window.ArcadeCabinets = (function () {
             window.Arcade?.pixels?.snap(stage); // the glass counts from here
             parked = follower(current); spin.yaw = spin.speed = 0; spin.mode = '';
             look(current.window, [[current, front], ...(parked ? [[parked, back]] : [])], current);
-            stage.classList.remove('is-turned'); copies();
+            stage.classList.remove('is-turned'); copies(); if (stage.dataset.turns) fill();
         }
 
         /* ---------- Changing places ---------- */
@@ -223,7 +222,8 @@ window.ArcadeCabinets = (function () {
         /* ---------- Turning a machine by hand ---------- */
 
         const spin = {yaw: 0, speed: 0, goal: 0, mode: '', frame: 0, wait: 0, last: 0};
-        const canSpin = () => current?.solid && painter && !turning && !finish;
+        let wished = 0; // a turn asked for before every side was there
+        const canSpin = () => full(current) && painter && !turning && !finish;
         function turned() {
             stage.classList.add('is-turned');
             // On a phone, where the machine stands closer than it fits, one steps back to see it turn.
@@ -254,7 +254,7 @@ window.ArcadeCabinets = (function () {
         }
         const SIDES = ['Front', 'Right-hand side', 'Back', 'Left-hand side'];
         function stepTurn(by) {
-            if (!canSpin()) return;
+            if (!canSpin()) { wished = by; return; }
             spin.goal = (spin.mode === 'step' || spin.mode === 'held' ? spin.goal : Math.round(spin.yaw / 15) * 15) + by;
             const side = ((Math.round(-spin.goal / 90) % 4) + 4) % 4; say(`${SIDES[side]} of the machine`);
             if (still.matches) { spin.yaw = spin.goal; spin.mode = 'held'; turned(); goHome(6000); } else run('step');
@@ -278,7 +278,8 @@ window.ArcadeCabinets = (function () {
                 hold.on = true; stage.setPointerCapture?.(event.pointerId); stage.classList.add('is-held');
                 if (hold.machine && canSpin()) { spin.mode = 'held'; clearTimeout(spin.wait); cancelAnimationFrame(spin.frame); }
             }
-            if (!hold.on || !hold.machine || !canSpin()) return;
+            if (!hold.on || !hold.machine) return;
+            if (!canSpin()) { hold.x = event.clientX; hold.yaw = spin.yaw; return; } // it follows from where the hand is once it can
             hold.trail.push([event.timeStamp, event.clientX]); if (hold.trail.length > 6) hold.trail.shift();
             spin.yaw = hold.yaw + dx / current.window.unit / GRIP * 180 / Math.PI;
             if (!hold.asked) { hold.asked = true; requestAnimationFrame(() => { if (hold) hold.asked = false; if (canSpin() && spin.mode === 'held') turned(); }); }
@@ -377,16 +378,31 @@ window.ArcadeCabinets = (function () {
             await Promise.all([...machines.values()].filter(m => m !== first).map(async machine => { machine.front.src = (await picture(at(machine.game.id, 'rest.avif'))).src; }));
             if (near) loadTurns();
         }
-        /* Pictures are kept as they came and unpacked when the machine is about to show that side. */
+        /* Pictures are kept as they came. The machine in front has every side on the graphics chip before it can be turned, so that nothing
+           arrives late and jumps; the one behind keeps only the sides it shows there and on its way to the front. */
+        const NEARBY = 4, beside = (machine, i) => Math.min(i, machine.solid.views.length - i) <= NEARBY;
+        const full = machine => !!machine?.solid && machine.solid.views.every(view => view.picture);
         async function unpack(machine, index) {
             const {solid, files} = machine, side = solid.views[index]; if (side.picture || side.busy || !files.has(index)) return;
             side.busy = true;
-            try { const file = files.get(index), image = await createImageBitmap(file); if (!dead) painter.add(solid, index, image); image.close(); } finally { side.busy = false; }
-            if (!turning && !finish && !dead && spin.mode !== 'coast') spin.yaw ? turned() : rest();
+            try { const image = await createImageBitmap(files.get(index)); if (!dead && painter) painter.add(solid, index, image); image.close(); } finally { side.busy = false; }
         }
-        function want(machine, yaw) {
-            const n = machine.solid.views.length, at = yaw / (360 / n), low = Math.floor(at);
-            for (const i of [low, low + 1, low + 2, low - 1]) { const side = machine.solid.views[((i % n) + n) % n]; if (!side.picture) unpack(machine, ((i % n) + n) % n); }
+        let filling = null;
+        async function fill() { // one side per frame, and none while something moves
+            const machine = current; if (!machine?.solid || filling === machine || !painter || full(machine) && stage.dataset.full === machine.game.id) return;
+            const off = i => Math.min(i, machine.solid.views.length - i);
+            filling = machine;
+            try {
+                for (const other of machines.values()) if (other !== machine && other.solid) painter.drop(other.solid, i => beside(other, i));
+                for (const i of machine.solid.views.map((view, i) => i).sort((a, b) => off(a) - off(b))) {
+                    while (finish && !dead) await new Promise(requestAnimationFrame);
+                    if (dead || !painter || current !== machine) return;
+                    if (machine.solid.views[i].picture) continue;
+                    await unpack(machine, i); await new Promise(requestAnimationFrame);
+                }
+            } finally { if (filling === machine) filling = null; }
+            if (!full(machine) || current !== machine) return;
+            stage.classList.add('has-turner'); stage.dataset.full = machine.game.id; const by = wished; wished = 0; if (by) stepTurn(by);
         }
         let turnsAsked = false;
         async function loadTurns() {
@@ -402,11 +418,11 @@ window.ArcadeCabinets = (function () {
                     const image = await createImageBitmap(face); painter.add(solid, 0, image); image.close(); machine.solid = solid;
                 }));
                 if (dead || !painter) return;
-                if (!finish) rest(); stage.classList.add('has-turner');
+                if (!finish) rest();
                 // Then all the other sides, the ones near the front first, four at a time, so that they never hold up the game.
                 const jobs = [...machines.values()].flatMap(machine => machine.sheet.turn.map((s, i) => [machine, i, s])).filter(([, i]) => i).sort((a, b) => Math.min(a[2].yaw, 360 - a[2].yaw) - Math.min(b[2].yaw, 360 - b[2].yaw));
-                const work = async () => { for (let job; (job = jobs.shift());) { const [machine, i, {file}] = job; machine.files.set(i, await got(at(machine.game.id, file), 'blob')); if (Math.min(i, machine.sheet.turn.length - i) <= 4) await unpack(machine, i); } };
-                await Promise.all([work(), work(), work(), work()]); stage.dataset.turns = 'ready';
+                const work = async () => { for (let job; (job = jobs.shift());) { const [machine, i, {file}] = job; machine.files.set(i, await got(at(machine.game.id, file), 'blob')); if (beside(machine, i)) await unpack(machine, i); } };
+                await Promise.all([work(), work(), work(), work()]); stage.dataset.turns = 'ready'; fill();
             } catch (error) { console.warn('The arcade machines cannot turn.', error); } // they still change places with a plain fade
         }
 

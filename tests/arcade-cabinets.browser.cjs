@@ -131,6 +131,21 @@ const fs=require('node:fs'),path=require('node:path');
    await swipe(0,220);await page.waitForTimeout(300);const to=await page.evaluate(()=>scrollY);assert(from-to>120,`the page scrolls under the finger, by ${from-to}`);assert.equal(await page.evaluate(()=>window.turned),0,'and the machine stands still');
    await middle(page);await page.waitForTimeout(300);const still=await page.evaluate(()=>scrollY);await swipe(-120,0);assert(await page.evaluate(()=>window.turned)>0,'sideways it turns');assert.equal(await page.evaluate(()=>scrollY),still);assert(!await page.locator('.maze-dialog').isVisible());await context.close();
   },
+  async smooth(){
+   // Every side is there before the machine can be turned: nothing arrives during a turn, and no angle is drawn from pictures further apart than two neighbours.
+   const watch=()=>{window.seen={gaps:[],adds:0};let made;Object.defineProperty(window,'ArcadeMachine',{configurable:true,get:()=>made,set(real){made={...real,create(canvas){const own=real.create(canvas);if(!own)return own;return {...own,
+     add(...a){window.seen.adds++;return own.add(...a);},
+     draw(list,at){for(const {machine,yaw,seenAt=yaw} of list){const off=machine.views.filter(v=>v.picture).map(v=>((v.yaw-seenAt)%360+540)%360-180);window.seen.gaps.push(Math.min(...off.filter(v=>v>=0))-Math.max(...off.filter(v=>v<=0)));}return own.draw(list,at);}};}};}});};
+   const {context,page}=await open({setup:watch}),fresh=()=>page.evaluate(()=>{window.seen={gaps:[],adds:0};}),check=async label=>{const {gaps,adds}=await page.evaluate(()=>window.seen),wide=gaps.filter(g=>!(g<=15.01)).length;assert(gaps.length>10,`${label}: it moved`);assert.deepEqual({adds,wide},{adds:0,wide:0},`${label}: no picture arrives late or is missing`);};
+   await near(page);await page.waitForSelector('.arcade-stage[data-full="maze"]',{timeout:60000});await middle(page);await page.waitForTimeout(300);
+   const flick=async()=>{const glass=await box(page,'[data-machine].is-front .arcade-plate'),x=glass.left+glass.width/2,y=glass.top+glass.height/2;for(let n=0;n<3;n++){await page.mouse.move(x+60,y);await page.mouse.down();for(let i=1;i<=8;i++){await page.mouse.move(x+60-i*22,y);await page.waitForTimeout(8);}await page.mouse.up();await page.waitForTimeout(400);}};
+   await fresh();await flick();await page.locator('.arcade-turner').click();await page.waitForTimeout(700);await check('aMAZEment turns');
+   await page.waitForFunction(()=>!document.querySelector('.arcade-stage').classList.contains('is-turned'),null,{timeout:15000});
+   await fresh();await page.locator('.arcade-bar .is-next').click();await settled(page,'shooter');assert.equal(await page.evaluate(()=>window.seen.gaps.filter(g=>!(g<=15.01)).length),0,'changing places: no side is missing');
+   // Asked to turn at once, it waits for its last sides and then does.
+   await page.locator('.arcade-turner').click();await page.waitForFunction(()=>document.querySelector('.arcade-stage').classList.contains('is-turned'),null,{timeout:20000});assert.equal(await page.locator('.arcade-stage').getAttribute('data-full'),'shooter');
+   await fresh();await flick();await check('Kaleidovoid turns');await context.close();
+  },
   async calm(){
    const {context,page,asked}=await open({reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});
    await near(page);await settled(page,'maze');

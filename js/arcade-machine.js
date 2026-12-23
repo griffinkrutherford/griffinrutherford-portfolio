@@ -11,7 +11,7 @@
  */
 window.ArcadeMachine = (function () {
     'use strict';
-    const DEPTH = 1024, NEAR = .5, FAR = 2.4, KEEP = 10; // KEEP: pictures per machine on the graphics chip at once
+    const DEPTH = 1024, NEAR = .5, FAR = 2.4;
     const VERTEX = `#version 300 es
         in vec3 at; uniform vec3 low, size; uniform mat4 now, one, two; uniform vec4 frame, screen;
         out vec4 a, b; out vec2 spot;
@@ -89,29 +89,27 @@ window.ArcadeMachine = (function () {
             const body = mesh(new Uint16Array(data, 32, points * 3), new Uint16Array(data, 32 + points * 6, triangles * 3));
             const camera = lens(sheet, sheet.camera), [w, h] = sheet.screen.map(v => v * .53), c = Math.cos(sheet.lean), s = Math.sin(sheet.lean), y = sheet.middle + .002 * c, z = sheet.height - .002 * s;
             const pane = mesh(new Float32Array([[-w, h], [w, h], [w, -h], [-w, -h]].flatMap(([x, u]) => [x, y + u * s, z + u * c])), new Uint16Array([0, 1, 2, 0, 2, 3]));
-            const views = sheet.turn.map(({yaw, box}) => ({yaw, box, matrix: times(camera, turned(yaw)), picture: null, depth: null, used: 0}));
+            const views = sheet.turn.map(({yaw, box}) => ({yaw, box, matrix: times(camera, turned(yaw)), picture: null, depth: null}));
             return {sheet, low, size, body, pane, camera, views, game: null, screen: [1 / sheet.screen[0], s / sheet.screen[1], c / sheet.screen[1], .5 + (sheet.middle * s + sheet.height * c) / sheet.screen[1]]};
         }
         const texture = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE); return t; };
         const windowOf = (at, [left, top, wide, high]) => gl.uniform4f(at.frame, left, top, 2 / wide, 2 / high);
-        let clock = 0;
         function add(item, index, picture) {
             const view = item.views[index], [x0, x1, y0, y1] = item.sheet.view;
             if (view.picture) gl.deleteTexture(view.picture);
             view.picture = texture(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
             gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-            view.used = ++clock;
             if (!view.depth) {
-                view.depth = texture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, DEPTH, DEPTH, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+                view.depth = texture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT16, DEPTH, DEPTH, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_SHORT, null);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
                 gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, view.depth, 0); gl.drawBuffers([gl.NONE]);
                 gl.viewport(0, 0, DEPTH, DEPTH); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(shade.made);
                 gl.uniform3fv(shade.at.low, item.low); gl.uniform3fv(shade.at.size, item.size); gl.uniformMatrix4fv(shade.at.now, false, view.matrix); windowOf(shade.at, [x0, y0, x1 - x0, y1 - y0]);
                 gl.bindVertexArray(item.body.array); gl.drawElements(gl.TRIANGLES, item.body.count, gl.UNSIGNED_SHORT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             }
-            const loaded = item.views.filter(v => v.picture && v !== view);
-            if (loaded.length >= KEEP) { const old = loaded.reduce((a, b) => b.used < a.used ? b : a); gl.deleteTexture(old.picture); old.picture = null; }
         }
+        /* Takes pictures of a machine off the graphics chip again. */
+        function drop(item, keeps) { item.views.forEach((view, i) => { if (keeps(i)) return; for (const key of ['picture', 'depth']) { gl.deleteTexture(view[key]); view[key] = null; } }); }
         /* list: [{machine, yaw, seenAt, move: [x, y, z], dark}], the farthest first; seenAt is the angle the camera sees when the machine stands to one side; seen: the metres at the left and top edge, and the width and height shown. */
         function draw(list, seen) {
             gl.viewport(0, 0, canvas.width, canvas.height); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -121,7 +119,6 @@ window.ArcadeMachine = (function () {
                 if (!near.length) continue;
                 const before = near.filter(n => n.off <= 0).sort((a, b) => b.off - a.off)[0], after = near.filter(n => n.off >= 0).sort((a, b) => a.off - b.off)[0], one = before || after, two = after || before;
                 const share = one === two || two.off === one.off ? 0 : -one.off / (two.off - one.off), [x0, x1, y0, y1] = item.sheet.view, camera = view || item.camera;
-                one.v.used = two.v.used = ++clock;
                 [[one.v.picture], [two.v.picture], [one.v.depth], [two.v.depth], [item.game?.is || null]].forEach(([t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE0);
                 gl.uniform4fv(paint.at.oneBox, one.v.box); gl.uniform4fv(paint.at.twoBox, two.v.box); gl.uniform4f(paint.at.view, x0, y0, x1 - x0, y1 - y0); gl.uniform1f(paint.at.share, share); gl.uniform1f(paint.at.dark, dark); gl.uniform4fv(paint.at.screen, item.screen); gl.uniform2fv(paint.at.pixels, item.game?.size || [0, 0]);
                 const pass = (what, kind, low, size, now, first, second) => {
@@ -142,7 +139,7 @@ window.ArcadeMachine = (function () {
             gl.bindTexture(gl.TEXTURE_2D, item.game.is); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); item.game.size = [w, h];
         }
-        return {machine, add, draw, show, lens, gl};
+        return {machine, add, drop, draw, show, lens, gl};
     }
     return {create};
 })();

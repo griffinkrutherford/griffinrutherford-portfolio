@@ -214,17 +214,17 @@
             start() { run([0, 4, 7, 9], 0.07); }, over() { run([7, 6, 4, 2, 0], 0.2, 'glass', 0.2); }, menu() { if (free('menu', 0.04)) tone('drop', pitch(4), now(), 0.05, 0.14, fx, 0); }
         };
         /* The last one plays with the tape: it sags, it sinks as it is fed, and now and then it nearly stops. */
-        let weight = 0, sagged = -99, tapeOn = false, cut = 0, ahead = false;
+        let weight = 0, hollow = 0, sagged = -99, tapeOn = false, cut = 0, ahead = false;
         const bend = () => { const t = now(), dip = Math.max(0, Math.sin(t * 0.53) * Math.sin(t * 0.31) - 0.7) / 0.3, sag = Math.max(0, 1 - (t - sagged) / 3.5); return Math.max(0.4, 0.97 + 0.018 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9) - 0.3 * dip - 0.14 * weight - 0.45 * sag); };
         const tape = {
-            feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, starve() { sagged = now(); weight = 0; }, hush() { sagged = now() - 1; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
+            feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, lull(v) { hollow = v || 0; }, starve() { sagged = now(); weight = hollow = 0; }, hush() { sagged = now() - 1; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
         };
         /* Follows the game with the recording of this cue. False if there is none to hear yet. */
         function roll(beat, bpm) {
             const loop = samples && loops[name]; if (!loop) return false;
             const own = samples.list.music[loop.file], here = Math.floor(beat / 4) - Math.max(0, started), open = cue.whole ? 1 : Math.min(1, level + 0.25 + here * 0.05);
             if (!samples.music.follow(loop.file, loop.free ? {bend: name === 'last' ? bend() : 1} : {beat, bpm, back: !!loop.back})) return false;
-            const clear = 1800 * 2 ** (3.4 * open); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
+            const clear = 1800 * 2 ** (3.4 * open - (name === 'last' ? 3 * hollow : 0)); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
             if (!tapeOn) { tapeOn = true; chord = 0; }
             taped = keys[loop.file] || (keys[loop.file] = {root: own.root, scale: own.minor ? MINOR : MAJOR});
             return !own.loose || 'drums';

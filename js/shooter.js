@@ -947,14 +947,16 @@
     }
     /* Where a wasted shot is worse than none, a ship that fires by itself needs a way to stop. */
     const restraint = () => !!game && (!!game.rules.swallow || game.boss.on && !!game.boss.def.restraint);
+    /* The button is there with every boss, so that it says nothing about any of them; the last one is not explained in the panel either. */
+    const holdable = () => restraint() || !!game && game.stage.kind === 'boss', secret = () => game.boss.on && game.boss.last?.kind === 'feed' && game.hint < 3;
     function holdFire(on) { holding = on; holdKey = ''; showHold(); }
     function showHold() {
-        const needed = restraint(), shown = needed && (autoFire || fingers.matches), key = `${needed}${shown}${holding}`;
+        const needed = holdable(), shown = needed && (autoFire || fingers.matches), listed = restraint() && !secret(), key = `${needed}${shown}${listed}${holding}`;
         if (!needed) holding = false;
         if (key === holdKey) return;
         holdKey = key;
         for (const b of ui.holds) { b.hidden = !shown; b.textContent = holding ? 'Fire again' : 'Hold fire'; b.setAttribute('aria-pressed', String(holding)); }
-        ui.holdKey.hidden = !needed;
+        ui.holdKey.hidden = !listed;
     }
     /* ---------- The last boss borrows the page ---------- */
 

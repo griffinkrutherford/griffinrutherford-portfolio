@@ -167,8 +167,12 @@ test('Kaleidovoid: she goes after a while, with a wave, and cannot hold a stage 
 test('Kaleidovoid: a boss that must not be shot notices nothing she does; the last one says its line once', () => {
     const g = core.createGame({data, seed: 5, start: '10-F', practice: true}); while (g.state === 'ready' || g.boss.entering > 0) g.step(idle);
     Object.assign(g.items[0], {on: true, kind: 'luna', x: g.ship.x, y: g.ship.y, t: 0, high: false}); g.drain(); g.step(idle); assert.ok(g.luna.on);
-    const before = g.boss.last.hunger; let lines = 0;
-    step(g, 6, idle, () => { for (let k = 0; k < g.eventCount; k++) if (g.events[k].type === 'lunaSeen') { lines++; assert.equal(g.boss.last.word, Luna.NOTICED.last); } });
+    const before = g.boss.last.hunger; let lines = 0, frames = 0;
+    const seen = step(g, 11, idle, () => {
+        if (frames++ === 480) { g.luna.caught = Luna.FULL - 1; Object.assign(g.bullets.find(b => !b.on), {on: true, x: g.luna.x, y: g.luna.y, vx: 0, vy: 1, speed: 1, accel: 0, turn: 0, wobble: 0, size: 1, t: 1, near: false}); }
+        for (let k = 0; k < g.eventCount; k++) if (g.events[k].type === 'lunaSeen') { lines++; assert.equal(g.boss.last.word, Luna.NOTICED.last); }
+    });
+    assert.ok(seen.moonbeam >= 1); assert.ok(g.boss.last.quiet > 10, 'her beam does not end the quiet');
     assert.equal(lines, 1); assert.ok(g.boss.last.hunger < before);
     for (const line of Object.values(Luna.NOTICED)) assert.match(line, /^[A-Z ]+$/);
 });

@@ -154,8 +154,8 @@
         const s = boss.last; if (!s) return;
         const into = 1 - boss.entering, {dying} = boss;
         if (s.off || dying) { off(ctx, boss, s, t, calm); return; }
-        const kind = s.kind, size = kind === 'feed' ? 34 + 175 * clamp(s.hunger, 0, 1.3) : kind === 'voice' ? 230 - 165 * s.show : 235, swell = s.pulse * (calm ? 2 : 7);
-        ctx.drawImage(whirl(kind, t, size * into * into + swell, kind === 'power' ? 1.7 : kind === 'feed' ? 1.25 - .5 * s.hunger : 1.1, kind === 'feed' ? .7 + s.hunger : kind === 'power' ? .5 : 1.4, calm), 0, 0);
+        const kind = s.kind, shaky = kind === 'feed' && !calm ? clamp(s.lull * 3 - 1.5) : 0, size = kind === 'feed' ? 34 + 140 * clamp(s.hunger, 0, 1.3) + 14 * s.lull * clamp(s.hunger * 2) : kind === 'voice' ? 230 - 165 * s.show : 235, swell = s.pulse * (calm ? 2 : 7);
+        ctx.drawImage(whirl(kind, kind === 'feed' ? t - s.lag : t, size * into * into + swell, kind === 'power' ? 1.7 : kind === 'feed' ? 1.15 - .4 * s.hunger + .07 * shaky * sin(t * 2.6) : 1.1, kind === 'feed' ? .7 + s.hunger : kind === 'power' ? .5 : 1.4, calm), 0, 0);
         if (kind === 'feed' && s.hunger < .32) { ctx.globalAlpha = clamp((.32 - s.hunger) * 5); const f = little()[floor(t * 1.4) & 1]; ctx.drawImage(f, round(boss.x - 23), round(boss.y - 28 + (calm ? 0 : 2 * sin(t * 2)))); ctx.globalAlpha = 1; }
         if (kind === 'frame') { iris(ctx, s, t, calm); if (s.key === 'score') searching(ctx, s, t, calm); else doors(ctx, s, t, calm); }
         if (kind === 'voice') {

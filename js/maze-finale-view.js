@@ -58,9 +58,14 @@ window.createMazeFinaleView = function (kit, skin) {
     function look(stage, maze) {
         const {W, H, field} = dream.fieldOf(maze), face = createFace(W, H), high = maze.H > maze.W ? 0.5 : 0.47;
         const walls = canvasOf(W, H), w = walls.getContext('2d'), image = w.createImageData(W, H);
+        /* The walls are the lining of a pocket: quilted cloth with a seam of brass thread, a thick hem in front, and worn so thin in places that the face shows through. */
         for (let i = 0; i < W * H; i++) {
-            const deep = field[i], tone = deep > 0.3 ? null : deep > -0.8 ? [226, 130, 122, 255] : i % W % 2 || (i / W | 0) % 2 ? [20, 6, 16, 255] : null;
-            if (tone) image.data.set(tone, i * 4);
+            const deep = field[i], x = i % W, y = i / W | 0;
+            if (deep > 0.3) continue;
+            const below = y + 1 < H ? field[i + W] : -9, hem = below > 0.3 || (y + 2 < H && field[i + 2 * W] > 0.3), quilt = (x + y) % 8 === 0 || (x - y + 800) % 8 === 0;
+            const worn = deep < -2 && Math.sin(x * 0.21 + Math.sin(y * 0.17) * 2) + Math.sin(y * 0.26 - x * 0.09) > 1.05 && (x + y) % 2;
+            const tone = worn ? null : below > 0.3 ? [34, 10, 26] : hem ? [142, 74, 92] : deep > -0.8 ? [44, 16, 34] : deep > -1.8 && (x + y) % 4 < 2 ? [226, 164, 92] : quilt ? [66, 28, 50] : [92, 42, 66];
+            if (tone) image.data.set([...tone, 255], i * 4);
         }
         w.putImageData(image, 0, 0);
         const mood = {size: 1, open: 0.5, gape: 0.1, hurt: 0, bright: 0.9, left: 1, right: 1, high};

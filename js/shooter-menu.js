@@ -10,7 +10,7 @@
  */
 window.ShooterMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash} = window.ArcadeMenu;
+    const {canvas, createPen, dither, hash, ranks} = window.ArcadeMenu;
     const W = 180, H = 270, MID = W / 2;
     const INK = '#07040f', NIGHT = '#0a0820', SUN = '#ffd93d', ICE = '#7ffcff', WHITE = '#ffffff', PALE = '#cfc8e6', DIM = '#8a86c8', RIM = '#4a4680', RED = '#ff5c5c';
     const GLASS = {
@@ -326,11 +326,9 @@ window.ShooterMenu = (() => {
 
     /* ---------- High scores ---------- */
 
-    // The house plays too, badly. These names are the game's own and are never saved to the player's table.
-    const HOUSE = ['Lantern', 'Comet', 'Jelly', 'Prism', 'Moth', 'Kite', 'Ember', 'Speck', 'Dust', 'Blink'].map((name, i) => ({name, score: 1000 - i * 100, level: ''}));
-    const ranks = rows => [...rows.map((r, i) => ({name: r.initials, score: r.score, level: r.level, place: i + 1})), ...HOUSE].sort((a, b) => b.score - a.score || (b.place ? 1 : 0) - (a.place ? 1 : 0)).slice(0, 10);
+    const HOUSE = ['Lantern', 'Comet', 'Jelly', 'Prism', 'Moth', 'Kite', 'Ember', 'Speck', 'Dust', 'Blink'];
     function table(pen, m, t) {
-        const rows = ranks(m.info.rows), most = Math.sqrt(rows[0].score);
+        const rows = ranks(m.info.rows, HOUSE), most = Math.sqrt(rows[0].score);
         wheel(pen, MID, 30, 24, 'drift', m.still ? 4 : m.t * .7 + 4, {seed: 15}); ring(pen, MID, 30, 25, SUN); pen.text('Farthest out', MID, 60, SUN, CENTER);
         rows.forEach((row, i) => {
             const y = 78 + i * 17, far = m.still ? 1 : Math.max(0, Math.min(1, t * 2.2 - i * .1)), end = Math.round(150 * Math.sqrt(row.score) / most * far), now = row.place && row.place === m.info.place, ink = now ? SUN : row.place ? WHITE : DIM;
@@ -431,5 +429,5 @@ window.ShooterMenu = (() => {
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
     }
 
-    return {create: () => ({title, modes, map, paused, scores, over, more, pass}), ranks, HOUSE};
+    return {create: () => ({title, modes, map, paused, scores, over, more, pass})};
 })();

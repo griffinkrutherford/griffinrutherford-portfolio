@@ -68,6 +68,8 @@
                 run(0, 0, colour);
                 return wide;
             },
+            /* Calls each(x, y) for every pixel of one letter. */
+            dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase())) for (let i = 0; i < w; i++) each(x + i, y); },
             /* Whole words in lines of at most `wide` pixels; returns the height used. */
             lines(text, x, y, wide, colour, more = {}) {
                 const gap = more.gap || 12, rows = ['']; let used = 0;
@@ -242,5 +244,8 @@
         return home;
     }
 
-    return {create, createPen, createHome, nearest, canvas, dither, hash};
+    /* Ten rows for a table of scores: the player's own and, below or between them, the house's. The house plays badly, and its names are never saved. */
+    const ranks = (rows, house) => [...rows.map((r, i) => ({name: r.initials, score: r.score, level: r.level, place: i + 1})), ...house.map((name, i) => ({name, score: 1000 - i * 100, level: '', place: 0}))].sort((a, b) => b.score - a.score || (b.place ? 1 : 0) - (a.place ? 1 : 0)).slice(0, 10);
+
+    return {create, createPen, createHome, ranks, nearest, canvas, dither, hash};
 });

@@ -67,6 +67,7 @@
         const {ship} = g, wings = g.wings = ['', ''], clocks = [0, 0], plates = g.plates = Array.from({length: 6}, () => ({on: false, x: 0, y: 0, rest: 0, wing: 0}));
         const strays = g.strays = Array.from({length: 3}, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, t: 0, kind: OWN, loose: false, waits: false}));
         let stopped = 0;
+        const acts = g.acts = [-9, -9]; g.bornAt = -9; // for the picture: when each one last used its trait, and when two became one
         g.reach = 0; g.fusable = '';
 
         const fighter = i => FIGHTERS[i < ship.ships - 1 ? wings[i] || OWN : OWN], at = i => i < ship.ships >> 1 ? i : i + 1; // the place of a wing in the row
@@ -96,7 +97,7 @@
         }
         function fuse() {
             const id = g.fusable; if (!id || ship.dead > 0) return;
-            wings[0] = id; wings[1] = ''; ship.ships = 2; ship.safe = max(ship.safe, .8); settle();
+            wings[0] = id; wings[1] = ''; ship.ships = 2; g.bornAt = g.time; acts.fill(-9); ship.safe = max(ship.safe, .8); settle();
             emit('fuse', ship.x, ship.y, ORDER.indexOf(id), id);
         }
         const stray = () => strays.find(s => !s.on) || strays[0];
@@ -134,7 +135,7 @@
         function fire(i, x, y, beat, volley) {
             const {extra, spin, dart} = fighter(i);
             if (extra) for (const [dx, dy, angle, side] of extra) powers.launch(x + dx, y - 9 + dy, UP + angle + (spin ? g.time * spin : 0), side, beat, volley);
-            if (dart && g.time - clocks[i] >= dart.every) { clocks[i] = g.time; for (const a of dart.at) { const s = powers.piece(x, y - 8, UP + a, SHOT_SPEED * .6 * dart.spec.speed, dart.spec); if (s) { s.side = a < 0 ? 1 : -1; s.weight = .7; } } }
+            if (dart && g.time - clocks[i] >= dart.every) { clocks[i] = acts[i] = g.time; for (const a of dart.at) { const s = powers.piece(x, y - 8, UP + a, SHOT_SPEED * .6 * dart.spec.speed, dart.spec); if (s) { s.side = a < 0 ? 1 : -1; s.weight = .7; } } }
         }
         function tick(dt) { for (const o of plates) if (o.on) { o.x = wingX(o.wing) + o.dx; o.y = ship.y + o.dy; if (o.rest > 0) o.rest -= dt; } }
         /* Has a plate stopped this shot? */
@@ -142,7 +143,7 @@
             if (abs(b.y - ship.y) > 24 || ship.dead > 0 || ship.taken > 0) return false;
             for (const o of plates) {
                 if (!o.on || o.rest > 0 || abs(b.y - o.y) > 5 || abs(b.x - o.x) > 7) continue;
-                const {rest, then} = fighter(o.wing).plate; o.rest = rest; b.on = false; emit('deflect', b.x, b.y);
+                const {rest, then} = fighter(o.wing).plate; o.rest = rest; acts[o.wing] = g.time; b.on = false; emit('deflect', b.x, b.y);
                 if (then === 'shot') powers.piece(o.x, o.y, UP, SHOT_SPEED, BACK_UP);
                 if (then === 'dart') powers.piece(o.x, o.y, UP, SHOT_SPEED * .6, CRANE);
                 if (then === 'link') link();
@@ -151,9 +152,9 @@
             }
             return false;
         }
-        function linked() { for (let i = 0; i < ship.ships - 1; i++) { const {ring} = fighter(i); if (ring && g.chain % ring.every === 0) powers.scatterFrom({n: ring.n, speed: 150, piece: STAR}, wingX(i), ship.y - 6, g.time, -1, -1); } }
-        function grazed() { for (let i = 0; i < ship.ships - 1; i++) if (fighter(i).link) { link(); return; } }
-        function caught(x, y) { for (let i = 0; i < ship.ships - 1; i++) { const {scatter} = fighter(i); if (scatter) powers.scatterFrom({n: scatter, speed: 170, piece: STAR}, x, y - 8, g.time, -1, -1); } }
+        function linked() { for (let i = 0; i < ship.ships - 1; i++) { const {ring} = fighter(i); if (ring && g.chain % ring.every === 0) { acts[i] = g.time; powers.scatterFrom({n: ring.n, speed: 150, piece: STAR}, wingX(i), ship.y - 6, g.time, -1, -1); } } }
+        function grazed() { for (let i = 0; i < ship.ships - 1; i++) if (fighter(i).link) { acts[i] = g.time; link(); return; } }
+        function caught(x, y) { for (let i = 0; i < ship.ships - 1; i++) { const {scatter} = fighter(i); if (fighter(i).reach) acts[i] = g.time; if (scatter) powers.scatterFrom({n: scatter, speed: 170, piece: STAR}, x, y - 8, g.time, -1, -1); } }
         settle();
         return {join, fuse, free, lose, drift, fire, tick, stops, linked, grazed, caught, settle, wingAt, adrift: () => strays.some(s => s.on), clear() { for (const s of strays) s.on = false; }};
     }

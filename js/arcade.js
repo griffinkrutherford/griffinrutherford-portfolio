@@ -44,8 +44,8 @@
         };
     })();
     window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
-    const VERSION = '12';
-    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
+    const VERSION = '13';
+    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbours.', builtIn: true},
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}

@@ -1,6 +1,6 @@
-/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel is set there; the letters take the panels' own, --ui-pixel, once there is one. */
+/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel is set there; the letters are as high as the panels'. */
 .luna-card {
-    --luna-pixel: 1px; --luna-font: calc(var(--ui-pixel, 1.5px) * 8);
+    --luna-pixel: 1px; --luna-font: 12px;
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'face says' 'face about' 'face link'; align-content: center; gap: 8px 16px;
     box-sizing: border-box; flex: none; width: 100%; margin: 0; padding: 10px 12px;
     background: #0d0a1e; box-shadow: 0 0 0 2px #3d4a72; color: #fff; text-align: left;

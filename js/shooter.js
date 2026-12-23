@@ -23,7 +23,7 @@
     }
     const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toUpperCase(); // for the pixel letters
     const looks = new Map();
-    const squadLook = window.ShooterSquadLook.create(makeCanvas, SPRITES, FAMILIES);
+    const squadLook = window.ShooterSquadLook.create(makeCanvas);
     /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
     function look(name, hues) {
         const key = `${name}|${hues}`;
@@ -34,6 +34,8 @@
             fps, plain: frames.map(rows => bake(rows, k => palette[k] || '#fff')),
             // Half way to white: a hit still shows, but a crowd being hit does not strobe (tests/shooter-flash.browser.cjs).
             lit: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : mix(rgb(palette[k] || '#ffffff'), [255, 255, 255], .5))),
+            // With Reduce Motion the ground stands still, so a hit lights up only a little.
+            glow: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : mix(rgb(palette[k] || '#ffffff'), [255, 255, 255], .2))),
             hue: tinted.map(tint => frames.map(rows => bake(rows, k => tint[k] || palette[k] || '#fff')))
         };
         looks.set(key, made);
@@ -186,7 +188,7 @@
         }
         function mark(x) { x = Math.round(x); ctx.fillStyle = '#07040f'; ctx.fillRect(x - 4, H - 7, 9, 6); ctx.fillStyle = world.palette.bullet; ctx.fillRect(x, H - 6, 1, 1); ctx.fillRect(x - 1, H - 5, 3, 1); ctx.fillRect(x - 2, H - 4, 5, 1); ctx.fillRect(x - 3, H - 3, 7, 1); }
         function drawEnemy(e, g, time) {
-            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
+            const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? sight.calm ? set.glow : set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
             if (world.holes && e.hurt <= 0 && e.role !== 'word') { stamp(rims(picture), e.x, e.y); return; }
             if (e.role === 'word') { stamp(picture, e.x, e.y); stamp(window.ShooterLetters.letter(e.glyph, '#ffffff', 2, ''), e.x, e.y); return; }
             place(g.rules.room ? turned(picture, g.fall < .5 ? g.wallFrom : g.wall) : picture, e.x, e.y, wrap);
@@ -233,19 +235,20 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
             for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
-        /* The fighter at this place in the row; nothing if it is one of your own ships. */
-        const besides = (g, i, frame) => { const kind = g.wings[i < g.ship.ships >> 1 ? i : i - 1]; return kind && kind !== 'own' ? squadLook.picture(kind, frame) : null; };
+        /* Many shots close by: then the small middle, the part that can be hit, shows. */
+        const dense = g => { let n = 0; for (const b of g.bullets) if (b.on && Math.abs(b.x - g.ship.x) < 34 && Math.abs(b.y - g.ship.y) < 40 && ++n > 3) return true; return false; };
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
             if (s.dead > 0 || g.state === 'over') return;
-            const set = g.rules.hue ? ship.hue[s.hue] : ship.plain, frame = set.length > 2 ? s.tilt < -.4 ? 1 : s.tilt > .4 ? 2 : 0 : 0;
+            const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1, middle = s.x + (lead - (s.ships - 1) / 2) * WING;
             powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
-            ctx.globalAlpha = s.safe > 0 || s.taken > 0 ? .6 : 1;
-            const lead = s.ships >> 1, beat = squadLook.frame(time, sight.calm);
-            for (let i = 0; i < s.ships; i++) if (i !== lead) place(besides(g, i, beat) || set[frame], s.x + (i - (s.ships - 1) / 2) * WING, s.y, wrap);
-            place(set[frame], s.x + (lead - (s.ships - 1) / 2) * WING, s.y, wrap); squadLook.plates(ctx, g);
-            ctx.globalAlpha = 1;
+            for (let i = 0; i < s.ships; i++) if (i !== lead) {
+                const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - (s.ships - 1) / 2) * WING;
+                if (kind && kind !== 'own') place(squadLook.beside(g, n, time, sight.calm), x + (i < lead ? -1 : 1) * squadLook.aside(kind), s.y, wrap); else place(me, x, s.y, wrap);
+            }
+            place(me, middle, s.y, wrap); squadLook.covers(ctx, g);
+            if (!(s.safe > 0) && dense(g)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(middle) - 1, Math.round(s.y) - 1, 2, 2); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(Math.round(middle) - 2, Math.round(s.y) - 1, 1, 2); ctx.fillRect(Math.round(middle) + 1, Math.round(s.y) - 1, 1, 2); }
             const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
                 ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
@@ -322,10 +325,11 @@
             const {ship: s2} = g;
             for (const shot of g.shots) if (shot.on) to.drawImage(shotLooks[0][0], Math.round(shot.x - 1), Math.round(shot.y - up - 4));
             if (s2.dead > 0) return;
-            to.globalAlpha = s2.safe > 0 ? .6 : 1;
-            const picture = ship.plain[s2.tilt < -.4 ? 1 : s2.tilt > .4 ? 2 : 0];
-            for (let i = 0; i < s2.ships; i++) { const c = i !== s2.ships >> 1 && besides(g, i, 0) || picture; to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING - c.width / 2), Math.round(s2.y - up - c.height / 2)); }
-            to.globalAlpha = 1;
+            const lead = s2.ships >> 1, me = squadLook.plain('', 1, 0, s2.tilt < -.4 ? -1 : s2.tilt > .4 ? 1 : 0, 0, s2.safe > 0 ? 1 : 0, '', s2.ships > 1 ? 1 : 0);
+            for (let i = 0; i < s2.ships; i++) {
+                const n = i < lead ? i : i - 1, kind = i !== lead && g.wings[n], crew = kind && kind !== 'own', c = crew ? squadLook.beside(g, n, time, stillMotion.matches) : me;
+                to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING + (crew ? (i < lead ? -1 : 1) * squadLook.aside(kind) : 0) - c.width / 2), Math.round(s2.y - up - c.height / 2));
+            }
         }
         function drawBossBar(g) {
             const b = g.boss, n = b.def.phases.length, wide = Math.floor((W - 20 - (n - 1) * 2) / n);
@@ -359,7 +363,7 @@
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx);
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
-            squadLook.strays(ctx, g, time, sight.calm, ship.plain[0]);
+            squadLook.strays(ctx, g, time, sight.calm);
             drawShip(g, time);
             powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
@@ -915,7 +919,7 @@
         if (game.fusable && !fighters.size) ui.status.textContent = 'Press F to fuse your two fighters, or keep both.';
     }
     /* A fighter as a picture. */
-    function face(id) { const c = makeCanvas(20, 20), art = id === 'own' ? look('ship', ['#ffffff', '#ffffff']).plain[0] : squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((20 - art.width) / 2), Math.round((20 - art.height) / 2)); return c; }
+    function face(id) { const c = makeCanvas(26, 26), art = squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((26 - art.width) / 2), Math.round((26 - art.height) / 2)); return c; }
     function showBanner() {
         let title = '', small = '', text = '';
         if (game.state === 'ready') {

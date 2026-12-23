@@ -1,8 +1,7 @@
 /* Captured fighters: how they are won, lost, caught again and fused, and what each one does. */
 const test = require('node:test'), assert = require('node:assert/strict');
 const {core, data, playRun, playStage} = require('./shooter-sim.cjs');
-const Squad = require('../js/shooter-squad.js'), {rows} = require('../js/shooter-squad-look.js'), {SHAPES} = require('../js/shooter-power-look.js'), {ORDER: MIXTURES} = require('../js/shooter-powers.js');
-const SPRITES = {...require('../js/shooter-enemies.js').SPRITES, ...require('../js/shooter-art.js').SPRITES};
+const Squad = require('../js/shooter-squad.js'), Look = require('../js/shooter-squad-look.js'), {SHAPES} = require('../js/shooter-power-look.js'), {ORDER: MIXTURES} = require('../js/shooter-powers.js');
 const {STEP, STATES} = core, {KINDS, ORDER, FAMILIES, FUSED, FIGHTERS, CARGO, fusion, usual} = Squad, ALL = [...KINDS, ...ORDER];
 const still = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false, fuse: false}, fire = {...still, fire: true}, fuse = {...still, fuse: true};
 const start = (id, more) => { const g = core.createGame({data, seed: 7, start: id, practice: true, ...more}); g.timer = 0; g.step(still); g.seen = []; return g; };
@@ -20,7 +19,7 @@ const bullet = (g, x, y) => Object.assign(g.bullets.find(b => !b.on), {on: true,
 test('six fighters from six worlds, 15 hybrids and six doubles, each with a name, a line and a face of its own', () => {
     assert.equal(KINDS.length, 6); assert.equal(ORDER.length, 21); assert.equal(new Set(ALL.map(id => FIGHTERS[id].name)).size, 27); assert.equal(new Set(ALL.map(id => FIGHTERS[id].line)).size, 27);
     for (const a of KINDS) for (const b of KINDS) { assert(FUSED[fusion(a, b)]); assert.equal(fusion(a, b), fusion(b, a)); }
-    const faces = new Set(ALL.map(id => JSON.stringify(rows(id, 0, SPRITES, FAMILIES)))); assert.equal(faces.size, 27);
+    const faces = new Set(ALL.map(id => Look.fighter(id).map(c => c ? 1 : 0).join(''))); assert.equal(faces.size, 27, 'also as an outline');
     for (const id of ALL) { const {dart} = FIGHTERS[id]; if (dart) assert(SHAPES[dart.spec.look], id); }
     const first = {}; for (const s of data.STAGES) if (CARGO[s.id]) first[CARGO[s.id]] ||= s.world;
     assert.deepEqual(KINDS.map(k => first[k]), ['w1', 'w2', 'w3', 'w4', 'w5', 'w6']); for (const id of Object.keys(CARGO)) assert(data.STAGES.find(s => s.id === id).grid.join('').includes('k'), `${id} has a captor`);
@@ -96,4 +95,18 @@ test('the last boss: holding fire silences every fighter, silence starves it, an
 test('the journey can be made with none, and the best squadron does not flatten a boss', () => {
     assert.equal(playRun('drift', 33, 3600, {captives: false}).state, 'ending');
     for (const id of ['1-B', '4-B', '7-B', '7-F']) { const r = playStage(id, 'drift', 5, 240, {wings: ['crab+moth', 'moth+moth']}); assert(r.done); assert(r.time > 14, `${id} in ${r.time} s`); }
+});
+
+test('every ship is drawn whole in every pose, and the hull stays where it is in every form', () => {
+    const hex = /^#[0-9a-f]{6}$/, poses = [{}, {f: 1}, {f: 2}, {f: 3}, {lean: -1}, {lean: 1}, {fire: true}, {f: 1, work: true}, {rest: true}, {sand: 0}, {sand: 6}, {birth: 0}, {birth: 1}, {birth: 2}, {fade: 1}, {turn: 0}, {turn: 1}, {turn: 2, fade: 3}];
+    for (const id of ALL) {
+        const seen = new Set(poses.map(p => { const cells = Look.fighter(id, p); for (const c of cells) assert(!c || hex.test(c), `${id} ${JSON.stringify(p)} ${c}`); return cells.join(); }));
+        assert(seen.size >= 13, `${id} has ${seen.size} different poses`);
+    }
+    const {POWERS, KINDS: POWER_KINDS} = require('../js/shooter-powers.js'), {CORE} = require('../js/shooter-hull-art.js'), forms = ['', ...POWER_KINDS, ...MIXTURES], shapes = new Set(), nose = Look.hull('');
+    for (const id of forms) {
+        const cells = Look.hull(id); shapes.add(cells.map(c => c ? 1 : 0).join('')); for (const pose of [{}, {fire: true}, {lean: 1, thrust: 2}, {loose: true, fade: 2}, {hue: '#ff8a3a'}]) for (const c of Look.hull(id, pose)) assert(!c || hex.test(c), `${id} ${c}`);
+        CORE.forEach((row, j) => [...row].forEach((c, i) => { const at = (8 + j) * Look.WIDE + 13 + i; if (c !== '.' && cells[at] !== nose[at]) assert.fail(`${id || 'plain'}: the hull differs in row ${j}`); }));
+    }
+    assert.equal(shapes.size, 37); assert(POWERS.prism);
 });

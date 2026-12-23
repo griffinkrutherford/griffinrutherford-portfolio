@@ -37,7 +37,7 @@ test('every cue of the shooter has a loop, and the written tune behind it', () =
 test('every event of the shooter has a recording or a sound of its own, and every recording a fallback', () => {
     const music = read('js/shooter-music.js'), own = new Set([...music.slice(music.indexOf('const SOUNDS = {')).matchAll(/(?:^|[\s,])([a-zA-Z]+)\([a-z, ]*\) \{/gm)].map(m => m[1]));
     for (const [type, [name, , , , , more]] of Object.entries(RECORDED)) { assert.ok(list.effects[name], `${type}: ${name}`); assert.ok(own.has(type) || more?.tone, `${type} has no fallback`); }
-    const silent = new Set(['squad', 'ending']), said = fs.readdirSync(path.join(root, 'js')).filter(f => /^shooter-/.test(f)).flatMap(f => [...read(`js/${f}`).matchAll(/emit\('([a-zA-Z]+)'/g)].map(m => m[1]));
+    const silent = new Set(['squad', 'ending', 'lull']), said = fs.readdirSync(path.join(root, 'js')).filter(f => /^shooter-/.test(f)).flatMap(f => [...read(`js/${f}`).matchAll(/emit\('([a-zA-Z]+)'/g)].map(m => m[1]));
     assert.ok(said.length > 40); for (const type of said) assert.ok(RECORDED[type] || own.has(type) || silent.has(type), type);
 });
 

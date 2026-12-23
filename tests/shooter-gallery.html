@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- Everything PF4 drew for the shooter, on one page. Not linked from the site. Open it from a local server or straight from disk.
+     ?t=12 holds every picture at that second, ?calm=1 shows the versions for people who asked for less motion. -->
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Shooter gallery</title>
+<style>
+    body { margin: 0; padding: 20px; background: #0b0818; color: #e8e4ff; font: 14px/1.5 Arial, sans-serif; }
+    h1 { font-size: 22px; } h2 { margin: 34px 0 2px; font-size: 18px; } p { margin: 0 0 12px; color: #b8b0dc; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; } figure { margin: 0; } figcaption { padding: 4px 0; font-size: 12px; color: #b8b0dc; }
+    canvas { display: block; width: 180px; image-rendering: pixelated; } @media (min-width: 900px) { canvas { width: 270px; } } canvas.sheet { width: 100%; max-width: 760px; }
+    button { min-height: 36px; margin: 0 6px 12px 0; padding: 6px 14px; border: 1px solid #6a5fb0; border-radius: 4px; background: #1c1640; color: #fff; font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #ffd93d; }
+</style>
+<h1>Shooter gallery</h1>
+<p>Seven worlds, seventy creatures, eight bosses.</p>
+<div><button id="stop">Stop the music</button><button id="sfx">Play all sounds</button></div>
+<main></main>
+<script src="../js/shooter-enemies.js"></script><script src="../js/shooter-art.js"></script><script src="../js/shooter-worlds.js"></script><script src="../js/shooter-bosses.js"></script><script src="../js/shooter-effects.js"></script><script src="../js/shooter-music.js"></script>
+<script>
+    const W = 180, H = 270, query = new URLSearchParams(location.search), held = query.has('t') ? Number(query.get('t')) : null, calm = query.has('calm'), only = query.get('world');
+    const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const {WORLDS} = ShooterWorlds, {BOSSES} = ShooterBosses, {SPRITES} = ShooterArt, main = document.querySelector('main'), views = [];
+    const cut = {};
+    const sprite = (name, frame) => cut[name + frame] || (cut[name + frame] = (() => { const s = SPRITES[name], rows = s.frames[frame], c = make(rows[0].length, rows.length), x = c.getContext('2d'); rows.forEach((row, py) => [...row].forEach((key, px) => { if (key !== '.') { x.fillStyle = s.palette[key]; x.fillRect(px, py, 1, 1); } })); return c; })());
+    const stamp = (x, name, t, cx, cy, shift = 0) => { const s = SPRITES[name], c = sprite(name, Math.floor(t * s.fps + shift) % s.frames.length); x.drawImage(c, Math.round(cx - c.width / 2), Math.round(cy - c.height / 2)); };
+    function add(row, label, draw, w = W, h = H, sheet) {
+        const figure = document.createElement('figure'), canvas = make(w, h), caption = document.createElement('figcaption'); caption.textContent = label; if (sheet) canvas.className = 'sheet'; figure.append(canvas, caption); row.append(figure);
+        const x = canvas.getContext('2d'), view = {canvas, seen: held !== null, draw: t => { x.imageSmoothingEnabled = false; draw(x, t); }}; views.push(view); if (held === null) new IntersectionObserver(e => { view.seen = e.at(-1).isIntersecting; }).observe(canvas);
+    }
+    const look = {W, H, scroll: 0, beat: 0, calm, final: false, ship: 90};
+    const sky = (x, world, t, power, more) => { world.prepare(make); Object.assign(look, {scroll: t * 26, beat: t * world.bpm / 60, final: false, ship: 90 + 60 * Math.sin(t * 0.7)}, more); world.draw(x, t, power, look); };
+    const bullets = (x, t, rim) => { for (let i = 0; i < 9; i++) { const bx = Math.round(20 + i * 17), by = Math.round(150 + (i * 37 + t * 50) % 90); x.fillStyle = '#07040f'; x.fillRect(bx - 3, by - 2, 6, 4); x.fillRect(bx - 2, by - 3, 4, 6); x.fillStyle = rim; x.fillRect(bx - 2, by - 2, 4, 4); x.fillStyle = '#fff'; x.fillRect(bx - 1, by - 1, 2, 2); } };
+    const music = {context: null, player: null, bpm: 112, from: 0};
+    function cue(name, bpm) { music.context = music.context || new AudioContext(); music.context.resume(); music.player = music.player || ShooterMusic.create(music.context, music.context.destination); music.player.cue(name); music.player.intensity(0.8); music.bpm = bpm; music.from = music.context.currentTime; music.on = true; }
+    document.getElementById('stop').onclick = () => { music.on = false; music.player?.stop(); };
+    document.getElementById('sfx').onclick = () => { if (!music.player) { cue('title', 92); music.on = false; } 'start shot hit kill kill kill deflect capsule item shift combo bulletNear beam capture rescue mirror playerHit lost extraLife stage clear perfect boss bossPart bossPhase bossDown over'.split(' ').forEach((name, i) => setTimeout(() => music.player.sound(name, 1), i * 700)); };
+
+    WORLDS.forEach((world, w) => {
+        if (only && only !== world.id) return;
+        const title = document.createElement('h2'), line = document.createElement('p'), row = document.createElement('div'), buttons = document.createElement('div'); title.textContent = `${w + 1}. ${world.name}`; line.textContent = `${world.line} ${world.bpm} beats a minute.`; row.className = 'row'; main.append(title, line, buttons, row);
+        for (const name of [world.music, world.bossMusic, ...(w === 6 ? ['final', 'title', 'ending'] : [])]) { const b = document.createElement('button'); b.textContent = `Hear ${name}`; b.onclick = () => cue(name, world.bpm); buttons.append(b); }
+        const rows = ['heavy', 'captor', 'wing', 'grunt'], fx = ShooterEffects.create(), game = {world, ship: {x: 90, dead: 0, taken: 0}, state: 'play'}; let last = -1;
+        add(row, 'In play', (x, t) => {
+            sky(x, world, t, 0.4);
+            rows.forEach((role, r) => { const n = [2, 2, 6, 8][r], gap = r < 2 ? 34 : 18; for (let i = 0; i < n; i++) stamp(x, world.looks[role], t, 90 + (i - (n - 1) / 2) * gap + 4 * Math.sin(t) + (r === 1 ? 0 : 0), 34 + r * 18, i * 0.37); });
+            stamp(x, world.looks.drifter, t, 40 + 20 * Math.sin(t), 130); stamp(x, world.looks.splitter, t, 130, 126); stamp(x, world.looks.mote, t, 112, 140); stamp(x, world.looks.mote, t, 148, 140); stamp(x, world.looks.courier, t, 90, 130); stamp(x, world.looks.rock, t, 26, 180);
+            for (let n = Math.max(0, Math.floor(t * 60) - (held === null ? 3 : 40)); n < Math.floor(t * 60); n++) { if (n % 60 === 30) { fx.event({type: 'kill', x: 60 + n % 7 * 12, y: 170, role: 'grunt', beat: n % 120 === 30}, game); world.ripple(60 + n % 7 * 12, 170); } if (n > last) { fx.step(1 / 60, game, calm); last = n; } }
+            fx.draw(x); bullets(x, t, world.palette.bullet); stamp(x, 'ship', 0, 90, 246); x.fillStyle = world.palette.hues[0]; x.fillRect(88, 214, 3, 7); x.fillStyle = world.palette.hues[1]; x.fillRect(100, 206, 3, 7);
+        });
+        add(row, 'At its wildest', (x, t) => sky(x, world, t + 40, 1));
+        const sheet = document.createElement('div');
+        add(sheet, 'Grunt, wing, heavy, captor, courier, splitter, mote, dancer, drifter, rock', (x, t) => { x.fillStyle = world.palette.dark; x.fillRect(0, 0, 380, 26); Object.values(world.looks).forEach((name, i) => { stamp(x, name, t, 12 + i * 38, 13); stamp(x, name, t, 30 + i * 38, 13, 1); }); }, 380, 26, true);
+        main.append(sheet);
+        for (const id of w === 6 ? ['b7', 'final'] : [world.bossMusic]) {
+            const boss = BOSSES[id], name = document.createElement('p'), stage = document.createElement('div'); name.textContent = `${boss.name}. ${boss.line}`; name.style.marginTop = '12px'; stage.className = 'row'; main.append(name, stage);
+            const model = (phase, t, more) => { const p = boss.phases[phase], out = {x: 0, y: 0}, span = p.attacks.map(a => a.tell + a.length + a.rest); boss.move(t, phase, out); let k = 0, left = t % span.reduce((a, b) => a + b); while (left > span[k]) left -= span[k++]; const a = p.attacks[k], state = left < a.tell ? 'tell' : left < a.tell + a.length ? 'fire' : 'rest', at = state === 'tell' ? left : state === 'fire' ? left - a.tell : left - a.tell - a.length, attack = {id: a.id, state, t: at, p: at / (state === 'tell' ? a.tell : state === 'fire' ? a.length : a.rest)}; return {x: out.x, y: out.y, phase, hp: p.hp, maxHp: p.hp, attack, hurt: 0, entering: 0, dying: 0, t, ship: look.ship, parts: p.parts.map(q => ({id: q.id, x: q.x, y: q.y, hp: q.hp || 0, alive: true, open: q.open ? !!q.open(t, attack) : true})), ...more}; };
+            const show = (label, phase, more) => add(stage, label, (x, t) => { sky(x, world, t + phase * 9, 1, {final: id === 'final', bossPhase: phase}); boss.draw(x, model(phase, t + phase * 9, more && more(t)), t + phase * 9, calm); });
+            show('Arrives', 0, t => { const k = Math.min(1, (held === null ? t % 5 : 2.2) / boss.enter); return {entering: 1 - k, y: -boss.h / 2 - 10 + (boss.h / 2 + 72) * k * k * (3 - 2 * k)}; });
+            boss.phases.forEach((_, i) => show(`Phase ${i + 1}`, i)); show('Goes', boss.phases.length - 1, t => ({dying: held === null ? t % 3.4 / 2.4 % 1.4 > 1 ? 1 : t % 3.4 / 2.4 : 0.42}));
+        }
+    });
+    const all = t => { for (const v of views) if (v.seen) v.draw(t); };
+    if (held !== null) { for (let i = 30; i >= 0; i--) all(held - i / 60); document.body.dataset.ready = 'true'; }
+    else requestAnimationFrame(function loop(now) { all(now / 1000); if (music.on) music.player.sync((music.context.currentTime - music.from) * music.bpm / 60, music.bpm, true); requestAnimationFrame(loop); });
+</script>
+</html>

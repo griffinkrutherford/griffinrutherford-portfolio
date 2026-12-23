@@ -124,8 +124,8 @@
         const pal = new Uint32Array(256), angle = new Uint8Array(SIZE), far = new Uint8Array(SIZE), next = random(seed);
         ramp(pal, 0, 32, ['#1c0832', '#4a1050', '#8a1a58', '#b8304a']);
         ramp(pal, 32, 32, ['#0c0a30', '#1b1460', '#1d2a80', '#2456a0']);
-        ramp(pal, 64, 32, ['#1a0826', '#4a1a3a', '#9a4a2a', '#e09a3a'], 0.1);
-        ramp(pal, 96, 32, ['#0a0c2c', '#123a6a', '#1f7a94', '#5fd8d8'], 0.1);
+        ramp(pal, 64, 32, ['#1a0826', '#4a1a3a', '#8a4428', '#e09a3a'], 0.087);
+        ramp(pal, 96, 32, ['#0a0c2c', '#123a6a', '#1a6684', '#5fd8d8'], 0.087);
         ramp(pal, 128, 8, ['#4a2420', '#e0a84a'], CAP); ramp(pal, 136, 8, ['#10304a', '#6fd6ee'], CAP);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
             const dx = x - w / 2 + 0.5, dy = y - h * 0.4 + 0.5, r = Math.hypot(dx, dy);
@@ -270,8 +270,8 @@
         const near = [], away = [], blank = () => new Uint32Array(8);
         [['#2c2e7a', '#6a7ae0'], ['#181b50', '#3f45a4'], ['#0b0d2c', '#262866']].forEach((c, k) => ramp(near[k] = blank(), 0, 8, c));
         [['#7a2a4a', '#f07a5a'], ['#4a184e', '#a83a6a'], ['#1e0a2c', '#5a1c50']].forEach((c, k) => ramp(away[k] = blank(), 0, 8, c));
-        ramp(pal, 48, 8, ['#0a0614', '#3a2a3e', '#b08a52'], 0.1);
-        ['#e8486a', '#3a7af0', '#e8a83a', '#2fb88a', '#8a4af0', '#e8653a'].forEach((c, k) => ramp(pal, 64 + k * 8, 8, ['#0c0818', c], 0.1));
+        ramp(pal, 48, 8, ['#0a0614', '#3a2a3e', '#b08a52'], 0.079);
+        ['#e8486a', '#3a7af0', '#e8a83a', '#2fb88a', '#8a4af0', '#e8653a'].forEach((c, k) => ramp(pal, 64 + k * 8, 8, ['#0c0818', c], 0.079));
         return {pal, paint(ix, t, live) {
             /* Light moves from face to face, so the same drawing is read a different way up. */
             const turn = t * 0.085, whole = Math.floor(turn), part = clamp((turn - whole) * 2.6 - 1.6, 0, 1);
@@ -302,7 +302,7 @@
         const pal = new Uint32Array(256), threads = noise(seed + 5, 4, 3), rough = noise(seed + 9, 4, 4), swirl = new Uint8Array(SIZE), run = new Uint32Array(128);
         ramp(pal, 0, 64, ['#07041a', '#0d0828', '#1a0f48', '#33186e', '#6a42aa']);
         ramp(run, 0, 128, ['#08282e', '#0f6a62', '#23a888', '#5a3a8a', '#c03a88', '#6a1c5e', '#1c1048', '#08282e']);
-        ramp(pal, 192, 16, ['#3a1a5a', '#c05a9a', '#ffd0ea'], CAP); ramp(pal, 208, 8, ['#4a3a6a', '#b9aad8'], CAP); ramp(pal, 216, 16, ['#010a0c', '#0a3a3a', '#4affc8'], 0.1);
+        ramp(pal, 192, 16, ['#3a1a5a', '#c05a9a', '#ffd0ea'], CAP); ramp(pal, 208, 8, ['#4a3a6a', '#b9aad8'], CAP); ramp(pal, 216, 16, ['#010a0c', '#0a3a3a', '#4affc8'], 0.078);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
             const dx = x - w / 2 + 0.5, dy = (y - h * 0.38) * 0.8, r = Math.hypot(dx, dy);
             swirl[y * w + x] = Math.floor(Math.log(r + 6) * 64 + Math.atan2(dy, dx) / TAU * 256 + 12 * Math.sin(r / 9)) & 127;
@@ -449,7 +449,7 @@
     const WORLDS = [
         world(0, moonpool, {name: 'Moonpool', line: 'The tide went out and left the moons behind.', bpm: 112, palette: {primary: '#0e6aa8', secondary: '#b83a8a', hues: ['#7ffcff', '#ffb03a'], bullet: '#ff4f8b', dark: '#080726'}}),
         world(1, pier, {name: 'Wind-Up Pier', line: 'Everything here runs on a spring, and somebody keeps winding it.', bpm: 120, palette: {primary: '#a81f4f', secondary: '#1f5fae', hues: ['#8ff3ff', '#ffb52e'], bullet: '#ff4b3a', dark: '#120828'}}),
-        world(2, library, {name: 'The Unbound Library', line: 'The books have learned to fly, and the shelves have no floor.', bpm: 116, palette: {primary: '#8a2a3c', secondary: '#2a4fae', hues: ['#8fd0ff', '#ff7a4a'], bullet: '#ffcf4a', dark: '#0d0716'}}),
+        world(2, library, {name: 'The Unbound Library', line: 'The books have learned to fly, and the shelves have no floor.', bpm: 116, palette: {primary: '#8a2a3c', secondary: '#2a4fae', hues: ['#8fd0ff', '#ff9a6a'], bullet: '#ffcf4a', dark: '#0d0716'}}),
         world(3, garden, {name: 'Garden of Regard', line: 'Do not mind the flowers. They are only looking.', bpm: 108, palette: {primary: '#8a1f7a', secondary: '#2f7a2a', hues: ['#c8ff6b', '#ff8fe0'], bullet: '#ff5fc0', dark: '#0a0a1c'}}),
         world(4, cathedral, {name: 'Cathedral of Wrong Stairs', line: 'Every step goes up, and all of them lead here.', bpm: 126, palette: {primary: '#3a45b8', secondary: '#b0405a', hues: ['#8fdcff', '#ffb35a'], bullet: '#ff6a5a', dark: '#090a22'}}),
         world(5, seam, {name: 'The Seam', line: 'Someone sewed the sky shut. The thread is wearing thin.', bpm: 100, palette: {primary: '#5a2a9a', secondary: '#0f7a6a', hues: ['#8fffe0', '#ff9ad0'], bullet: '#ff5fa8', dark: '#070418'}}),

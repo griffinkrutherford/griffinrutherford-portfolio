@@ -178,7 +178,7 @@
             eat(api, shot, s) {
                 const b = api.boss; s.pulse = 1;
                 if (s.kind === 'feed') {
-                    s.quiet = 0; if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.hunger = min(FULL, s.hunger + .018); api.emit('feed', shot.x, shot.y, s.hunger); if (s.wordT > 2.2) say(s, 'fed', api); }
+                    s.quiet = 0; if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.hunger = min(FULL, s.hunger + .018 * Math.max(1, (shot.p?.cool || 0) / .165)); api.emit('feed', shot.x, shot.y, s.hunger); if (s.wordT > 2.2) say(s, 'fed', api); }
                     return true;
                 }
                 if (s.done) return true;

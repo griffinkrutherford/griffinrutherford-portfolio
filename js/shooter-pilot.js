@@ -14,7 +14,7 @@
 
     function create({every = 5} = {}) {
         const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: true, tap: false, shift: false};
-        const cost = new Float32Array(COURSES);
+        const cost = new Float32Array(COURSES), level = new Float64Array(STEPS);
         let hold = false, wait = 0, goal = 90, goalY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
 
         const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; return d; };
@@ -49,19 +49,22 @@
             /* What each course costs on the way to height `to`. */
             let toY = wish, speed = SHIP_SPEED;
             const danger = (x0, y0, vx, vy, rx, ry, weight, ax = 0, ay = 0) => {
-                for (let c = 0; c < COURSES; c++) {
+                let n = 0;
+                for (let k = 0; k < STEPS; k++) { // when is it at the ship's height?
+                    const t = k * LOOK;
+                    if (Math.abs(y0 + (vy + ay * t / 2) * t - onWay(ship.y, toY, t, speed)) <= 6 + ry + Math.abs(vy) * LOOK * .5) level[n++] = t;
+                }
+                for (let c = 0; n && c < COURSES; c++) {
                     const to = low + span * c / (COURSES - 1);
-                    for (let k = 0; k < STEPS; k++) {
-                        const t = k * LOOK, y = y0 + (vy + ay * t / 2) * t;
-                        if (Math.abs(y - onWay(ship.y, toY, t, speed)) > 6 + ry + Math.abs(vy) * LOOK * .5) continue;
-                        const d = gap(g, onWay(ship.x, to, t, speed), x0 + (vx + ax * t / 2) * t), room = 5 + rx + half;
+                    for (let k = 0; k < n; k++) {
+                        const t = level[k], d = gap(g, onWay(ship.x, to, t, speed), x0 + (vx + ax * t / 2) * t), room = 5 + rx + half;
                         if (d < room) { cost[c] += weight * (1.3 - t) * (1.4 - d / room * .7); break; }
                         if (d < room + 5) cost[c] += 6 * (1.2 - t);
                     }
                 }
             };
             hold = false;
-            const slow = (g.slow > 0 ? .5 : 1) * (g.reversed ? -.72 : 1);
+            const slow = Math.max(.4, g.lull) * (g.reversed ? -.72 : 1);
             const weigh = to => {
                 toY = to; speed = Math.abs(to - ship.y) > 3 ? SHIP_SPEED * .75 : SHIP_SPEED;
                 for (let c = 0; c < COURSES; c++) {

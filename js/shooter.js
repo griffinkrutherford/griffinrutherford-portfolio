@@ -1,12 +1,13 @@
 /*
  * Kaleidovoid in the browser: drawing, dialog, controls and sound. Loaded by js/arcade.js when somebody picks it.
  * Rules: shooter-core.js. Journey: shooter-stages.js. Looks and music: shooter-worlds, -bosses, -art, -effects, -music.
+ * Power-ups: shooter-powers.js, drawn by shooter-power-look.js.
  */
 (function () {
     'use strict';
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES} = data;
-    const SPRITES = window.ShooterArt.SPRITES;
+    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers;
     const stillMotion = matchMedia('(prefers-reduced-motion: reduce)'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
@@ -20,6 +21,7 @@
         rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') { ctx.fillStyle = colour(row[x]); ctx.fillRect(x, y, 1, 1); } });
         return c;
     }
+    const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toUpperCase(); // for the pixel letters
     const looks = new Map();
     /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
     function look(name, hues) {
@@ -47,7 +49,7 @@
     function sky(ctx, world, time, intensity, sight) {
         world.draw(ctx, time, intensity, sight);
         ctx.fillStyle = world.veil || VEILS[world.id]; ctx.fillRect(0, 0, W, H);
-        if (sight.dark) ctx.drawImage(darkness(), Math.round(sight.ship) - W, Math.round(sight.shipY) - SHIP_Y);
+        if (sight.dark) ctx.drawImage(darkness(), Math.round(sight.ship) - W, Math.round(sight.shipY ?? SHIP_Y) - SHIP_Y);
     }
     /* "Lights out" puts the sky in the dark, but only shades the creatures, so they loom instead of vanishing. */
     const GLOOM = .15;
@@ -70,9 +72,9 @@
     function createView(canvas) {
         const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
-        const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
+        const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
-        let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
+        let world = null, roles = {}, ship, stolen, echo, items = {}, powerLook = null, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
 
         const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
         function enter(next) {
@@ -82,7 +84,8 @@
             roles = {};
             for (const role of Object.keys(core.ROLES)) roles[role] = look(SPRITES[world.looks?.[role]] ? world.looks[role] : role, hues);
             ship = look('ship', hues); stolen = look('stolen', hues); echo = look('echo', hues);
-            for (const kind of ['halo', 'prism', 'slow', 'echo']) items[kind] = look(`item-${kind}`, hues);
+            powerLook = powerLook || window.ShooterPowerLook.create(makeCanvas);
+            for (const kind of KINDS) items[kind] = look(`item-${kind}`, hues);
             items.capsule = look('capsule', hues);
             const ink = k => k === 'K' ? '#07040f' : k === 'W' ? '#fff' : bullet;
             dot = bake(DOT, ink); ball = bake(BALL, ink);
@@ -233,7 +236,7 @@
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
             if (s.dead > 0 || g.state === 'over') return;
             const set = g.rules.hue ? ship.hue[s.hue] : ship.plain, frame = set.length > 2 ? s.tilt < -.4 ? 1 : s.tilt > .4 ? 2 : 0 : 0;
-            if (s.echo > 0) { ctx.globalAlpha = .55; place(echo.plain[0], s.echoX, s.echoY, wrap); }
+            powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
             ctx.globalAlpha = s.safe > 0 || s.taken > 0 ? .6 : 1;
             for (let i = 0; i < s.ships; i++) place(set[frame], s.x + (i - (s.ships - 1) / 2) * WING, s.y, wrap);
             ctx.globalAlpha = 1;
@@ -252,6 +255,11 @@
                 ctx.fillStyle = g.mirrored ? '#ffd93d' : '#fff';
                 for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (half + 9 - k * (g.mirrored ? 1 : -1)), Math.round(s.y) - k, 1, 1 + k * 2);
             }
+        }
+        /* The name of what was caught or mixed, for a moment, over the ship. */
+        function drawNote(g) {
+            const wide = window.ShooterLetters.wide(note.text) / 2 + 3, rise = Math.min(1, note.t * 3);
+            window.ShooterLetters.write(ctx, note.text, Math.max(wide, Math.min(W - wide, g.ship.x)), Math.round(g.ship.y - 22 - rise * 8), note.ink);
         }
         function drawNumber(p) {
             const width = p.text.length * 4 - 1, x = Math.round(Math.max(1, Math.min(W - width - 1, p.x - width / 2))), y = Math.round(p.y - p.t * 9), set = p.strong ? digitsGold : digitsLight;
@@ -336,9 +344,11 @@
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
             if (g.rescue.on) stamp(ship.plain[0], g.rescue.x, g.rescue.y);
             drawShip(g, time);
-            for (const s of g.shots) if (s.on) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
+            powerLook.shots(ctx, g, world.palette.hues);
+            for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
+            if (note.t < 1.5) drawNote(g);
             if (g.outcome && g.state === 'clear') { ctx.globalAlpha = Math.max(0, Math.min(1, g.timer / 1.6)); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.rules.time && g.state === 'play') drawTime(g);
@@ -357,14 +367,15 @@
             show(event, g) {
                 effects.event(event, g);
                 if (event.type === 'kill' || event.type === 'bossPart') world?.ripple?.(event.x, event.y, event.type === 'kill' ? 1 : 2);
+                if (event.type === 'mix' || event.type === 'item') { const p = (event.type === 'mix' ? MIXTURES : POWERS)[event.role]; note.text = plainText(p.name); note.ink = event.type === 'mix' ? '#ffd93d' : '#ffffff'; note.t = event.type === 'mix' ? 0 : .5; }
                 if (event.type === 'bossDown') world?.ripple?.(event.x, event.y, 2);
                 if (event.value >= 200 && (event.type === 'kill' || event.type === 'bossPart' || event.type === 'item' || event.type === 'capsule' || event.type === 'rescue' || event.type === 'bossDown')) {
                     const p = pops[popAt = (popAt + 1) % pops.length];
                     p.text = String(event.value); p.x = event.x; p.y = event.y - 4; p.t = 0; p.strong = event.beat || event.type !== 'kill';
                 }
             },
-            step(dt, g) { effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; },
-            clear() { effects.clear(); for (const p of pops) p.t = 1; intensity = 0; }
+            step(dt, g) { effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; note.t += dt; },
+            clear() { effects.clear(); for (const p of pops) p.t = 1; note.t = 9; intensity = 0; }
         };
     }
 
@@ -451,6 +462,10 @@
     const codes = window.ArcadeCodes.create({game: 'shooter', levels: STAGES.map(s => s.id)});
     /* A counted run earns the code of every later stage it reaches. */
     const codeLine = () => { const code = game && !practice && codes.code(game.stage.id); return code ? `Code for ${game.stage.id}: ${code}` : ''; };
+    /* What this device has seen of the power-ups and what they make together. Practice counts. */
+    const saved = (key, all) => new Set((setting(key) || '').split(',').filter(id => all.includes(id)));
+    const known = saved('shooterPowers', KINDS), mixed = saved('shooterMixtures', ORDER);
+    function learn(set, key, id) { if (set.has(id)) return; set.add(id); setting(key, [...set].join()); }
     const nameOf = stage => stage.kind === 'boss' ? data.BOSSES[stage.boss].name : stage.name;
     const worldOf = stage => WORLDS.find(w => w.id === stage.world);
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
@@ -475,7 +490,7 @@
                         <div><dt>Capsules</dt><dd data-hud="capsules">0/${CAPSULES}</dd></div>
                     </dl>
                     <p class="kv-practice" hidden>Practice: not scored</p>
-                    <p class="kv-power" data-hud="power"></p>
+                    <p class="kv-power" data-hud="power" hidden><canvas width="12" height="12"></canvas><canvas width="12" height="12"></canvas><b></b><i></i></p>
                     <dl class="kv-keys">
                         <div><dt>Fly</dt><dd>Arrows or WASD</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
                         <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
@@ -502,7 +517,7 @@
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), status: part('status')};
-        view = createView(find('canvas')); demo = createDemo(view); loop = createLoop(tick);
+        view = createView(find('.kv-stage canvas')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
         dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
         dialog.addEventListener('close', onClosed);
@@ -614,7 +629,7 @@
             <p class="kv-line">Seven strange skies. Three more that should not be there.</p>
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
-            <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}</div>`, '[data-act="play"]');
+            <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');
         if (window.Arcade) window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter');
         ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[difficulty].line;
         if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
@@ -673,6 +688,7 @@
                 <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
                 <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
                 <li><b>Snare</b> A captor can pull in one of your ships. Shoot it down and that ship flies beside you, up to three in a row.</li>
+                <li><b>Power-ups</b> Eight kinds fall, and some hang far forward. Catch a second one while the first still works and they mix into something new. A third takes the place of the older one, so mind what you catch.</li>
                 <li><b>Capsules</b> Two of them open the high road at the next fork: harder, and worth more.</li>
                 <li><b>After the end</b> There is more. Those bosses cannot simply be shot down. Watch what they do; hints come if you are stuck.</li>
                 <li><b>Dances</b> Nobody shoots. Hit every dancer for 10,000 points.</li>
@@ -680,12 +696,37 @@
             <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
     }
+    /* A power-up as a picture, twice its size on the page. */
+    function icon(kind, to) {
+        const c = to || makeCanvas(12, 12), ctx = c.getContext('2d'), art = look(`item-${kind}`, ['#ffffff', '#ffffff']).plain[0];
+        ctx.clearRect(0, 0, 12, 12); if (kind) ctx.drawImage(art, 1, 1);
+        return c;
+    }
+    function toMixtures() {
+        showScreen('mixtures', `
+            <h3>Mixtures</h3>
+            <p class="kv-note">Catch a second power-up while the first still works, and they mix. Found: ${mixed.size} of ${ORDER.length}.</p>
+            <div class="kv-mixtures" role="group" aria-label="All mixtures">${ORDER.map(id => {
+                const parts = id.split('+'), found = mixed.has(id), hinted = found || parts.some(k => known.has(k)), of = parts.map(k => POWERS[k].name).join(' and ');
+                return `<button type="button" class="kv-mix${found ? ' is-found' : hinted ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${MIXTURES[id].name}: ${of}` : hinted ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${MIXTURES[id].name.replace('Kaleidoscope', 'Kaleido\u00adscope')}</b>` : ''}</button>`;
+            }).join('')}</div>
+            <p class="kv-pick" role="status"></p>
+            <div class="kv-actions">${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+        for (const b of ui.screen.querySelectorAll('.kv-mix')) if (b.matches('.is-found, .is-hinted')) b.firstElementChild.append(...b.dataset.value.split('+').map(kind => icon(kind))); else b.firstElementChild.textContent = '?';
+        for (const type of ['focusin', 'pointerover']) ui.screen.querySelector('.kv-mixtures').addEventListener(type, event => { const b = event.target.closest('.kv-mix'); if (b) showMixture(b.dataset.value); });
+        showMixture(ORDER.find(id => mixed.has(id)) || ORDER[0]);
+    }
+    function showMixture(id) {
+        const parts = id.split('+'), of = parts.map(k => POWERS[k].name).join(' and ');
+        for (const b of ui.screen.querySelectorAll('.kv-mix')) b.toggleAttribute('data-chosen', b.dataset.value === id);
+        ui.screen.querySelector('.kv-pick').textContent = mixed.has(id) ? `${MIXTURES[id].name} (${of}). ${MIXTURES[id].line}` : parts.some(k => known.has(k)) ? `Not found yet. Try ${of}.` : 'Not found yet.';
+    }
     const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
 
     function begin(id = null) {
         practice = !!id; giveBack();
         game = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice});
-        startBest = board.best(); hudKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
+        startBest = board.best(); hudKey = powerKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
         ui.practice.hidden = !practice;
         play(); sound.play('start');
     }
@@ -774,6 +815,8 @@
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
+        if (name === 'mixtures') toMixtures();
+        if (name === 'mixture') showMixture(value);
         if (name === 'stop') choose(value);
         if (name === 'practice') begin(chosen);
         if (name === 'next') { chosen = value; begin(value); }
@@ -790,22 +833,32 @@
     /* Escape goes one step back. From the game it pauses first, so a slip never loses a run. */
     function back() {
         if (state === 'playing') pauseOrPower();
-        else if (['map', 'scores', 'help'].includes(state)) toTitle();
+        else if (['map', 'scores', 'help', 'mixtures'].includes(state)) toTitle();
         else ui.dialog.close();
     }
     const showMute = () => { ui.mute.textContent = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
     const showBest = () => { ui.best.textContent = board.best().toLocaleString('en-US'); };
 
     function showHud() {
-        const s = game.ship, power = s.halo ? 1 : 0, prism = Math.ceil(Math.max(0, s.prism)), echoes = Math.ceil(Math.max(0, s.echo)), slow = Math.ceil(Math.max(0, game.slow));
-        const now = `${game.score}|${game.lives}|${game.stage.id}|${game.multiplier}|${game.capsules}|${power}|${prism}|${echoes}|${slow}|${game.highRoad}`;
+        showPower();
+        const now = `${game.score}|${game.lives}|${game.stage.id}|${game.multiplier}|${game.capsules}|${game.highRoad}`;
         if (now === hudKey) return; // touch the page only when something changed
         hudKey = now;
         ui.score.textContent = game.score.toLocaleString('en-US');
         if (!practice) ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
         ui.stageName.textContent = game.stage.id; ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${Math.min(CAPSULES, game.capsules)}/${CAPSULES}`;
-        ui.power.textContent = [power && 'Halo', prism && `Prism ${prism}`, echoes && `Echo ${echoes}`, slow && `Slow light ${slow}`].filter(Boolean).join('  ');
         ui.dialog.dataset.score = game.score; ui.dialog.dataset.stage = game.stage.id;
+    }
+    /* Both slots, what they are together, and how long it lasts. A halo stays until it is used up. */
+    let powerKey = '';
+    function showPower() {
+        const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), key = `${power.id}${time}${halo}`;
+        if (key === powerKey) return;
+        powerKey = key; ui.power.hidden = !power.a && !halo;
+        const [one, two, name, bar] = ui.power.children, spec = power.b ? MIXTURES[power.id] : POWERS[power.a];
+        icon(power.a || 'halo', one); two.hidden = !power.b; if (power.b) icon(power.b, two);
+        name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : 'Halo'; ui.power.classList.toggle('is-mix', !!power.b);
+        bar.style.transform = `scaleX(${spec ? time / power.full : 0})`;
     }
     function showBanner() {
         let title = '', small = '', text = '';
@@ -924,6 +977,8 @@
             if (e.type === 'bossPhase' && game.boss.def.pageMoment?.phase === e.value) window.HomeGlass?.gaze(game.boss.def.pageMoment.seconds);
             if (e.type === 'dot') { holdFire(true); held.fire = false; }
             if (e.type === 'exit') ui.status.textContent = 'You are out of the picture. Your score is above you, and something is behind it.';
+            if (e.type === 'item') learn(known, 'shooterPowers', e.role);
+            if (e.type === 'mix') { learn(mixed, 'shooterMixtures', e.role); ui.status.textContent = `${MIXTURES[e.role].name}. ${MIXTURES[e.role].line}`; }
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
             if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }

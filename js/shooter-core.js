@@ -3,11 +3,11 @@
  * Pure logic: no DOM, no timers, no globals. The same seed and the same input always give the same game.
  * Everything that moves lives in fixed pools, so a step makes no garbage.
  * Stages come from shooter-stages.js, worlds and bosses from shooter-worlds.js and shooter-bosses.js. The rules of the
- * worlds after the end are in shooter-dream-rules.js.
+ * worlds after the end are in shooter-dream-rules.js, the power-ups and their mixtures in shooter-powers.js.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-rules.js')); else root.ShooterCore = make(root.ShooterDreamRules);
-})(typeof self !== 'undefined' ? self : this, function (makeDream) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-rules.js'), require('./shooter-powers.js')); else root.ShooterCore = make(root.ShooterDreamRules, root.ShooterPowers);
+})(typeof self !== 'undefined' ? self : this, function (makeDream, Powers) {
     'use strict';
 
     const W = 180, H = 270, STEP = 1 / 120, LEFT = 9, RIGHT = 171;
@@ -17,10 +17,10 @@
     const CAPSULES = 2; // this many open the high road
 
     const DIFFICULTIES = {
-        calm: {name: 'Calm', line: 'Five ships and slow shots. The wrong color still does half damage.', lives: 5, speed: .7, fire: .5, dives: .65, divers: 2, hp: .7, score: .5, wrong: .5, level: 0},
-        drift: {name: 'Drift', line: 'The journey as it was meant.', lives: 3, speed: 1, fire: 1, dives: 1.15, divers: 4, hp: 1, score: 1, wrong: 0, level: 1},
-        fever: {name: 'Fever', line: 'Faster shots, more dives, half as many points again.', lives: 3, speed: 1.12, fire: 1.4, dives: 1.35, divers: 4, hp: 1.2, score: 1.5, wrong: 0, level: 2},
-        abyss: {name: 'Abyss', line: 'Two ships. Everything wants you gone. Double points.', lives: 2, speed: 1.25, fire: 1.8, dives: 1.7, divers: 5, hp: 1.4, score: 2, wrong: 0, level: 3}
+        calm: {name: 'Calm', line: 'Five ships and slow shots. The wrong color still does half damage.', lives: 5, speed: .7, fire: .6, dives: .75, divers: 2, hp: .8, score: .5, wrong: .5, level: 0},
+        drift: {name: 'Drift', line: 'The journey as it was meant.', lives: 3, speed: 1, fire: 1.3, dives: 1.35, divers: 4, hp: 1.15, score: 1, wrong: 0, level: 1},
+        fever: {name: 'Fever', line: 'Faster shots, more dives, half as many points again.', lives: 3, speed: 1.12, fire: 1.8, dives: 1.6, divers: 4, hp: 1.4, score: 1.5, wrong: 0, level: 2},
+        abyss: {name: 'Abyss', line: 'Two ships. Everything wants you gone. Double points.', lives: 2, speed: 1.25, fire: 2.4, dives: 2.1, divers: 5, hp: 1.7, score: 2, wrong: 0, level: 3}
     };
 
     /* hp; points in formation (double while diving); half width and height of the body; seconds between shots in flight */
@@ -31,7 +31,9 @@
         rock: {hp: 4, points: 60, w: 9, h: 8, reload: 1e9}, word: {hp: 1, points: 60, w: 7, h: 7, reload: 1e9} // a letter that a boss has said
     };
     const LETTERS = {g: 'grunt', w: 'wing', h: 'heavy', k: 'captor', c: 'courier', s: 'splitter'};
-    const ITEMS = ['prism', 'halo', 'echo', 'slow'], ITEM_EVERY = 24;
+    /* An item falls after so many kills; so many seconds into a flight one hangs high up; and so often one falls in a boss fight.
+       Where holding fire is the point, only those that do not shoot (GENTLE). */
+    const ITEMS = Powers.KINDS, ITEM_EVERY = 12, HANGING = [6, 19], BOSS_ITEMS = 15, GENTLE = ['halo', 'slow', 'tide'], HANG_Y = 172;
     const OFF = 0, WAIT = 1, PATH = 2, JOIN = 3, SLOT = 4, DIVE = 5, SNARE = 6, FALL = 7, BACK = 8; // BACK: a letter on its way home
     const NONE = Object.freeze({}), HINTS_AT = [20, 40, 60]; // seconds without progress on a boss with a trick
 
@@ -78,14 +80,15 @@
             state: 'ready', timer: 0, stage: null, world: null, stageTime: 0, stagesCleared: 0, loop: 0, highRoad: false,
             score: 0, lives: mode.lives, nextLife: 60000, capsules: 0,
             chain: 0, chainTime: 0, bestChain: 0, multiplier: 1,
-            slow: 0, kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0,
+            kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0,
             out: false, outside: {w: 79, tall: 110, line: 14, glass: 0}, safety: false, outcome: '', rules: NONE, newRules: [],
             roof: HIGH,
-            ship: {x: 90, y: SHIP_Y, home: false, tilt: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, prism: 0, echo: 0, echoX: 90, echoY: SHIP_Y, cool: 0},
+            ship: {x: 90, y: SHIP_Y, home: false, tilt: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, cool: 0},
             enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
-            shots: pool(64, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0})),
+            // loose: nobody fired it, it came from a power-up. p, its behaviour, and the rest: shooter-powers.js.
+            shots: pool(128, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0, loose: false, p: Powers.PLAIN, left: 0, last: -1, side: 0, ink: 0, foe: null, part: false, think: 0, turned: false})),
             bullets: pool(120, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, a: 0, speed: 0, accel: 0, turn: 0, wobble: 0, size: 1, hue: -1, t: 0, near: false})),
-            items: pool(8, () => ({on: false, kind: '', x: 0, y: 0, t: 0})),
+            items: pool(8, () => ({on: false, kind: '', x: 0, y: 0, t: 0, high: false})),
             beams: pool(6, () => ({on: false, x: 0, dx: 0, y: 0, width: 0, t: 0, tell: 0, hold: 0})),
             wells: pool(6, () => ({on: false, x: 0, y: 0, x0: 0, pull: 0, sway: 0, rate: 0, t: 0, left: 0})),
             rescue: {on: false, x: 0, y: 0, t: 0},
@@ -93,9 +96,9 @@
             events: pool(64, () => ({type: '', x: 0, y: 0, role: '', hue: -1, value: 0, beat: false})), eventCount: 0,
             grid: {cols: 8, rows: 0, joined: 0, offset: 0, t: 0}
         };
-        const ship = g.ship, boss = g.boss, trail = new Float32Array(84).fill(90), trailY = new Float32Array(84).fill(SHIP_Y), out = {x: 0, y: 0};
+        const ship = g.ship, boss = g.boss, out = {x: 0, y: 0};
         const launched = new Int16Array(64), shown = new Set();
-        let trailAt = 0, volley = 0, formationOrder = [], entries = [], entryTimer = 0, entryAt = 0, diveTimer = 0, slotFire = 0, bag = [], capacity = 0, squad = 0, hunt = false;
+        let volley = 0, lastKind = '', nextItem = 0, formationOrder = [], entries = [], entryTimer = 0, entryAt = 0, diveTimer = 0, slotFire = 0, bag = [], capacity = 0, squad = 0, hunt = false;
 
         function emit(type, x = 0, y = 0, value = 0, role = '', hue = -1, beat = false) {
             if (g.eventCount >= g.events.length) return;
@@ -103,6 +106,7 @@
             e.type = type; e.x = x; e.y = y; e.value = value; e.role = role; e.hue = hue; e.beat = beat;
         }
         const dream = makeDream(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring});
+        const powers = Powers.create(g, {W, H, WING, SHOT_SPEED, SHIP_Y, OFF, BACK, emit, gain, hurt});
         const free = list => { for (let i = 0; i < list.length; i++) if (!list[i].on) return list[i]; return null; };
 
         /* ---------- Scoring ---------- */
@@ -133,7 +137,7 @@
             g.scrollSpeed = stage.speed || (stage.kind === 'boss' ? 26 : 16);
             for (const list of [g.shots, g.bullets, g.items, g.beams, g.wells]) for (const thing of list) thing.on = false;
             for (const e of g.enemies) e.state = OFF;
-            boss.on = false; g.rescue.on = false; g.slow = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
+            boss.on = false; g.rescue.on = false; nextItem = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
             (rules.wells || []).forEach((w, i) => { const well = g.wells[i]; well.on = true; well.x = well.x0 = w.x; well.y = w.y; well.pull = w.pull; well.sway = w.sway || 0; well.rate = w.rate || 0; well.t = 0; well.left = Infinity; });
             entries = []; formationOrder = []; g.left = 0; squad = 0; hunt = false;
             dream.begin(); g.hint = 0; g.out = g.safety = false; g.outcome = ''; // out: the ship has left the picture; outside: the room it has there
@@ -367,13 +371,26 @@
         }
         function unlinkOne() { /* an enemy that gets away costs nothing but the chain's rhythm */ }
 
-        function dropItem(x, y) {
+        function put(kind, x, y, high = false) {
             const item = free(g.items);
-            if (!item) return;
-            if (!bag.length) { bag = ITEMS.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
-            item.on = true; item.kind = bag.pop(); item.x = clamp(x, 12, W - 12); item.y = y; item.t = 0;
+            if (item) { item.on = true; item.kind = kind; item.x = clamp(x, 12, W - 12); item.y = y; item.t = 0; item.high = high; }
         }
-        function dropCapsule(x, y) { const item = free(g.items); if (item) { item.on = true; item.kind = 'capsule'; item.x = clamp(x, 12, W - 12); item.y = y; item.t = 0; } }
+        /* Every kind once before any comes again, and never the same twice in a row. */
+        function nextKind() {
+            if (boss.on && boss.def.restraint) { const list = GENTLE.filter(k => k !== lastKind); return lastKind = list[Math.floor(random() * list.length)]; }
+            if (!bag.length) { bag = ITEMS.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+            if (bag[bag.length - 1] === lastKind) bag.unshift(bag.pop());
+            return lastKind = bag.pop() || nextKind();
+        }
+        const dropItem = (x, y) => put(nextKind(), x, y), dropCapsule = (x, y) => put('capsule', x, y);
+        /* Items that nobody has to be shot for. */
+        function offer() {
+            const {kind} = g.stage;
+            if (kind === 'scroll' && nextItem < HANGING.length && g.stageTime >= HANGING[nextItem]) { nextItem++; put(nextKind(), 30 + random() * 120, -10, true); }
+            if (kind !== 'boss' || !boss.on || boss.dying > 0 || boss.t < 7 + nextItem * BOSS_ITEMS) return;
+            nextItem++;
+            if (!g.out && boss.last?.kind !== 'power') dropItem(24 + random() * 132, -8);
+        }
 
         /* How far forward the ship is, 0 to 1. Everything it hits from up there is worth more. */
         const height = () => clamp((SHIP_Y - ship.y) / (SHIP_Y - HIGH), 0, 1);
@@ -486,11 +503,11 @@
                 const own = boss.entering > 0 || boss.ease > 0 ? '' : boss.def.hit?.(api, p, s);
                 if (own) { if (own === 'deflect') emit('deflect', s.x, s.y); return true; }
                 const safe = boss.entering > 0 || boss.ease > 0 || p.solid || !p.open;
-                let damage = 1;
-                if (p.hue >= 0 && s.hue >= 0 && s.hue !== p.hue) damage = mode.wrong;
+                let damage = s.p.force;
+                if (p.hue >= 0 && s.hue >= 0 && s.hue !== p.hue) damage *= mode.wrong;
                 if (safe || !damage) { emit('deflect', s.x, s.y); return true; }
                 p.hurt = 1; g.chainTime = Math.max(g.chainTime, 2);
-                gain(10 * (s.beat ? 2 : 1) * g.multiplier * (1 + height()));
+                if (!s.loose) gain(10 * (s.beat ? 2 : 1) * g.multiplier * (1 + height()));
                 emit('hit', s.x, s.y, damage, 'boss', s.hue, s.beat);
                 if (p.hp) {
                     p.hp -= damage;
@@ -517,27 +534,19 @@
 
         function fire(tap) {
             let live = 0, seen = -1;
-            for (const s of g.shots) if (s.on && s.volley !== seen) { seen = s.volley; live++; }
-            if (live >= VOLLEYS * (ship.prism > 0 ? 3 : 1) * ship.ships + (ship.echo > 0 ? 5 : 0)) return;
+            for (const s of g.shots) if (s.on && !s.loose && s.volley !== seen) { seen = s.volley; live++; }
+            const {many, cool, echo} = powers.now();
+            if (live >= many * ship.ships + (echo ? 5 * echo.n : 0)) return;
             const part = g.beat % 1, off = Math.min(part, 1 - part) * 60 / g.bpm, beat = tap && !!g.rules.beat && off < .085;
             volley++;
-            for (let i = 0; i < ship.ships; i++) volleyFrom(ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat);
-            if (ship.echo > 0) volleyFrom(ship.echoX, ship.echoY, beat);
-            ship.cool = .165;
+            for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley, i === ship.ships >> 1);
+            if (echo) for (const e of g.echoes) if (e.on) powers.volleyFrom(e.x, e.y, beat, volley, true);
+            ship.cool = cool;
             emit('shot', ship.x, ship.y - 8, 0, '', ship.hue, beat);
-        }
-        function volleyFrom(x, y, beat) {
-            for (let k = ship.prism > 0 ? -1 : 0; k <= (ship.prism > 0 ? 1 : 0); k++) {
-                const s = free(g.shots);
-                if (!s) return;
-                s.on = true; s.x = x; s.y = y - 9; s.vx = k * 52; s.vy = -SHOT_SPEED; s.hue = g.rules.hue ? ship.hue : -1; s.beat = beat; s.life = 0; s.volley = volley;
-            }
         }
         function movePlayer(input, dt) {
             if (ship.safe > 0) ship.safe -= dt;
             if (ship.cool > 0) ship.cool -= dt;
-            if (ship.prism > 0) ship.prism -= dt;
-            if (ship.echo > 0) ship.echo -= dt;
             if (ship.taken > 0) { ship.taken -= dt; ship.takenY = Math.max(156, ship.takenY - dt * 80); if (ship.taken <= 0) { ship.safe = 2.2; } }
             if (ship.dead > 0) {
                 ship.dead -= dt;
@@ -560,7 +569,7 @@
             ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + half, high - half);
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14);
-            trail[trailAt] = x0; trailY[trailAt] = y0; trailAt = (trailAt + 1) % trail.length; ship.echoX = trail[trailAt]; ship.echoY = trailY[trailAt];
+            powers.follow(dt, x0, y0);
             if (input.shift && g.rules.hue) { ship.hue ^= 1; emit('shift', ship.x, ship.y, ship.hue, '', ship.hue); }
             if ((g.state === 'play' || g.state === 'credits') && !g.safety && ship.taken <= 0 && ((input.tap && ship.cool < .07) || (input.fire && ship.cool <= 0))) fire(!!input.tap);
         }
@@ -572,7 +581,7 @@
             unlink();
             if (ship.halo) { ship.halo = false; ship.safe = 1.4; emit('playerHit', ship.x, ship.y, 0, 'halo'); return; }
             if (ship.ships > 1) { ship.ships--; ship.safe = 1.8; emit('playerHit', ship.x, ship.y, 0, 'wing'); return; }
-            g.lives--; ship.dead = 1.7; ship.prism = 0; ship.echo = 0;
+            g.lives--; ship.dead = 1.7; powers.clear();
             emit('playerHit', ship.x, ship.y, g.lives, 'ship');
         }
         /* Is anything at x,y (with half size r) inside one of the ships? The body is kind: smaller than it looks. */
@@ -602,6 +611,7 @@
         function moveShots(dt) {
             for (const s of g.shots) {
                 if (!s.on) continue;
+                if (s.p.smart && powers.guide(s, dt)) continue;
                 bend(s, dt);
                 if (g.rules.room) dream.pullShot(s, dt);
                 s.x += s.vx * dt; s.y += s.vy * dt; s.life += dt;
@@ -609,33 +619,40 @@
                 if (g.rules.swallow) {
                     let gone = s.y < -6;
                     if (g.rules.throat) { dream.throat(s.y); gone = gone || s.x < g.wallL || s.x > g.wallR; }
-                    if (gone) { s.on = false; if (g.state === 'play') dream.swallow(s); continue; }
+                    if (gone) { s.on = false; if (g.state === 'play' && !s.loose) dream.swallow(s); continue; }
                 }
-                if (s.y < -6 || s.y > H || s.x < -4 || s.x > W + 4 || s.life > 2.2) { s.on = false; continue; }
-                if (boss.on && boss.dying <= 0 && hitBoss(s)) { s.on = false; continue; }
+                if (s.y < -6 || s.y > H || s.x < -4 || s.x > W + 4 || s.life > s.p.life) { s.on = false; if (s.life > s.p.life) powers.faded(s); continue; }
+                if (boss.on && boss.dying <= 0 && !(s.loose && boss.def.restraint) && hitBoss(s)) { s.on = false; if (!boss.def.restraint) powers.landed(s, null); continue; }
                 for (const e of g.enemies) {
                     if (e.state === OFF || e.state === BACK) continue;
-                    const r = ROLES[e.role];
-                    if (Math.abs(e.y - s.y) > r.h + 3) continue;
+                    const r = ROLES[e.role], {big} = s.p;
+                    if (Math.abs(e.y - s.y) > r.h + 3 + big) continue;
                     let dx = Math.abs(e.x - s.x);
                     if (g.rules.wrap && dx > W / 2) dx = W - dx;
-                    if (dx > r.w + 1) continue;
+                    if (dx > r.w + 1 + big || s.last === e.n && s.p.pass) continue;
                     s.on = false;
                     if (e.role === 'word') { e.state = BACK; link(); emit('back', e.x, e.y, gain(100 * g.multiplier), 'word'); break; }
                     let damage = 1;
                     if (e.hue >= 0 && s.hue >= 0 && e.hue !== s.hue) damage = mode.wrong;
                     if (!damage) { emit('deflect', s.x, s.y, 0, e.role, e.hue); break; }
-                    e.hp -= damage; e.hurt = .12;
-                    if (e.hp <= 0) kill(e, s.beat); else { g.chainTime = Math.max(g.chainTime, 1.4); emit('hit', s.x, s.y, damage, e.role, e.hue, s.beat); }
+                    hurt(e, damage, s.x, s.y, s.beat);
+                    if (powers.landed(s, e)) s.on = true;
                     break;
                 }
             }
         }
-        function moveBullets(dt) {
+        function hurt(e, damage, x, y, beat = false) {
+            e.hp -= damage; e.hurt = .12;
+            if (e.hp <= 0) kill(e, beat); else { g.chainTime = Math.max(g.chainTime, 1.4); emit('hit', x, y, damage, e.role, e.hue, beat); }
+        }
+        function moveBullets(time) {
             const wells = g.rules.wells || boss.on, floor = g.rules.time ? H + 260 : H + 6; // where time turns back, what has passed is not gone
-            if (g.reversed) dt *= -.72;
+            if (g.reversed) time *= -.72;
+            const {near, pay} = powers.now();
             for (const b of g.bullets) {
                 if (!b.on) continue;
+                const dt = time * powers.pace(b);
+                if (!b.on) continue; // something beside the ship took it
                 b.t += dt;
                 if (b.accel || b.turn || b.wobble) {
                     const now = Math.atan2(b.vy, b.vx) + b.turn * dt + b.wobble * Math.cos(b.t * 6) * dt;
@@ -647,24 +664,24 @@
                 b.x += b.vx * dt; b.y += b.vy * dt;
                 if (g.rules.wrap && b.x >= -1 && b.x <= W + 1) b.x = wrapX(b.x);
                 if (b.t < 0 || b.y > floor || b.y < -30 || b.x < -12 || b.x > W + 12 || b.t > 9) { b.on = false; continue; }
-                if (Math.abs(b.y - ship.y) > 16 || ship.dead > 0) continue;
+                if (Math.abs(b.y - ship.y) > 16 + near || ship.dead > 0) continue;
                 if (touches(b.x, b.y, b.size, b.size)) { if (ship.safe <= 0 && ship.taken <= 0) b.on = false; struck(); }
-                else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, b.size + 5, b.size + 2)) { b.near = true; gain(10 * g.multiplier * (1 + height())); emit('bulletNear', b.x, b.y); }
+                else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, b.size + 5 + near, b.size + 2 + near)) { b.near = true; powers.grazed(); gain(10 * pay * g.multiplier * (1 + height())); emit('bulletNear', b.x, b.y); }
             }
         }
         function moveItems(dt) {
             for (const item of g.items) {
                 if (!item.on) continue;
-                item.t += dt; item.y += dt * 46;
-                if (item.y > H + 8) { item.on = false; continue; }
-                if (g.out || ship.dead > 0 || !touches(item.x, item.y, 9, 8)) continue;
+                item.t += dt;
+                if (!item.high) item.y += dt * 46;
+                else if (item.t < 9) { item.y += (HANG_Y - item.y) * Math.min(1, dt * 1.6); item.x += 14 * Math.cos(item.t * 1.4) * dt; } else item.y -= dt * 60; // it hangs there, and leaves again
+                powers.draw(item, dt);
+                if (item.y > H + 8 || item.y < -20) { item.on = false; continue; }
+                if (g.out || ship.dead > 0 || !(touches(item.x, item.y, 9, 8) || powers.reaches(item))) continue;
                 item.on = false;
                 if (item.kind === 'capsule') { g.capsules++; emit('capsule', item.x, item.y, gain(300), 'capsule'); continue; }
-                if (item.kind === 'halo') ship.halo = true;
-                if (item.kind === 'prism') ship.prism = 11;
-                if (item.kind === 'echo') { ship.echo = 13; trail.fill(ship.x); trailY.fill(ship.y); }
-                if (item.kind === 'slow') g.slow = 7;
                 emit('item', item.x, item.y, gain(500), item.kind);
+                powers.take(item.kind);
             }
         }
 
@@ -724,7 +741,7 @@
                 if (!on && g.mirrored) emit('mirror', 90, 200, 0, 'off');
                 g.mirrorWarn = warn; g.mirrored = on; g.mirrorLeft = on ? rule.lasts - part : warn ? (t < 0 ? -t : rule.every - part) : 0;
             }
-            dream.step(dt);
+            dream.step(dt); powers.tick(dt); offer();
             if (!g.reversed) { // while time runs back nobody arrives and nobody decides anything
                 if (g.stage.kind === 'formation') { launchFormation(dt); command(dt); }
                 else if (g.stage.waves) launchWaves();
@@ -745,8 +762,7 @@
                 if (b.t > b.tell + b.hold || !boss.on) { b.on = false; continue; }
                 if (b.t > b.tell && ship.y > b.y && touches(b.x, ship.y, b.width / 2, 1)) struck();
             }
-            if (g.slow > 0) g.slow -= dt;
-            moveBullets(g.slow > 0 ? dt * .5 : dt);
+            moveBullets(dt);
             moveItems(dt); moveRescue(dt);
             if (g.stage.kind === 'boss') return;
             let alive = false;
@@ -772,7 +788,7 @@
         g.credits = () => { if (g.state === 'ending' && g.stage.onward) { g.state = 'credits'; ship.safe = 1e9; for (const s of g.shots) s.on = false; } };
         g.onward = () => { const {onward} = g.stage; if ((g.state === 'ending' || g.state === 'credits') && onward) { ship.safe = 0; begin(onward); } };
         g.drain = () => { g.eventCount = 0; };
-        g.begin = begin;
+        g.begin = begin; g.take = powers.take;
         begin(start || STAGES[0].id);
         return g;
     }

@@ -17,7 +17,8 @@
 
     return function create(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring}) {
         const ship = g.ship, slot = {x: 0, y: 0};
-        let clock = 0, eaten = -1;
+        let clock = 0, eatenAt = 0;
+        const eaten = new Int32Array(12).fill(-1);
         /* Where every enemy has been: the last four seconds, 30 times a second. */
         const N = g.enemies.length, KEEP = 128, PER = 7, RATE = 30, past = new Float32Array(N * KEEP * PER), head = new Uint8Array(N), known = new Uint8Array(N);
         let since = 0, gone = 0;
@@ -25,7 +26,7 @@
 
         function begin() {
             clock = 0;
-            g.wall = g.wallFrom = g.wallNext = 0; g.wallWarn = 0; g.fall = 1; g.pullX = g.pullY = g.flowX = g.flowY = 0; g.eyes.fill(0); g.belly = g.returned = 0; eaten = -1; g.wallL = 0; g.wallR = W;
+            g.wall = g.wallFrom = g.wallNext = 0; g.wallWarn = 0; g.fall = 1; g.pullX = g.pullY = g.flowX = g.flowY = 0; g.eyes.fill(0); g.belly = g.returned = 0; eaten.fill(-1); g.wallL = 0; g.wallR = W;
             g.reversed = false; g.timeWarn = 0; g.timeLeft = 0; g.pace = 1; since = gone = 0; known.fill(0);
         }
 
@@ -92,8 +93,8 @@
 
         /* One volley counts once, however many ships fired it. */
         function swallow(s) {
-            if (s.volley === eaten) return;
-            eaten = s.volley; g.belly++;
+            if (eaten.includes(s.volley)) return;
+            eaten[eatenAt = (eatenAt + 1) % eaten.length] = s.volley; g.belly++;
             emit('swallow', clamp(s.x, 4, W - 4), max(4, s.y), g.belly);
             if (g.belly < g.teeth) return;
             g.belly = 0; g.returned++;

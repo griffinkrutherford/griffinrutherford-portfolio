@@ -82,7 +82,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
     await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>.2&&document.querySelector('.maze-dialog').dataset.state==='playing',null,{timeout:20000});await win();
     if(i%3<2)continue;
     await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene',null,{timeout:15000});
-    if(i===17){for(const s of [2,6.4,8,9.4,11])await page.waitForTimeout(s===2?2000:s===6.4?4400:1500).then(()=>shot(page,`end-false-${s}-1440`));assert.match(await page.locator('.maze-title-card').textContent(),/not yet/);await page.waitForFunction(()=>window.run?.state==='play'&&window.run.stage.id==='7-1',null,{timeout:12000});continue;}
+    if(i===17){const told=page.waitForFunction(()=>/not yet/.test(document.querySelector('.maze-title-card').textContent),null,{timeout:14000});for(const s of [2,6.4,8,9.4,11])await page.waitForTimeout(s===2?2000:s===6.4?4400:1500).then(()=>shot(page,`end-false-${s}-1440`));await told;await page.waitForFunction(()=>window.run?.state==='play'&&window.run.stage.id==='7-1',null,{timeout:12000});continue;}
     if(i===20||i===23){await page.waitForTimeout(3000);await shot(page,`scene-${(i+1)/3}-1440`);}
     if(i===26){await page.waitForTimeout(5500);await shot(page,'end-true-1-1440');await page.waitForTimeout(4000);await shot(page,'end-true-2-1440');await page.waitForTimeout(3700);await shot(page,'end-true-3-1440');}
     await page.keyboard.press('Enter');

@@ -20,13 +20,15 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
    const check=async(name,where)=>{const {out,fonts}=await read(where),at=`${width}x${height}@${ratio} ${name}`;
     for(const c of out){const k=c.cw*ratio/c.w;if(!(k>.9&&near(k)&&near(c.ch*ratio/c.h)))wrong.push(`${at}: ${c.name} is ${k.toFixed(3)} device pixels to a pixel`);if(!(name==='card'&&ratio%1)&&(!near(c.x*ratio)||!near(c.y*ratio)))wrong.push(`${at}: ${c.name} starts at ${(c.x*ratio).toFixed(2)}, ${(c.y*ratio).toFixed(2)}`);if(c.half)wrong.push(`${at}: ${c.name} has ${c.half} half-transparent pixels`);}
     for(const f of fonts)if(!near(f*ratio,8))wrong.push(`${at}: letters of ${(f*ratio).toFixed(2)} device pixels`);return out.length;};
+   // The dialog pops in and is laid on whole pixels when that has ended; on a busy machine this takes longer than any fixed wait.
+   const rest=async()=>{await page.waitForFunction(()=>!document.querySelector('.maze-panel').getAnimations().length);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
    assert(await check('card','.maze-card')>0);
-   await page.locator('#maze-levels').click();await page.locator('.maze-worlds').waitFor();await page.waitForTimeout(500);await check('map','.maze-screens');
+   await page.locator('#maze-levels').click();await page.locator('.maze-worlds').waitFor();await page.waitForTimeout(500);await rest();await check('map','.maze-screens');
    await page.keyboard.press('Escape');await page.waitForTimeout(400);
    for(const id of ['1-1','3-3','7-2','8-1','9-3']){
     await page.evaluate(()=>{if(!document.querySelector('.maze-dialog').open)document.querySelector('#maze-levels').click();});await page.waitForSelector(`[data-level="${id}"]`,{state:'attached'});
     await page.evaluate(id=>{document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click();},id);
-    await page.waitForTimeout(2600);assert(await check(id,'.maze-dialog')>0);
+    await page.waitForTimeout(2600);await rest();assert(await check(id,'.maze-dialog')>0);
     await page.evaluate(()=>document.querySelector('.maze-dialog [data-act="close"]').click());await page.waitForTimeout(400);
    }
    await context.close();

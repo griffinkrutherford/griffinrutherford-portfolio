@@ -25,7 +25,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   const card=page.locator('.luna-card:visible');assert.equal(await card.count(),1,`one card: ${place}`);
   const a=card.locator('a');assert.equal(await a.getAttribute('href'),`https://lunesynth.com/?utm_source=griffinrutherford.com&utm_medium=game&utm_campaign=${game}&utm_content=${place}`);
   assert.equal(await a.getAttribute('target'),'_blank');assert.equal(await a.getAttribute('rel'),'noopener');assert.match(await a.innerText(),/Visit Lune Synth\s+lunesynth\.com/);
-  assert(await a.evaluate(el=>el.offsetHeight>=44));assert(await card.evaluate(el=>!el.contains(document.activeElement)&&el===el.parentElement.lastElementChild&&el.scrollWidth<=el.clientWidth+1));
+  assert(await a.evaluate(el=>el.offsetHeight>=44&&el.scrollWidth<=el.clientWidth&&el.firstElementChild.getClientRects().length===1),'a whole, single line');assert(await card.evaluate(el=>!el.contains(document.activeElement)&&el===el.parentElement.lastElementChild&&el.scrollWidth<=el.clientWidth+1));
  };
  const follow=async(page,press)=>{const before=away.length,[tab]=await Promise.all([page.context().waitForEvent('page'),press()]);await tab.waitForLoadState();assert.equal(tab.url(),away[before]);assert.equal(await tab.evaluate(()=>window.opener),null);await tab.close();await page.bringToFront();};
  const tabTo=async(page)=>{for(let i=0;i<60;i++){await page.keyboard.press('Tab');if(await page.evaluate(()=>document.activeElement.matches('.luna-link')))return;}assert.fail('Tab reaches the link');};
@@ -82,7 +82,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    for(const deviceScaleFactor of [1,1.25,1.5,2,2.625]){
     const {context,page}=await open({deviceScaleFactor,reducedMotion:deviceScaleFactor===2?'reduce':'no-preference'});await toShooter(page);await page.locator('.kv-screen [data-act="play"]').click();await endShooter(page,'over','over');
     const {face,font}=await page.locator('.luna-face').evaluate(el=>({face:parseFloat(getComputedStyle(el).width),font:parseFloat(getComputedStyle(el).fontSize)}));
-    const whole=(css,unit)=>{const n=css*deviceScaleFactor/unit;assert(Math.abs(n-Math.round(n))<.02&&n>.9,`${deviceScaleFactor}: ${css} is ${n} per pixel`);};whole(face,114);whole(font,8);assert(font>=10);
+    const whole=(css,unit)=>{const n=css*deviceScaleFactor/unit;assert(Math.abs(n-Math.round(n))<.02&&n>.9,`${deviceScaleFactor}: ${css} is ${n} per pixel`);};whole(face,114);assert.equal(font,await page.locator('.kv-screen .glass-btn').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),'letters as large as the buttons have');
     const frames=await page.evaluate(()=>new Promise(done=>{const seen=new Set(),el=document.querySelector('.luna-face'),t=setInterval(()=>seen.add(el.dataset.frame),40);setTimeout(()=>{clearInterval(t);done([...seen].sort().join(''));},7000);}));assert.equal(frames,deviceScaleFactor===2?'0':'0123');await shot(page,`kv-lost-ratio-${deviceScaleFactor}`);await context.close();
    }
    // With every level open there is no question mark to wonder about.

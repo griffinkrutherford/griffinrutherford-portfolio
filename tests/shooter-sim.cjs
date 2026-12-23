@@ -2,8 +2,8 @@
 const core = require('../js/shooter-core.js'), pilots = require('../js/shooter-pilot.js');
 const data = {...require('../js/shooter-stages.js'), ...require('../js/shooter-worlds.js'), ...require('../js/shooter-bosses.js')};
 /* Plays one stage on endless lives and counts what it costs. */
-function playStage(id, difficulty, seed, limit = 240) {
-    const game = core.createGame({data, difficulty, seed, start: id, practice: true}), pilot = pilots.create();
+function playStage(id, difficulty, seed, limit = 240, {fuses, ...more} = {}) {
+    const game = core.createGame({data, difficulty, seed, start: id, practice: true, ...more}), pilot = pilots.create({fuses});
     let hits = 0, most = 0;
     game.lives = 99;
     while (game.time < limit && game.state !== 'done' && game.state !== 'over') {
@@ -14,8 +14,8 @@ function playStage(id, difficulty, seed, limit = 240) {
     }
     return {id, done: game.state === 'done', time: game.time, hits, score: game.score, bullets: most, danced: game.danced, dancers: game.dancers};
 }
-function playRun(difficulty, seed, limit = 3600) {
-    const game = core.createGame({data, difficulty, seed}), pilot = pilots.create(), route = [game.stage.id];
+function playRun(difficulty, seed, limit = 3600, {fuses, ...more} = {}) {
+    const game = core.createGame({data, difficulty, seed, ...more}), pilot = pilots.create({fuses}), route = [game.stage.id];
     let captures = 0, rescues = 0;
     while (game.time < limit && game.state !== 'over' && (game.state !== 'ending' || game.stage.onward)) {
         const before = game.stage.id;

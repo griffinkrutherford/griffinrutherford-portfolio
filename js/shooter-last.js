@@ -32,6 +32,7 @@
         frame: ['The picture is closing, but light comes in at its edges.', 'There is room beside the picture.', 'Fly to the left or right edge and keep pushing. You will come out of the screen.'],
         score: ['Something is looking out from behind your score.', 'The number is not real. Your score is safe.', 'Shoot the eye that hides among the digits. Follow it when it moves.'],
         voice: ['It is not in the picture. It is in the sound.', 'There is a button for that.', 'Press the Sound button (or M) once, then shoot it while it is bare.'],
+        quiet: ['It is not in the picture. It is in the silence.', 'It cannot stand to be heard.', 'Turn the sound on (the Sound button, or M), then shoot it while it is bare.'], // for whoever came with the sound off
         shut: ['It is worn out, and it is loose.', 'Put it back where it came from.', 'Press the Sound button (or M) once more.'],
         power: ['Nobody can shoot a picture.', 'Every set has a switch. One of the buttons has changed.', 'Press Power, where Pause used to be (or P, or Start).']
     };
@@ -91,26 +92,27 @@
                     return;
                 }
                 s.key = 'frame'; s.stuck += dt; s.door = min(1, s.door + dt * .5);
-                s.ix += clamp(ship.x - s.ix, -70 * dt, 70 * dt);
+                s.ix += clamp(ship.x - s.ix, -70 * dt, 70 * dt); s.iy += clamp(ship.y - s.iy, -70 * dt, 70 * dt);
                 if (s.reopen) { s.iris = min(OPEN, s.iris + dt * 160); if (s.iris >= OPEN) s.reopen = false; }
-                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.ships > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, SHIP_Y); } }
+                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.ships > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, ship.y); } }
                 if (s.wordT > 3.6) say(s, 'closing', api);
                 const push = (hands.move || 0) + clamp((hands.drag || 0) * 3, -1, 1), half = (ship.ships - 1) * 8 + 11, edge = ship.x < half ? -1 : ship.x > W - half ? 1 : 0;
                 s.push = edge && push * edge > .2 && s.door > .4 && ship.dead <= 0 ? s.push + dt : max(0, s.push - dt * .5);
-                if (s.push > .12) { api.clear(); g.out = true; ship.x = edge < 0 ? g.outside.w - 12 : 12; ship.safe = max(ship.safe, 1.2); s.stuck = 0; s.hop = 1.6; s.at = slots(g) >> 1; s.wordT = 9; api.emit('exit', ship.x, SHIP_Y, edge); }
+                if (s.push > .12) { api.clear(); g.out = true; ship.x = edge < 0 ? g.outside.w - 12 : 12; ship.safe = max(ship.safe, 1.2); s.stuck = 0; s.hop = 1.6; s.at = slots(g) >> 1; s.wordT = 9; api.emit('exit', ship.x, ship.y, edge); }
             },
             voice(api, s, dt) {
-                const {g, boss: b, hands} = api, bare = exposed(s, hands);
-                s.key = s.done ? 'shut' : 'voice';
+                const {g, boss: b, hands} = api, {ship} = g, bare = exposed(s, hands);
+                s.key = s.done ? 'shut' : s.home ? 'voice' : 'quiet';
                 if (bare !== s.bare) { s.bare = bare; s.stuck = bare ? 0 : s.stuck; for (const w of s.waves) w.on = false; api.clear(); b.attack.state = 'rest'; b.attack.t = 0; api.emit('hush', b.x, b.y, bare ? 1 : 0); s.wordT = 9; }
                 s.show += ((bare ? 1 : 0) - s.show) * min(1, dt * 4);
                 if (!bare) { s.stuck += dt; if (s.wordT > 3.2) say(s, s.home ? 'loud' : 'shut', api); }
                 for (const w of s.waves) {
                     if (!w.on) continue;
-                    const before = w.y; w.y += w.speed * dt; w.t += dt;
-                    if (before < SHIP_Y && w.y >= SHIP_Y && blocked(g, w)) api.struck();
+                    const above = w.y < s.shipY; w.y += w.speed * dt; w.t += dt;
+                    if (above !== w.y < ship.y && blocked(g, w)) api.struck(); // it reached the ship, or the ship flew into it
                     if (w.y > 280) w.on = false;
                 }
+                s.shipY = ship.y;
                 /* If the sound was off to begin with, it has to be shut in again. It tires of waiting. */
                 if (s.done) { s.done += dt; s.stuck += dt * 3; if (!bare || s.done > 22) api.endPhase(); }
             },
@@ -124,7 +126,7 @@
                 if (!s.dotT) { api.emit('dot', 90, 110); s.wordT = 9; s.nth = 0; }
                 s.dotT += dt; if (s.wordT > 2.1 && s.dotT < WAIT - 1.5) say(s, 'dot', api);
                 const near = clamp((s.dotT - WAIT + 2.6) / 2.4, 0, 1), k = near * near * (3 - 2 * near), x = 90 + 36 * sin(s.dotT * .62), y = 112 + 8 * sin(s.dotT * 1.3);
-                s.dotX = x + (ship.x - x) * k; s.dotY = y + (SHIP_Y - 17 - y) * k;
+                s.dotX = x + (ship.x - x) * k; s.dotY = y + (ship.y - 17 - y) * k;
                 if (s.dotT > WAIT) finish(api, 'kept');
             }
         };
@@ -144,16 +146,17 @@
             start(api, phase) {
                 const {boss: b, g} = api, hands = api.hands || {};
                 if (!b.last || b.phase === 0) b.last = {hunger: .75, quiet: 0, word: '', wordT: 9, nth: 0, stuck: 0, key: '', eaten: -1, pulse: 0,
-                    iris: OPEN, ix: 90, reopen: false, door: 0, push: 0, at: 3, hop: 0, loose: 0, hitT: 0,
-                    home: true, bare: false, show: 0, done: 0, gap: 90, waves: Array.from({length: 8}, () => ({on: false, y: 0, gap: 90, wide: 50, speed: 0, pitch: 4, t: 0})),
+                    iris: OPEN, ix: 90, iy: SHIP_Y, reopen: false, door: 0, push: 0, at: 3, hop: 0, loose: 0, hitT: 0,
+                    home: true, bare: false, show: 0, shipY: g.ship.y, done: 0, gap: 90, waves: Array.from({length: 8}, () => ({on: false, y: 0, gap: 90, wide: 50, speed: 0, pitch: 4, t: 0})),
                     off: 0, dotT: 0, dotX: 90, dotY: 110, end: ''};
                 const s = b.last; s.kind = phase.kind; s.key = phase.kind; s.stuck = 0; s.wordT = 9;
                 g.out = false; g.safety = false; g.outcome = '';
                 if (phase.kind === 'feed') say(s, 'start', api);
-                if (phase.kind === 'voice') s.home = hands.heard !== false;
+                if (phase.kind === 'voice') { s.home = hands.heard !== false; s.shipY = g.ship.y; }
             },
             steer(api, phase, out, dt) {
-                const {boss: b} = api, s = b.last; s.wordT += dt; s.low = api.g.out ? 190 : api.g.hint > 0 ? 72 : 0; // where its words go when something else is at the top s.pulse = max(0, s.pulse - dt * 3); s.hitT = max(0, s.hitT - dt * 4);
+                const {boss: b} = api, s = b.last; s.wordT += dt; s.low = api.g.out ? 190 : api.g.hint > 0 ? 72 : 0; // where its words go when something else is at the top
+                s.pulse = max(0, s.pulse - dt * 3); s.hitT = max(0, s.hitT - dt * 4);
                 if (b.entering > 0 || b.ease > 0) return;
                 STEPS[phase.kind](api, s, dt);
             },
@@ -177,7 +180,7 @@
             eat(api, shot, s) {
                 const b = api.boss; s.pulse = 1;
                 if (s.kind === 'feed') {
-                    s.quiet = 0; if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.hunger = min(FULL, s.hunger + .018); api.emit('feed', shot.x, shot.y, s.hunger); if (s.wordT > 2.2) say(s, 'fed', api); }
+                    s.quiet = 0; if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.hunger = min(FULL, s.hunger + .018 * Math.max(1, (shot.p?.cool || 0) / .165)); api.emit('feed', shot.x, shot.y, s.hunger); if (s.wordT > 2.2) say(s, 'fed', api); }
                     return true;
                 }
                 if (s.done) return true;

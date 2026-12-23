@@ -82,22 +82,21 @@
 
     /* ---------- The card ---------- */
 
-    const FRAME = 114, FONT = 8;
     const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text) node.textContent = text; return node; };
 
-    /* One pixel of hers, and one of the letters', is a whole number of the screen's. */
+    /* One pixel of hers is a whole number of the screen's. */
     let card = null, visits = 0;
     function size() {
         if (!card?.isConnected) return;
         const ratio = window.devicePixelRatio || 1, host = card.parentElement;
         const scale = by => card.style.setProperty('--luna-pixel', `${Math.max(1, Math.round(by * ratio)) / ratio}px`);
-        card.style.setProperty('--luna-font', `${FONT * Math.ceil(10.5 / FONT * ratio) / ratio}px`);
         scale(1);
         const room = host.clientWidth;
         card.classList.toggle('is-narrow', room < 450); card.classList.toggle('is-slim', room < 270);
         if (!card.classList.contains('may-grow') || room < 500) return;
         scale(2);
-        if (host.scrollHeight > host.clientHeight + 1) scale(1);
+        const link = card.lastElementChild;
+        if (host.scrollHeight > host.clientHeight + 1 || link.scrollWidth > link.clientWidth) scale(1);
     }
     if (here) addEventListener('resize', size);
 

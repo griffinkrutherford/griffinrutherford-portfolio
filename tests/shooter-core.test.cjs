@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {core, data, playStage, playRun} = require('./shooter-sim.cjs');
-const {W, H, STEP, SHIP_Y, DIFFICULTIES, STATES} = core, {STAGES, WORLDS, BOSSES, PATHS, RULES} = data;
-const TOTAL = 42, still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
+const {W, H, STEP, SHIP_Y, HIGH, SHIP_SPEED, DIFFICULTIES, STATES} = core, {STAGES, WORLDS, BOSSES, PATHS, RULES} = data;
+const TOTAL = 42, still = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false};
 const start = (id, more) => { const g = core.createGame({data, seed: 7, start: id, practice: true, ...more}); g.timer = 0; g.step(still); return g; };
 const run = (g, seconds, input = still, watch) => { for (let i = 0; i < seconds / STEP; i++) { g.step(input); watch?.(g); for (let k = 0; k < g.eventCount; k++) seen(g).push({...g.events[k]}); g.drain(); } };
 const log = new WeakMap(), seen = g => { if (!log.has(g)) log.set(g, []); return log.get(g); };
@@ -109,6 +109,45 @@ test('joined edges: the ship leaves on one side and arrives on the other', () =>
     const h = start('1-1'); run(h, 2, {...still, move: 1}); assert.equal(h.ship.x, 171);
 });
 
+test('the ship flies forward and back, from the starting line to the middle, and slanting is no faster', () => {
+    const g = start('1-3'); g.ship.safe = 1e9;
+    run(g, .5, {...still, climb: 1}); assert(Math.abs(SHIP_Y - g.ship.y - SHIP_SPEED / 2) < 1.5); assert.equal(g.ship.x, 90);
+    run(g, 2, {...still, climb: 1}); assert.equal(g.ship.y, HIGH); run(g, 2, {...still, climb: -1}); assert.equal(g.ship.y, SHIP_Y);
+    for (const input of [{move: 1, climb: 1}, {move: 1}, {climb: 1}]) { g.ship.x = 90; g.ship.y = SHIP_Y; run(g, .3, {...still, ...input}); const far = Math.hypot(g.ship.x - 90, SHIP_Y - g.ship.y); assert(Math.abs(far - SHIP_SPEED * .3) < 1.1, `${JSON.stringify(input)} ${far}`); }
+    g.ship.x = 90; g.ship.y = 200; run(g, 10 * STEP, {...still, drag: 1, lift: 1}); assert(Math.abs(g.ship.x - 100) < 1e-6 && Math.abs(g.ship.y - 190) < 1e-6, 'a finger moves it one to one');
+    run(g, 10 * STEP, {...still, drag: -9, lift: -9}); assert(Math.abs(Math.hypot(g.ship.x - 100, g.ship.y - 190) - 24) < .01, 'but not faster than it can follow');
+});
+test('every stage starts on the same line, and a new ship arrives there', () => {
+    const g = core.createGame({data, seed: 3}); g.state = 'play'; g.ship.y = 160; g.ship.home = false; g.begin('1-2'); run(g, 1.2, {...still, climb: 1}); assert(g.ship.y < SHIP_Y, 'after it is back the player may fly on');
+    g.begin('1-3'); run(g, .8); assert.equal(g.ship.y, SHIP_Y); g.timer = 0; run(g, .1); g.ship.y = 160; g.ship.safe = 0; bullet(g, g.ship.x, 159, 0, 20); run(g, .1); assert.equal(g.lives, 2); run(g, 1.8); assert.equal(g.ship.y, SHIP_Y);
+});
+for (const y of [SHIP_Y, 200, HIGH]) test(`at height ${y} the ship is hit, aimed at, shoots, collects and is caught where it is`, () => {
+    const at = id => { const g = start(id); clearSky(g); for (const e of g.enemies) e.state = STATES.OFF; g.ship.y = y; g.ship.safe = 0; return g; };
+    let g = at('1-3'); bullet(g, g.ship.x, y - 1, 0, 30); run(g, .05); assert.equal(g.lives, 2);
+    g = at('1-3'); bullet(g, g.ship.x, y === SHIP_Y ? HIGH : SHIP_Y, 0, 1); run(g, .05); assert.equal(g.lives, 3, 'not where it is not');
+    g = at('1-3'); g.step({...still, fire: true}); const s = g.shots.find(s => s.on); assert(s.y < y - 8 && s.y > y - 14);
+    g = at('1-3'); Object.assign(g.items[0], {on: true, kind: 'halo', x: 90, y: y - 4, t: 0}); run(g, .05); assert(g.ship.halo);
+    g = at('1-1'); const captor = enemy(g, 'captor', 90, 142, {state: STATES.SNARE, snare: .01, hp: 2, ox: 90, home: true, col: 3, row: 0}); g.left = 99; run(g, 1.6); assert(captor.carry, 'the snare reaches'); assert(g.ship.takenY <= y);
+    g = at('1-1'); enemy(g, 'grunt', 90, y - 2); run(g, .05); assert.equal(g.lives, 2, 'bodies collide');
+    g = start('2-B'); g.ship.y = y; run(g, 3); const {boss} = g, a = boss.def.phases[0].attacks; assert(a.length); g.ship.x = 130; g.boss.hp = 1e6;
+    g.bullets.forEach(b => { b.on = false; }); g.ship.safe = 0; Object.assign(g.beams[0], {on: true, dx: 130 - boss.x, width: 10, tell: 0, hold: 1, t: 0}); g.ship.dead = 0; const lives = g.lives; run(g, .05); assert(g.lives < lives || g.ship.dead > 0, 'a beam reaches');
+});
+test('flying forward pays up to double, and nobody can ram a squadron that is still arriving', () => {
+    const worth = y => { const g = start('1-3'); clearSky(g); g.ship.y = y; g.chain = 0; g.multiplier = 1; const before = g.score; enemy(g, 'grunt', 20, 80); shot(g, 20, 90); run(g, .1); return g.score - before; };
+    assert.equal(worth(SHIP_Y), 50); assert.equal(worth(HIGH), 100); assert(worth(200) > 50 && worth(200) < 100);
+    const g = start('1-1'); g.ship.y = HIGH; let met = 0; run(g, 9, still, () => { g.ship.y = HIGH; for (const b of g.bullets) b.on = false; for (const e of g.enemies) if (e.state === STATES.DIVE || e.state === STATES.SNARE) e.state = STATES.JOIN; if (g.enemies.some(e => e.home && e.state === STATES.PATH && Math.abs(e.y - HIGH) < 12)) met++; }); assert(met > 0); assert.equal(g.lives, 3);
+});
+test('in the house the ship keeps clear of the formation, whichever wall is down', () => {
+    const g = start('8-1'); g.ship.safe = 1e9; let least = 1e9, turned = 0; run(g, 34, {...still, climb: 1}, () => { if (g.ship.dead > 0) return; turned = Math.max(turned, g.wall); for (const e of g.enemies) if (e.state === STATES.SLOT && g.fall === 1) least = Math.min(least, Math.hypot(e.x - g.ship.x, e.y - g.ship.y)); }); assert.equal(turned, 3); assert(least > 14, `${least} pixels`);
+});
+test('no place in the upper half beats a boss for free: whoever hovers there is hit', () => {
+    for (const s of STAGES.filter(s => s.kind === 'boss')) for (const x of [9, 90, 171]) for (const y of [HIGH, 200]) {
+        let hits = 0;
+        for (const seed of [7, 8, 9]) { const g = start(s.id, {seed}); g.lives = 1e6; run(g, 40, still, () => { g.ship.x = x; g.ship.y = y; g.ship.dead = 0; g.ship.safe = Math.min(g.ship.safe, .6); g.out = false; g.boss.hp = Math.max(g.boss.hp, 5); for (let i = 0; i < g.eventCount; i++) if (g.events[i].type === 'playerHit') hits++; }); }
+        assert(hits >= 4, `${s.id} at ${x}, ${y}: ${hits}`);
+    }
+});
+
 test('mirror stretches warn for two seconds before they flip the controls', () => {
     const g = start('6-1'); g.ship.safe = 1e9; let warned = 0, flipped = false;
     run(g, 9.3, still, () => { if (g.mirrorWarn) warned += STEP; if (g.mirrored) flipped = true; });
@@ -189,6 +228,7 @@ test('the last boss, 3: only the other setting of the sound lets it out, whichev
         const kept = {...still, heard: home}, other = {...still, heard: !home}, g = last(2, kept), {boss} = g; assert.equal(boss.last.home, home);
         const hp = boss.hp; shot(g, boss.x, boss.y); run(g, .3, kept); assert.equal(boss.hp, hp, 'not while it is in there');
         run(g, 3, kept); assert(boss.last.waves.some(w => w.on), 'its notes can be seen');
+        assert.equal(boss.last.key, home ? 'voice' : 'quiet'); assert.match(boss.def.hints[boss.last.key][2], home ? /Press the Sound button/ : /Turn the sound on/);
         run(g, 1, other); assert(boss.last.bare); assert(boss.last.waves.every(w => !w.on)); shot(g, boss.x, boss.y); run(g, .3, other); assert(boss.hp < hp, `${home} ${hp} ${boss.hp} ${boss.last.bare} ${boss.phase} ${g.state} ${boss.ease}`);
         boss.hp = .5; shot(g, boss.x, boss.y); run(g, .2, other);
         if (home) assert.equal(boss.phase, 3); else { assert.equal(boss.phase, 2, 'it has to be shut in again'); run(g, .2, kept); assert.equal(boss.phase, 3); }

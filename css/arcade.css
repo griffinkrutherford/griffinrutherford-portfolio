@@ -5,7 +5,7 @@
 .arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--pixel-font); color: #fff; }
 .arcade-name strong { font: 400 20px/1.1 var(--pixel-font); text-transform: uppercase; }
 [data-game="maze"] .arcade-name strong { text-transform: none; } /* aMAZEment is written the way it is meant */
-.arcade-name strong.is-sign { width: calc(var(--dot) * 166); height: calc(var(--dot) * 44); max-width: 100%; overflow: hidden; color: transparent; background: center / calc(var(--dot) * 166) calc(var(--dot) * 44) no-repeat; image-rendering: pixelated; }
+strong.is-sign, .kv-logo.is-sign { width: calc(var(--dot) * var(--dots-wide)); height: calc(var(--dot) * var(--dots-high)); max-width: 100%; overflow: hidden; color: transparent; text-shadow: none; background: center / calc(var(--dot) * var(--dots-wide)) calc(var(--dot) * var(--dots-high)) no-repeat; image-rendering: pixelated; }
 .arcade-name span { font-size: calc(var(--ui-pixel, 1.5px) * 8); line-height: 1.4; color: #e2dcf2; }
 .arcade-name i { display: flex; gap: 6px; }
 .arcade-name b { width: 6px; height: 6px; background: rgba(255, 255, 255, .34); }

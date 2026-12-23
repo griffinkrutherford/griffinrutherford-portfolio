@@ -10,7 +10,7 @@ notes = json.load(open(f'{OUT}/measured.json'))
 used = json.load(open(f'{OUT}/used.json')) if os.path.exists(f'{OUT}/used.json') else {}
 data = lambda path: base64.b64encode(open(f'{SITE}/audio/arcade/{path}.mp3', 'rb').read()).decode()
 rows, sounds = [], {}
-for title, kind, names in (('Kaleidovoid music', 'music', [n for n in MUSIC if n.startswith('void')]), ('Maze music', 'music', [n for n in MUSIC if n.startswith('maze')]), ('Effects', 'effects', list(EFFECTS))):
+for title, kind, names in (('Kaleidovoid music', 'music', [n for n in MUSIC if n.startswith('void')]), ('aMAZEment music', 'music', [n for n in MUSIC if n.startswith('maze')]), ('Effects', 'effects', list(EFFECTS))):
     rows.append(f'<h2>{title}</h2><ul>')
     for name in names:
         note = notes[kind].get(name)
@@ -24,7 +24,7 @@ for title, kind, names in (('Kaleidovoid music', 'music', [n for n in MUSIC if n
     rows.append('</ul>')
 open(f'{OUT}/listen.html', 'w').write(f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Listen to the game sounds</title>
 <style>body{{font:16px/1.45 system-ui;max-width:52rem;margin:2rem auto;padding:0 1rem;background:#14121c;color:#eee}}ul{{list-style:none;padding:0}}li{{display:flex;gap:1rem;padding:.6rem 0;border-top:1px solid #333}}button{{font:inherit;min-width:5.5rem;height:2.75rem;border-radius:.5rem;border:1px solid #777;background:#2a2638;color:#fff;cursor:pointer}}button[aria-pressed=true]{{background:#ffd76a;color:#000}}p{{margin:.2rem 0 0;color:#bbb}}small{{color:#9cf}}</style>
-<h1>Listen to the game sounds</h1><p>Loops play the way the games play them, round and round, until you press again. Effects with several takes play all of them. Nobody has judged these by ear yet: note the names you do not like.</p>
+<h1>Listen to the game sounds</h1><p>Loops play the way the games play them, round and round, until you press again. Effects with several takes play all of them. Newest: void/party, void/studio, void/kaleidoscope and void/host (Kaleidovoid's worlds 10 to 12 and the host of its last fight). Nobody has judged these by ear yet: note the names you do not like.</p>
 {''.join(rows)}
 <script>const S={json.dumps(sounds)},PAD=.1;let c,now=null,on=null;
 const stop=()=>{{now?.stop();now=null;on?.setAttribute('aria-pressed','false');if(on)on.textContent='Play';on=null;}};

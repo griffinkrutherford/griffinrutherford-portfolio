@@ -18,6 +18,8 @@ MUSIC_LUFS, EFFECT_PEAK = -20, 10 ** (-6 / 20)
 FREE = {'void/last', 'maze/last', 'maze/hum'}
 # Takes that come to an end too early: only so many bars of them are used.
 BARS = {}
+# A take that starts nearly silent and grows: its bars are brought to one loudness.
+LEVEL = {'void/kaleidoscope'}
 SECOND = set(json.load(open(f'{OUT}/second.json'))) if os.path.exists(f'{OUT}/second.json') else set()  # where take 2 is the better one
 
 
@@ -65,6 +67,12 @@ def loop(name):
     note['short'] = round(max(0, start + n + join - len(sound)) / RATE, 3)
     if len(sound) < start + n + join:
         sound = np.concatenate([sound, np.zeros((start + n + join - len(sound), 2))])
+    if name in LEVEL:
+        size = n // bars // 2
+        halves = [np.sqrt((sound[start + i * size:start + (i + 1) * size] ** 2).mean()) for i in range(bars * 2)]
+        line = np.polyfit(np.arange(bars * 2) + 0.5, 20 * np.log10(halves), 3)
+        want = np.polyval(line, np.clip((np.arange(len(sound)) - start) / size, 0, bars * 2))
+        sound = sound * (10 ** ((want.max() - want) / 20))[:, None]
     piece, ramp = sound[start:start + n].copy(), np.linspace(0, 1, join)[:, None]
     piece[:join] = piece[:join] * np.sqrt(ramp) + sound[start + n:start + n + join] * np.sqrt(1 - ramp)
     turned = int(round((turn * step - lead) * RATE))

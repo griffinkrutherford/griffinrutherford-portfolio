@@ -2,13 +2,14 @@
  * Liquid Glass, WebGL engine. Copyright (c) 2026 Archis Vaze, MIT license (see LICENSE).
  * https://github.com/archisvaze/liquid-glass (webgl.html). What was changed is listed in README.md.
  *
- * WebGL cannot read the page, so the caller hands over a canvas with whatever lies behind the glass.
+ * WebGL cannot read the page, so the caller hands over a canvas with whatever lies behind the glass, or shader code
+ * that computes it (scene), which can move without copying a picture for every frame.
  */
 (function () {
     'use strict';
 
     const VERTEX = 'attribute vec2 position; void main() { gl_Position = vec4(position, 0.0, 1.0); }';
-    const FRAGMENT = `
+    const fragment = scene => `
 precision highp float;
 uniform vec2 uPane;        // the pane's top left corner on the canvas, in device pixels from the top
 uniform float uHeight;     // canvas height in device pixels
@@ -22,7 +23,7 @@ uniform float uThickness;
 uniform float uIOR;
 uniform float uSpecular;
 uniform float uTint;
-uniform sampler2D uBgTex;
+${scene ? scene.code : 'uniform sampler2D uBgTex;'}
 
 float sdRoundedRect(vec2 p, vec2 halfSize, float r) {
   vec2 q = abs(p) - halfSize + r;
@@ -52,7 +53,7 @@ void main() {
 
   vec2 at = (uOffset + local - grad * displacement) / uBackground;
   at = 1.0 - abs(1.0 - mod(at, 2.0));   // mirror past the edges instead of smearing them
-  vec3 color = texture2D(uBgTex, at).rgb;
+  vec3 color = ${scene ? `${scene.name}(at * uBackground)` : 'texture2D(uBgTex, at).rgb'};
 
   vec2 lightDir = normalize(vec2(0.5, -0.7));
   float rimDot = abs(dot(grad, lightDir));
@@ -68,13 +69,13 @@ void main() {
   gl_FragColor = vec4(color * alpha, alpha);
 }`;
 
-    /* Returns null when WebGL is missing. */
-    function create({onLost} = {}) {
+    /* Returns null when WebGL is missing. scene is {code, name, apply}: GLSL with a function vec3 name(vec2 cssPixels), and what sets its uniforms. */
+    function create({onLost, scene} = {}) {
         const canvas = document.createElement('canvas');
         const gl = canvas.getContext('webgl', {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false});
         if (!gl) return null;
         const program = gl.createProgram();
-        for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+        for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(scene)]]) {
             const shader = gl.createShader(type);
             gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(program, shader);
         }
@@ -98,6 +99,7 @@ void main() {
             background(source, width, height) {
                 if (lost) return;
                 background = [width, height];
+                if (scene) return;
                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
             },
             /*
@@ -114,6 +116,7 @@ void main() {
                 gl.disable(gl.SCISSOR_TEST);
                 gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
                 gl.enable(gl.SCISSOR_TEST);
+                scene?.apply(gl, uniform);
                 gl.uniform1f(uniform('uHeight'), H); gl.uniform1f(uniform('uRatio'), ratio);
                 gl.uniform2f(uniform('uBackground'), background[0], background[1]);
                 gl.uniform1f(uniform('uThickness'), 50); gl.uniform1f(uniform('uIOR'), ior);

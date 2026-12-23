@@ -22,8 +22,8 @@
 .ambient-view { position: sticky; top: 0; height: 100vh; overflow: hidden; contain: strict; }
 .ambient-view > * { position: absolute; }
 .ambient-view > canvas { left: -4%; top: -4%; width: 108%; height: 108%; animation: ambient-sway 38s ease-in-out infinite alternate; will-change: transform; }
-/* The WebGL glass bends a copy of the backdrop, so there it is one picture, moved by js/home-glass.js. */
-.glass-webgl .ambient-view > canvas { animation: none; }
+/* With WebGL the backdrop is one moving picture, drawn by js/home-flow.js. */
+.glass-webgl .ambient-view > canvas { inset: 0; width: 100%; height: 100%; animation: none; will-change: auto; }
 .glass-webgl .ambient-view > i { display: none; }
 .ambient-view > i {
     width: 90vmax; height: 90vmax; border-radius: 50%;
@@ -64,8 +64,10 @@
 .lune-section, .experience-item, .education-item, .skills-section, .calendar-section, .maze-card {
     border-radius: 30px;
     transition: transform .45s cubic-bezier(.2, .9, .3, 1.15);
+    /* How solid the cards are. Higher hides more of the moving backdrop behind the words. */
+    --body: .86;
 }
-.experience-item, .education-item { --body: .5; padding: 1.35rem; }
+.experience-item, .education-item { padding: 1.35rem; }
 
 /* The lit rim: bright where the light comes in and leaves, quiet along the sides. */
 .lune-section::before, .experience-item::before, .education-item::before, .skills-section::before, .calendar-section::before, .maze-card::before,
@@ -118,11 +120,12 @@
 #ventures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 
 /* Ventures and education keep their inverted colour. */
-#ventures .experience-item, #education .education-item { --tint: var(--tint-secondary); --body: .56; background: var(--surface); --surface:
+#ventures .experience-item, #education .education-item { --tint: var(--tint-secondary); background: var(--surface); --surface:
         linear-gradient(155deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 36%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, .06)),
-        linear-gradient(35deg, rgba(var(--tint), .46), rgba(var(--tint), .2)); }
+        linear-gradient(35deg, rgba(var(--tint), .5), rgba(var(--tint), .26)),
+        rgba(var(--glass-base), .8); }
 
-.skills-section { padding: 1.5rem; --body: .4; }
+.skills-section { padding: 1.5rem; }
 .courses-container {
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
     mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
@@ -130,7 +133,7 @@
 .courses-container:last-child { margin-bottom: 0; }
 .calendar-section { border-radius: 32px; padding: 1rem; }
 .calendly-inline-widget { border-radius: 18px; }
-.lune-section { --body: .3; border-radius: 34px; }
+.lune-section { border-radius: 34px; }
 
 /* Chips are painted, never filtered: there are too many of them. */
 .lune-flow span, .skills-list li, .course-item {
@@ -152,7 +155,7 @@
 /* ---------- Buttons ---------- */
 .glass-btn, .lune-learn-more, .social-links a {
     --tint: var(--tint-primary);
-    --body: .42;
+    --body: .72;
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
     min-height: 46px; padding: .7rem 1.35rem;
     border-radius: 999px;
@@ -218,6 +221,9 @@
 .rainbow-theme-btn { background: linear-gradient(90deg, #a80000, #8a4300, #735300, #007000, #0000cc, #330066, #660099, #a80000); background-size: 200% 100%; animation: none; }
 
 /* ---------- Readable text in every theme ---------- */
+/* The introduction lies on the moving backdrop itself, so the light behind it is turned down. */
+.about-section { position: relative; }
+.about-section::before { content: ''; position: absolute; inset: -.9rem -.5rem; z-index: -1; border-radius: 34px; background: rgba(var(--glass-base), .66); filter: blur(14px); pointer-events: none; }
 h2, h3, .lune-section-kicker, .lune-section h3 { color: var(--ink-primary); }
 h3 { border-bottom-color: rgba(var(--primary-red-rgb), .8); }
 .lune-section h3, .calendar-section h3 { border-bottom: 0; }

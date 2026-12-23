@@ -2,7 +2,7 @@
  * Liquid glass for the homepage. The optics come from vendor/liquid-glass, the look from css/home-glass.css.
  * This file adds
  *  - readable shades of the chosen theme colours,
- *  - the contour map behind the page (something for the glass to bend),
+ *  - the moving contour map behind the page (js/home-flow.js; a still drawing without WebGL),
  *  - real refraction for a limited number of surfaces on screen. Everything that lies on the page is bent by
  *    the library's WebGL shader, in every browser. Controls and panels that float over the page use its SVG
  *    engine in desktop Chromium and frosted glass elsewhere, because WebGL cannot see the page under them.
@@ -47,14 +47,14 @@
         set('--glow-secondary', css(dimmed(s, 0.034)));
         set('--glass-base', css(dimmed(p, 0.007)));
         glow = [dimmed(p, 0.045), dimmed(s, 0.034)];
-        redraw(120);
+        if (flow) wake(); else redraw(120);
     }
     let glow = [parse('#5713cf'), parse('#840a24')];
     window.addEventListener('portfolio:theme', event => applyTheme(event.detail.primary, event.detail.secondary));
 
     /* ---------- Contour map ---------- */
 
-    const map = content.querySelector('.ambient canvas');
+    let map = content.querySelector('.ambient canvas');
     const heightAt = (x, y) => {
         const u = x / 330, v = y / 330;
         return Math.sin(u * 1.3 + Math.sin(v * 1.1) * 1.4) + Math.cos(v * 1.7 - Math.cos(u * 0.8) * 1.6) + 0.45 * Math.sin(u * 2.9 + v * 2.3);
@@ -63,6 +63,7 @@
     /* Which glow colour fills each step of the map, and how strongly. No fill is brighter than the glow itself, so text stays readable. */
     const FILLS = [[0, 0], [0, 0.34], [0, 0.06], [1, 0.4], [0, 0.1], [0, 0.5], [0, 0], [0, 0.24]];
 
+    /* The still map, for browsers without WebGL. */
     function drawMap() {
         const w = map.clientWidth, h = map.clientHeight, cell = 9;
         if (!w || !h) return;
@@ -71,16 +72,6 @@
         const ctx = map.getContext('2d');
         ctx.scale(ratio, ratio);
         const shade = (index, alpha) => `rgba(${css(glow[index])}, ${alpha})`;
-        if (lens) {
-            // The shader bends this picture, so everything behind the glass has to be in it.
-            ctx.fillStyle = getComputedStyle(content).backgroundColor; ctx.fillRect(0, 0, w, h);
-            const size = Math.max(w, h);
-            for (const [index, x, y] of [[0, 0.15, 0.05], [1, 0.95, 0.45], [0, 0.5, 0.95]]) {
-                const light = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, size * 0.45);
-                light.addColorStop(0, shade(index, 0.9)); light.addColorStop(0.45, shade(index, 0.45)); light.addColorStop(1, shade(index, 0));
-                ctx.fillStyle = light; ctx.fillRect(0, 0, w, h);
-            }
-        }
         const fw = Math.ceil(w / 2), fh = Math.ceil(h / 2), fill = document.createElement('canvas');
         fill.width = fw; fill.height = fh;
         const fctx = fill.getContext('2d'), image = fctx.createImageData(fw, fh), inks = FILLS.map(([index, alpha]) => [...glow[index].map(encoded), alpha * 255]);
@@ -108,17 +99,75 @@
             ctx.strokeStyle = `rgba(255,255,255,${strong ? 0.34 : 0.15})`; ctx.lineWidth = strong ? 1.6 : 1;
             ctx.stroke();
         }
-        if (lens) { mapVersion++; if (direct) stock(); else lens.background(map, w, h); measure(); }
     }
     const whenIdle = window.requestIdleCallback ? work => requestIdleCallback(work, {timeout: 600}) : work => setTimeout(work, 60);
     let mapTimer = 0, mapWidth = 0;
     function redraw(wait) { clearTimeout(mapTimer); mapTimer = setTimeout(() => whenIdle(drawMap), wait); }
-    new ResizeObserver(() => {
-        // Phone toolbars change the height all the time; only a new width needs a new map.
+    const mapSize = new ResizeObserver(() => {
+        if (flow) { state.width = map.clientWidth; state.height = map.clientHeight; if (direct) stock(); measure(); wake(); return; }
+        // Phone toolbars change the height all the time; only a new width needs a new drawing.
         if (map.clientWidth === mapWidth) return;
         mapWidth = map.clientWidth;
         redraw(80);
-    }).observe(map);
+    });
+
+    /* ---------- Moving map ---------- */
+
+    const base = (getComputedStyle(content).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(v => v / 255);
+    const inks = () => glow.map(c => c.map(v => encoded(v) / 255));
+    const state = {time: 20, spread: light.matches ? 230 : 330, width: 0, height: 0, base, glowA: inks()[0], glowB: inks()[1], pointer: [0, 0, 0], ripple: [0, 0, 9]};
+    const scene = {code: HomeFlow.SCENE, name: 'flowScene', apply: (gl, uniform) => HomeFlow.apply(gl, uniform, state)};
+    let flow = null, flowing = 0, flowLast = 0, aim = [0, 0, 0], ticks = [];
+    // Sharpness steps down on a slow machine; past the last step the map stands still.
+    const SHARP = light.matches ? [2, 1.25, 0.75] : [1.5, 1, 0.65];
+    let sharp = 0;
+    const FRAME = light.matches || !refracts ? 1000 / 30 : 1000 / 60;
+    const resting = () => document.hidden || lensLost || content.classList.contains('is-offscreen') || root.matches('.maze-open, .glass-lite, .flow-still');
+    /* Draws the map and the glass over it in the same frame, from the same state. */
+    function paint() {
+        if (!state.width) return;
+        flow.draw(state, Math.min(devicePixelRatio || 1, SHARP[sharp]));
+        drawLenses();
+    }
+    function tick(now) {
+        flowing = 0;
+        if (!flow || resting()) { flowLast = 0; ticks = []; return; }
+        flowing = requestAnimationFrame(tick);
+        const gap = now - flowLast;
+        if (flowLast && gap < FRAME - 3) return;
+        const step = flowLast ? Math.min(gap, 100) / 1000 : 0;
+        if (flowLast) ticks.push(gap);
+        flowLast = now;
+        const ease = 1 - Math.exp(-step * 5), wanted = inks();
+        for (const [name, index] of [['glowA', 0], ['glowB', 1]]) state[name] = state[name].map((v, i) => v + (wanted[index][i] - v) * (reducedMotion.matches ? 1 : ease));
+        if (reducedMotion.matches) {
+            state.pointer[2] = 0; state.ripple[2] = 9;
+            paint(); cancelAnimationFrame(flowing); flowing = 0; flowLast = 0;
+            return;
+        }
+        state.time += step; state.ripple[2] = Math.min(9, state.ripple[2] + step);
+        state.pointer = state.pointer.map((v, i) => v + (aim[i] - v) * ease);
+        paint();
+        if (ticks.length >= 60) {
+            const middle = ticks.sort((a, b) => a - b)[30];
+            ticks = [];
+            if (middle > FRAME * 1.6 && sharp < SHARP.length - 1) sharp++;
+            else if (middle > 70) root.classList.add('flow-still');
+        }
+    }
+    function wake() { if (flow && !flowing) flowing = requestAnimationFrame(tick); }
+    document.addEventListener('visibilitychange', wake);
+    reducedMotion.addEventListener('change', wake);
+    /* The map swells under the pointer and a press sends a ring through it. */
+    const place = event => { const box = map.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
+    document.addEventListener('pointermove', event => {
+        if (!flow || event.pointerType === 'touch') return;
+        const [x, y] = place(event);
+        if (aim[2] === 0) state.pointer = [x, y, state.pointer[2]];
+        aim = [x, y, 1];
+    }, {passive: true});
+    root.addEventListener('pointerleave', () => { aim = [aim[0], aim[1], 0]; });
+    document.addEventListener('pointerdown', event => { if (flow) state.ripple = [...place(event), 0]; }, {passive: true});
 
     /* ---------- Refraction ---------- */
 
@@ -153,13 +202,18 @@
     /* On the page: the library's shader draws the bent edge into a canvas inside each surface. One renderer draws them all
        in Chromium. Safari and Firefox are slow to copy from it, so there each surface borrows a renderer of its own. */
     const direct = !refracts, spare = [];
-    let mapVersion = 0, smallMap = null;
-    const lens = !reducedGlass.matches && window.LiquidGlassWebGL
-        ? LiquidGlassWebGL.create({onLost: () => lose()}) : null;
-    const lose = () => { lensLost = true; queue(); };
-    let lensLost = false, contentTop = 0, contentBottom = 0, viewHeight = 0, viewWidth = 0, drawing = 0, swayX = 0, swayY = 0;
-    const MARGIN = light.matches ? 0 : 44; // the map is this much larger on each side, so it can sway
-    if (lens) root.classList.add('glass-webgl');
+    let lensLost = false;
+    const lose = () => {
+        if (lensLost) return;
+        lensLost = true; flow = null; root.classList.remove('glass-webgl');
+        // A canvas that has had WebGL cannot be drawn on any other way.
+        const fresh = document.createElement('canvas');
+        mapSize.disconnect(); map.replaceWith(fresh); map = fresh; mapWidth = 0; mapSize.observe(map);
+        queue();
+    };
+    const lens = !reducedGlass.matches && window.LiquidGlassWebGL ? LiquidGlassWebGL.create({onLost: lose, scene}) : null;
+    let contentTop = 0, contentBottom = 0, viewHeight = 0, viewWidth = 0, drawing = 0;
+    if (lens) { flow = HomeFlow.create(map, {onLost: lose}); if (flow) root.classList.add('glass-webgl'); else lose(); }
     /* Layout is read here only: after a resize or when the page changes height, never while scrolling. */
     function measure() {
         const box = content.getBoundingClientRect(), y = scrollY;
@@ -177,24 +231,16 @@
         const panes = [], ratio = Math.min(devicePixelRatio || 1, 2);
         for (const s of surfaces.values()) if (s.lens) {
             if (direct) {
-                if (!mapVersion || s.y - y > viewHeight * 1.2 || s.y - y + s.height < 0) continue;
-                if (s.lens.version !== mapVersion) { s.lens.version = mapVersion; s.lens.background(smallerMap(), map.clientWidth, map.clientHeight); }
-                s.lens.render([{left: 0, top: 0, x: s.x + MARGIN - swayX, y: s.y - y - view + MARGIN - swayY, width: s.width, height: s.height, radius: s.radius}], {width: s.width, height: s.height, ratio});
+                if (s.y - y > viewHeight * 1.2 || s.y - y + s.height < 0) continue;
+                s.lens.background(null, state.width, state.height);
+                s.lens.render([{left: 0, top: 0, x: s.x, y: s.y - y - view, width: s.width, height: s.height, radius: s.radius}], {width: s.width, height: s.height, ratio});
                 continue;
             }
-            panes.push({target: s.lens, left: s.x, top: s.y - y, x: s.x + MARGIN - swayX, y: s.y - y - view + MARGIN - swayY, width: s.width, height: s.height, radius: s.radius});
+            panes.push({target: s.lens, left: s.x, top: s.y - y, x: s.x, y: s.y - y - view, width: s.width, height: s.height, radius: s.radius});
         }
         // viewHeight is 100vh: on phones the tallest the window gets, with its toolbars away.
+        if (panes.length) lens.background(null, state.width, state.height);
         if (panes.length) lens.render(panes, {width: viewWidth, height: viewHeight, ratio});
-    }
-    /* Every renderer holds its own copy of the map, so large screens get it at half size. */
-    function smallerMap() {
-        if (light.matches || map.width <= map.clientWidth) return map;
-        if (smallMap?.version === mapVersion) return smallMap;
-        smallMap = document.createElement('canvas'); smallMap.version = mapVersion;
-        smallMap.width = map.clientWidth; smallMap.height = map.clientHeight;
-        smallMap.getContext('2d').drawImage(map, 0, 0, smallMap.width, smallMap.height);
-        return smallMap;
     }
     function redrawLenses() { if (!drawing) drawing = requestAnimationFrame(drawLenses); }
     function setLens(s, on) {
@@ -228,10 +274,10 @@
         stocking = true;
         whenIdle(() => {
             stocking = false;
-            const made = LiquidGlassWebGL.create({onLost: lose});
+            const made = LiquidGlassWebGL.create({onLost: lose, scene});
             if (!made) { lose(); return; }
             stocked++;
-            made.version = mapVersion; made.background(smallerMap(), map.clientWidth, map.clientHeight);
+            made.background(null, state.width, state.height);
             made.render([{left: 0, top: 0, x: 0, y: 0, width: 40, height: 40, radius: 10}], {width: 40, height: 40});
             spare.push(made); queue();
             setTimeout(stock, 40);
@@ -244,15 +290,8 @@
     if (lens) {
         addEventListener('scroll', redrawLenses, {passive: true});
         new ResizeObserver(() => { if (!lensLost) requestAnimationFrame(measure); }).observe(content);
-        map.style.inset = `${-MARGIN}px`; map.style.width = map.style.height = `calc(100% + ${MARGIN * 2}px)`;
-        // The map sways slowly and the glass bends the same position in the same frame. Twenty steps a second are plenty at this speed.
-        if (MARGIN) setInterval(() => {
-            if (document.hidden || reducedMotion.matches || content.classList.contains('is-offscreen') || root.matches('.maze-open, .glass-lite') || lensLost) return;
-            const now = performance.now() / 1000;
-            swayX = Math.sin(now / 9) * 38; swayY = Math.cos(now / 13) * 34;
-            requestAnimationFrame(() => { map.style.transform = `translate3d(${swayX}px, ${swayY}px, 0)`; drawLenses(); });
-        }, 50);
     }
+    mapSize.observe(map);
 
     const CARDS = '.lune-section, .experience-item, .education-item, .skills-section, .calendar-section, .maze-card';
     const SMALL = '.social-links a, .glass-btn, .lune-learn-more, .scroll-arrow, .quick-links-button, .theme-picker-button';
@@ -311,10 +350,13 @@
     for (const query of [light, reducedGlass, reducedMotion]) query.addEventListener('change', queue);
 
     /* Everything that moves by itself rests while it is off screen. */
-    const resting = new IntersectionObserver(entries => {
+    const rest = new IntersectionObserver(entries => {
         for (const entry of entries) entry.target.classList.toggle('is-offscreen', !entry.isIntersecting);
+        wake();
     }, {rootMargin: '80px'});
-    document.querySelectorAll('.content-section, .adventure-carousel-3d, .courses-container').forEach(el => resting.observe(el));
+    document.querySelectorAll('.content-section, .adventure-carousel-3d, .courses-container').forEach(el => rest.observe(el));
+    // The game's dialog stops the map while it is open.
+    new MutationObserver(wake).observe(root, {attributes: true, attributeFilter: ['class']});
 
     /* ---------- Pointer highlights ---------- */
 

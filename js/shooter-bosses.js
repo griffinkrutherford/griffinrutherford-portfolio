@@ -99,15 +99,15 @@
         const rings = {id: 'rings', tell: 0.8, length: 3.4, rest: 0.9, step(t, dt, api) {
             /* Rings on the water, each with a piece missing. */
             if (!api.every(t, dt, 1.15 - api.level * 0.08)) return;
-            const n = 6 + api.level, gap = floor(api.random() * 5) - 2;
+            const n = 6 + api.level * 2, gap = floor(api.random() * 5) - 2;
             for (let i = -n; i <= n; i++) if (abs(i - gap) > 1) api.shoot(0, 16, DOWN + i * 1.25 / n, 56);
         }};
         const drip = {id: 'drip', tell: 0.7, length: 3, rest: 0.8, step(t, dt, api) {
             /* The arms let go of one drop at a time, never two neighbours in a row. */
-            if (api.every(t, dt, 0.24 - api.level * 0.025)) { const k = floor(t / (0.24 - api.level * 0.025) + 0.5) * 4 % 9; api.shoot(-32 + k * 8, 24, DOWN, 46, FALL); }
+            if (api.every(t, dt, 0.24 - api.level * 0.035)) { const k = floor(t / (0.24 - api.level * 0.035) + 0.5) * 4 % 9; api.shoot(-32 + k * 8, 24, DOWN, 46, FALL); }
         }};
         const swell = {id: 'swell', tell: 0.8, length: 3.6, rest: 0.9, step(t, dt, api) {
-            if (api.every(t, dt, 0.2)) { const a = 0.95 * sin(t * 1.7); api.shoot(-30, 14, DOWN + a - 0.15, 66, SWAY); api.shoot(30, 14, DOWN + a + 0.15, 66, SWAY); }
+            if (api.every(t, dt, 0.24 - api.level * 0.03)) { const a = 0.95 * sin(t * 1.7); api.shoot(-30, 14, DOWN + a - 0.15, 66, SWAY); api.shoot(30, 14, DOWN + a + 0.15, 66, SWAY); }
         }};
         const moonshine = {id: 'moonshine', tell: 0.8, length: 2.6, rest: 1, step(t, dt, api) {
             if (api.every(t, dt, 9)) { api.beam(-38, 12, 0.9, 1.2); api.beam(38, 12, 0.9, 1.2); }
@@ -118,8 +118,8 @@
             id: 'b1', name: 'Mother Tide', line: 'She pulls the sea along by its edges.', w: 96, h: 64, enter: 3,
             move(t, phase, out) { out.x = 90 + (phase ? 44 : 34) * sin(t * (phase ? 0.62 : 0.5)); out.y = 62 + 6 * sin(t * 1.3); },
             phases: [
-                {hp: 62, parts: [eyePart, {id: 'left', x: -42, y: 2, w: 16, h: 16, hp: 10}, {id: 'right', x: 42, y: 2, w: 16, h: 16, hp: 10}, dome], attacks: [rings, drip]},
-                {hp: 74, parts: [eyePart, dome], attacks: [swell, moonshine, rings, drip]}
+                {hp: 50, parts: [eyePart, {id: 'left', x: -42, y: 2, w: 16, h: 16, hp: 10}, {id: 'right', x: 42, y: 2, w: 16, h: 16, hp: 10}, dome], attacks: [rings, drip]},
+                {hp: 60, parts: [eyePart, dome], attacks: [swell, moonshine, rings, drip]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, night = boss.phase > 0, pump = calm ? 0 : sin(t * 2.6), arms = night ? NIGHT : CREAM;
@@ -186,7 +186,7 @@
         }};
         const wheel = {id: 'wheel', tell: 0.8, length: 4, rest: 1, step(t, dt, api) {
             const arms = api.level > 1 ? 4 : 3;
-            if (api.every(t, dt, 0.2)) for (let i = 0; i < arms; i++) api.shoot(0, 14, t * 1.15 + i * TAU / arms, 62);
+            if (api.every(t, dt, 0.24 - api.level * 0.03)) for (let i = 0; i < arms; i++) api.shoot(0, 14, t * 1.15 + i * TAU / arms, 62);
         }};
         const cymbals = {id: 'cymbals', tell: 0.6, length: 4, rest: 0.8, step(t, dt, api) {
             if (!api.every(t, dt, 1)) return;
@@ -201,8 +201,8 @@
             id: 'b2', name: 'Ringmaster Pike', line: 'The show must go on, and on, and on.', w: 116, h: 84, enter: 3,
             move(t, phase, out) { const beat = t * 2 * PI; out.x = 90 + (phase ? 30 : 22) * sin(t * 0.55); out.y = 76 + 2.5 * abs(sin(beat / 2)) + (phase ? 5 * sin(t * 0.8) : 0); },
             phases: [
-                {hp: 74, parts: [chest, ...fins, {id: 'hat', x: 0, y: -30, w: 44, h: 22}], attacks: [march, cymbals, roll]},
-                {hp: 86, parts: [chest, {id: 'brow', x: 0, y: -18, w: 60, h: 12}], attacks: [wheel, march, roll, cymbals]}
+                {hp: 62, parts: [chest, ...fins, {id: 'hat', x: 0, y: -30, w: 44, h: 22}], attacks: [march, cymbals, roll]},
+                {hp: 70, parts: [chest, {id: 'brow', x: 0, y: -18, w: 60, h: 12}], attacks: [wheel, march, roll, cymbals]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, fly = dying * 70, turn = calm ? 0 : floor(t * 12), popped = boss.phase > 0, tick = calm ? 0 : floor(t * 8) & 3;
@@ -251,7 +251,7 @@
             if (api.every(t, dt, gapTime)) { const row = floor(t / gapTime + 0.5), gap = round(2.6 * sin(row * 1.1 + floor(api.time))); for (let i = -5; i <= 5; i++) if (abs(i - gap) > 1) api.shoot(i * 9, 28, DOWN + i * 0.075, 58, row & 1 ? RED : BLUE); }
         }};
         const flutter = {id: 'flutter', tell: 0.7, length: 3.6, rest: 0.8, step(t, dt, api) {
-            if (api.every(t, dt, 0.3 - api.level * 0.02)) { const a = 0.7 * sin(t * 2.1); api.shoot(-34, 20, DOWN + a, 60, LOOP); api.shoot(34, 20, DOWN - a, 60, LOOP2); }
+            if (api.every(t, dt, 0.32 - api.level * 0.04)) { const a = 0.7 * sin(t * 2.1); api.shoot(-34, 20, DOWN + a, 60, LOOP); api.shoot(34, 20, DOWN - a, 60, LOOP2); }
         }};
         const notes = {id: 'notes', tell: 0.6, length: 3, rest: 0.8, step(t, dt, api) {
             /* Footnotes: a mark either side of the ship and one large full stop. */
@@ -267,9 +267,9 @@
             id: 'b3', name: 'The Index', line: 'It has your name in it, twice.', w: 116, h: 68, enter: 3,
             move(t, phase, out) { out.x = 90 + (phase > 1 ? 34 : 24) * sin(t * 0.5); out.y = 58 + 5 * sin(t * 0.9) + (phase > 1 ? 4 * sin(t * 1.7) : 0); },
             phases: [
-                {hp: 60, parts: [left(() => 0), right(() => 1)], attacks: [lines, notes]},
-                {hp: 62, parts: [left(t => side(t)), right(t => 1 - side(t))], attacks: [flutter, lines, notes]},
-                {hp: 60, parts: [{id: 'reader', x: 0, y: 0, w: 38, h: 30, weak: true, hue: t => side(t)}], attacks: [chapter, flutter, lines]}
+                {hp: 46, parts: [left(() => 0), right(() => 1)], attacks: [lines, notes]},
+                {hp: 48, parts: [left(t => side(t)), right(t => 1 - side(t))], attacks: [flutter, lines, notes]},
+                {hp: 46, parts: [{id: 'reader', x: 0, y: 0, w: 38, h: 30, weak: true, hue: t => side(t)}], attacks: [chapter, flutter, lines]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, art = pages(), now = boss.phase ? side(boss.t) : 0, k = boss.phase ? boss.t % TURN / 0.7 : 1, close = boss.entering > 0 ? smooth(boss.entering) : 0;
@@ -308,24 +308,24 @@
         const bud = once(() => paint(22, 24, (x, y) => { const r = hypot(x / 9.5, (y + 2) / 9.5); return r < 1 ? tone(PETAL, 0.2 + (x + y + 14) / 36, x + 30, y + 30) : y > 4 && hypot(abs(x) - 5, y - 8) < 4 ? LEAF[1] : null; }));
         const petal = once(() => paint(12, 8, (x, y) => hypot(x / 6, y / 4 + x * 0.05) < 1 ? tone(PETAL, 0.2 + (x + 6) / 16, x + 9, y + 9) : null));
         const FALL = {wobble: 2.2}, BIG = {size: 2}, CURL = {turn: 0.25}, CURL2 = {turn: -0.25};
-        const petals = {id: 'petals', tell: 0.7, length: 3.8, rest: 0.8, step(t, dt, api) { if (api.every(t, dt, 0.21 - api.level * 0.015)) { const k = floor(t * 5); api.shoot(((k * 5) % 9 - 4) * 10, 20, DOWN + ((k * 5) % 9 - 4) * 0.11, 52, FALL); } }};
+        const petals = {id: 'petals', tell: 0.7, length: 3.8, rest: 0.8, step(t, dt, api) { if (api.every(t, dt, 0.24 - api.level * 0.035)) { const k = floor(t * 5); api.shoot(((k * 5) % 9 - 4) * 10, 20, DOWN + ((k * 5) % 9 - 4) * 0.11, 52, FALL); } }};
         const gaze = {id: 'gaze', tell: 0.8, length: 3, rest: 0.9, step(t, dt, api) {
             /* It looks, then it speaks: two lines of shots with the ship between them, closing slowly. */
             if (api.every(t, dt, 0.2)) { const a = api.aim(0, 6), w = 0.3 - t * 0.035; api.shoot(0, 6, a - w, 82); api.shoot(0, 6, a + w, 82); }
         }};
         const pollen = {id: 'pollen', tell: 0.8, length: 4, rest: 1, step(t, dt, api) {
             if (api.every(t, dt, 5)) { api.well(50, 168, 700, 4); api.well(130, 168, 700, 4); }
-            if (api.every(t, dt, 0.8 - api.level * 0.05)) { const n = 7 + api.level, o = (floor(t / 0.8 + 0.5) & 1) * 0.5; for (let i = 0; i < n; i++) api.shoot(0, 8, 0.25 + (i + o) / n * (PI - 0.5), 54, i & 1 ? CURL : CURL2); }
+            if (api.every(t, dt, 0.8 - api.level * 0.05)) { const n = 7 + api.level * 2, o = (floor(t / 0.8 + 0.5) & 1) * 0.5; for (let i = 0; i < n; i++) api.shoot(0, 8, 0.25 + (i + o) / n * (PI - 0.5), 54, i & 1 ? CURL : CURL2); }
         }};
-        const unfold = {id: 'unfold', tell: 0.8, length: 4, rest: 0.9, step(t, dt, api) { if (api.every(t, dt, 0.15)) { const a = t * 2.4; api.shoot(cos(a) * 20, sin(a) * 16, a, 60); if (api.level > 1) api.shoot(-cos(a) * 20, -sin(a) * 16, a + PI, 60); } if (api.every(t, dt, 1.3)) api.shoot(0, 10, api.aim(0, 10), 56, BIG); }};
+        const unfold = {id: 'unfold', tell: 0.8, length: 4, rest: 0.9, step(t, dt, api) { if (api.every(t, dt, 0.17 - api.level * 0.02)) { const a = t * 2.4; api.shoot(cos(a) * 20, sin(a) * 16, a, 60); if (api.level > 1) api.shoot(-cos(a) * 20, -sin(a) * 16, a + PI, 60); } if (api.every(t, dt, 1.3)) api.shoot(0, 10, api.aim(0, 10), 56, BIG); }};
         const awake = (t, a) => a.state !== 'rest' || a.t < 0.45, buds = [{id: 'left', x: -52, y: 14, w: 18, h: 20, hp: 12}, {id: 'right', x: 52, y: 14, w: 18, h: 20, hp: 12}];
         BOSSES.b4 = {
             id: 'b4', name: 'The Gardener', line: 'It closed its eye so the others could open theirs.', w: 124, h: 84, enter: 3.2,
             move(t, phase, out) { out.x = 90 + (22 + phase * 5) * sin(t * (0.42 + phase * 0.06)); out.y = 62 + 5 * sin(t * 0.7); },
             phases: [
-                {hp: 62, parts: [{id: 'eye', x: 0, y: 0, w: 38, h: 26, weak: true, open: awake}, ...buds], attacks: [petals, gaze]},
-                {hp: 66, parts: [{id: 'eye', x: 0, y: 0, w: 38, h: 28, weak: true}], attacks: [pollen, petals, gaze]},
-                {hp: 66, parts: [{id: 'eye', x: 0, y: 0, w: 38, h: 30, weak: true}], attacks: [unfold, gaze, pollen]}
+                {hp: 42, parts: [{id: 'eye', x: 0, y: 0, w: 38, h: 26, weak: true, open: awake}, ...buds], attacks: [petals, gaze]},
+                {hp: 46, parts: [{id: 'eye', x: 0, y: 0, w: 38, h: 28, weak: true}], attacks: [pollen, petals, gaze]},
+                {hp: 46, parts: [{id: 'eye', x: 0, y: 0, w: 38, h: 30, weak: true}], attacks: [unfold, gaze, pollen]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, sway = calm ? 0 : sin(t * 1.1) * 2;
@@ -368,7 +368,8 @@
         const BIG = {size: 2}, SLOW = {accel: 18};
         const stairs = {id: 'stairs', tell: 0.8, length: 4.2, rest: 0.8, step(t, dt, api) {
             /* A flight of stairs comes down across the screen, then one the other way. */
-            if (api.every(t, dt, 0.15 - api.level * 0.01)) { const k = floor(t / 0.15) % 14, way = floor(t / 2.1) & 1 ? -1 : 1; api.shoot((k - 6.5) * 13 * way + 90 - 90, 30, DOWN, 62); if (api.level > 1 && k % 4 === 0) api.shoot((6.5 - k) * 13 * way, 30, DOWN, 62); }
+            if (api.every(t, dt, 0.15 - api.level * 0.01)) { const k = floor(t / 0.15) % 14, way = floor(t / 2.1) & 1 ? -1 : 1; // two steps in seven are missing
+                if (k % 7 !== 2 && k % 7 !== 3) api.shoot((k - 6.5) * 13 * way, 30, DOWN, 62); if (api.level > 1 && k % 4 === 0) api.shoot((6.5 - k) * 13 * way, 30, DOWN, 62); }
         }};
         const pillars = {id: 'pillars', tell: 0.8, length: 3.6, rest: 0.9, step(t, dt, api) {
             if (api.every(t, dt, 6)) { api.beam(-46, 12, 0.9, 0.8); api.beam(46, 12, 0.9, 0.8); } if (api.every(t, dt, 6, 1.8)) api.beam(0, 14, 0.9, 0.8);
@@ -379,7 +380,7 @@
             if (api.every(t, dt, 0.75)) { const row = floor(t / 0.75 + 0.5), gap = ((row >> 1) * 3) % 5 - 2; for (let i = -3; i <= 3; i++) if (abs(i - gap) > 0.6) api.shoot(i * 22 + (row & 1 ? 11 : 0), 30, DOWN, 56, BIG); }
         }};
         const corners = {id: 'corners', tell: 0.7, length: 4, rest: 0.9, step(t, dt, api) {
-            if (api.every(t, dt, 0.42 - api.level * 0.03)) { const k = floor(t / 0.42) % 3, a = DOWN + 0.55 * sin(t * 1.3), dx = k === 0 ? 0 : k === 1 ? 32 : -32, dy = k ? 16 : -36; api.shoot(dx, dy, a, 66); api.shoot(dx, dy, a + 0.42, 66); api.shoot(dx, dy, a - 0.42, 66); }
+            if (api.every(t, dt, 0.46 - api.level * 0.06)) { const k = floor(t / 0.42) % 3, a = DOWN + 0.55 * sin(t * 1.3), dx = k === 0 ? 0 : k === 1 ? 32 : -32, dy = k ? 16 : -36; api.shoot(dx, dy, a, 66); api.shoot(dx, dy, a + 0.42, 66); api.shoot(dx, dy, a - 0.42, 66); }
         }};
         const plumb = {id: 'plumb', tell: 0.7, length: 3, rest: 0.8, step(t, dt, api) { if (api.every(t, dt, 0.5)) { const k = floor(t * 2) * 3 % 7 - 3; api.shoot(k * 14, 28, DOWN, 40, SLOW); api.shoot(k * 14 - 9, 24, DOWN, 40, SLOW); api.shoot(k * 14 + 9, 24, DOWN, 40, SLOW); } }};
         const corner = (id, x, y, k) => ({id, x, y, w: 20, h: 20, weak: true, open: t => floor(t / 2.6) % 3 === k});
@@ -387,9 +388,9 @@
             id: 'b5', name: 'The Architect', line: 'It drew itself, and forgot where the paper was.', w: 110, h: 100, enter: 3,
             move(t, phase, out) { out.x = 90 + 26 * sin(t * 0.45); out.y = 66 + 5 * sin(t * 0.9); },
             phases: [
-                {hp: 56, parts: [corner('top', 0, -36, 0), corner('right', 34, 18, 1), corner('left', -34, 18, 2), {id: 'beam', x: 0, y: 22, w: 34, h: 10}], attacks: [tiles, corners, plumb]},
-                {hp: 66, parts: [{id: 'void', x: 0, y: -3, w: 26, h: 24, weak: true}, {id: 'right', x: 34, y: 18, w: 20, h: 20, hp: 10}, {id: 'left', x: -34, y: 18, w: 20, h: 20, hp: 10}], attacks: [stairs, pillars, corners]},
-                {hp: 66, parts: [{id: 'void', x: 0, y: -3, w: 30, h: 26, weak: true}], attacks: [corners, tiles, stairs, pillars]}
+                {hp: 30, parts: [corner('top', 0, -36, 0), corner('right', 34, 18, 1), corner('left', -34, 18, 2), {id: 'beam', x: 0, y: 22, w: 34, h: 10}], attacks: [tiles, corners, plumb]},
+                {hp: 40, parts: [{id: 'void', x: 0, y: -3, w: 26, h: 24, weak: true}, {id: 'right', x: 34, y: 18, w: 20, h: 20, hp: 10}, {id: 'left', x: -34, y: 18, w: 20, h: 20, hp: 10}], attacks: [stairs, pillars, corners]},
+                {hp: 38, parts: [{id: 'void', x: 0, y: -3, w: 30, h: 26, weak: true}], attacks: [corners, tiles, stairs, pillars]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying, phase} = boss, art = (phase ? warm : cool)();
@@ -426,7 +427,7 @@
         const LIGHT = ['#7dffd6', '#ff9ad0'], BIG = {size: 2};
         const canon = {id: 'canon', tell: 0.8, length: 4.2, rest: 0.8, step(t, dt, api) {
             /* One voice after another, and each has the same three notes. */
-            if (api.every(t, dt, 0.42)) { const k = floor(t / 0.42 + 0.5) % 5 - 2, n = api.level > 1 ? 2 : 1; for (let i = -n; i <= n; i++) api.shoot(k * 25, 12, DOWN - k * 0.12 + i * 0.36, 62); }
+            if (api.every(t, dt, 0.46 - api.level * 0.05)) { const k = floor(t / (0.46 - api.level * 0.05) + 0.5) % 5 - 2, n = api.level > 1 ? 2 : 1; for (let i = -n; i <= n; i++) api.shoot(k * 25, 12, DOWN - k * 0.12 + i * 0.36, 62); }
         }};
         const chord = {id: 'chord', tell: 0.9, length: 4, rest: 1, step(t, dt, api) {
             if (!api.every(t, dt, 1.25 - api.level * 0.08)) return; const quiet = floor(api.random() * 5) - 2;
@@ -434,7 +435,7 @@
         }};
         const breath = {id: 'breath', tell: 0.8, length: 4.4, rest: 1, step(t, dt, api) {
             if (api.every(t, dt, 6)) api.well(90, 150, -900, 4.4);
-            if (api.every(t, dt, 0.26 - api.level * 0.015)) { const k = floor(t / 0.26) * 3 % 5 - 2; api.shoot(k * 25, 12, DOWN + 0.22 * sin(t * 1.6), 64); }
+            if (api.every(t, dt, 0.28 - api.level * 0.035)) { const k = floor(t / 0.26) * 3 % 5 - 2; api.shoot(k * 25, 12, DOWN + 0.22 * sin(t * 1.6), 64); }
         }};
         const descant = {id: 'descant', tell: 0.8, length: 4.2, rest: 1, step(t, dt, api) {
             if (api.every(t, dt, 7)) { api.beam(-50, 12, 0.9, 0.8); api.beam(0, 12, 0.9, 0.8); api.beam(50, 12, 0.9, 0.8); } if (api.every(t, dt, 7, 2.1)) { api.beam(-25, 12, 0.9, 0.8); api.beam(25, 12, 0.9, 0.8); }
@@ -447,9 +448,9 @@
             id: 'b6', name: 'The Choir', line: 'It is holding the note so the sky stays closed.', w: 134, h: 62, enter: 3.4,
             move(t, phase, out) { out.x = 90 + (14 + phase * 2) * sin(t * 0.5); out.y = 56 + 4 * sin(t * 0.8) + phase * 2; },
             phases: [
-                {hp: 62, parts: [...five(solo), {id: 'left', x: -58, y: -20, w: 20, h: 20, hp: 12}, {id: 'right', x: 58, y: -20, w: 20, h: 20, hp: 12}], attacks: [canon, chord]},
-                {hp: 68, parts: five(trio), attacks: [descant, canon, breath]},
-                {hp: 72, parts: five(all), attacks: [chord, breath, canon, descant]}
+                {hp: 40, parts: [...five(solo), {id: 'left', x: -58, y: -20, w: 20, h: 20, hp: 12}, {id: 'right', x: 58, y: -20, w: 20, h: 20, hp: 12}], attacks: [canon, chord]},
+                {hp: 46, parts: five(trio), attacks: [descant, canon, breath]},
+                {hp: 46, parts: five(all), attacks: [chord, breath, canon, descant]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying, phase} = boss, sing = calm ? 0 : sin(t * 4), let_go = smooth(dying * 1.2);
@@ -487,14 +488,14 @@
             if (api.every(t, dt, 0.2)) { api.shoot(-7, 46, DOWN, 90, BOLT); api.shoot(7, 46, DOWN, 90, BOLT); if (api.level > 0 && floor(t / 0.2) % 3 === 0) { api.shoot(-34, 0, DOWN + 0.12, 70); api.shoot(34, 0, DOWN - 0.12, 70); } }
         }};
         const spread = {id: 'spread', tell: 0.7, length: 3.6, rest: 0.8, step(t, dt, api) {
-            if (api.every(t, dt, 0.9 - api.level * 0.07)) { const o = (floor(t / 0.9 + 0.5) & 1) * 0.13; for (let i = -3; i <= 3; i++) api.shoot(0, 40, DOWN + i * 0.26 + o, 72); }
+            if (api.every(t, dt, 0.9 - api.level * 0.07)) { const o = (floor(t / 0.9 + 0.5) & 1) * 0.13; const n = 3 + (api.level > 1 ? 1 : 0); for (let i = -n; i <= n; i++) api.shoot(0, 40, DOWN + i * 0.26 + o, 72); }
         }};
         const memory = {id: 'memory', tell: 0.7, length: 4, rest: 0.9, step(t, dt, api) {
             /* It shoots where you were. */
-            if (api.every(t, dt, 0.36 - api.level * 0.03)) { api.shoot(-34, -6, api.aim(-34, -6), 74); api.shoot(34, -6, api.aim(34, -6), 74); }
+            if (api.every(t, dt, 0.38 - api.level * 0.05)) { api.shoot(-34, -6, api.aim(-34, -6), 74); api.shoot(34, -6, api.aim(34, -6), 74); }
         }};
         const halo = {id: 'halo', tell: 0.8, length: 4, rest: 1, step(t, dt, api) {
-            if (api.every(t, dt, 1.3 - api.level * 0.1)) { const n = 11 + api.level * 2, o = api.random(); for (let i = 0; i < n; i++) api.shoot(0, 10, (i + o) / n * TAU, 58, i % 4 ? undefined : BIG); }
+            if (api.every(t, dt, 1.3 - api.level * 0.1)) { const n = 11 + api.level * 3, o = api.random(); for (let i = 0; i < n; i++) api.shoot(0, 10, (i + o) / n * TAU, 58, i % 4 ? undefined : BIG); }
         }};
         const pass = {id: 'pass', tell: 0.8, length: 3.4, rest: 1, step(t, dt, api) { if (api.every(t, dt, 6)) api.beam(0, 22, 0.9, 2); if (t > 0.6 && api.every(t, dt, 0.55)) { api.shoot(-36, 6, DOWN + 0.05, 60); api.shoot(36, 6, DOWN - 0.05, 60); } }};
         const glass = {id: 'glass', x: 0, y: 14, w: 22, h: 30, weak: true};
@@ -502,9 +503,9 @@
             id: 'b7', name: 'The Other Pilot', line: 'It has been practising being you.', w: 86, h: 98, enter: 3.6,
             move(t, phase, out) { const k = phase > 1 ? 1.25 : 1; out.x = 90 + 40 * sin(t * 0.66 * k) * (0.7 + 0.3 * sin(t * 0.31)); out.y = 66 + 4 * sin(t * 1.1); },
             phases: [
-                {hp: 72, parts: [glass, {id: 'left', x: -30, y: -20, w: 24, h: 36, hp: 16}, {id: 'right', x: 30, y: -20, w: 24, h: 36, hp: 16}], attacks: [volley, spread]},
-                {hp: 76, parts: [glass, {id: 'keel', x: 0, y: -30, w: 40, h: 20}], attacks: [memory, volley, halo]},
-                {hp: 80, parts: [glass], attacks: [pass, spread, memory, halo]}
+                {hp: 38, parts: [glass, {id: 'left', x: -30, y: -20, w: 24, h: 36, hp: 16}, {id: 'right', x: 30, y: -20, w: 24, h: 36, hp: 16}], attacks: [volley, spread]},
+                {hp: 40, parts: [glass, {id: 'keel', x: 0, y: -30, w: 40, h: 20}], attacks: [memory, volley, halo]},
+                {hp: 42, parts: [glass], attacks: [pass, spread, memory, halo]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying, phase} = boss, art = hull();
@@ -537,36 +538,36 @@
         const COLOURS = LOOKS.map(l => l[1]), BIG = {size: 2}, HOT = {hue: 1}, COLD = {hue: 0}, SWAY = {wobble: 1.4}, CURL = {turn: 0.22}, CURL2 = {turn: -0.22};
         const lash = {id: 'lash', tell: 0.8, length: 4, rest: 0.8, step(t, dt, api) {
             /* Each lash falls in turn, from the edge to the middle and out again. */
-            if (api.every(t, dt, 0.14)) { const a = 1.25 * sin(t * 1.55); api.shoot(sin(a) * 40, 24, DOWN - a * 0.72, 66); if (api.level > 0 && floor(t / 0.14) % 2) api.shoot(-sin(a) * 40, 24, DOWN + a * 0.72, 54); }
+            if (api.every(t, dt, 0.16 - api.level * 0.015)) { const a = 1.25 * sin(t * 1.55); api.shoot(sin(a) * 40, 24, DOWN - a * 0.72, 66); if (api.level > 0 && floor(t / 0.14) % 2) api.shoot(-sin(a) * 40, 24, DOWN + a * 0.72, 54); }
         }};
         const blink = {id: 'blink', tell: 0.9, length: 4.2, rest: 0.9, step(t, dt, api) {
-            if (!api.every(t, dt, 1.2 - api.level * 0.06)) return; const n = 8 + api.level, gap = floor(api.random() * 7) - 3; for (let i = -n; i <= n; i++) if (abs(i - gap) > 1) api.shoot(0, 10, DOWN + i * 1.35 / n, 58);
+            if (!api.every(t, dt, 1.2 - api.level * 0.06)) return; const n = 8 + api.level * 2, gap = floor(api.random() * 7) - 3; for (let i = -n; i <= n; i++) if (abs(i - gap) > 1) api.shoot(0, 10, DOWN + i * 1.35 / n, 58);
         }};
         /* It remembers the way you came. Six short echoes, one from each world. */
         const pool = {id: 'pool', tell: 0.6, length: 2.4, rest: 0.3, step(t, dt, api) { if (api.every(t, dt, 1.1)) { const gap = floor(api.random() * 5) - 2; for (let i = -6; i <= 6; i++) if (abs(i - gap) > 1) api.shoot(0, 20, DOWN + i * 0.2, 58, COLD); } }};
         const pierside = {id: 'pierside', tell: 0.6, length: 2.6, rest: 0.3, step(t, dt, api) { if (api.every(t, dt, 0.652)) { const k = floor(t / 0.652 + 0.5) & 1; for (let i = -3; i <= 3; i++) if ((i & 1) === k) api.shoot(i * 14, 24, DOWN + i * 0.13, 64, BIG); } }};
         const margin = {id: 'margin', tell: 0.6, length: 2.6, rest: 0.3, step(t, dt, api) { if (api.every(t, dt, 0.95)) { const row = floor(t / 0.95 + 0.5), gap = (row * 3) % 5 - 2; for (let i = -5; i <= 5; i++) if (abs(i - gap) > 1) api.shoot(i * 9, 24, DOWN + i * 0.075, 60, row & 1 ? HOT : COLD); } }};
         const regard = {id: 'regard', tell: 0.6, length: 2.6, rest: 0.3, step(t, dt, api) { if (api.every(t, dt, 0.21)) { const a = api.aim(0, 6), w = 0.32 - t * 0.03; api.shoot(0, 6, a - w, 80, CURL); api.shoot(0, 6, a + w, 80, CURL2); } }};
-        const steps = {id: 'steps', tell: 0.6, length: 2.6, rest: 0.3, step(t, dt, api) { if (api.every(t, dt, 0.15)) api.shoot((floor(t / 0.15) % 14 - 6.5) * 13, 26, DOWN, 64); }};
+        const steps = {id: 'steps', tell: 0.6, length: 2.6, rest: 0.3, step(t, dt, api) { if (api.every(t, dt, 0.15)) { const k = floor(t / 0.15) % 14; if (k % 7 !== 2 && k % 7 !== 3) api.shoot((k - 6.5) * 13, 26, DOWN, 64); } }};
         const verse = {id: 'verse', tell: 0.6, length: 2.6, rest: 0.6, step(t, dt, api) { if (api.every(t, dt, 0.4)) { const k = floor(t / 0.4 + 0.5) % 5 - 2; for (let i = -1; i <= 1; i++) api.shoot(k * 20, 18, DOWN - k * 0.12 + i * 0.36, 62); } }};
         const stare = {id: 'stare', tell: 0.8, length: 4.4, rest: 1, step(t, dt, api) {
             if (api.every(t, dt, 7)) { api.beam(-26, 12, 1, 1); api.beam(26, 12, 1, 1); } if (api.every(t, dt, 7, 2.3)) { api.beam(-62, 14, 1, 0.9); api.beam(0, 14, 1, 0.9); api.beam(62, 14, 1, 0.9); }
             if (api.every(t, dt, 1.1)) api.shoot(0, 10, api.aim(0, 10), 58, BIG);
         }};
-        const tears = {id: 'tears', tell: 0.7, length: 4, rest: 0.8, step(t, dt, api) { if (api.every(t, dt, 0.2 - api.level * 0.012)) { const k = floor(t / 0.2) * 4 % 9 - 4; api.shoot(k * 14, 26, DOWN + k * 0.05, 54, SWAY); } }};
+        const tears = {id: 'tears', tell: 0.7, length: 4, rest: 0.8, step(t, dt, api) { if (api.every(t, dt, 0.22 - api.level * 0.025)) { const k = floor(t / 0.2) * 4 % 9 - 4; api.shoot(k * 14, 26, DOWN + k * 0.05, 54, SWAY); } }};
         const everything = {id: 'everything', tell: 0.9, length: 6, rest: 1.1, step(t, dt, api) {
             /* Two slow spirals that never quite close. */
-            if (api.every(t, dt, 0.19 - api.level * 0.01)) { api.shoot(0, 0, t * 1.3, 52, COLD); api.shoot(0, 0, PI - t * 1.3, 52, HOT); } if (api.every(t, dt, 1.5)) api.shoot(0, 10, api.aim(0, 10), 62, BIG);
+            if (api.every(t, dt, 0.2 - api.level * 0.02)) { api.shoot(0, 0, t * 1.3, 52, COLD); api.shoot(0, 0, PI - t * 1.3, 52, HOT); } if (api.every(t, dt, 1.5)) api.shoot(0, 10, api.aim(0, 10), 62, BIG);
         }};
         const pupil = {id: 'pupil', x: 0, y: 0, w: 38, h: 38, weak: true, open: (t, a) => a.id !== 'blink' || a.state !== 'tell'};
         BOSSES.final = {
             id: 'final', name: 'The Backdrop', line: 'You have been flying in front of it this whole time.', w: 130, h: 90, enter: 5, pageMoment: {phase: 3, seconds: 6},
             move(t, phase, out) { out.x = 90 + (phase === 2 ? 16 : phase === 3 ? 10 : 6) * sin(t * 0.4); out.y = 90 + 3 * sin(t * 0.6); },
             phases: [
-                {hp: 78, parts: [pupil, {id: 'left', x: -54, y: 0, w: 18, h: 26, hp: 16}, {id: 'right', x: 54, y: 0, w: 18, h: 26, hp: 16}], attacks: [lash, blink]},
-                {hp: 88, parts: [pupil], attacks: [pool, pierside, margin, regard, steps, verse]},
-                {hp: 88, parts: [pupil], attacks: [stare, tears, blink]},
-                {hp: 96, parts: [pupil], attacks: [everything, lash, stare, tears]}
+                {hp: 56, parts: [pupil, {id: 'left', x: -54, y: 0, w: 18, h: 26, hp: 16}, {id: 'right', x: 54, y: 0, w: 18, h: 26, hp: 16}], attacks: [lash, blink]},
+                {hp: 64, parts: [pupil], attacks: [pool, pierside, margin, regard, steps, verse]},
+                {hp: 64, parts: [pupil], attacks: [stare, tears, blink]},
+                {hp: 70, parts: [pupil], attacks: [everything, lash, stare, tears]}
             ],
             draw(ctx, boss, t, calm) {
                 const {phase, dying, attack} = boss, x = round(boss.x), y = round(boss.y + (boss.entering > 0 ? 0 : 0));

@@ -81,9 +81,9 @@
     /* 1. A rock pool at night. Light ripples on the water, and moons swim in it like jellyfish. */
     function moonpool(seed) {
         const pal = new Uint32Array(256), a = noise(seed + 1, 6, 2), b = noise(seed + 2, 6, 2), next = random(seed + 3);
-        ramp(pal, 0, 64, ['#0c1260', '#0e2580', '#1240a0', '#1c7ab8', '#6fe9e0'], CAP);
-        ramp(pal, 64, 64, ['#083a66', '#0a4c7c', '#0c6090', '#139aa0', '#a0ffe0'], CAP);
-        ramp(pal, 128, 64, ['#2c1070', '#431688', '#6a22a0', '#b0409f', '#ffb0c0'], CAP);
+        ramp(pal, 0, 64, ['#0c1260', '#0e2580', '#1240a0', '#1c7ab8', '#6fe9e0'], 0.076);
+        ramp(pal, 64, 64, ['#083a66', '#0a4c7c', '#0c6090', '#139aa0', '#a0ffe0'], 0.076);
+        ramp(pal, 128, 64, ['#2c1070', '#431688', '#6a22a0', '#b0409f', '#ffb0c0'], 0.076);
         ramp(pal, 192, 32, ['#2c1a66', '#7a3a9c', '#c2607a', '#f2a65a'], CAP);
         ramp(pal, 224, 32, ['#0e2a66', '#1f6a9c', '#4fc0c8'], CAP);
         const moons = Array.from({length: 5}, (_, i) => ({x: (0.08 + 0.21 * i + next() * 0.06) * w, r: 12 + next() * 15, y: (i * 0.37 % 1) * (h + 120), v: 0.25 + next() * 0.4, p: next(), bank: i % 2 ? 224 : 192}));
@@ -400,11 +400,11 @@
 
     /* Bends the picture along a circle: the pixels there are swapped for the ones a little further out. */
     function bend(pixels, cx, cy, radius, power) {
-        const steps = Math.floor(radius * 6.6), push = 1 + power * 5, k = 1 + power * 0.14;
+        const steps = Math.floor(radius * 6.6), push = 1 + power * 5;
         for (let s = 0; s < steps; s++) {
             const f = s / steps, c = wave(f + 0.25), d = wave(f), x = Math.floor(cx + c * radius), y = Math.floor(cy + d * radius), x2 = Math.floor(cx + c * (radius + push)), y2 = Math.floor(cy + d * (radius + push));
             if (x < 0 || y < 0 || x >= w || y >= h || x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue;
-            const p = pixels[y2 * w + x2];
+            const p = pixels[y2 * w + x2], r = p & 255, g = p >> 8 & 255, k = r * r * 0.21 + g * g * 0.72 + (p >> 16 & 255) * (p >> 16 & 255) * 0.07 < 4200 ? 1 + power * 0.16 : 1;
             pixels[y * w + x] = (255 << 24 | Math.min(255, (p >> 16 & 255) * k) << 16 | (p >> 8 & 255) * k << 8 | Math.min(255, (p & 255) * k)) >>> 0;
         }
     }

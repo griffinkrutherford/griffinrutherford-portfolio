@@ -12,7 +12,7 @@
     const PALETTES = {
         moonjelly: {L: '#fff6c9', B: '#ffd9a0', D: '#e08a7a', K: '#3b1f4a', W: '#ffffff', A: '#ff9fb2', C: '#8ff5ea', E: '#ffffff'},
         starlet: {L: '#ffd0dc', B: '#ff7f9e', D: '#c2416f', K: '#45122f', W: '#ffffff', A: '#ffd27a', C: '#fff0b8', E: '#ffffff'},
-        bubblet: {L: '#e6fffb', B: '#7ff0df', D: '#2fa8a6', K: '#0d3b48', W: '#ffffff', A: '#ffd27a', C: '#ff8fa8', E: '#ffffff'},
+        bubblet: {L: '#e6fffb', B: '#7ff0df', D: '#2fa8a6', K: '#08303c', W: '#ffffff', A: '#ffd27a', C: '#ff8fa8', E: '#ffffff'},
         skate: {L: '#dcd0ff', B: '#a98bff', D: '#6a4cc9', K: '#22124d', W: '#ffffff', A: '#ffe07a', C: '#7ff0df', E: '#ffffff'},
 
         tinfish: {L: '#ffe9a8', B: '#ffb63d', D: '#b8681c', K: '#3a1a10', W: '#ffffff', A: '#ff5f57', C: '#7fe6ff', E: '#ffffff'},

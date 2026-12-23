@@ -6,7 +6,9 @@
 window.addMazeRecordings = function (sound) {
     'use strict';
     const MUSIC_LEVEL = 0.28, EFFECT_LEVEL = 0.3, UNDER = 0.4; // the last one keeps its own low tones under its recording, which nearly dies away
-    const ORDER = ['street', 'ice', 'cellar', 'factory', 'moon', 'clock', 'flesh', 'house', 'hum'];
+    /* The worlds in the order they are played; level 256 plays the first street, broken, and the last boss has a piece of its own. */
+    const order = () => [...new Set((window.MazeLevels?.STAGES || []).map(stage => stage.art))].filter(art => art !== 'glitch' && art !== 'hollow');
+    const has = name => !!window.ArcadeSamples?.music(name);
     /* The boss of a stranger world drags its feet. */
     const BOSS_PACE = {flesh: 0.86, house: 0.9, ice: 0.96, moon: 0.95};
     /* A dot is one small noise, never two tones in turn. Worlds that are not here, and being caught, keep the sounds the maze makes. */
@@ -21,6 +23,8 @@ window.addMazeRecordings = function (sound) {
         murmur: ['murmur', 0.3, 1, 0.12], stare: ['stare', 0.8], bluff: ['bluff', 1], doubt: ['doubt', 0.9], swallowed: ['squeeze', 1, 0.7], ring: ['ring', 0.8], called: ['called', 0.8], helped: ['helped', 0.9], blocked: ['blocked', 0.8],
         letter: ['key', 0.6, 1, 0.06], erase: ['key', 0.5, 1.4, 0.06], signed: ['key', 0.7, 0.6], nameless: ['nameless', 1]
     };
+    /* The recording for a world, a boss or a screen: its own, or its treatment of another one (js/arcade-treatments.js). */
+    const fileOf = (name, {boss = false, last = false} = {}) => last ? 'maze/last' : boss ? has(`maze/${name}-boss`) ? `maze/${name}-boss` : 'maze/boss' : `maze/${name === 'glitch' ? 'street' : name}`;
     const made = {wake: sound.wake, play: sound.play, ambient: sound.ambient, mood: sound.mood};
     let samples = null, bus = null, asked = false, timer = 0;
     /* What should be playing, what is needed soon, and how it is played. */
@@ -59,8 +63,8 @@ window.addMazeRecordings = function (sound) {
         ambient(name, {boss = false, last = false} = {}) {
             clearInterval(timer); loud = 1; sagged = -99; connect();
             if (!name) { scene = null; samples?.music.stop(0.5); made.ambient(null); return; }
-            const world = ORDER.indexOf(name), file = last ? 'maze/last' : boss ? 'maze/boss' : name === 'theme' ? 'maze/theme' : `maze/${name === 'glitch' ? 'street' : name}`;
-            const next = ORDER[world + 1], soon = [file, name === 'hum' ? 'maze/last' : 'maze/boss', ...(next ? [`maze/${next}`] : []), 'maze/theme'];
+            const file = fileOf(name, {boss, last}), worlds = order(), world = worlds.indexOf(name), next = worlds[world + 1];
+            const soon = [file, world >= 0 && !next ? 'maze/last' : fileOf(name, {boss: true}), ...(next ? [fileOf(next)] : []), 'maze/theme'];
             scene = {file, last, heard: false, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
             made.ambient(last ? name : null);
             if (samples) want(soon);
@@ -85,5 +89,6 @@ window.addMazeRecordings = function (sound) {
             samples.effects.play(file, {gain, rate: type === 'ghost' ? 1 + Math.log2(Math.max(200, points) / 200) * 0.14 : rate * pitch, vary, back: type === 'spat'});
         }
     });
+    sound.fileOf = fileOf;
     connect();
 };

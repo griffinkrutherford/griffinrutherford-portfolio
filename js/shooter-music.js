@@ -4,8 +4,8 @@
  * Loops follow the game's own beat, so firing on the beat can be heard.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterMusic = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-samples.js').music, () => require('./shooter-worlds.js').WORLDS); else root.ShooterMusic = make(name => root.ArcadeSamples?.music(name), () => root.ShooterWorlds?.WORLDS || []);
+})(typeof self !== 'undefined' ? self : this, function (known, worlds) {
     'use strict';
 
     const LYDIAN = [0, 2, 4, 6, 7, 9, 11], MAJOR = [0, 2, 4, 5, 7, 9, 11], DORIAN = [0, 2, 3, 5, 7, 9, 10], MINOR = [0, 2, 3, 5, 7, 8, 10], HARMONIC = [0, 2, 3, 5, 7, 8, 11], SPICE = [0, 1, 4, 5, 7, 8, 10], WHOLE = [0, 2, 4, 6, 8, 10, 12], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
@@ -29,17 +29,24 @@
         drop: {parts: [['sine', 2, 0.8], ['triangle', 1, 0.3]], attack: 0.003, ring: 0.22, cut: 5000, pluck: true},
         stab: {parts: [['thin', 1, 0.4], ['thin', 1.335, 0.35]], attack: 0.004, ring: 0.09, cut: 2200, pluck: true},
         pluck: {parts: [['triangle', 1, 0.9]], attack: 0.004, ring: 0.3, cut: 900, pluck: true},
+        pulse: {parts: [['thin', 1, 0.5], ['thin', 1.004, 0.4]], attack: 0.006, ring: 0.9, cut: 3800, vibrato: 1},
+        slide: {parts: [['sine', 1, 0.7], ['thin', 1, 0.2]], attack: 0.02, ring: 1, cut: 2400, vibrato: 1.6},
+        harp: {parts: [['triangle', 1, 0.7], ['sine', 2, 0.25]], attack: 0.003, ring: 0.45, cut: 4200, pluck: true},
+        round: {parts: [['triangle', 1, 0.8], ['sine', 0.5, 0.3]], attack: 0.006, ring: 0.32, cut: 800, pluck: true},
+        tuba: {parts: [['sawtooth', 1, 0.4], ['triangle', 1, 0.5]], attack: 0.012, ring: 0.26, cut: 620, pluck: true},
+        saw: {parts: [['sawtooth', 1, 0.45], ['sawtooth', 1.006, 0.35]], attack: 0.004, ring: 0.17, cut: 760, pluck: true},
         deep: {parts: [['sine', 1, 0.9], ['triangle', 1.01, 0.25]], attack: 0.03, ring: 1.4, cut: 420, pluck: true}
     };
-    /* The recording that stands in for each cue. The last boss and the title keep their own time; everything else is on the beat. */
+    /* The recording for each cue. The last boss and the title keep their own time; everything else is on the beat.
+       A cue that is not here plays 'void/<cue>', a recording of its own or a treatment from js/arcade-treatments.js. */
     const loops = {title: {file: 'void/theme', free: true}, ending: {file: 'void/theme', free: true}, last: {file: 'void/last', free: true}, b10: {file: 'void/last', free: true}, w10back: {file: 'void/w10', back: true}, final: {file: 'void/boss'}};
-    for (let w = 1; w <= 10; w++) { loops[`w${w}`] = {file: `void/w${w}`}; if (w < 10) loops[`b${w}`] = {file: 'void/boss'}; }
-    /* What will be needed soon, most urgent first. */
+    for (let w = 1; w <= 9; w++) loops[`b${w}`] = {file: 'void/boss'};
+    const loopOf = cue => loops[cue] || (loops[cue] = known(`void/${cue}`) ? {file: `void/${cue}`} : null);
+    /* What will be needed soon, most urgent first: this cue, the boss of its world, the world, and the one after it. */
     const soon = name => {
-        const w = Number(/\d+/.exec(name)?.[0] || (name === 'final' ? 7 : 0));
-        if (name === 'last' || name === 'off') return ['void/last', 'void/theme'];
-        if (name === 'final' || name === 'ending') return [loops[name].file, 'void/theme', 'void/last', 'void/w8'];
-        return w ? [loops[name]?.file, w < 10 ? 'void/boss' : 'void/last', `void/w${w}`, w < 10 ? `void/w${w + 1}` : 'void/theme'] : ['void/theme', 'void/w1', 'void/boss'];
+        const all = worlds(), i = all.findIndex(w => name === w.music || name === w.bossMusic || name === `${w.music}back`), world = all[i];
+        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
+        return [...new Set(cues.map(cue => loopOf(cue)?.file).filter(Boolean))];
     };
     /* Every power-up has its own note, so the ear knows which one it was: half tones up or down. A kind that is not named finds one by its letters. */
     const POWERS = {halo: 0, prism: 4, echo: 7, slow: -5}, STEPS = [0, 2, 4, 7, 9, 12, -3, -5];
@@ -80,7 +87,7 @@
         under.gain.value = MUSIC_LEVEL; over.gain.value = EFFECT_LEVEL; veil.connect(under).connect(tapes); over.connect(tapes);
         const samples = Samples && Samples.create(context, {effects: over, music: veil});
         /* While a recording plays, the few notes made on the spot are in its key. */
-        let taped = null; const keys = {};
+        let taped = null; const keys = {}, keyOf = (file, bpm) => { const own = known(file), rate = bpm ? bpm / own.bpm : own.treat.speed || 1; return {root: own.root + 12 * Math.log2(rate), scale: own.minor ? MINOR : MAJOR}; };
         const pitch = (step, octave = 0) => { const s = taped || cue || CUES.w1, n = s.scale.length; return 440 * 2 ** ((s.root + s.scale[((step % n) + n) % n] + 12 * (Math.floor(step / n) + octave) - 69) / 12); };
 
         function tone(voiceName, freq, start, length, loud, to, send = 0.25) {
@@ -160,10 +167,10 @@
         };
         /* Follows the game with the recording of this cue, or with the one that fills in for it. */
         function roll(beat, bpm) {
-            const loop = loops[name], bar = Math.floor(beat / 4); if (started < 0 || started > bar) started = bar;
+            const loop = loopOf(name), bar = Math.floor(beat / 4); if (started < 0 || started > bar) started = bar;
             const open = cue?.whole ? 1 : Math.min(1, level + 0.25 + (bar - started) * 0.05);
             const heard = samples.music.follow(loop?.file, loop?.free ? {bend: name === 'last' ? bend() : 1} : {beat, bpm, back: !!loop?.back});
-            tapeOn = !!heard; taped = heard ? keys[heard] || (keys[heard] = {root: samples.list.music[heard].root, scale: samples.list.music[heard].minor ? MINOR : MAJOR}) : null;
+            tapeOn = !!heard; taped = heard ? keys[heard + bpm] || (keys[heard + bpm] = keyOf(heard, loop?.file === heard && !loop.free ? bpm : 0)) : null;
             const clear = 1800 * 2 ** (3.4 * open); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
         }
         function plain(value, kind, type) {
@@ -206,5 +213,5 @@
             stop() { cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
         };
     }
-    return {create, CUES, VOICES, LOOPS: loops, RECORDED, POWERS, noteOf, soon};
+    return {create, CUES, VOICES, loopOf, RECORDED, POWERS, noteOf, soon};
 });

@@ -12,7 +12,7 @@ from plan import EFFECTS, MUSIC, TAKES
 
 OUT, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, '..', '..')
-PAD, JOIN, VERSION = 0.1, 0.012, 1
+PAD, JOIN, VERSION = 0.1, 0.012, 2
 MUSIC_LUFS, EFFECT_PEAK = -20, 10 ** (-6 / 20)
 # Music that floats: no beat to hold, so none is looked for.
 FREE = {'void/last', 'maze/last', 'maze/hum'}
@@ -80,7 +80,7 @@ def loop(name):
     note.update(raw=loud, key=NAMES[home] + ('m' if minor else ''), keySure=round(sure, 2))
     path = f'{SITE}/audio/arcade/{name}.mp3'
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    write(path, wrapped, 96)
+    write(path, wrapped, 80)
     # Read it back: the numbers are about the file that is served.
     served = read(path)
     note['offset'] = round((len(served) - len(wrapped)) / RATE, 4)
@@ -151,7 +151,7 @@ if __name__ == '__main__':
     lines = lambda kind: ',\n'.join(f"        '{n}': {json.dumps(v)}" for n, v in listed[kind].items()).replace('"', '')
     open(f'{SITE}/js/arcade-sound-list.js', 'w').write(f'''/*
  * Every recorded sound of the homepage games, written by tools/game-sound/process.py. Do not edit by hand.
- * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops are off the beat, so drums go under them.
+ * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops do not keep it well.
  * effects: length of the file and its hits as [from, length]. A take with several hits is played one at a time.
  * Made with ElevenLabs for these games only; see audio/README.md.
  */

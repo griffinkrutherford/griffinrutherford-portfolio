@@ -7,15 +7,17 @@
  *   const samples = ArcadeSamples.create(context, {effects: node, music: node})
  *   samples.effects.load(names)                 fetches and decodes ahead, a few at a time
  *   samples.effects.play(name, {gain, rate, vary, at, back})   true if it sounds
- *   samples.music.follow(file, {beat, bpm, back, bend, loud})  call it every frame. Says which file is heard, or null.
+ *   samples.music.follow(file, {beat, bpm, back, bend, loud})  call it every frame. Says which name is heard, or null.
  *        With a beat the loop stays on it; without one it runs by itself. `back` turns the tape round, `bend` changes its speed.
  *   samples.music.want(files)                   fetches these, most urgent first, and lets go of every other one.
  *        The promise is kept as soon as the first of them is there, or cannot be had
+ *   ArcadeSamples.music(name)                   tempo, length and key of a loop, or null if there is none
+ *        A name is a recording from the list or a treatment of one from js/arcade-treatments.js: both are used the same way.
  *   samples.music.stop(seconds, {sag}), .gap(seconds)          fades out, or runs down like a tape; drops out for a moment
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-sound-list.js')); else root.ArcadeSamples = make(root.ArcadeSoundList);
-})(typeof self !== 'undefined' ? self : this, function (list) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-sound-list.js'), require('./arcade-treatments.js')); else root.ArcadeSamples = make(root.ArcadeSoundList, root.ArcadeTreatments);
+})(typeof self !== 'undefined' ? self : this, function (list, treatments) {
     'use strict';
 
     const folder = typeof document === 'undefined' ? '' : document.currentScript.src.replace(/js\/arcade-samples\.js.*$/, 'audio/arcade/');
@@ -44,6 +46,13 @@
         const back = context.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
         for (let c = 0; c < buffer.numberOfChannels; c++) back.copyToChannel(buffer.getChannelData(c).slice().reverse(), c);
         return back;
+    }
+
+    /* What a name stands for: the recording, and what is done to it. */
+    const known = new Map();
+    function music(name) {
+        if (!known.has(name)) { const treat = list.music[name] ? null : treatments?.[name], file = treat ? treat.file : name, own = list.music[file]; known.set(name, own ? {file, treat: treat || {}, ...own} : null); }
+        return known.get(name);
     }
 
     /* Effects stay for both games: they are small. */
@@ -87,19 +96,21 @@
         level.connect(output);
         /* Where a loop begins depends on the browser; one small effect with several takes tells. It is asked for with the first music. */
         const CLUE = Object.keys(list.effects).filter(name => list.effects[name].hits.length > 1).sort((a, b) => list.effects[a].seconds - list.effects[b].seconds)[0];
+        const base = name => music(name)?.file, track = name => tracks.get(base(name));
         const loading = () => [...tracks.values()].filter(track => track.stop).length;
         /* One at a time, but nothing stands in the way of the one that should be heard now. */
         function fetchNext() {
-            const file = wanted.find(f => !tracks.has(f)); if (!file || loading() && file !== wanted[0]) return;
-            const track = {buffer: null, back: null, failed: false, stop: new AbortController()}; tracks.set(file, track);
-            Promise.all([fetchSound(context, file, track.stop), tuned]).then(([buffer]) => { track.buffer = buffer; }, () => { track.failed = true; })
-                .then(() => { track.stop = null; told(); release(); fetchNext(); });
+            const file = wanted.map(base).find(f => !tracks.has(f)); if (!file || loading() && file !== base(wanted[0])) return;
+            const one = {buffer: null, back: null, failed: false, stop: new AbortController()}; tracks.set(file, one);
+            Promise.all([fetchSound(context, file, one.stop), tuned]).then(([buffer]) => { one.buffer = buffer; }, () => { one.failed = true; })
+                .then(() => { one.stop = null; told(); release(); fetchNext(); });
         }
         /* Tells those who wait that the first one is there, or cannot be had. */
-        function told() { const track = tracks.get(wanted[0]); if (track?.buffer || track?.failed) { waiting.forEach(done => done()); waiting = []; effects.hold(false); } }
-        function release() { for (const [file, track] of tracks) if (!wanted.includes(file) && voice?.file !== file) { tracks.delete(file); track.stop?.abort(); } }
+        function told() { const first = track(wanted[0]); if (first?.buffer || first?.failed) { waiting.forEach(done => done()); waiting = []; effects.hold(false); } }
+        function release() { const keep = wanted.map(base); for (const [file, one] of tracks) if (!keep.includes(file) && base(voice?.name) !== file) { tracks.delete(file); one.stop?.abort(); } }
+        const normal = name => music(name).treat.speed || 1;
         /* Another loop that is there, the most fitting first. */
-        const other = () => wanted.find(f => tracks.get(f)?.buffer);
+        const other = () => wanted.find(name => track(name)?.buffer);
         /* Where the tape is, in seconds of the loop as it was recorded. */
         const place = (v = voice) => mod(v.place + (context.currentTime - v.since) * v.rate * (v.back ? -1 : 1), v.seconds);
         function speed(rate) {
@@ -108,55 +119,64 @@
         }
         function end(seconds, sag = false) {
             if (!voice) return;
-            const {source, gain} = voice, now = context.currentTime; voice = null;
+            const {source, gain, nodes} = voice, now = context.currentTime; voice = null;
             gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now); gain.gain.linearRampToValueAtTime(0, now + seconds);
             if (sag) { source.playbackRate.cancelScheduledValues(now); source.playbackRate.setValueAtTime(source.playbackRate.value, now); source.playbackRate.linearRampToValueAtTime(0.12, now + seconds); }
-            source.stop(now + seconds + 0.02); source.onended = () => gain.disconnect();
+            source.stop(now + seconds + 0.02); source.onended = () => { gain.disconnect(); setTimeout(() => nodes.forEach(node => node.disconnect()), 3000); }; // its echo may still sound
         }
-        function begin(file, at, back, rate, fade) {
-            const track = tracks.get(file), {seconds} = list.music[file], source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
-            if (back && !track.back) track.back = turned(context, track.buffer);
-            source.buffer = back ? track.back : track.buffer; source.loop = true; source.playbackRate.value = rate;
-            source.loopStart = back ? track.buffer.duration - delay - PAD - seconds : delay + PAD; source.loopEnd = source.loopStart + seconds;
+        /* Filters and echo of a treated loop, from its own volume to the way out. */
+        function treated(from, {low, high, echo, delay: wait, drums, loud}, step) {
+            const nodes = [], add = node => { nodes.push(node); return node; }, filter = (type, hertz) => { const f = add(context.createBiquadFilter()); f.type = type; f.frequency.value = hertz; return f; };
+            if (loud) { const g = add(context.createGain()); g.gain.value = loud; from.connect(g); from = g; }
+            if (drums) { const sum = add(context.createGain()); from.connect(filter('lowpass', 95)).connect(filter('lowpass', 95)).connect(sum); from.connect(filter('highpass', 6500)).connect(sum); from = sum; }
+            if (low) from = from.connect(filter('lowpass', low)); if (high) from = from.connect(filter('highpass', high));
+            from.connect(level);
+            if (echo) { const late = add(context.createDelay(2)), again = add(context.createGain()); late.delayTime.value = Math.min(2, wait || step * 0.75); again.gain.value = Math.min(0.7, echo); from.connect(late).connect(again).connect(late); again.connect(level); }
+            return nodes;
+        }
+        function begin(name, at, back, rate, fade) {
+            const {buffer, back: other} = track(name), {file, treat, seconds, bpm} = music(name), source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
+            source.buffer = back ? other || (track(name).back = turned(context, buffer)) : buffer; source.loop = true; source.playbackRate.value = rate;
+            source.loopStart = back ? buffer.duration - delay - PAD - seconds : delay + PAD; source.loopEnd = source.loopStart + seconds;
             gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + fade);
-            source.connect(gain).connect(level); source.start(0, source.loopStart + (back ? mod(seconds - at, seconds) : at));
-            voice = {file, source, gain, back, seconds, rate, place: at, since: now, shift: 0, guest: false}; error = 0;
+            source.connect(gain); const nodes = treated(gain, treat, 60 / bpm / rate); source.start(0, source.loopStart + (back ? mod(seconds - at, seconds) : at));
+            voice = {name, file, source, gain, nodes, back, seconds, rate, place: at, since: now, shift: 0, guest: false}; error = 0;
         }
         return {
-            want(files) {
-                wanted = files.filter(f => list.music[f]); release();
-                for (const [file, track] of tracks) if (track.failed) tracks.delete(file); // a new scene is a new chance
+            want(names) {
+                wanted = names.filter(music); release();
+                for (const [file, one] of tracks) if (one.failed) tracks.delete(file); // a new scene is a new chance
                 if (!wanted.length) { effects.hold(true); return Promise.resolve(); } // the game is closed: the line is free for the other one
                 tuned = tuned || (delay === null && CLUE ? effects.load([CLUE]) : Promise.resolve());
-                fetchNext(); return new Promise(done => { waiting.push(done); if (!tracks.get(wanted[0]).buffer) effects.hold(true); told(); });
+                fetchNext(); return new Promise(done => { waiting.push(done); if (!track(wanted[0]).buffer) effects.hold(true); told(); });
             },
-            ready: file => !!tracks.get(file)?.buffer,
-            get playing() { return voice && {file: voice.file, back: voice.back, rate: voice.rate, place: place(), error}; },
-            follow(file, {beat = null, bpm = 0, back = false, bend = 1, loud = 1} = {}) {
-                const own = list.music[file], onBeat = beat !== null && !back;
+            ready: name => !!track(name)?.buffer,
+            get playing() { return voice && {name: voice.name, file: voice.file, back: voice.back, rate: voice.rate, place: place(), error}; },
+            follow(name, {beat = null, bpm = 0, back: turn = false, bend = 1, loud = 1} = {}) {
+                const own = music(name), back = turn !== !!own?.treat.back, onBeat = beat !== null && !back;
                 if (Math.abs(loud - loudness) > 0.02) { loudness = loud; level.gain.setTargetAtTime(loud, context.currentTime, 0.25); }
-                if (!tracks.get(file)?.buffer) {
+                if (!track(name)?.buffer) {
                     // Not there yet, or never: what is heard plays on by itself, or else something else that is there.
-                    if (voice) { if (!voice.guest) { voice.guest = true; speed(1); } return voice.file; }
+                    if (voice) { if (!voice.guest) { voice.guest = true; speed(normal(voice.name)); } return voice.name; }
                     const instead = other(); if (!instead) return null;
-                    begin(instead, 0, false, 1, CROSS); voice.guest = true; return instead;
+                    begin(instead, 0, !!music(instead).treat.back, normal(instead), CROSS); voice.guest = true; return instead;
                 }
-                const pace = (bpm ? bpm / own.bpm : 1) * bend, due = onBeat ? beat * 60 / own.bpm : 0;
-                if (!voice || voice.file !== file) {
+                const pace = (bpm ? bpm / own.bpm : normal(name)) * bend, due = onBeat ? beat * 60 / own.bpm : 0;
+                if (!voice || voice.name !== name) {
                     // Straight on when it was ready; softly out of the quiet or out of the loop that filled in for it.
-                    const soft = !voice || voice.guest; end(soft ? CROSS : 0.4); begin(file, onBeat ? mod(due, own.seconds) : 0, back, pace, soft ? CROSS : 0.06); return file;
+                    const soft = !voice || voice.guest; end(soft ? CROSS : 0.4); begin(name, onBeat ? mod(due, own.seconds) : 0, back, pace, soft ? CROSS : 0.06); return name;
                 }
                 voice.guest = false;
                 if (voice.back !== back) {
                     // It turns where it stands. Afterwards the loop is a whole number of beats away from where it would have been.
                     const here = place(), step = 60 / own.bpm, shift = onBeat ? Math.round((here - due) / step) * step : 0;
-                    end(0.03); begin(file, onBeat ? mod(due + shift, own.seconds) : here, back, pace, 0.03); voice.shift = shift; return file;
+                    end(0.03); begin(name, onBeat ? mod(due + shift, own.seconds) : here, back, pace, 0.03); voice.shift = shift; return name;
                 }
-                if (!onBeat) { speed(pace); return file; }
+                if (!onBeat) { speed(pace); return name; }
                 const off = mod(due + voice.shift - place() + own.seconds / 2, own.seconds) - own.seconds / 2;
                 error += (off - error) * (Math.abs(off) > LOST * 2 ? 0.4 : 0.08);
-                if (Math.abs(error) > LOST) { const {shift} = voice; end(0.04); begin(file, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; } else speed(pace * (1 + (Math.abs(error) < 0.004 ? 0 : Math.abs(error) < 0.015 ? clamp(error * 0.8, -NUDGE, NUDGE) : clamp(error * 2, -PULL, PULL))));
-                return file;
+                if (Math.abs(error) > LOST) { const {shift} = voice; end(0.04); begin(name, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; } else speed(pace * (1 + (Math.abs(error) < 0.004 ? 0 : Math.abs(error) < 0.015 ? clamp(error * 0.8, -NUDGE, NUDGE) : clamp(error * 2, -PULL, PULL))));
+                return name;
             },
             stop(seconds = FADE, {sag = false} = {}) { end(seconds, sag); },
             gap(seconds) { const now = context.currentTime; level.gain.cancelScheduledValues(now); level.gain.setValueAtTime(0, now); level.gain.setValueAtTime(loudness, now + seconds); }
@@ -164,5 +184,5 @@
     }
 
     const create = (context, {effects, music}) => { const small = createEffects(context, effects); return {effects: small, music: createMusic(context, music, small), list}; };
-    return {create, list, get delay() { return delay; }};
+    return {create, list, music, get delay() { return delay; }};
 });

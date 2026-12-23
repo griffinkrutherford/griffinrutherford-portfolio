@@ -1,13 +1,13 @@
 /*
  * Every recorded sound of the homepage games, written by tools/game-sound/process.py. Do not edit by hand.
- * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops are off the beat, so drums go under them.
+ * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops do not keep it well.
  * effects: length of the file and its hits as [from, length]. A take with several hits is played one at a time.
  * Made with ElevenLabs for these games only; see audio/README.md.
  */
 (function (root, list) {
     if (typeof module === 'object' && module.exports) module.exports = list; else root.ArcadeSoundList = list;
 })(typeof self !== 'undefined' ? self : this, {
-    version: 1,
+    version: 2,
     pad: 0.1,
     music: {
         'void/w1': {bpm: 112, beats: 32, seconds: 17.14286, root: 55, minor: false},
@@ -20,6 +20,10 @@
         'void/w8': {bpm: 96, beats: 24, seconds: 15.0, root: 64, minor: true},
         'void/w9': {bpm: 88, beats: 24, seconds: 16.36363, root: 60, minor: true},
         'void/w10': {bpm: 80, beats: 16, seconds: 12.0, root: 64, minor: true},
+        'void/party': {bpm: 118, beats: 32, seconds: 16.27118, root: 60, minor: false},
+        'void/studio': {bpm: 84, beats: 24, seconds: 17.14286, root: 55, minor: false},
+        'void/kaleidoscope': {bpm: 108, beats: 24, seconds: 13.33333, root: 59, minor: true},
+        'void/host': {bpm: 80, beats: 16, seconds: 12.0, root: 60, minor: false},
         'void/boss': {bpm: 112, beats: 32, seconds: 17.14286, root: 62, minor: true},
         'void/last': {bpm: 80, beats: 30, seconds: 22.5, root: 55, minor: false},
         'void/theme': {bpm: 112, beats: 32, seconds: 17.14286, root: 56, minor: true},

@@ -1,6 +1,6 @@
 /*
  * The recorded sound of both games in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/arcade-sound.browser.cjs
- *   PART=shooter|decode|missing|slow|maze runs one part, BROWSER=webkit uses Safari's engine.
+ *   PART=shooter|decode|missing|slow|maze|treated runs one part, BROWSER=webkit uses Safari's engine.
  * Every sound source the games start is written down, with the time it was asked for and the time it was due.
  */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
@@ -56,6 +56,20 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    const {context,page}=await open();await shooter(page);await until(page,'void/theme');
    const found=await page.evaluate(async()=>{const list=ArcadeSoundList,c=new OfflineAudioContext(1,44100,44100),out=[];for(const name of ['hit','pop','start','rescue','bite-hum']){const b=await c.decodeAudioData(await(await fetch(`audio/arcade/fx/${name}.mp3`)).arrayBuffer()),d=b.getChannelData(0),{seconds,hits}=list.effects[name],lead=ArcadeSamples.delay;let top=0;for(const v of d)top=Math.max(top,Math.abs(v));out.push([name,(d.findIndex(v=>Math.abs(v)>top*.1)/b.sampleRate-lead-hits[0][0])*1000,(b.duration-seconds)*1000]);}return out;});
    console.log('  ms from the list, ms longer:',found.map(([n,a,l])=>`${n} ${a.toFixed(1)} ${l.toFixed(1)}`).join(', '));for(const [name,ms] of found)assert(ms>=-1&&ms<8,`${name} ${ms}`);await context.close();
+  });
+  await part('treated',async()=>{
+   // Every treatment is really heard in the sound: played into memory and compared with the recording it is made from.
+   const {context,page}=await open();await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>window.ArcadeTreatments&&window.ArcadeSamples);
+   const heardAs=await page.evaluate(async()=>{
+    const cases={plain:{file:'void/w1'},low:{file:'void/w1',low:400},high:{file:'void/w1',high:1500},drums:{file:'void/w1',drums:true},echo:{file:'void/w1',echo:.6,loud:.8},back:{file:'void/w1',back:true},slow:{file:'void/w1',speed:.7}},out={};
+    for(const [name,treat] of Object.entries(cases)){
+     ArcadeTreatments['void/test-'+name]=treat;const c=new OfflineAudioContext(2,44100*6,44100),s=ArcadeSamples.create(c,{effects:c.destination,music:c.destination});await s.music.want(['void/test-'+name]);const says=s.music.follow('void/test-'+name),{back,rate}=s.music.playing,d=(await c.startRendering()).getChannelData(0);
+     let low=0,all=0,edge=0,mid=0,y=0,z=0,q=0;for(let i=44100;i<d.length;i++){y+=.03*(d[i]-y);low+=y*y;z+=.3*(d[i]-z);q+=.3*(z-q);mid+=(q-y)**2;all+=d[i]*d[i];edge+=(d[i]-d[i-1])**2;}out[name]={says,back,rate,all:Math.sqrt(all/d.length),low:low/all,mid:mid/all,edge:edge/all};
+    }
+    return out;});
+   const {plain,low,high,drums,echo,back,slow}=heardAs;console.log('  loudness:',Object.entries(heardAs).map(([n,v])=>`${n} ${v.all.toFixed(3)}`).join(', '));
+   for(const [name,v] of Object.entries(heardAs)){assert.equal(v.says,'void/test-'+name);assert(v.all>.004,`${name} is silent`);}
+   assert(low.edge<plain.edge*.3,'dull');assert(high.low<plain.low*.3,'thin');console.log('  the tune between them:',plain.mid.toFixed(3),'drums only',drums.mid.toFixed(3));assert(drums.mid<plain.mid*.7,'only thump and tick');assert(Math.abs(echo.all-plain.all)>.001);assert(back.back&&!plain.back);assert.equal(slow.rate,.7);await context.close();
   });
   await part('missing',async()=>{
    // Files that are not there, or never come: no music at all, never one made on the spot, and the games make their own effects.

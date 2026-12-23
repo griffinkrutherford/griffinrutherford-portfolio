@@ -4,6 +4,7 @@
 .arcade-arrow.is-next svg { transform: scaleX(-1); }
 .arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--pixel-font); color: #fff; }
 .arcade-name strong { font: 400 20px/1.1 var(--pixel-font); text-transform: uppercase; }
+[data-game="maze"] .arcade-name strong { text-transform: none; } /* aMAZEment is written the way it is meant */
 .arcade-name span { font-size: 12px; line-height: 1.4; color: #e2dcf2; }
 .arcade-name i { display: flex; gap: 6px; }
 .arcade-name b { width: 6px; height: 6px; background: rgba(255, 255, 255, .34); }

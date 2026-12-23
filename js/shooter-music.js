@@ -79,7 +79,7 @@
         const w = Number(/\d+/.exec(name)?.[0] || (name === 'final' ? 7 : 0));
         if (name === 'last' || name === 'off') return ['void/last', 'void/theme'];
         if (name === 'final' || name === 'ending') return [loops[name].file, 'void/theme', 'void/last', 'void/w8'];
-        return w ? [loops[name].file, w < 10 ? 'void/boss' : 'void/last', `void/w${w}`, w < 10 ? `void/w${w + 1}` : 'void/theme'] : ['void/theme', 'void/w1', 'void/boss'];
+        return w ? [loops[name]?.file, w < 10 ? 'void/boss' : 'void/last', `void/w${w}`, w < 10 ? `void/w${w + 1}` : 'void/theme'] : ['void/theme', 'void/w1', 'void/boss'];
     };
     /* Every power-up has its own note, so the ear knows which one it was: half tones up or down. A kind that is not named finds one by its letters. */
     const POWERS = {halo: 0, prism: 4, echo: 7, slow: -5}, STEPS = [0, 2, 4, 7, 9, 12, -3, -5];

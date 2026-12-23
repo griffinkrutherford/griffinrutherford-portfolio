@@ -344,7 +344,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 4 : 3; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 5 : 3; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -483,7 +483,7 @@
         dialog.setAttribute('aria-labelledby', 'maze-title');
         dialog.innerHTML = `
             <div class="maze-panel">
-                <h2 id="maze-title" class="visually-hidden">Maze game</h2>
+                <h2 id="maze-title" class="visually-hidden">aMAZEment</h2>
                 <div class="maze-hud">
                     <dl class="maze-stats">
                         <div><dt>Score</dt><dd data-hud="score">0</dd></div>
@@ -497,7 +497,7 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
-                <div class="maze-stage" tabindex="0" role="application" aria-label="Maze. Use the arrow keys or W, A, S and D to move, and P to pause.">
+                <div class="maze-stage" tabindex="0" role="application" aria-label="aMAZEment. Use the arrow keys or W, A, S and D to move, and P to pause.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
                     <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>

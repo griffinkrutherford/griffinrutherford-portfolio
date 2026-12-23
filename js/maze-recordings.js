@@ -54,7 +54,7 @@ window.addMazeRecordings = function (sound) {
         ambient(name, {boss = false, last = false} = {}) {
             clearInterval(timer); loud = 1; sagged = -99; connect();
             if (!name) { scene = null; samples?.music.stop(0.5); made.ambient(null); return; }
-            const world = ORDER.indexOf(name), file = last ? 'maze/last' : boss ? 'maze/boss' : name === 'theme' ? 'maze/theme' : `maze/${world < 0 ? 'street' : name}`;
+            const world = ORDER.indexOf(name), file = last ? 'maze/last' : boss ? 'maze/boss' : name === 'theme' ? 'maze/theme' : `maze/${name === 'glitch' ? 'street' : name}`;
             const next = ORDER[world + 1], soon = [file, name === 'hum' ? 'maze/last' : 'maze/boss', ...(next ? [`maze/${next}`] : []), 'maze/theme'];
             const rolling = !!samples?.music.ready(file);
             scene = {file, last, soon, rolling, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};

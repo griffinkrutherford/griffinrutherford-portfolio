@@ -71,7 +71,7 @@
             grid: ['...kc...', '.wwwwww.', 'gggggggg', 'cggggggc'], entries: [e('swoop'), e('~swoop'), e(['side', '~side'], 10)]},
         {id: '1-2', world: 'w1', kind: 'formation', name: 'Soft Current', intensity: .35, dives: .9, fire: .7, next: '1-3',
             grid: ['..k..k..', '.wwhhww.', 'wggggggw', 'gggggggg'], entries: [e(['dive', '~dive']), e('side'), e('~side'), e(['swoop', '~swoop'])]},
-        {id: '1-2+', world: 'w1', kind: 'scroll', name: 'Updraft', intensity: .5, fire: .55, speed: 70, next: '1-3',
+        {id: '1-2+', world: 'w1', kind: 'scroll', name: 'Updraft', intensity: .5, fire: .4, speed: 70, next: '1-3',
             waves: [w(0, 'drifter', 'weave', 6), w(2.5, 'drifter', '~weave', 6), w(5, 'rock', null, 3, .7, {xs: [40, 140, 90]}), w(7, 'wing', 'cross', 6, .24), w(8.5, 'wing', '~cross', 6, .24), w(11, 'courier', 'slide', 2, .8), w(12, 'rock', null, 4, .6, {xs: [30, 70, 110, 150]}), w(14.5, 'drifter', 'plunge', 6), w(17, 'heavy', '~slide', 3, .8), w(19, 'wing', 'hook', 7, .24), w(21, 'wing', '~hook', 7, .24), w(24, 'drifter', 'weave', 6, .3), w(24.2, 'drifter', '~weave', 6, .3)]},
         {id: '1-3', world: 'w1', kind: 'dance', name: 'Paper Lanterns', intensity: .4, next: '1-B', waves: dance(['halo', ['weave', '~weave'], 'eight', ['drop', '~drop'], 'rose'])},
         {id: '1-B', world: 'w1', kind: 'boss', boss: 'b1', name: 'Boss', intensity: 1, next: '2-1'},

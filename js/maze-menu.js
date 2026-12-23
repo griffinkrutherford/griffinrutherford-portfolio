@@ -112,7 +112,7 @@ window.MazeMenu = (() => {
         const facing = m => { const far = goal(m).x - m.cursor.x; return Math.abs(far) < 2 ? DOWN : far > 0 ? 1 : 3; };
         const purse = (pen, m, x, foot) => { const way = facing(m); stand(pen, clasp.walk[way === DOWN ? 2 : way === 1 ? window.PacmanCore.RIGHT : window.PacmanCore.LEFT][step(m, way !== DOWN)], x, foot); };
         const coin = (pen, x, y, i = 0) => pen.center(figures.coins[i % figures.coins.length], x, y);
-        const face = (pen, kind, x, y, w, h) => { const {ctx} = pen; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); stand(pen, someone(kind).walk[2][0], x + w / 2, y + h + 4); ctx.restore(); bars(pen, x, y, w, h); };
+        const face = (pen, kind, x, y, w, h) => { const {ctx} = pen; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); stand(pen, someone(kind).walk[2][0], x + w / 2, y + h + 4); ctx.restore(); };
         const blink = m => m.still || m.t % 1.2 < .8; // slower than one flash a second
 
         /* The weather of a street: a few loose pixels, never in front of a sign. */
@@ -132,7 +132,7 @@ window.MazeMenu = (() => {
         function back(pen, m) { const [x, y,, h] = backBox(m), ink = index(m, 'title') === m.at ? LIT : CREAM; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, {edge: INK}); }
         /* Leather tags in one column, or in two where the window is low. */
         function tags(m, acts, y, foot) {
-            const list = m.items.filter(item => acts.includes(item.act)), cols = !upright(m) && list.length * Math.max(m.tap, 16) > foot - y ? 2 : 1, rows = Math.ceil(list.length / cols), w = cols > 1 ? 132 : Math.max(112, ...list.map(item => item.text.length * 8 + 26)), h = Math.min(34, Math.max(m.tap, Math.min(26, Math.floor((foot - y) / rows)))), left = Math.round((m.W - w * cols - (cols - 1) * 8) / 2);
+            const list = m.items.filter(item => acts.includes(item.act)), cols = !upright(m) && list.length * Math.max(m.tap, 16) > foot - y ? 2 : 1, rows = Math.ceil(list.length / cols), w = cols > 1 ? 124 : Math.max(112, ...list.map(item => item.text.length * 8 + 26)), h = Math.min(34, Math.max(m.tap, Math.min(26, Math.floor((foot - y) / rows)))), left = Math.round((m.W - w * cols - (cols - 1) * 8) / 2);
             return Object.fromEntries(list.map((item, i) => [item.act, [left + (i % cols) * (w + 8), y + Math.floor(i / cols) * h, w, h]]));
         }
         function tag(pen, m, item, text = item.el.textContent.trim()) {
@@ -188,7 +188,7 @@ window.MazeMenu = (() => {
                     });
                 });
                 weather(pen, m, here.weather);
-                street.wordmark((x, y, w, h, colour) => pen.box(x, y, w, h, colour), Math.round((m.W - street.WORD.W) / 2), tall ? top - 88 + 14 : 3);
+                street.wordmark((x, y, w, h, colour) => pen.box(x, y, w, h, colour), Math.round((m.W - street.WORD.W) / 2), tall ? top - 86 : 3);
                 homes.forEach((home, i) => {
                     const on = home.act === at || !at && !i, {x, w, h} = entrance(home, i, tall), to = board(home, i, tall), floor = home.foot - (tall && i ? 3 : 0);
                     windows(home, i, tall).forEach(([a, b, c, d], k) => { const lit = !k || on || (i + k) % 3 > 0; glazing(pen, a, b, c, d, lit); if (!k) face(pen, here.cast[i % here.cast.length], a, b, c, d); else bars(pen, a, b, c, d); });
@@ -217,14 +217,14 @@ window.MazeMenu = (() => {
         /* ---------- Difficulty: a door with four bells ---------- */
 
         function bells(m) {
-            const tall = upright(m), rows = m.info.difficulties.length, y = tall ? Math.round(m.H * .56) : 26, row = Math.max(m.tap, tall ? Math.min(30, Math.floor((m.H - y - 34) / rows)) : 32);
-            return {tall, x: tall ? 10 : 138, w: tall ? 160 : 144, y, row, foot: tall ? y - 26 : 160};
+            const tall = upright(m), rows = m.info.difficulties.length, y = tall ? Math.round(m.H * .5) : 24, row = Math.max(m.tap, tall ? Math.min(30, Math.floor((m.H - y - 60) / rows)) : 28);
+            return {tall, x: tall ? 10 : 138, w: tall ? 160 : 144, y, row, foot: tall ? y - 26 : 150, below: y + row * rows + 16};
         }
         const modes = {
             place(m) { const {x, w, y, row} = bells(m); let i = 0; return m.items.map(({act}) => act === 'mode' ? [x, y + 5 + row * i++, w, row] : act === 'title' ? backBox(m) : null); },
             draw(pen, m) {
-                const {tall, x, w, y, row, foot} = bells(m), list = m.info.difficulties, at = m.items[m.at]?.act === 'mode' ? m.items[m.at].value : m.info.difficulty, now = list.find(d => d.id === at) || list[0], here = m.info.streetOf(m.info.home);
-                const dw = tall ? 90 : 84, dh = Math.min(foot - 24, 134), dx = tall ? (m.W - dw) / 2 : 30, gx = dx + 10, gy = foot - dh + 11, gw = dw - 20, gh = Math.min(58, Math.floor(dh * .44));
+                const {tall, x, w, y, row, foot, below} = bells(m), list = m.info.difficulties, at = m.items[m.at]?.act === 'mode' ? m.items[m.at].value : m.info.difficulty, now = list.find(d => d.id === at) || list[0], here = m.info.streetOf(m.info.home);
+                const dw = tall ? 90 : 84, dh = Math.min(foot - 34, 134), dx = tall ? (m.W - dw) / 2 : 30, gx = dx + 10, gy = foot - dh + 11, gw = dw - 20, gh = Math.min(58, Math.floor(dh * .44));
                 still(pen, m, m.info.home.id, (p, area) => {
                     brick(p, area.x, area.y, area.w, area.h, here.bricks[0]); ground(p, area, foot, here.ground);
                     p.box(dx - 9, foot - dh - 9, dw + 18, dh + 9, INK); p.box(dx - 7, foot - dh - 7, dw + 14, dh + 7, '#d9ab8c'); p.box(dx - 7, foot - dh - 7, dw + 14, 2, '#fbe9cf'); p.box(dx, foot - dh, dw, dh, DOORS[0]); p.box(dx, foot - dh, dw, 2, '#69d9be');
@@ -241,7 +241,7 @@ window.MazeMenu = (() => {
                     pen.box(x + 6, mid - 9, w - 36, 18, INK); pen.box(x + 7, mid - 8, w - 38, 16, on ? CREAM : '#8a5a2c'); pen.text(list.find(d => d.id === item.value).name, x + 12, mid - 4, on ? INK : '#f3d9a8');
                     pen.disc(bx, mid, 8, INK); pen.disc(bx, mid, 7, BRASS); pen.disc(bx, mid, 5, on ? '#ff7a5c' : '#7a5a3a'); pen.disc(bx, mid, 2, on ? '#fff6dc' : CREAM);
                 }
-                purse(pen, m, dx + dw + 4, foot + 4); pen.lines(now.note, m.W / 2, tall ? m.H - 25 : foot + 9, m.W - 8, LIT, {...SHADED, gap: 10}); back(pen, m);
+                purse(pen, m, dx + dw + 4, foot + 4); pen.lines(now.note, m.W / 2, tall ? below : foot + 9, m.W - 8, LIT, {...SHADED, gap: 10}); back(pen, m);
             }
         };
 
@@ -302,9 +302,11 @@ window.MazeMenu = (() => {
                     pen.disc(x, y, r, on ? INK : '#4a1420'); pen.disc(x, y, r - 1, !stop.open ? '#b99a66' : stop.cleared ? GOLD : stop.boss ? '#c0303c' : '#fff3da'); pen.text(stop.boss ? '!' : String(k + 1), x + 1, y - 4, stop.boss && !stop.cleared && stop.open ? CREAM : '#4a1420', CENTER);
                     if (on) purse(pen, m, x, y - 8);
                 }));
+                // A wide map keeps the part nobody knows in sight, folded over at the edge.
+                if (!s.tall && all.at(-1) === null && m.page + SHOWN < all.length) { const x = s.x + s.w; pen.box(x, s.y + 3, 14, s.h + 2, INK); pen.box(x, s.y + 3, 12, s.h - 3, '#b99a66'); pen.box(x, s.y + 3, 1, s.h - 3, '#8f7044'); pen.text('?', x + 3, s.y + s.h / 2 - 18, WINE); }
                 if (m.page) pen.arrow(s.tall ? m.W / 2 : 2, s.tall ? s.y - 3 : s.y + s.h / 2, s.tall ? 'up' : 'left', LIT, 5); if (m.page + SHOWN < all.length) pen.arrow(s.tall ? m.W / 2 : s.x + s.w + 5, s.tall ? s.y + s.h + 3 : s.y + s.h / 2, s.tall ? 'down' : 'right', LIT, 5);
                 // Its people stand below it; its name takes turns with what the player has done there.
-                const lit = seen.findIndex(world => world?.stops.includes(chosen)); if (lit >= 0) { const [x, y, w, h] = s.part(lit); chosen.cast.slice(0, 4).forEach((kind, i) => stand(pen, someone(kind).walk[2][m.still ? 0 : Math.floor(m.t * 3 + i * .5) % 2], s.tall ? x + w - 12 - i * 15 : x + w / 2 + (i - (Math.min(4, chosen.cast.length) - 1) / 2) * 15, y + h - 2)); }
+                const lit = seen.findIndex(world => world?.stops.includes(chosen)); if (lit >= 0 && s.part(lit)[3] > 64) { const [x, y, w, h] = s.part(lit); chosen.cast.slice(0, 4).forEach((kind, i) => stand(pen, someone(kind).walk[2][m.still ? 0 : Math.floor(m.t * 3 + i * .5) % 2], s.tall ? x + w - 12 - i * 15 : x + w / 2 + (i - (Math.min(4, chosen.cast.length) - 1) / 2) * 15, y + h - 2)); }
                 const lines = chosen ? [`${chosen.id} ${chosen.name}`, ...chosen.facts] : [];
                 if (chosen) pen.text(lines[m.still ? 0 : Math.floor(m.quiet / 2.5) % lines.length], s.tall ? m.W / 2 : Math.max(m.tap, 52) + 6, s.tall ? s.foot + 2 : 8, LIT, s.tall ? SHADED : {edge: INK});
                 for (const item of m.items) {
@@ -341,7 +343,7 @@ window.MazeMenu = (() => {
             draw(pen, m) {
                 receipt(pen, m); back(pen, m);
                 for (const item of m.items) { const name = {play: 'Play', clear: 'Clear', yes: 'Yes', no: 'No'}[item.act]; if (name) sign(pen, name, item.box[0] + item.box[2] / 2, item.box[1] + (item.box[3] >> 1) - 7, item === m.items[m.at]); }
-                const ask = m.words('.maze-ask'); if (ask) { const y = Math.round(m.H * .4); pen.box(-m.out.left, y - 8, m.out.left + m.W + m.out.right, 40, INK); pen.lines(ask, m.W / 2, y, m.W - 16, LIT, CENTER); }
+                const ask = m.words('.maze-ask'); if (ask) { const y = Math.round(m.H * .4); pen.box(-m.out.left, y - 8, m.out.left + m.W + m.out.right, 48, INK); pen.lines(ask, m.W / 2, y, m.W - 16, LIT, CENTER); }
             }
         };
 
@@ -363,7 +365,7 @@ window.MazeMenu = (() => {
             draw(pen, m) {
                 stitched(pen, m); heap(pen, m); purseMouth(pen, m, m.frozen);
                 for (const item of m.items) if (item.box) tag(pen, m, item);
-                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean).join('  '), y = m.H - 22; pen.box(0, y - 3, m.W, m.info.code ? 25 : 14, INK); pen.text(facts, m.W / 2, y, CREAM, CENTER); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
+                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean).join('  '), y = m.H - 22; pen.box(-m.out.left, y - 3, m.out.left + m.W + m.out.right, m.info.code ? 25 : 14, INK); pen.text(facts, m.W / 2, y, CREAM, CENTER); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
             }
         };
 
@@ -373,7 +375,7 @@ window.MazeMenu = (() => {
         const over = {
             place: m => place(m, tags(m, OVER, upright(m) ? Math.round(m.H * .3) : 66, upright(m) ? Math.round(m.H * .74) : 170)),
             draw(pen, m) {
-                const tall = upright(m), here = m.info.streetOf(m.info.stage || m.info.home), foot = tall ? Math.round(m.H * .78) : 154, lost = !m.info.won, t = m.still ? 2 : m.t, hx = m.W - (tall ? 52 : 60);
+                const tall = upright(m), here = m.info.streetOf(m.info.stage || m.info.home), foot = tall ? Math.round(m.H * .82) : 154, lost = !m.info.won, t = m.still ? 2 : m.t, hx = m.W - (tall ? 52 : 60);
                 still(pen, m, `${(m.info.stage || m.info.home).id} ${lost}`, (p, area) => {
                     dusk(p, area, foot, lost ? here.sky.map(c => street.mix(c, '#0d0820', .62)) : here.sky); skyline(p, area, foot, here.far.map(c => street.mix(c, '#0d0820', .3))); ground(p, area, foot, here.ground);
                     brick(p, hx, foot - 44, 50, 44, here.bricks[0]); roof(p, hx - 3, foot - 60, 56, 16, here.roofs[0]); glazing(p, hx + 6, foot - 30, 11, 13); bars(p, hx + 6, foot - 30, 11, 13); door(p, hx + 28, foot, 14, 28, DOORS[0], true);

@@ -34,7 +34,7 @@
 .maze-stage [data-drawn] :is(button, input).is-laid { position: absolute; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; transform: none; pointer-events: auto; font-size: 16px; } /* 16: a phone zooms into smaller fields */
 /* Luna's card: pinned beside the map, below it on a phone; next to the empty pockets at the end of a run. */
 .maze-stage [data-drawn] > .luna-card { --luna-pixel: 1px !important; position: absolute; z-index: 2; margin: 0; padding: 8px; gap: 4px 10px; }
-.maze-screens[data-drawn] > .luna-card { left: calc(var(--menu-x) + var(--pixel) * 213); right: 8px; top: calc(var(--menu-y) + var(--pixel) * 28); width: auto; }
+.maze-screens[data-drawn] > .luna-card { left: calc(var(--menu-x) + var(--pixel) * 224); right: 8px; top: calc(var(--menu-y) + var(--pixel) * 28); width: auto; }
 .maze-overlay[data-drawn] > .luna-card { left: 8px; top: calc(var(--menu-y) + var(--pixel) * 68); width: calc(var(--menu-x) + var(--pixel) * 76 - 8px); }
 @media (orientation: portrait) {
     .maze-stage [data-drawn] > .luna-card { left: 8px; right: 8px; top: auto; bottom: 6px; width: auto; }

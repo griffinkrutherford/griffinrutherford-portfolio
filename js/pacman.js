@@ -343,7 +343,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 5 : 2; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 6 : 2; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -425,7 +425,9 @@
             if (type === 'lamp') run([587, 880], 0.06, 0.2, 'sine', 0.7);
             if (type === 'snuff') this.note(500, 160, 0.25, 'sine', 0.6);
             if (type === 'dazzle') run([523, 659, 784, 1047, 1319, 1568], 0.05, 0.25, 'triangle', 0.6);
-            if (type === 'half') this.note(400, 1000, 0.2, 'triangle', 0.7);
+            if (type === 'dazed') this.note(400, 1000, 0.2, 'triangle', 0.7);
+            if (type === 'regrow') this.note(440, 880, 0.18, 'sine', 0.4);
+            if (type === 'boss-blue') run([220, 165], 0.09, 0.16, 'triangle', 0.6);
             if (type === 'shield') this.note(1400, 300, 0.25, 'square', 0.3);
             if (type === 'boss-hit') { this.note(300, 60, 0.45, 'square', 0.4); run([392, 523, 659], 0.07, 0.15, 'triangle', 0.7); }
             if (type === 'boss-down') run([784, 659, 523, 392, 523, 659, 784, 1047, 1319], 0.09, 0.22, 'triangle', 0.8);
@@ -841,7 +843,7 @@
     }
 
     const NEWS = {
-        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', half: 'One down. Quick, the other one.',
+        belts: 'The belts change direction.', shield: 'The shield is gone.', dazzle: 'It cannot see. Bite it now.', dazed: 'It is dazed. Eat a bright pellet and bite it now.',
         bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
         short: 'No dots left, and still not enough. The counter wants its number.', refill: 'More dots.'
     };
@@ -851,6 +853,7 @@
         if (event.type === 'level') say(`Level ${game.level}.`);
         if (event.type === 'boss-hit') say(`Hit. ${game.boss.name} has ${game.boss.hp} of ${game.boss.max} left.`);
         if (event.type === 'item') { say(ITEMS[event.name]); screens?.note(ITEMS[event.name]); }
+        if (event.type === 'nudge') { const tip = 'Eat a bright pellet. While the boss is blue, bite it.'; say(tip); screens?.note(tip); }
         if (event.type === 'short') screens?.note('Not enough dots. Try the number.');
         if (NEWS[event.type]) say(NEWS[event.type]);
         if (event.type === 'fruit' && ++run.fruit === 5) award('fruit');

@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function (core, known, finale) {
     'use strict';
     const {UP, DOWN, DX, DY} = core, {chaser, ambusher, flanker, shy} = known;
-    const lost = game => game.boss.max - game.boss.hp;
+    const anger = game => 2 * (game.boss.max - game.boss.hp) / (game.boss.max - 1);
 
     /* Leaves this tile now and turns up on another one a moment later; nobody can be caught on the way. */
     function leap(game, g, to, seconds, type) {
@@ -41,7 +41,7 @@
         /* Out of a swallow like a cork: whoever stands there is bowled over. */
         bump(game, g) {
             if (game.gulp <= 0) return false;
-            if (g.boss) { game.hurtBoss(g); return true; }
+            if (g.boss) { if (g.stun <= 0) game.daze(g, 5); game.emit('bowled', {i: g.i, t: g.t}); return true; }
             Object.assign(g, {state: 'eyes', scared: false, turn: false, run: false, hold: 0, stun: 0, hop: null});
             game.addScore(200); game.emit('bowled', {points: 200, i: g.i, t: g.t});
             return true;
@@ -203,48 +203,30 @@
     }
     const bosses = {
         awake: {
-            key: 'awake', name: 'Wide Awake', nick: 'Wide Awake', look: 7, boss: true, hp: 3, speed: 0.84, restless: true, immune: true,
-            note: 'It has not slept in years. Let a wall swallow you, and come out of it like a cork.',
+            key: 'awake', name: 'Wide Awake', nick: 'Wide Awake', look: 7, boss: true, hp: 6, speed: 0.84, restless: true,
+            note: 'Eat a bright pellet, then bite it. A wall that spits you at it knocks it out for a while.',
             think(game, g, dt) {
-                g.boost = 1 + 0.07 * lost(game);
+                g.boost = 1 + 0.07 * anger(game);
                 for (const maze of game.maze.variants) maze.mouth = game.swallowed ? mouth(game, g.t) : -1; // it waits where you will come out
-                if (lost(game) && game.sight(g.t, game.pac.t, 12) >= 0) game.gateLeft -= dt * 0.6; // being stared at quickens the breath
+                if (anger(game) && game.sight(g.t, game.pac.t, 12) >= 0) game.gateLeft -= dt * 0.6; // being stared at quickens the breath
             },
             target: (maze, tile, pac) => maze.mouth >= 0 ? maze.mouth : pac,
-            fight: {
-                goals(game) {
-                    const {maze} = game, next = (game.gate + 1) % maze.variants.length + 1, out = [];
-                    if (game.gateLeft < 2.6) for (let t = 0; t < maze.N; t++) if (maze.gate[t] === next) out.push(t);
-                    return out;
-                },
-                /* For the tests: waits in a soft corridor until it closes, and comes out where the boss is. */
-                autoplay: plain => game => {
-                    const {maze, pac} = game, g = bossOf(game), next = (game.gate + 1) % maze.variants.length + 1, here = pac.t * 4;
-                    const ways = [0, 1, 2, 3].filter(d => maze.next[here + d] >= 0), far = d => maze.dist[g.t * maze.N + maze.open[here + d]];
-                    const stay = group => ways.find(d => maze.gate[maze.open[here + d]] === group);
-                    if (game.gulp > 0 && g.stun <= 0) {
-                        const near = ways.reduce((a, b) => far(b) < far(a) ? b : a);
-                        return far(near) <= 5 || stay(game.gate + 1) === undefined ? near : stay(game.gate + 1);
-                    }
-                    if (maze.gate[pac.t] === next && game.gateLeft < 1.2 && maze.dist[g.t * maze.N + pac.t] > 2) return stay(next) ?? plain(game);
-                    return plain(game);
-                }
-            }
+            fight: {}
         },
         stayed: {
-            key: 'stayed', name: 'The One Who Stayed', nick: 'The One Who Stayed', look: 8, boss: true, hp: 3, speed: 0.82, base: 0, restless: true, immune: true,
-            note: 'It always knows where you are. It never looks at where you were.',
-            think(game, g) { g.boost = 1 + 0.06 * lost(game); },
+            key: 'stayed', name: 'The One Who Stayed', nick: 'The One Who Stayed', look: 8, boss: true, hp: 6, speed: 0.82, base: 0, restless: true,
+            note: 'Eat a bright pellet, then bite it. Meeting your past stops it cold.',
+            think(game, g) { g.boost = 1 + 0.06 * anger(game); },
             fight: {
                 tick(game) {
                     const g = bossOf(game);
-                    if (!g || g.state !== 'hunt' || g.stun > 0) return;
+                    if (!g || g.state !== 'hunt' || g.stun > 0 || g.daze > 0) return;
                     const at = game.position(g);
                     for (const self of game.selves) {
                         if (!self.on) continue;
                         const there = game.position(self);
                         if (core.gap(game.maze, at.x, at.y, there.x, there.y) > 0.9) continue;
-                        forget(game, self, 0); game.hurtBoss(g);
+                        forget(game, self, 0); game.daze(g, 5);
                         return;
                     }
                 }

@@ -1134,19 +1134,23 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* On a phone or a tablet the picture is the screen: the sky runs to every edge, with one line over it. */
     let full = false;
     const fills = () => fingers.matches && !FRAMED.includes(lastPhase());
+    /* Where the playfield lies on the stage, in CSS pixels: --play-x, --play-y, --play-w and --play-h. Always 180 to 270, in menus too. */
+    function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) ui.stage.style.setProperty(`--play-${name}`, `${v}px`); }
     function fillScreen() {
         const {clientWidth: width, clientHeight: height} = ui.dialog, scale = view.fit(width, height), cols = Math.ceil(width / scale - .01), rows = Math.ceil(height / scale - .01), spare = rows - H;
         ui.stage.style.width = ui.stage.style.height = ui.stage.style.translate = ui.panel.style.translate = '';
         // Upright, most of the spare sky lies below: that is where the thumb is, and the color button.
-        const line = Math.ceil((ui.side.offsetTop + ui.side.offsetHeight) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.max(line, Math.round(spare * .3)))) : spare >> 1, picture = canvasElement();
+        const line = Math.ceil((ui.side.offsetTop + parseFloat(ui.dialog.style.getPropertyValue('--tap'))) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.max(line, Math.round(spare * .3)))) : spare >> 1, picture = canvasElement();
         view.surround(cols, rows, left, top);
         picture.style.left = `${left * scale}px`; picture.style.top = `${top * scale}px`; picture.style.translate = '';
+        placed(left * scale, top * scale, scale);
         const rim = ui.panel.querySelector('.kv-around'); rim.style.width = `${cols * scale}px`; rim.style.height = `${rows * scale}px`;
     }
     function fit() {
         if (!ui || state === 'closed') return;
         full = fills(); ui.dialog.toggleAttribute('data-full', full);
-        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * (window.Arcade?.pixels.ui || 1.5));
+        const unit = window.Arcade?.pixels.ui || 1.5; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
+        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * unit);
         if (full) {
             ui.dialog.removeAttribute('data-spread'); ui.side.dataset.trim = '0'; fillScreen();
             ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight}px`);
@@ -1155,10 +1159,10 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         }
         view.surround(0); canvasElement().style.left = canvasElement().style.top = '';
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
-        const unit = window.Arcade?.pixels.ui || 1.5, spare = Math.ceil(16 / unit) * 2 * unit; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
+        const spare = Math.ceil(16 / unit) * 2 * unit;
         const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);
         const scale = view.fit(roomX, roomY);
-        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`;
+        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; placed(0, 0, scale);
         const spread = wide && W * scale < 250 * unit, picture = canvasElement(); ui.dialog.toggleAttribute('data-spread', spread); ui.panel.style.setProperty('--beside', `${ui.side.offsetLeft + ui.side.offsetWidth + gap}px`);
         if (wide) trim(); else ui.side.dataset.trim = '0';
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);

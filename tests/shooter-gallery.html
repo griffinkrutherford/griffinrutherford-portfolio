@@ -43,7 +43,8 @@
         const rows = ['heavy', 'captor', 'wing', 'grunt'], fx = ShooterEffects.create(), game = {world, ship: {x: 90, dead: 0, taken: 0}, state: 'play'}; let last = -1;
         add(row, 'In play', (x, t) => {
             sky(x, world, t, 0.4);
-            rows.forEach((role, r) => { const n = [2, 2, 6, 8][r], gap = r < 2 ? 34 : 18; for (let i = 0; i < n; i++) stamp(x, world.looks[role], t, 90 + (i - (n - 1) / 2) * gap + 4 * Math.sin(t) + (r === 1 ? 0 : 0), 34 + r * 18, i * 0.37); });
+            if (world.under) { const pack = {enemies: rows.flatMap((role, r) => { const n = [2, 2, 6, 8][r], gap = r < 2 ? 34 : 18; return Array.from({length: n}, (_, i) => ({state: 4, col: i, row: r, x: 90 + (i - (n - 1) / 2) * gap + 4 * Math.sin(t), y: 34 + r * 18})); })}; world.under(x, pack, t, 4, calm); }
+            rows.forEach((role, r) => { const n = [2, 2, 6, 8][r], gap = r < 2 ? 34 : 18; for (let i = 0; i < n; i++) stamp(x, world.looks[role], t, 90 + (i - (n - 1) / 2) * gap + 4 * Math.sin(t), 34 + r * 18, i * 0.37); });
             stamp(x, world.looks.drifter, t, 40 + 20 * Math.sin(t), 130); stamp(x, world.looks.splitter, t, 130, 126); stamp(x, world.looks.mote, t, 112, 140); stamp(x, world.looks.mote, t, 148, 140); stamp(x, world.looks.courier, t, 90, 130); stamp(x, world.looks.rock, t, 26, 180);
             for (let n = Math.max(0, Math.floor(t * 60) - (held === null ? 3 : 40)); n < Math.floor(t * 60); n++) { if (n % 60 === 30) { fx.event({type: 'kill', x: 60 + n % 7 * 12, y: 170, role: 'grunt', beat: n % 120 === 30}, game); world.ripple(60 + n % 7 * 12, 170); } if (n > last) { fx.step(1 / 60, game, calm); last = n; } }
             fx.draw(x); bullets(x, t, world.palette.bullet); stamp(x, 'ship', 0, 90, 246); x.fillStyle = world.palette.hues[0]; x.fillRect(88, 214, 3, 7); x.fillStyle = world.palette.hues[1]; x.fillRect(100, 206, 3, 7);

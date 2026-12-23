@@ -40,8 +40,8 @@
         choirmouth: {L: '#ffd6ea', B: '#f08fc0', D: '#97427f', K: '#1d0f38', W: '#ffffff', A: '#7dffd6', C: '#c9a6f5', E: '#eafff8'},
         seamnode: {L: '#d9fff3', B: '#7dffd6', D: '#2f9d92', K: '#0b2a33', W: '#ffffff', A: '#ff8fc7', C: '#c9a6f5', E: '#ffffff'},
 
-        starpair: {L: '#ffffff', B: '#cfd8ff', D: '#6f7ad6', K: '#070512', W: '#ffffff', A: '#ffe7a3', C: '#9fb0ff', E: '#ffffff'},
-        nobody: {L: '#ffffff', B: '#0b0718', D: '#8f86ff', K: '#0b0718', W: '#ffffff', A: '#ffe7a3', C: '#0b0718', E: '#ffffff'},
+        starpair: {L: '#ffffff', B: '#4a3fb8', D: '#a9b4ff', K: '#070512', W: '#ffffff', A: '#ffe7a3', C: '#9fb0ff', E: '#ffffff'},
+        nobody: {L: '#ffffff', B: '#4a3f9c', D: '#b9c4ff', K: '#070512', W: '#ffffff', A: '#ffe7a3', C: '#0b0718', E: '#ffffff'},
         foldling: {L: '#ffffff', B: '#ffb3e6', D: '#8f86ff', K: '#0b0718', W: '#ffffff', A: '#ffe7a3', C: '#7fffe0', E: '#ffffff'},
 
         /* The bigger ones that catch ships, the ones that split, what they split into, and what gets in the way. */
@@ -49,7 +49,7 @@
         clam: {L: '#ffe2c4', B: '#ffab86', D: '#b85f5a', K: '#40182c', W: '#ffffff', A: '#7ff0df', C: '#ffd9ee', E: '#ffffff'},
         pearl: {L: '#ffffff', B: '#ffd9ee', D: '#b98ab8', K: '#3b1f4a', W: '#ffffff', A: '#7ff0df', C: '#ffffff', E: '#ffffff'},
         coral: {L: '#ff9f9a', B: '#d8566f', D: '#8a2d5a', K: '#2f0f2e', W: '#ffe0d0', A: '#ffd27a', C: '#5fc8c0', E: '#ffffff'},
-        winder: {L: '#fff0b8', B: '#f0a63c', D: '#99541f', K: '#33160e', W: '#ffffff', A: '#ff5f57', C: '#7fe6ff', E: '#fff6c9'},
+        winder: {L: '#d8fff0', B: '#5fd0b0', D: '#2a7f78', K: '#0c2a30', W: '#ffffff', A: '#ff7a5c', C: '#ffd257', E: '#fff6c9'},
         nesting: {L: '#ffc2d0', B: '#f0526f', D: '#94264c', K: '#350d20', W: '#ffeedd', A: '#ffd257', C: '#5fd8ff', E: '#ffffff'},
         chick: {L: '#fff6c0', B: '#ffd257', D: '#c07a22', K: '#3a1a10', W: '#ffffff', A: '#ff6b52', C: '#5fd8ff', E: '#ffffff'},
         crate: {L: '#e0a56a', B: '#a8683a', D: '#6a3a26', K: '#26120e', W: '#ffe9c0', A: '#d8a83a', C: '#4aa8c8', E: '#ffffff'},
@@ -70,7 +70,7 @@
         bead: {L: '#eafff8', B: '#7dffd6', D: '#2f9d92', K: '#0b2a33', W: '#ffffff', A: '#ff8fc7', C: '#ffffff', E: '#ffffff'},
         button: {L: '#b8a0e0', B: '#7a5ab0', D: '#48307a', K: '#160a2c', W: '#e8dcff', A: '#ff8fc7', C: '#7dffd6', E: '#ffffff'},
         eclipse: {L: '#ffffff', B: '#8f86ff', D: '#4a3fb8', K: '#05030e', W: '#ffffff', A: '#ffe7a3', C: '#c4ccff', E: '#fff6d8'},
-        twostars: {L: '#ffffff', B: '#c4ccff', D: '#6f66d6', K: '#0b0718', W: '#ffffff', A: '#ffe7a3', C: '#ff9ad0', E: '#ffffff'},
+        twostars: {L: '#ffffff', B: '#4a2a72', D: '#ffb3e6', K: '#0b0718', W: '#ffffff', A: '#ffe7a3', C: '#ff9ad0', E: '#ffffff'},
         onestar: {L: '#ffffff', B: '#ffe7a3', D: '#b48cff', K: '#0b0718', W: '#ffffff', A: '#ffffff', C: '#ff9ad0', E: '#ffffff'},
         skypiece: {L: '#8f86ff', B: '#4a4290', D: '#2a2460', K: '#05030e', W: '#ffffff', A: '#ffe7a3', C: '#7fffe0', E: '#ffffff'}
     };
@@ -207,11 +207,11 @@
         ], {0: '........', 7: '.ALBWEKK', 8: '.ALBWEKK', 15: '........'}, {5: '...LBBBB', 6: '..LBBWWW', 7: 'AALBWEKK', 8: 'AALBBWWW', 9: '..LBBBBB', 10: '...BBBBB'}],
 
         /* ---------- 7. What Was Behind It ---------- */
-        starpair: [[
-            '........', '........', '..L.....', '..L.....', '.DLD....', 'LLWLL...', '.DLD....', '..L.....',
-            '..L.....', '......DD', '.....D..', '........', '........', '........', '........', '........'
-        ], {2: '........', 4: '..L.....', 5: '.LWL....', 6: '..L.....', 8: '........', 9: '.....D..', 10: '......DD'},
-        {3: '..D.....', 4: '..D.....', 2: '........', 5: 'DDWDD...', 6: '..D.....', 7: '..D.....', 8: '........', 9: '......D.', 10: '.......D'}],
+        starpair: [[ // a small eye with a star in it: opening, half shut, shut
+            '........', '..D...D.', '...D..D.', '.....DDD', '...DDBBB', '..DBBBBB', '.DBBBBBA', 'DBBBBAAW',
+            'DBBBBAAW', '.DBBBBBA', '..DBBBBB', '...DDBBB', '.....DDD', '........', '........', '........'
+        ], {1: '........', 2: '..D...D.', 3: '...D..D.', 4: '.....DDD', 5: '..DDDBBB', 11: '....DDDD', 12: '........'},
+        {1: '........', 2: '........', 3: '........', 4: '..D...D.', 5: '...D..D.', 6: '.....DDD', 7: '.DDDDBBB', 8: 'DBBBBBBB', 9: '.DDBBBBB', 10: '...DDDDD', 11: '........', 12: '........'}],
         nobody: [[
             '.....DDD', '....DBBB', '...DBBBB', '...DBWBB', '...DBBBB', '....DBBB', '..DDDBBB', '.DBBBBBB',
             'DBBBBBBB', 'DBDDBBBB', 'DBDDBBBB', '.D.DBBBB', '...DBBBB', '...DBBDD', '...DBD..', '...DD...'
@@ -273,8 +273,8 @@
             '.......', '..LLL..', '.LBBBL.', 'LBD.LBL', 'LBD..LB', 'LBBL..L', '.DBBLLB', '..DBWWB', '..LBWKB', '.LBBDBB', 'LBD..DB', 'LBBLLBD', '.DBBBD.', '..DDD..'
         ], {0: '..LLL..', 1: '.LBBBL.', 2: 'LBD..L.', 13: '.......', 12: '..DDD..'}],
         twostars: [[
-            '.......', '...L...', '...L...', '..LBL..', 'LLBWBLL', '..LBL..', '...L...', '.D.L..D', '..D..D.', '...DD..', '.......', '.......', '.......', '.......'
-        ], {1: '.......', 4: '.LBWBL.', 7: 'D......', 6: '...L..D', 8: '.D...D.', 9: '..DDD..'}],
+            '..DDD..', '.DBBBD.', 'DBBWBBD', 'DBBWBBD', 'DWWWWWD', 'DBBWBBD', 'DBBWBBD', 'DBBBBBA', 'DBBBBBA', '.DBBBBD', '.DBBBD.', '..DBBD.', '..DBD..', '...D...'
+        ], {2: 'DBBBBBD', 3: 'DBBWBBD', 4: 'DBWWWBD', 6: 'DBBBBBD', 11: '...DBD.', 12: '...DD..', 13: '.......'}],
         pearl: [['..LL', '.LBB', 'LBWB', 'LBKB', 'DBBB', '.DBB', '..DD', '....'], {3: 'LBBB'}],
         chick: [['...L', '..LB', '.LBB', '.BKB', 'LBBA', '.DBB', '..DD', '..A.'], {7: '.A..', 4: '.BBA'}],
         scrap: [['....', 'L...', 'LL.L', '.BLB', '.DKB', '..BB', '..DB', '...D'], {1: '....', 2: '...L', 3: 'LLLB', 4: 'DDKB'}],

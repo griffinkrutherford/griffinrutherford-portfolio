@@ -446,6 +446,22 @@
         };
     }
 
+    /* In The Seam the formation is one creature: threads join its pieces, a pulse runs along them, and a gap opens where one is lost. */
+    function threads(ctx, game, t, slot, calm) {
+        const all = game.enemies;
+        for (let i = 0; i < all.length; i++) {
+            const a = all[i]; if (a.state !== slot) continue;
+            for (let k = i + 1; k < all.length; k++) {
+                const b = all[k]; if (b.state !== slot) continue;
+                const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 620) continue;
+                for (let j = 1; j < 9; j++) {
+                    const f = j / 9, hot = !calm && (t * 1.4 + (a.col + a.row) * 0.17 + f * 0.2) % 1 < 0.16;
+                    ctx.fillStyle = hot ? '#7dffd6' : '#8a68c8'; ctx.fillRect(Math.round(a.x + dx * f), Math.round(a.y + dy * f + (calm ? 1 : 2 * wave(t * 0.7 + f * 0.5 + i * 0.1))), 1, 1);
+                }
+            }
+        }
+    }
+
     const WORLDS = [
         world(0, moonpool, {name: 'Moonpool', line: 'The tide went out and left the moons behind.', bpm: 112, palette: {primary: '#0e6aa8', secondary: '#b83a8a', hues: ['#7ffcff', '#ffb03a'], bullet: '#ff4f8b', dark: '#080726'}}),
         world(1, pier, {name: 'Wind-Up Pier', line: 'Everything here runs on a spring, and somebody keeps winding it.', bpm: 120, palette: {primary: '#a81f4f', secondary: '#1f5fae', hues: ['#8ff3ff', '#ffb52e'], bullet: '#ff4b3a', dark: '#120828'}}),
@@ -455,5 +471,6 @@
         world(5, seam, {name: 'The Seam', line: 'Someone sewed the sky shut. The thread is wearing thin.', bpm: 100, palette: {primary: '#5a2a9a', secondary: '#0f7a6a', hues: ['#8fffe0', '#ff9ad0'], bullet: '#ff5fa8', dark: '#070418'}}),
         world(6, behind, {name: 'What Was Behind It', line: 'It was there in every sky. You flew past it six times.', bpm: 92, palette: {primary: '#3a2f9a', secondary: '#8a2a5a', hues: ['#c4ccff', '#ffd27a'], bullet: '#b47bff', dark: '#04020c'}})
     ];
+    WORLDS[5].under = threads;
     return {WORLDS, W: w, H: h, CAP, WIDE, EYES: {x: EYE_X, y: EYE_Y}, random, noise, luminance: (r, g, b) => luminance([r, g, b].map(v => toLinear(v / 255)))};
 });

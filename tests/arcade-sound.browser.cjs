@@ -35,8 +35,8 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    // A page that stood still puts the music back at the first bar line after a smooth second. So measure once the page has run without a stop for a second and a bar, and say how long that took.
    const calm=await page.evaluate(()=>new Promise(done=>{const from=performance.now();let last=from,since=from;const go=now=>{now=performance.now();if(now-last>100)since=now;last=now;if(now-since>3600)done(now-from);else if(now-from>40000)done(-1);else requestAnimationFrame(go);};requestAnimationFrame(go);}));assert(calm>0,'this machine never lets the page run for 3.6 s without a stop: nothing can be measured');console.log(`  smooth after ${((calm-3600)/1000).toFixed(1)} s`);
    for(let i=0;i<16;i++){off.push(await drift());await page.waitForTimeout(120);}off.sort((a,b)=>a-b);console.log('  off the beat, ms: median',off[8].toFixed(1),'worst',Math.max(...off.map(Math.abs)).toFixed(1));assert(Math.abs(off[8])<25,`median ${off[8]}`);
-   // From the event to the sound, by the sound card's own clock.
-   await page.waitForFunction(()=>ShooterGame.game.state==='play');await page.evaluate(()=>{heard.buffers=[];heard.tones=0;});await page.keyboard.down(' ');await page.waitForTimeout(900);await page.keyboard.up(' ');
+   // An idle ship gets hit: keep it alive, for a lost one does not shoot. From the event to the sound, by the sound card's own clock.
+   await page.waitForFunction(()=>{const {state,ship}=ShooterGame.game;ship.safe=1e9;return state==='play'&&ship.dead<=0;});await page.evaluate(()=>{heard.buffers=[];heard.tones=0;});await page.keyboard.down(' ');await page.waitForTimeout(900);await page.keyboard.up(' ');
    const shots=await page.evaluate(()=>heard.buffers.filter(b=>!b.loop));assert(shots.length>3,'shots are recordings');assert(shots.every(b=>b.late<.02),'and start at once');
    const span=await page.evaluate(()=>samples.list.music['void/w1'].seconds);
    // Pause holds the tape, and mute and hidden stop it.

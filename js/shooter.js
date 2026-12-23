@@ -1,13 +1,13 @@
 /*
  * Kaleidovoid in the browser: drawing, dialog, controls and sound. Loaded by js/arcade.js when somebody picks it.
  * Rules: shooter-core.js. Journey: shooter-stages.js. Looks and music: shooter-worlds, -bosses, -art, -effects, -music.
- * Power-ups: shooter-powers.js, drawn by shooter-power-look.js.
+ * Power-ups: shooter-powers.js, drawn by shooter-power-look.js. Captured fighters: shooter-squad.js and shooter-squad-look.js.
  */
 (function () {
     'use strict';
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES} = data;
-    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers;
+    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual} = window.ShooterSquad;
     const stillMotion = matchMedia('(prefers-reduced-motion: reduce)'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
@@ -23,6 +23,7 @@
     }
     const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toUpperCase(); // for the pixel letters
     const looks = new Map();
+    const squadLook = window.ShooterSquadLook.create(makeCanvas, SPRITES, FAMILIES);
     /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
     function look(name, hues) {
         const key = `${name}|${hues}`;
@@ -194,6 +195,7 @@
                 const x = Math.round(e.x), y = Math.round(e.y) + 9;
                 if (e.hue) { ctx.fillRect(x - 3, y, 2, 1); ctx.fillRect(x + 1, y, 2, 1); } else ctx.fillRect(x - 2, y, 4, 1);
             }
+            if (e.cargo) squadLook.held(ctx, e, time, sight.calm);
             if (e.carry && g.ship.taken <= 0) stamp(stolen.plain[0], e.x, e.y - 13);
         }
         function drawBeams(g) {
@@ -231,6 +233,8 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
             for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
+        /* The fighter at this place in the row; nothing if it is one of your own ships. */
+        const besides = (g, i, frame) => { const kind = g.wings[i < g.ship.ships >> 1 ? i : i - 1]; return kind && kind !== 'own' ? squadLook.picture(kind, frame) : null; };
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
@@ -238,7 +242,9 @@
             const set = g.rules.hue ? ship.hue[s.hue] : ship.plain, frame = set.length > 2 ? s.tilt < -.4 ? 1 : s.tilt > .4 ? 2 : 0 : 0;
             powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
             ctx.globalAlpha = s.safe > 0 || s.taken > 0 ? .6 : 1;
-            for (let i = 0; i < s.ships; i++) place(set[frame], s.x + (i - (s.ships - 1) / 2) * WING, s.y, wrap);
+            const lead = s.ships >> 1, beat = squadLook.frame(time, sight.calm);
+            for (let i = 0; i < s.ships; i++) if (i !== lead) place(besides(g, i, beat) || set[frame], s.x + (i - (s.ships - 1) / 2) * WING, s.y, wrap);
+            place(set[frame], s.x + (lead - (s.ships - 1) / 2) * WING, s.y, wrap); squadLook.plates(ctx, g);
             ctx.globalAlpha = 1;
             const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
@@ -307,7 +313,7 @@
             if (s2.dead > 0) return;
             to.globalAlpha = s2.safe > 0 ? .6 : 1;
             const picture = ship.plain[s2.tilt < -.4 ? 1 : s2.tilt > .4 ? 2 : 0];
-            for (let i = 0; i < s2.ships; i++) to.drawImage(picture, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING - picture.width / 2), Math.round(s2.y - up - picture.height / 2));
+            for (let i = 0; i < s2.ships; i++) { const c = i !== s2.ships >> 1 && besides(g, i, 0) || picture; to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING - c.width / 2), Math.round(s2.y - up - c.height / 2)); }
             to.globalAlpha = 1;
         }
         function drawBossBar(g) {
@@ -342,7 +348,7 @@
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx);
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
-            if (g.rescue.on) stamp(ship.plain[0], g.rescue.x, g.rescue.y);
+            squadLook.strays(ctx, g, time, sight.calm, ship.plain[0]);
             drawShip(g, time);
             powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
@@ -367,9 +373,9 @@
             show(event, g) {
                 effects.event(event, g);
                 if (event.type === 'kill' || event.type === 'bossPart') world?.ripple?.(event.x, event.y, event.type === 'kill' ? 1 : 2);
-                if (event.type === 'mix' || event.type === 'item') { const p = (event.type === 'mix' ? MIXTURES : POWERS)[event.role]; note.text = plainText(p.name); note.ink = event.type === 'mix' ? '#ffd93d' : '#ffffff'; note.t = event.type === 'mix' ? 0 : .5; }
+                if (event.type === 'mix' || event.type === 'item' || event.type === 'captured' || event.type === 'fuse') { const p = (event.type === 'mix' ? MIXTURES : event.type === 'item' ? POWERS : FIGHTERS)[event.role]; note.text = plainText(p.name); note.ink = event.type === 'mix' || event.type === 'fuse' ? '#ffd93d' : '#ffffff'; note.t = event.type === 'item' ? .5 : 0; }
                 if (event.type === 'bossDown') world?.ripple?.(event.x, event.y, 2);
-                if (event.value >= 200 && (event.type === 'kill' || event.type === 'bossPart' || event.type === 'item' || event.type === 'capsule' || event.type === 'rescue' || event.type === 'bossDown')) {
+                if (event.value >= 200 && (event.type === 'kill' || event.type === 'bossPart' || event.type === 'item' || event.type === 'capsule' || event.type === 'rescue' || event.type === 'captured' || event.type === 'bossDown')) {
                     const p = pops[popAt = (popAt + 1) % pops.length];
                     p.text = String(event.value); p.x = event.x; p.y = event.y - 4; p.t = 0; p.strong = event.beat || event.type !== 'kill';
                 }
@@ -464,14 +470,14 @@
     const codeLine = () => { const code = game && !practice && codes.code(game.stage.id); return code ? `Code for ${game.stage.id}: ${code}` : ''; };
     /* What this device has seen of the power-ups and what they make together. Practice counts. */
     const saved = (key, all) => new Set((setting(key) || '').split(',').filter(id => all.includes(id)));
-    const known = saved('shooterPowers', KINDS), mixed = saved('shooterMixtures', ORDER);
+    const known = saved('shooterPowers', KINDS), mixed = saved('shooterMixtures', ORDER), fighters = saved('shooterFighters', Object.keys(FIGHTERS));
     function learn(set, key, id) { if (set.has(id)) return; set.add(id); setting(key, [...set].join()); }
     const nameOf = stage => stage.kind === 'boss' ? data.BOSSES[stage.boss].name : stage.name;
     const worldOf = stage => WORLDS.find(w => w.id === stage.world);
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
     let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
-    const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false};
+    const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
     const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
@@ -491,6 +497,7 @@
                     </dl>
                     <p class="kv-practice" hidden>Practice: not scored</p>
                     <p class="kv-power" data-hud="power" hidden><canvas width="12" height="12"></canvas><canvas width="12" height="12"></canvas><b></b><i></i></p>
+                    <div class="kv-squad" data-hud="squad" hidden><ul></ul><button type="button" class="glass-btn" data-act="fuse" hidden>Fuse (F)</button></div>
                     <dl class="kv-keys">
                         <div><dt>Fly</dt><dd>Arrows or WASD</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
                         <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
@@ -502,13 +509,13 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
-                <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys or W, A, S, D fly in every direction, Space fires, Shift changes color, P pauses.">
+                <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys or W, A, S, D fly in every direction, Space fires, Shift changes color, F fuses two fighters, P pauses.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
                     <p class="kv-hint" hidden></p>
                     <div class="kv-screen" hidden></div>
                 </div>
-                <div class="kv-pad"><p></p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
+                <div class="kv-pad"><p></p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button><button type="button" class="glass-btn" data-act="fuse" hidden>Fuse</button><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                 <canvas class="kv-outside" aria-hidden="true" hidden></canvas>
                 <p class="visually-hidden" role="status" data-hud="status"></p>
             </div>`;
@@ -516,7 +523,7 @@
         window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
-            score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), status: part('status')};
+            score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
         view = createView(find('.kv-stage canvas')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
         dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
@@ -547,6 +554,7 @@
         });
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
+        ui.fuses[1].addEventListener('pointerdown', event => { event.preventDefault(); pressed.fuse = true; });
         ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
         ui.stage.addEventListener('contextmenu', event => event.preventDefault());
         ui.dialog.addEventListener('touchmove', event => { if (state === 'playing') event.preventDefault(); }, {passive: false});
@@ -554,7 +562,7 @@
     function watch() {
         window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
     }
-    /* Any standard pad: stick or cross flies, A fires, B or X changes colour, Start pauses. */
+    /* Any standard pad: stick or cross flies, A fires, B or X changes colour, a shoulder button fuses, Start pauses. */
     let padSeen = false;
     window.addEventListener('gamepadconnected', () => { padSeen = true; });
     function readPad() {
@@ -565,6 +573,8 @@
         const on = i => !!pad.buttons[i]?.pressed, fire = on(0) || on(7), shift = on(1) || on(2), start = on(9), still = on(3);
         if (fire && !padNow[0]) pressed.tap = true;
         if (shift && !padNow[1]) pressed.shift = true;
+        if ((on(4) || on(5)) && !padNow[5]) pressed.fuse = true;
+        padNow[5] = on(4) || on(5);
         if (start && !padNow[2]) pauseOrPower();
         if (on(8) && !padNow[4]) act('mute');
         padNow[0] = fire; padNow[1] = shift; padNow[2] = start; padNow[3] = still; padNow[4] = on(8);
@@ -573,7 +583,7 @@
         return x;
     }
 
-    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), UPS = new Set(['arrowup', 'w']), DOWNS = new Set(['arrowdown', 's']), FIRES = new Set([' ', 'z', 'j']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c']);
+    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), UPS = new Set(['arrowup', 'w']), DOWNS = new Set(['arrowdown', 's']), FIRES = new Set([' ', 'z', 'j']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c']), FUSES = new Set(['f']);
     function onKey(event) {
         const key = event.key.toLowerCase();
         event.stopPropagation(); // the page has its own key sequences
@@ -593,6 +603,7 @@
             if (LEFTS.has(key)) held.left = true; else if (RIGHTS.has(key)) held.right = true; else if (UPS.has(key)) held.up = true; else if (DOWNS.has(key)) held.down = true;
             else if (FIRES.has(key)) { held.fire = true; if (!event.repeat) pressed.tap = true; }
             else if (SHIFTS.has(key)) { if (!event.repeat) pressed.shift = true; }
+            else if (FUSES.has(key)) { if (!event.repeat) pressed.fuse = true; }
             else if (STILLS.has(key)) held.still = true;
             else if (!['pageup', 'pagedown', 'home', 'end'].includes(key)) return;
             event.preventDefault();
@@ -606,7 +617,7 @@
         const key = event.key.toLowerCase();
         if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (UPS.has(key)) held.up = false; if (DOWNS.has(key)) held.down = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
     }
-    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = false; drag = lift = 0; };
+    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; };
 
     /* ---------- Screens ---------- */
 
@@ -615,6 +626,7 @@
         ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
         ui.pause.disabled = name !== 'paused'; ui.pause.textContent = name === 'paused' ? 'Resume' : 'Pause';
         ui.pad.classList.toggle('is-idle', name !== 'paused');
+        if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
@@ -687,7 +699,8 @@
                 <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, in every direction.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} The further forward you are, the more each hit pays, up to double. There is less time to dodge up there.</li>
                 <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
                 <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
-                <li><b>Snare</b> A captor can pull in one of your ships. Shoot it down and that ship flies beside you, up to three in a row.</li>
+                <li><b>Captors</b> They pull in your ships, and they hold fighters of their own world. Shoot a captor down, and what it holds flies beside you, up to three in a row. A hit knocks one loose: catch it again before its ring closes.</li>
+                <li><b>Fuse</b> Two captured fighters can become one of another kind: ${fingers.matches ? 'the Fuse button' : 'F'}. That frees a place. Or keep both, for more shots.</li>
                 <li><b>Power-ups</b> Eight kinds fall, and some hang far forward. Catch a second one while the first still works and they mix into something new. A third takes the place of the older one, so mind what you catch.</li>
                 <li><b>Capsules</b> Two of them open the high road at the next fork: harder, and worth more.</li>
                 <li><b>After the end</b> There is more. Those bosses cannot simply be shot down. Watch what they do; hints come if you are stuck.</li>
@@ -702,31 +715,42 @@
         ctx.clearRect(0, 0, 12, 12); if (kind) ctx.drawImage(art, 1, 1);
         return c;
     }
+    /* Both parts of the page are the same kind of list: what was found, and what each thing is made of. */
+    const PARTS = {power: {all: ORDER, of: MIXTURES, bits: POWERS, found: mixed, known, art: kind => icon(kind)}, fighter: {all: [...Object.keys(FAMILIES), ...Object.keys(FUSED)], of: FIGHTERS, bits: FAMILIES, found: fighters, known: fighters, art: kind => face(kind)}};
+    const partOf = id => FIGHTERS[id] ? PARTS.fighter : PARTS.power, madeOf = id => { const parts = id.split('+'); return parts.length < 2 ? '' : parts[0] === parts[1] ? `two of ${partOf(id).bits[parts[0]].name}` : parts.map(k => partOf(id).bits[k].name).join(' and '); };
+    const hinted = id => id.includes('+') && id.split('+').some(k => partOf(id).known.has(k));
     function toMixtures() {
+        const list = (part, label) => `<div class="kv-mixtures" role="group" aria-label="${label}">${part.all.map(id => {
+            const found = part.found.has(id), {name} = part.of[id], of = madeOf(id);
+            return `<button type="button" class="kv-mix${found ? ' is-found' : hinted(id) ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${name}${of && `: ${of}`}` : hinted(id) ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${name.replace('Kaleidoscope', 'Kaleido\u00adscope').replace('Gatekeeper', 'Gate\u00adkeeper')}</b>` : ''}</button>`;
+        }).join('')}</div>`;
         showScreen('mixtures', `
             <h3>Mixtures</h3>
             <p class="kv-note">Catch a second power-up while the first still works, and they mix. Found: ${mixed.size} of ${ORDER.length}.</p>
-            <div class="kv-mixtures" role="group" aria-label="All mixtures">${ORDER.map(id => {
-                const parts = id.split('+'), found = mixed.has(id), hinted = found || parts.some(k => known.has(k)), of = parts.map(k => POWERS[k].name).join(' and ');
-                return `<button type="button" class="kv-mix${found ? ' is-found' : hinted ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${MIXTURES[id].name}: ${of}` : hinted ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${MIXTURES[id].name.replace('Kaleidoscope', 'Kaleido\u00adscope')}</b>` : ''}</button>`;
-            }).join('')}</div>
-            <p class="kv-pick" role="status"></p>
-            <div class="kv-actions">${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
-        for (const b of ui.screen.querySelectorAll('.kv-mix')) if (b.matches('.is-found, .is-hinted')) b.firstElementChild.append(...b.dataset.value.split('+').map(kind => icon(kind))); else b.firstElementChild.textContent = '?';
-        for (const type of ['focusin', 'pointerover']) ui.screen.querySelector('.kv-mixtures').addEventListener(type, event => { const b = event.target.closest('.kv-mix'); if (b) showMixture(b.dataset.value); });
+            ${list(PARTS.power, 'Mixtures of power-ups')}
+            <h3>Fighters</h3>
+            <p class="kv-note">Shoot down a captor to win the fighter it holds. Two of them can be fused. Found: ${fighters.size} of ${PARTS.fighter.all.length}.</p>
+            ${list(PARTS.fighter, 'Captured and fused fighters')}
+            <div class="kv-foot"><p class="kv-pick" role="status"></p><div class="kv-actions">${button('title', 'Back', '', true)}</div></div>`, '[data-act="title"]');
+        for (const b of ui.screen.querySelectorAll('.kv-mix')) {
+            const id = b.dataset.value, part = partOf(id), found = part.found.has(id), at = b.firstElementChild;
+            if (found && part === PARTS.fighter) at.append(face(id)); else if (found || hinted(id)) at.append(...id.split('+').map(part.art)); else at.textContent = '?';
+        }
+        for (const type of ['focusin', 'pointerover']) ui.screen.addEventListener(type, pickMixture);
         showMixture(ORDER.find(id => mixed.has(id)) || ORDER[0]);
     }
+    const pickMixture = event => { const b = event.target.closest('.kv-mix'); if (b) showMixture(b.dataset.value); };
     function showMixture(id) {
-        const parts = id.split('+'), of = parts.map(k => POWERS[k].name).join(' and ');
+        const {found, of} = partOf(id), made = madeOf(id);
         for (const b of ui.screen.querySelectorAll('.kv-mix')) b.toggleAttribute('data-chosen', b.dataset.value === id);
-        ui.screen.querySelector('.kv-pick').textContent = mixed.has(id) ? `${MIXTURES[id].name} (${of}). ${MIXTURES[id].line}` : parts.some(k => known.has(k)) ? `Not found yet. Try ${of}.` : 'Not found yet.';
+        ui.screen.querySelector('.kv-pick').textContent = found.has(id) ? `${of[id].name}${made && ` (${made})`}. ${of[id].line}` : hinted(id) ? `Not found yet. Try ${made}.` : 'Not found yet.';
     }
     const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
 
     function begin(id = null) {
         practice = !!id; giveBack();
-        game = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice});
-        startBest = board.best(); hudKey = powerKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
+        game = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice, wings: practice ? usual(STAGES.find(s => s.id === id).world) : []});
+        startBest = board.best(); hudKey = powerKey = squadKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
         ui.practice.hidden = !practice;
         play(); sound.play('start');
     }
@@ -740,7 +764,8 @@
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou()));
         showAuto();
     }
     const resume = () => { if (state === 'paused') play(); };
@@ -823,6 +848,7 @@
         if (name === 'resume') resume();
         if (name === 'restart') begin(practice ? chosen : null);
         if (name === 'auto') { autoFire = !autoFire; setting('shooterAutofire', String(autoFire)); showAuto(); }
+        if (name === 'fuse' && state === 'playing') { if (target !== ui.fuses[1] || fromKeyboard()) pressed.fuse = true; ui.stage.focus({preventScroll: true}); }
         if (name === 'shift' && state === 'playing') { if (fromKeyboard()) pressed.shift = true; ui.stage.focus({preventScroll: true}); }
         if (name === 'hold' && state === 'playing') { if (!ui.pad.contains(target) || target.matches(':focus-visible')) holdFire(!holding); ui.stage.focus({preventScroll: true}); }
         if (name === 'again') { game.again(); sound.last = ''; play(); }
@@ -840,7 +866,7 @@
     const showBest = () => { ui.best.textContent = board.best().toLocaleString('en-US'); };
 
     function showHud() {
-        showPower();
+        showPower(); showSquad();
         const now = `${game.score}|${game.lives}|${game.stage.id}|${game.multiplier}|${game.capsules}|${game.highRoad}`;
         if (now === hudKey) return; // touch the page only when something changed
         hudKey = now;
@@ -860,6 +886,19 @@
         name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : 'Halo'; ui.power.classList.toggle('is-mix', !!power.b);
         bar.style.transform = `scaleX(${spec ? time / power.full : 0})`;
     }
+    /* Who flies beside you, and what each one does. */
+    let squadKey = '';
+    const besideYou = () => Array.from({length: game.ship.ships - 1}, (_, i) => game.wings[i] || 'own');
+    const rowsOf = list => list.map(id => { const li = document.createElement('li'), name = document.createElement('b'), line = document.createElement('span'); name.textContent = FIGHTERS[id].name; line.textContent = FIGHTERS[id].line; li.append(face(id), name, line); return li; });
+    function showSquad() {
+        const list = besideYou(), key = `${list}|${game.fusable}`;
+        if (key === squadKey) return;
+        squadKey = key; ui.squad.hidden = !list.length; ui.squad.firstElementChild.replaceChildren(...rowsOf(list));
+        for (const b of ui.fuses) b.hidden = !game.fusable;
+        if (game.fusable && !fighters.size) ui.status.textContent = 'Press F to fuse your two fighters, or keep both.';
+    }
+    /* A fighter as a picture. */
+    function face(id) { const c = makeCanvas(20, 20), art = id === 'own' ? look('ship', ['#ffffff', '#ffffff']).plain[0] : squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((20 - art.width) / 2), Math.round((20 - art.height) / 2)); return c; }
     function showBanner() {
         let title = '', small = '', text = '';
         if (game.state === 'ready') {
@@ -937,11 +976,19 @@
     /* A boss with a trick gives itself away, a little more each time. */
     let hintKey = '';
     function showHint() {
-        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = hints && game.hint ? hintText(hints) : '';
+        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = hints && game.hint ? hintText(hints) : lesson();
         if (text === hintKey) return;
         hintKey = text; ui.hint.hidden = !text; ui.hint.textContent = text;
         if (text) ui.status.textContent = text;
     }
+    /* Said until it has been done once on this device. */
+    function lesson() {
+        if (game.state !== 'play' || game.stage.kind === 'boss') return '';
+        if (!fighters.size && game.enemies.some(e => e.state !== STATES.OFF && e.cargo && e.y > 20)) return 'A captor holds a fighter. Shoot the captor down, and the fighter is yours.';
+        if (game.fusable && !fused()) return fingers.matches ? 'Fuse makes your two fighters one of another kind. Or keep both.' : 'F fuses your two fighters into one of another kind. Or keep both.';
+        return '';
+    }
+    const fused = () => [...fighters].some(id => FUSED[id]);
     const hintText = hints => (Array.isArray(hints) ? hints : hints[game.boss.last.key])[game.hint - 1];
     function dress() {
         const {world, stage} = game;
@@ -967,7 +1014,7 @@
             const far = Math.hypot(drag, lift), share = far > 2.4 ? 2.4 / far : 1, part = drag * share; // as fast as the ship may follow a finger
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
-            drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; pressed.tap = pressed.shift = false;
+            drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; input.fuse = pressed.fuse; pressed.tap = pressed.shift = pressed.fuse = false;
             game.step(input);
         }
         for (let i = 0; i < game.eventCount; i++) {
@@ -979,6 +1026,8 @@
             if (e.type === 'exit') ui.status.textContent = 'You are out of the picture. Your score is above you, and something is behind it.';
             if (e.type === 'item') learn(known, 'shooterPowers', e.role);
             if (e.type === 'mix') { learn(mixed, 'shooterMixtures', e.role); ui.status.textContent = `${MIXTURES[e.role].name}. ${MIXTURES[e.role].line}`; }
+            if (e.type === 'captured' || e.type === 'fuse') { learn(fighters, 'shooterFighters', e.role); ui.status.textContent = `${FIGHTERS[e.role].name}. ${FIGHTERS[e.role].line}`; }
+            if (e.type === 'loose') ui.status.textContent = `${FIGHTERS[e.role].name} was knocked loose. Catch it.`;
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
             if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }

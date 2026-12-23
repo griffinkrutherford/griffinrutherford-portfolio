@@ -99,7 +99,7 @@
         function clear() { power.a = power.b = power.id = ''; power.t = 0; power.spec = PLAIN; hold = 0; for (const e of echoes) e.on = false; for (const o of guards) o.on = false; }
         function settle() { // what the slots now hold
             power.id = power.b ? mixOf(power.a, power.b) : power.a;
-            power.spec = power.b ? MIXTURES[power.id] : POWERS[power.a]; power.t = power.full = power.spec.seconds; power.charge = 0; pulse = .2; turning = .2;
+            power.spec = power.b ? MIXTURES[power.id] : POWERS[power.a]; power.t = power.full = power.spec.seconds * (g.stretch || 1); power.charge = 0; pulse = .2; turning = .2;
             const {echo, ring} = power.spec;
             echoes.forEach((e, i) => { const on = !!echo && i < echo.n; if (on && !e.on) { e.x = ship.x; e.y = ship.y; } e.on = on; });
             guards.forEach((o, i) => { o.on = !!ring && i < ring.n; o.rest = 0; });
@@ -153,20 +153,22 @@
 
         const free = () => { for (const s of g.shots) if (!s.on) return s; return null; };
         function put(s, x, y, angle, speed, p, hue, volley) {
-            s.on = true; s.x = x; s.y = y; s.vx = cos(angle) * speed; s.vy = sin(angle) * speed; s.hue = hue; s.beat = false; s.life = 0; s.volley = volley; s.p = p; s.left = p.pass; s.last = -1; s.side = 0; s.foe = null; s.think = 0; s.turned = false; s.loose = false;
+            s.on = true; s.x = x; s.y = y; s.vx = cos(angle) * speed; s.vy = sin(angle) * speed; s.hue = hue; s.beat = false; s.life = 0; s.volley = volley; s.p = p; s.left = p.pass; s.last = -1; s.side = 0; s.foe = null; s.think = 0; s.turned = false; s.loose = false; s.weight = 1;
             return s;
         }
         function piece(x, y, angle, speed, p, hue = g.rules.hue ? ship.hue : -1, volley = -1) { const s = free(); if (s) put(s, x, y, angle, speed, p, hue, volley).loose = true; return s; }
         function scatterFrom(what, x, y, turn, hue, volley) { for (let i = 0; i < what.n; i++) { const s = piece(x, y, turn + i / what.n * TAU, what.speed, what.piece, hue < 0 && g.rules.hue ? ship.hue : hue, volley); if (!s) return; s.side = i & 1 ? 1 : -1; } }
-        function volleyFrom(x, y, beat, volley, first) {
+        function volleyFrom(x, y, beat, volley, first, weight = 1) {
             const p = now(), hue = g.rules.hue ? ship.hue : -1;
             if (p.lone && !first) return;
             for (let i = 0; i < p.shots.length; i++) {
                 const [dx, dy, angle, side] = p.shots[i], s = free(); if (!s) return;
                 const a = UP + angle + (p.sweep ? (side || 1) * p.sweep * sin(g.time * 3.2) : 0);
-                put(s, x + dx, y - 9 + dy, a, SHOT_SPEED * p.speed, p, hue, volley); s.beat = beat; s.side = side; s.ink = i;
+                put(s, x + dx, y - 9 + dy, a, SHOT_SPEED * p.speed, p, hue, volley); s.beat = beat; s.side = side; s.ink = i; s.weight = weight;
             }
         }
+        /* One more shot like the ship's own. What only the middle ship can send out is not repeated. */
+        function launch(x, y, angle, side, beat, volley) { const p = now(), s = free(); if (s) { put(s, x, y, angle, SHOT_SPEED * (p.lone ? 1 : p.speed), p.lone ? PLAIN : p, g.rules.hue ? ship.hue : -1, volley); s.beat = beat; s.side = side; s.weight = .4; s.loose = true; } }
         /* The foe a shot should turn to. `own` spreads them out: every third foe looks closer than it is. */
         function nearest(x, y, side, last) {
             let best = null, least = 1e9;
@@ -242,13 +244,13 @@
             if (p.charge && !ship.halo && ++power.charge >= p.charge) { power.charge = 0; ship.halo = true; emit('combo', ship.x, ship.y - 12, 3); }
         }
         function draw(item, dt) { // toward the ship
-            const p = now(); if (!p.pull) return;
+            const pull = max(now().pull, g.reach || 0); if (!pull) return;
             const dx = across(ship.x - item.x), dy = ship.y - item.y, d = hypot(dx, dy);
-            if (d < p.pull && d > 1) { item.x += dx / d * 130 * dt; item.y += dy / d * 130 * dt; }
+            if (d < pull && d > 1) { item.x += dx / d * 130 * dt; item.y += dy / d * 130 * dt; }
         }
         function reaches(item) { const p = now(); if (p.echo?.kind === 'drift') for (const e of echoes) if (e.on && abs(e.x - item.x) < 12 && abs(e.y - item.y) < 14) return true; return false; }
 
-        return {now, take, clear, follow, tick, volleyFrom, guide, landed, faded, pace, grazed, draw, reaches};
+        return {launch, piece, scatterFrom, now, take, clear, follow, tick, volleyFrom, guide, landed, faded, pace, grazed, draw, reaches};
     }
-    return {create, KINDS, POWERS, MIXTURES, ORDER, PLAIN, MIX_SECONDS, mixOf};
+    return {create, spec, KINDS, POWERS, MIXTURES, ORDER, PLAIN, MIX_SECONDS, mixOf};
 });

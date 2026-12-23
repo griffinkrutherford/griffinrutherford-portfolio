@@ -12,8 +12,8 @@
     const {OFF, SLOT, SNARE, DIVE} = STATES;
     const COURSES = 25, LOOK = .07, STEPS = 15, CLEAR = 260, ESCAPES = [-40, 40, -80];
 
-    function create({every = 5} = {}) {
-        const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: true, tap: false, shift: false};
+    function create({every = 5, fuses = true} = {}) {
+        const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: true, tap: false, shift: false, fuse: false};
         const cost = new Float32Array(COURSES), level = new Float64Array(STEPS);
         let hold = false, wait = 0, goal = 90, goalY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
 
@@ -36,12 +36,13 @@
             };
             for (const e of g.enemies) {
                 if (e.state === OFF || e.y > ship.y - 26 || e.y < 0) continue;
-                consider(e.x, e.y, e.vx, (e.state === SLOT ? 40 : e.y > 60 ? 60 : 30) + (e.carry ? 60 : 0) + (e.role === 'captor' && wants && !e.carry ? -70 : 0) + (e.role === 'rock' ? -45 : 0) + (e.role === 'courier' ? 20 : 0), e.hue);
+                consider(e.x, e.y, e.vx, (e.state === SLOT ? 40 : e.y > 60 ? 60 : 30) + (e.carry || e.cargo ? 60 : 0) + (e.role === 'captor' && wants && !e.carry && !e.cargo ? -70 : 0) + (e.role === 'rock' ? -45 : 0) + (e.role === 'courier' ? 20 : 0), e.hue);
             }
             if (g.boss.on && g.boss.def.targets) g.boss.def.targets(g, consider);
             else if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && g.boss.def.lure) { const worth = g.boss.def.lure(g.boss, p); if (worth) consider(g.boss.x + p.x, g.boss.y + p.y, 0, worth, -1); } else if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
             const at = target, sureOf = worth; let wish = SHIP_Y;
             for (const item of g.items) if (item.on && item.y > 90) { const v = 85 - gap(g, item.x, ship.x) * .3; if (v > worth) { worth = v; target = item.x; wish = item.high ? Math.min(SHIP_Y, Math.max(g.roof, item.y)) : SHIP_Y; } }
+            for (const s of g.strays) if (s.on && s.loose) { const v = 130 - gap(g, s.x, ship.x) * .3; if (v > worth) { worth = v; target = s.x; wish = Math.min(SHIP_Y, Math.max(g.roof, s.y)); } }
             if (hue >= 0 && hue !== ship.hue && shiftWait <= 0) { input.shift = true; shiftWait = .25; }
 
             const near = Math.abs(at - ship.x);
@@ -99,7 +100,7 @@
             input,
             /* Fills and returns the input for the next step. */
             fly(g) {
-                input.shift = false; input.tap = false;
+                input.shift = false; input.tap = false; input.fuse = !!g.fusable && fuses;
                 if (shiftWait > 0) shiftWait -= core.STEP;
                 if (--wait <= 0) { wait = every; think(g); }
                 const d = goal - g.ship.x;

@@ -161,7 +161,7 @@ const fs=require('node:fs');
   await part('power',async()=>{
    const {context,page}=await open();await title(page);
    await page.locator('[data-act="mixtures"]').click();await page.waitForSelector('.kv-screen.is-mixtures');
-   assert.equal(await page.locator('.kv-mix').count(),28);assert.equal(await page.locator('.kv-mix.is-found, .kv-mix.is-hinted').count(),0);assert.match(await page.locator('.kv-note').textContent(),/0 of 28/);
+   assert.equal(await page.locator('.kv-mixtures').first().locator('.kv-mix').count(),28);assert.equal(await page.locator('.kv-mix.is-found, .kv-mix.is-hinted').count(),0);assert.match(await page.locator('.kv-note').first().textContent(),/0 of 28/);
    await page.keyboard.press('Escape');await page.waitForSelector('.kv-dialog[data-state="title"]');await play(page);
    await page.waitForFunction(()=>ShooterGame.game.state==='play');assert(await page.locator('[data-hud="power"]').isHidden(),'nothing caught, nothing shown');
    await game(page,g=>{g.lives=9;g.ship.safe=1e9;});
@@ -189,6 +189,36 @@ const fs=require('node:fs');
    const b=await open({},blocked);
    await title(b.page);await play(b.page);await b.page.waitForFunction(()=>ShooterGame.game.state==='play');await game(b.page,g=>{g.lives=9;g.ship.safe=1e9;g.take('bloom');g.take('tide');});
    await b.page.waitForFunction(()=>/Spring Tide/.test(document.querySelector('[data-hud="power"] b').textContent),null,{timeout:3000});await b.context.close();
+  });
+  await part('squad',async()=>{
+   const give=(page,...kinds)=>game(page,(g,kinds)=>{g.lives=9;g.ship.safe=1e9;kinds.forEach((kind,i)=>Object.assign(g.strays[i],{on:true,kind,x:g.ship.x,y:g.ship.y,vx:0,vy:0,t:0,loose:false,waits:false}));},kinds);
+   const {context,page}=await open();await title(page);await play(page);await page.waitForFunction(()=>ShooterGame.game.state==='play');assert(await page.locator('.kv-squad').isHidden());
+   await page.waitForFunction(()=>/captor holds a fighter/.test(document.querySelector('.kv-hint').textContent),null,{timeout:9000});await game(page,g=>{g.lives=9;g.ship.safe=1e9;});
+   await give(page,'star','book');await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);
+   assert.deepEqual(await page.locator('.kv-squad li b').allTextContents(),['Starfish','Book']);assert.match(await page.locator('.kv-squad li').first().textContent(),/two shots/);assert(await page.locator('.kv-squad [data-act="fuse"]').isVisible());
+   await page.waitForFunction(()=>/^F fuses/.test(document.querySelector('.kv-hint').textContent));await page.screenshot({path:`${out}/squad.png`});
+   await page.keyboard.press('f');await page.waitForFunction(()=>ShooterGame.game.wings[0]==='star+book');await page.waitForFunction(()=>document.querySelector('.kv-squad li b').textContent==='Pop-Up Book');assert(await page.locator('.kv-squad [data-act="fuse"]').isHidden());
+   await page.keyboard.press('p');await page.waitForSelector('.kv-screen.is-paused');assert.match(await page.locator('.kv-crew').textContent(),/Pop-Up Book.*goes back up/);
+   assert.equal(await page.evaluate(()=>localStorage.shooterFighters),'star,book,star+book');
+   await page.keyboard.press('p');await give(page,'crab','bell');await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);await page.keyboard.press('p');
+   await page.locator('[data-act="leave"]').click();await page.locator('[data-act="mixtures"]').click();const squares=page.locator('.kv-mixtures').nth(1).locator('.kv-mix');
+   assert.equal(await squares.count(),27);assert(await squares.locator('nth=0').evaluate(b=>b.matches('.is-found')));await page.locator('[data-value="star+book"]').focus();assert.match(await page.locator('.kv-pick').textContent(),/^Pop-Up Book \(Starfish and Book\)/);
+   await page.locator('[data-value="star+star"]').focus();assert.match(await page.locator('.kv-pick').textContent(),/Try two of Starfish/);await page.locator('[data-value="ring"]').focus();assert.equal(await page.locator('.kv-pick').textContent(),'Not found yet.');await context.close();
+   // A pad's shoulder button, and the button under a thumb.
+   const pad=await open({},()=>{const buttons=Array.from({length:17},()=>({pressed:false,value:0}));window.shoulder=on=>{buttons[5].pressed=on;};navigator.getGamepads=()=>[{axes:[0,0,0,0],buttons,mapping:'standard'}];});
+   await title(pad.page);await pad.page.evaluate(()=>dispatchEvent(new Event('gamepadconnected')));await play(pad.page);await pad.page.waitForFunction(()=>ShooterGame.game.state==='play');await give(pad.page,'moth','ring');await pad.page.waitForFunction(()=>ShooterGame.game.fusable);
+   await pad.page.evaluate(()=>shoulder(true));await pad.page.waitForFunction(()=>ShooterGame.game.wings[0]==='moth+ring');await pad.context.close();
+   for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390}]){
+    const p=await open({viewport,hasTouch:true,isMobile:true,deviceScaleFactor:2,reducedMotion:'reduce'},()=>{localStorage.shooterFighters='star,nonsense';});await title(p.page);await p.page.locator('.kv-dialog [data-act="play"]').tap();await p.page.waitForFunction(()=>ShooterGame.game.state==='play');
+    await give(p.page,'crab','moth');await p.page.waitForFunction(()=>ShooterGame.game.ship.ships===3);const b=p.page.locator('.kv-pad [data-act="fuse"]');await b.waitFor();const box=await b.boundingBox();
+    assert(box.height>=44&&box.x>=0&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,`the Fuse button fits ${viewport.width}`);assert.equal(await p.page.locator('.kv-squad canvas:visible').count(),2);
+    await p.page.screenshot({path:`${out}/squad-${viewport.width}.png`});await b.tap();await p.page.waitForFunction(()=>ShooterGame.game.wings[0]==='crab+moth');await p.context.close();
+   }
+   // Practice in a later world starts with the squadron a journey would have by then.
+   const late=await open({},()=>{localStorage.shooterCleared='1-1';});await title(late.page);await late.page.locator('[data-act="map"]').click();
+   const stop=late.page.locator('.kv-stop[data-value="3-1"]:not([disabled])');assert.equal(await stop.count(),1);await stop.click();const go=late.page.locator('.kv-screen [data-act="practice"]');if(await go.count())await go.click();
+   await late.page.waitForFunction(()=>ShooterGame.game?.stage.id==='3-1');assert.deepEqual(await game(late.page,g=>[...g.wings]),['star','crab']);await late.context.close();
+   const b=await open({},blocked);await title(b.page);await play(b.page);await b.page.waitForFunction(()=>ShooterGame.game.state==='play');await give(b.page,'star','star');await b.page.waitForFunction(()=>ShooterGame.game.fusable);await b.page.keyboard.press('f');await b.page.waitForFunction(()=>ShooterGame.game.wings[0]==='star+star');await b.context.close();
   });
   await part('eyes',async()=>{
    // Every sky as drawn behind the action, watched for 20 seconds: bullets, the dimmest enemy and the ship stand out, and nothing flashes.

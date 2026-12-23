@@ -42,6 +42,11 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 /* No live backdrop filter here: it would run again for every frame of the game. The shader draws the bent edge once.
    The tint for a pane with a lens is in css/home-glass.css. */
 .maze-panel.has-lens { --surface: linear-gradient(155deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 32%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .09)), rgba(var(--glass-base), .3); }
+/* Glass only at the edge: behind the score, the buttons and the maze the panel is solid, so no text from the page shows there. */
+.maze-panel::after, .kv-panel::after {
+    content: ''; position: absolute; inset: 11px; z-index: -1; border-radius: 22px; pointer-events: none;
+    background: rgb(var(--glass-base)); box-shadow: 0 0 6px 2px rgb(var(--glass-base));
+}
 .maze-hud { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .maze-stats { display: flex; gap: 28px; margin: 0; padding: 8px 16px 4px; background: #07040f; font-family: var(--pixel-font); }
 .maze-stats dt { font-size: 12px; line-height: 1.4; color: var(--ink-primary); text-transform: uppercase; }
@@ -112,6 +117,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
         background: linear-gradient(155deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 40%), rgba(var(--glass-base), .94);
     }
     .maze-panel::before { display: none; }
+    .maze-panel::after, .kv-panel::after { inset: 0; border-radius: 0; box-shadow: none; }
     .maze-dialog::backdrop { background: #07040f; }
 }
 @media (max-width: 640px) {

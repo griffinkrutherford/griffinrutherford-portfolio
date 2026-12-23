@@ -8,7 +8,8 @@ test('visible words are American', () => {
     assert.ok(files.length > 40);
     for (const name of files) for (const [part] of fs.readFileSync(path.join(root, 'js', name), 'utf8').matchAll(PARTS)) {
         if (/^\/[/*]/.test(part) || /^'[\w./-]+'$/.test(part) && /[./-]/.test(part.slice(1, -1).replace(/\.$/, ''))) continue; // comments and file names
-        const words = part.replace(/\$\{[^}]*\}/g, ' ');
+        if (part.startsWith('`#version ')) continue; // a drawing program for the graphics card
+        const words = part.replace(/\$\{[^}]*\}/g, ' ').replace(/var\(--[\w-]+\)/g, ' '); // names of style values
         if (BRITISH.test(words)) wrong.push(`${name}: ${words.slice(0, 120)}`);
     }
     assert.deepEqual(wrong, []);

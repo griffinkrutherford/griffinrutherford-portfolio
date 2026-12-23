@@ -145,8 +145,8 @@ const fs=require('node:fs');
    await p.waitForFunction(()=>ShooterGame.game.boss.last?.hunger>.8,null,{timeout:9000});await p.locator('.kv-pad [data-act="hold"]').tap();const full=await game(p,g=>g.boss.last.hunger);await p.waitForTimeout(2600);assert(await game(p,g=>g.boss.last.hunger)<full,'Hold fire starves it');await p.screenshot({path:`${out}/last-phone-feed.png`});
    await game(p,g=>{g.boss.last.hunger=.01;});await p.waitForFunction(()=>ShooterGame.game.boss.last.door>=.5,null,{timeout:9000});
    await p.locator('.kv-panel').evaluate(async el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:780,bubbles:true}));el.setPointerCapture=()=>{};go('pointerdown',300);for(let i=1;i<=60&&!ShooterGame.game.out;i++){go('pointermove',300-i*6);await new Promise(r=>setTimeout(r,16));}go('pointerup',0);});
-   assert(await game(p,g=>g.out),'a drag past the edge leaves the picture');await p.locator('.kv-pad [data-act="hold"]').tap();await p.waitForTimeout(700);await p.screenshot({path:`${out}/last-phone-out.png`});
-   const bar=await p.locator('.kv-outside').boundingBox(),pic=await p.locator('.kv-stage').boundingBox();assert(bar.y+bar.height<=pic.y+1&&bar.y>=0,'over the bar above the picture');
+   assert(await game(p,g=>g.out),'a drag past the edge leaves the picture');await p.locator('.kv-pad [data-act="hold"]').tap();await p.waitForTimeout(1500);await p.screenshot({path:`${out}/last-phone-out.png`});
+   const bar=await p.locator('.kv-outside').boundingBox(),pic=await p.locator('.kv-stage').boundingBox();assert(bar.y>=0&&bar.y<pic.y-40&&bar.y+bar.height<pic.y+pic.height/2,'over the bar above the picture');assert(await game(p,g=>g.ship&&248-g.boss.def.lineY(g))>95,'room to dodge what falls');await p.waitForTimeout(600);
    await phone.context.close();
   });
   await part('calm',async()=>{

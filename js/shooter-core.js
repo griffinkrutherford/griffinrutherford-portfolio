@@ -78,7 +78,7 @@
             score: 0, lives: mode.lives, nextLife: 60000, capsules: 0,
             chain: 0, chainTime: 0, bestChain: 0, multiplier: 1,
             slow: 0, kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0,
-            out: false, outside: {w: 79, tall: 110, line: 14}, safety: false, outcome: '', rules: NONE, newRules: [],
+            out: false, outside: {w: 79, tall: 110, line: 14, glass: 0}, safety: false, outcome: '', rules: NONE, newRules: [],
             ship: {x: 90, tilt: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, prism: 0, echo: 0, echoX: 90, cool: 0},
             enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
             shots: pool(64, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0})),

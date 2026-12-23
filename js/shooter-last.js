@@ -152,7 +152,7 @@
                 if (phase.kind === 'voice') s.home = hands.heard !== false;
             },
             steer(api, phase, out, dt) {
-                const {boss: b} = api, s = b.last; s.wordT += dt; s.low = api.g.hint > 0; // a hint covers the top s.pulse = max(0, s.pulse - dt * 3); s.hitT = max(0, s.hitT - dt * 4);
+                const {boss: b} = api, s = b.last; s.wordT += dt; s.low = api.g.out ? 190 : api.g.hint > 0 ? 72 : 0; // where its words go when something else is at the top s.pulse = max(0, s.pulse - dt * 3); s.hitT = max(0, s.hitT - dt * 4);
                 if (b.entering > 0 || b.ease > 0) return;
                 STEPS[phase.kind](api, s, dt);
             },

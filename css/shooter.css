@@ -60,6 +60,7 @@
 .kv-banner p { order: 2; margin: 0; font-size: clamp(9px, calc(var(--pixel) * 6.5), 12px); max-width: 40ch; line-height: 1.7; white-space: pre-line; }
 
 .kv-hint { position: absolute; left: 6%; right: 6%; top: 3%; margin: 0; padding: 8px 12px; text-align: center; background: rgba(7, 4, 15, .86); color: #ffe7a3; font-size: clamp(9px, calc(var(--pixel) * 6), 12px); line-height: 1.6; pointer-events: none; }
+.kv-hint.is-low { top: auto; bottom: 5%; }
 /* The last boss: the room beside the picture, the two buttons it borrows, and the glass while the set is off. */
 .kv-outside { position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated; }
 .kv-dialog .glass-btn.is-calling { outline: 3px solid #ffd93d; outline-offset: 5px; animation: kv-call 1.6s ease-in-out infinite; }

@@ -283,7 +283,7 @@
         function drawOutside(to, g, shown, time) {
             const {w, tall} = g.outside, def = g.boss.def, s = g.boss.last, calm = stillMotion.matches, n = def.slots(g), up = SHIP_Y + 12 - tall, y = def.lineY(g) - up, text = String(Math.min(shown, 10 ** n - 1)).padStart(n, '0');
             to.clearRect(0, 0, w, tall);
-            to.fillStyle = 'rgba(7, 4, 15, .42)'; to.fillRect(0, 0, w, tall); // the panel stays in sight: one is flying over it
+            to.fillStyle = 'rgba(7, 4, 15, .42)'; to.fillRect(0, 0, w, tall - g.outside.glass); // the panel stays in sight: one is flying over it
             to.fillStyle = '#07040f'; to.fillRect(0, y - 11, w, 21);
             for (let i = 0; i < n; i++) {
                 const x = Math.round(def.slotX(g, i)), shake = !calm && s.hitT > 0 ? Math.round(Math.sin(time * 40 + i * 2) * 2 * s.hitT) : 0;
@@ -841,7 +841,7 @@
             ui.pause.classList.toggle('is-calling', power && game.hint > 0); ui.mute.classList.toggle('is-calling', kind === 'voice' && game.hint > 0);
             ui.dialog.toggleAttribute('data-off', kind === 'power' && !!last.off);
         }
-        if (game.out !== borrowed.out) { borrowed.out = game.out; ui.outside.hidden = !game.out; if (game.out) placeOutside(); else { hudKey = ''; } }
+        if (game.out !== borrowed.out) { borrowed.out = game.out; ui.hint.classList.toggle('is-low', game.out); ui.outside.hidden = !game.out; if (game.out) placeOutside(); else { hudKey = ''; } }
         if (game.out) view.drawOutside(ui.outside.getContext('2d'), game, game.boss.def.shown(game), performance.now() / 1000);
     }
     function returnSound() {
@@ -852,15 +852,16 @@
     /* Everything back to its owner, whatever way the game ends. */
     function giveBack() {
         returnSound(); borrowed.power = borrowed.out = false; borrowed.key = '';
-        ui.outside.hidden = true; ui.dialog.removeAttribute('data-off');
+        ui.outside.hidden = true; ui.hint.classList.remove('is-low'); ui.dialog.removeAttribute('data-off');
         for (const b of [ui.pause, ui.mute]) b.classList.remove('is-calling');
     }
-    /* The room beside the picture, in game pixels: the whole side panel, down to the ship's own height. On a phone it is the bar above. */
+    /* The room beside the picture, in game pixels: the whole side panel, down to the ship's own height. On a phone it is the bar above, and the
+       ship flies in front of the glass (`glass` pixels of it), or what falls from the score could not be dodged. */
     function placeOutside() {
         const side = ui.side.getBoundingClientRect(), panel = ui.panel.getBoundingClientRect(), stage = ui.stage.getBoundingClientRect(), pixel = parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2, beside = stage.left > side.left + 40;
-        const top = side.top, bottom = beside ? Math.min(side.bottom, stage.bottom) : stage.top - 4, w = Math.min(176, Math.floor(side.width / pixel)), tall = Math.min(270, Math.max(44, Math.floor((bottom - top) / pixel)));
+        const top = side.top, bottom = beside ? Math.min(side.bottom, stage.bottom) : stage.top + 88 * pixel, w = Math.min(176, Math.floor(side.width / pixel)), tall = Math.min(270, Math.max(44, Math.floor((bottom - top) / pixel)));
         const number = ui.score.getBoundingClientRect();
-        game.outside.w = w; game.outside.tall = tall; game.outside.line = Math.max(8, Math.round((number.top + number.height / 2 - top) / pixel));
+        game.outside.w = w; game.outside.tall = tall; game.outside.line = Math.max(8, Math.round((number.top + number.height / 2 - top) / pixel)); game.outside.glass = beside ? 0 : 88;
         ui.outside.width = w; ui.outside.height = tall;
         Object.assign(ui.outside.style, {left: `${side.left - panel.left + (side.width - w * pixel) / 2}px`, top: `${top - panel.top}px`, width: `${w * pixel}px`, height: `${tall * pixel}px`});
     }

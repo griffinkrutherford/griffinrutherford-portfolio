@@ -161,7 +161,7 @@
             }
             for (const w of s.waves) if (w.on) sound(ctx, w, calm ? 0 : t, '#ff9ab0');
         }
-        speak(ctx, s, t, calm, s.low ? 72 : kind === 'feed' ? 32 : 40);
+        speak(ctx, s, t, calm, s.low ? s.low : kind === 'feed' ? 32 : 40);
     }
     /* The switch: the picture folds to a line, the line to a dot, and the dot is all there is. */
     function off(ctx, boss, s, t, calm) {

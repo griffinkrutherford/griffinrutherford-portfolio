@@ -32,6 +32,7 @@
         frame: ['The picture is closing, but light comes in at its edges.', 'There is room beside the picture.', 'Fly to the left or right edge and keep pushing. You will come out of the screen.'],
         score: ['Something is looking out from behind your score.', 'The number is not real. Your score is safe.', 'Shoot the eye that hides among the digits. Follow it when it moves.'],
         voice: ['It is not in the picture. It is in the sound.', 'There is a button for that.', 'Press the Sound button (or M) once, then shoot it while it is bare.'],
+        quiet: ['It is not in the picture. It is in the silence.', 'It cannot stand to be heard.', 'Turn the sound on (the Sound button, or M), then shoot it while it is bare.'], // for whoever came with the sound off
         shut: ['It is worn out, and it is loose.', 'Put it back where it came from.', 'Press the Sound button (or M) once more.'],
         power: ['Nobody can shoot a picture.', 'Every set has a switch. One of the buttons has changed.', 'Press Power, where Pause used to be (or P, or Start).']
     };
@@ -101,7 +102,7 @@
             },
             voice(api, s, dt) {
                 const {g, boss: b, hands} = api, bare = exposed(s, hands);
-                s.key = s.done ? 'shut' : 'voice';
+                s.key = s.done ? 'shut' : s.home ? 'voice' : 'quiet';
                 if (bare !== s.bare) { s.bare = bare; s.stuck = bare ? 0 : s.stuck; for (const w of s.waves) w.on = false; api.clear(); b.attack.state = 'rest'; b.attack.t = 0; api.emit('hush', b.x, b.y, bare ? 1 : 0); s.wordT = 9; }
                 s.show += ((bare ? 1 : 0) - s.show) * min(1, dt * 4);
                 if (!bare) { s.stuck += dt; if (s.wordT > 3.2) say(s, s.home ? 'loud' : 'shut', api); }

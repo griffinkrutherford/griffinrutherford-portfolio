@@ -189,6 +189,7 @@ test('the last boss, 3: only the other setting of the sound lets it out, whichev
         const kept = {...still, heard: home}, other = {...still, heard: !home}, g = last(2, kept), {boss} = g; assert.equal(boss.last.home, home);
         const hp = boss.hp; shot(g, boss.x, boss.y); run(g, .3, kept); assert.equal(boss.hp, hp, 'not while it is in there');
         run(g, 3, kept); assert(boss.last.waves.some(w => w.on), 'its notes can be seen');
+        assert.equal(boss.last.key, home ? 'voice' : 'quiet'); assert.match(boss.def.hints[boss.last.key][2], home ? /Press the Sound button/ : /Turn the sound on/);
         run(g, 1, other); assert(boss.last.bare); assert(boss.last.waves.every(w => !w.on)); shot(g, boss.x, boss.y); run(g, .3, other); assert(boss.hp < hp, `${home} ${hp} ${boss.hp} ${boss.last.bare} ${boss.phase} ${g.state} ${boss.ease}`);
         boss.hp = .5; shot(g, boss.x, boss.y); run(g, .2, other);
         if (home) assert.equal(boss.phase, 3); else { assert.equal(boss.phase, 2, 'it has to be shut in again'); run(g, .2, kept); assert.equal(boss.phase, 3); }

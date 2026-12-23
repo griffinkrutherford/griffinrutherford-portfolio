@@ -1,9 +1,9 @@
 /*
  * Kaleidovoid's lettering, drawn dot by dot: the A is the ship, the first O a kaleidoscope, the second one the void.
- *   ShooterLogo.draw((x, y, w, h, colour) => ..., left, top)   in a field of ShooterLogo.W by ShooterLogo.H dots
+ *   ArcadeLettering.draw((x, y, w, h, colour) => ..., left, top)   in a field of ArcadeLettering.W by ArcadeLettering.H dots
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterLogo = make();
+    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ArcadeLettering = make();
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 

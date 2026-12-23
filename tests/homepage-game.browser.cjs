@@ -152,7 +152,7 @@ const fs=require('node:fs');
 
   // Level map: every level is open for practice from the first visit, arrows move between them.
   await page.locator('#maze-levels').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='screen');
-  assert.equal(await page.locator('.maze-level').count(),18);assert.equal(await page.locator('[data-level="256"]').count(),0,'the last level is a secret');
+  assert.equal(await page.locator('.maze-level').count(),27);assert.equal(await page.locator('[data-level="256"]').count(),0,'the last level is a secret');
   const focused=()=>page.evaluate(()=>document.activeElement.dataset.level);
   assert.equal(await focused(),'1-1');await page.keyboard.press('ArrowRight');assert.equal(await focused(),'1-2');
   await page.locator('[data-level="6-3"]').focus();await page.keyboard.press('Enter');assert.equal(await state(page),'playing','any level can be practised');assert.equal(await page.locator('[data-hud="level"]').textContent(),'6-3');
@@ -215,15 +215,15 @@ const fs=require('node:fs');
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin);
   await page.locator('#maze-levels').click();await page.locator('.maze-start .glass-btn-primary').click();
   const seen=[];let scenes=0;
-  for(let i=0;i<18;i++){
+  for(let i=0;i<27;i++){
    await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>0.2&&document.querySelector('.maze-dialog').dataset.state==='playing'&&document.querySelector('.maze-ready').hidden,null,{timeout:20000});seen.push(await page.locator('[data-hud="level"]').textContent());
-   await page.evaluate(()=>{const game=window.run;window.run=null;if(game.boss){while(game.boss.hp>0)game.hurtBoss(game.ghosts.find(g=>g.kind.boss));return;}game.pellets.fill(0);game.pellets[game.maze.id(1,1)]=1;game.left=1;game.ghosts.forEach(g=>{g.state='house';g.wait=1e9;});Object.assign(game.pac,{t:game.maze.id(2,1),d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
+   await page.evaluate(()=>{const game=window.run;window.run=null;if(game.finale){Object.assign(game.finale,{phase:3,known:0,gone:3});game.boss.hp=1;return;}if(game.boss){while(game.boss.hp>0)game.hurtBoss(game.ghosts.find(g=>g.kind.boss));return;}game.pellets.fill(0);game.pellets[game.maze.id(1,1)]=1;game.left=1;game.ghosts.forEach(g=>{g.state='house';g.wait=1e9;});Object.assign(game.pac,{t:game.maze.id(2,1),d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
    if(i%3===2){await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene');scenes++;const before=await picture(page);await page.waitForFunction(old=>document.querySelector('.maze-stage canvas').toDataURL()!==old,before,{timeout:3000});
     if(i===2)await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing',null,{timeout:12000});else await page.keyboard.press('Enter');}
   }
-  assert.deepEqual(seen,[1,2,3,4,5,6].flatMap(w=>[1,2,3].map(n=>`${w}-${n}`)));assert.equal(scenes,6);
+  assert.deepEqual(seen,[1,2,3,4,5,6,7,8,9].flatMap(w=>[1,2,3].map(n=>`${w}-${n}`)));assert.equal(scenes,9);await page.getByRole('button',{name:'One more?'}).click();
   await settle(page);assert.equal(await page.locator('[data-hud="level"]').textContent(),'00','the run leads to level 256');
-  const kept=await page.evaluate(()=>JSON.parse(localStorage.getItem('mazeProgress')));assert.equal(kept.cleared.length,18);assert.equal(Object.keys(kept.times).length,18);assert.equal(kept.bosses.length,6);assert(kept.achievements.includes('bosses')&&kept.achievements.includes('end'));
+  const kept=await page.evaluate(()=>JSON.parse(localStorage.getItem('mazeProgress')));assert.equal(kept.cleared.length,27);assert.equal(Object.keys(kept.times).length,27);assert.equal(kept.bosses.length,9);assert(kept.achievements.includes('bosses')&&kept.achievements.includes('end'));
   await context.close();
 
   // The archived page shares the demo inside its Retro Mode link.

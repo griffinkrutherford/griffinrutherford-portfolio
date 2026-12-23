@@ -473,7 +473,7 @@
     const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
     let ui = null, view, game, maze, loop, paused = false, shownBest = 0, hud = '';
     /* The run: one try from level 1 that counts, or practice on a chosen level that does not. */
-    let again = null, run = null, stage = null, board = null, progress = null, screens = null, entry = null, waiting = 0, finale = null;
+    let again = null, owed = null, run = null, stage = null, board = null, progress = null, screens = null, entry = null, waiting = 0, finale = null;
 
     function build() {
         const dialog = document.createElement('dialog');
@@ -661,7 +661,7 @@
     /* Starts a new try: from level 1, or on one level for practice. */
     function begin({practice = false, index = 0, difficulty} = {}) {
         const levels = skin && window.MazeLevels;
-        again = null; run = {practice, index, start: index, difficulty: difficulty || progress?.difficulty || 'normal', fruit: 0, deaths: 0};
+        settle(); again = null; run = {practice, index, start: index, difficulty: difficulty || progress?.difficulty || 'normal', fruit: 0, deaths: 0};
         startStage(levels ? {} : null);
         sound.play('start');
     }
@@ -743,7 +743,11 @@
         return anyway;
     }
 
+    /* Someone who leaves level 256 halfway keeps the score they had when they beat the game. */
+    function settle() { const waiting = owed; owed = null; waiting?.save(); }
+
     function finish(title = 'Game over') {
+        owed = null;
         loop.stop(); finale?.stop(); sound.ambient?.(null);
         const {score} = game, where = stage ? stage.id : String(game.level);
         let text, record = false;
@@ -796,12 +800,12 @@
         if (following.world === world) { startStage(carry); return; }
         ui.dialog.dataset.state = 'scene'; ui.pause.disabled = true; ui.boss.hidden = true; ui.card.hidden = true;
         ui.stage.focus({preventScroll: true});
-        sound.ambient?.(null);
+        finale?.stop(); sound.ambient?.(null);
         // After the real end the score counts; level 256 is there for whoever wants one more.
         screens.scene(world, home ? () => { again = carry; finish('The end'); } : () => startStage(carry));
     }
     function advance() {
-        if (again) { const carry = again; again = null; startStage(carry); return; }
+        if (again) { const carry = again; owed = entry; entry = null; again = null; startStage(carry); return; } // the initials wait for the last score
         begin({practice: true, index: window.MazeLevels.after(stage).index, difficulty: run.difficulty});
     }
 
@@ -868,7 +872,7 @@
 
     /* The level map, the high scores and the awards fill the whole panel. */
     function openScreen(name, details) {
-        loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.(null);
+        settle(); loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.(null);
         ui.overlay.hidden = true; ui.dialog.dataset.state = 'screen';
         ui.screens.hidden = false;
         screens.open(name, details);
@@ -902,7 +906,7 @@
     function onClosed() {
         loop.stop(); finale?.stop(); sound.ambient?.(null); sound.rest(); clearInterval(padTimer); screens?.stop();
         if (game && run && !run.practice) best.set(game.score);
-        gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
+        settle(); gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
         document.documentElement.classList.remove('maze-open');
         wear(null);
         updateDemo();

@@ -17,7 +17,7 @@
 .maze-title-card { position: absolute; z-index: 1; top: 12%; display: grid; gap: 8px; max-width: min(560px, calc(100% - 28px)); padding: 16px 22px 12px; background: #07040f; box-shadow: 0 0 0 4px var(--ink-primary); text-align: center; pointer-events: none; }
 .maze-title-card p { margin: 0; font: 400 11px/1.7 var(--pixel-font); }
 .maze-title-card p:first-child { color: #ffd93d; font-size: 18px; text-transform: uppercase; }
-.maze-title-card.is-scene { box-shadow: none; }
+.maze-title-card.is-scene { background: none; box-shadow: none; text-shadow: 2px 2px 0 #07040f, -1px -1px 0 #07040f; }
 /* pacman.css hides these until this file has loaded. */
 .maze-boss { position: absolute; z-index: 1; top: 3px; left: 50%; display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #07040f; font: 400 11px/1.4 var(--pixel-font); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
 .maze-boss-bar { display: inline-flex; gap: 3px; }
@@ -76,11 +76,12 @@
 /* The last boss: its voice in the hollow, the phone on the Pause screen, and the initials it writes */
 .maze-voice { position: absolute; z-index: 1; top: calc(50% + var(--pixel, 4px) * var(--voice-y, 0)); left: 50%; display: grid; place-items: center; width: calc(var(--pixel, 4px) * var(--voice-w, 140)); margin: 0; color: #ffd9cc; font: 400 clamp(10px, calc(var(--pixel, 4px) * 4.4), 20px)/1.8 var(--pixel-font); text-align: center; text-shadow: 0 0 8px #050208, 2px 2px 0 #050208; transform: translate(-50%, -50%); pointer-events: none; }
 .maze-voice[hidden], .maze-naming[hidden], .maze-call[hidden] { display: none; }
+.maze-dialog[data-state="paused"] :is(.maze-voice, .maze-naming) { visibility: hidden; }
 .maze-voice.is-near { color: #9fa6c8; }
 .is-naming .maze-voice { top: auto; bottom: 10px; width: calc(100% - 24px); transform: translateX(-50%); z-index: 2; }
 .maze-lives [data-count]:not([data-count=""])::after { content: attr(data-count); color: #ff9a8a; font-size: 1rem; }
-.maze-dialog .is-ringing { box-shadow: 0 0 0 3px #ffd93d; }
-.maze-dialog .is-ringing::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: #ffd93d; }
+.maze-dialog[data-state="playing"] .is-ringing { box-shadow: 0 0 0 3px #ffd93d; }
+.maze-dialog[data-state="playing"] .is-ringing::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: #ffd93d; }
 .maze-naming { position: absolute; inset: 0; z-index: 1; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 12px 12px 56px; background: rgba(8, 3, 12, .72); }
 .maze-naming p { margin: 0; font: 400 12px/1.6 var(--pixel-font); }
 .maze-naming .maze-naming-title { color: #ffd93d; font-size: 22px; text-transform: uppercase; }

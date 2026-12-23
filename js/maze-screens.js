@@ -226,18 +226,82 @@ window.createMazeScreens = function (game) {
             const hop = k => -Math.round(Math.abs(Math.sin(k)) * 34);
             d.pac(-10 + t * (d.w + 60), RIGHT, hop(t * 13)); d.put(skin.small[0], -44 + t * (d.w + 60), d.y + hop(t * 13 - 0.7)); d.put(skin.small[0], -62 + t * (d.w + 60), d.y + hop(t * 13 - 1.2));
         }},
-        {title: 'The end', text: 'Everybody goes home at closing time. The counter keeps counting.', long: true, draw(d, t) {
-            const walk = d.w + 60 - t * (d.w + 330);
-            for (let i = 0; i < 7; i++) d.boss(i, walk + 70 + i * 28, i % 2 ? -Math.round(Math.abs(Math.sin(t * 60)) * 3) : -Math.round(Math.abs(Math.cos(t * 60)) * 3));
-            for (let i = 0; i < 4; i++) d.ghost(i, walk - 12 + i * 17, 0, LEFT);
+        {title: 'The end', text: 'Everybody goes home at closing time. The counter keeps counting.', length: 12, still: 0.8, draw(d, t) {
+            // They walk home. Then nobody moves, everybody looks at you, and the picture turns out to be the inside of an eyelid.
+            const walked = Math.min(t, 0.42) / 0.42, walk = d.w + 60 - walked * (d.w / 2 + 130), stopped = t >= 0.42, bob = i => stopped ? 0 : -Math.round(Math.abs(Math.sin(t * 60 + i % 2 * 1.57)) * 3);
+            for (let i = 0; i < 7; i++) d.boss(i, walk + 70 + i * 28, bob(i));
+            for (let i = 0; i < 4; i++) d.ghost(i, walk - 12 + i * 17, 0, stopped && t > 0.5 ? 2 : LEFT);
             d.pac(walk - 36, LEFT);
-            if (t > 0.88) d.pac(-10 + (t - 0.88) / 0.12 * (d.w / 2 + 10), RIGHT); // somebody forgot the lights
-        }}
+            if (t > 0.56) d.words('The e d', 'Everybody goes home at'); if (t > 0.76) d.words('The e', 'no. not yet. come in.');
+            if (t > 0.5 && !still.matches) skin.dream.warp(d.c, y => Math.sin(y / 17 + t * 30) * (t - 0.5) * 26);
+            const shut = Math.max(0, Math.min(1, (t - 0.56) / 0.2)) - Math.max(0, Math.min(1, (t - 0.82) / 0.08)) * 0.45;
+            if (shut > 0) lids(d, shut, t > 0.82);
+        }},
+        {title: 'Act 7. Back to sleep', text: 'Quiet. It has only just dropped off.', draw(d, t) {
+            const x = -30 + t * (d.w + 100), step = i => -Math.round(Math.abs(Math.sin(t * 34 + i)) * 4);
+            d.c.fillStyle = '#4c2238'; for (let i = 0; i < d.w; i++) { const breath = Math.round(Math.sin(i / 21) * 2 + Math.sin(t * 9 + i / 60) * 2.5); d.c.fillRect(i, d.y + 12 + breath, 1, d.h); d.c.fillRect(i, 0, 1, 8 - breath); }
+            for (let i = 0; i < 4; i++) d.ghost(i, x - 26 + i * 17, step(i), RIGHT); // carried to bed
+            d.put(skin.dream.eyes[3], x, d.y - 22 + step(1)); d.pac(x + 52, RIGHT, step(2));
+            for (let k = 0; k < 3; k++) { const age = (t * 5 + k / 3) % 1; d.c.fillStyle = '#b7a7d6'; const zx = Math.round(x - 16 - age * 14), zy = Math.round(d.y - 40 - age * 22); d.c.fillRect(zx, zy, 4, 1); d.c.fillRect(zx + 2, zy + 1, 1, 1); d.c.fillRect(zx + 1, zy + 2, 1, 1); d.c.fillRect(zx, zy + 3, 4, 1); }
+        }},
+        {title: 'Act 8. You leave the house', text: 'You wave from the window. You do not wave back.', draw(d, t) {
+            const c = d.c, left = Math.round(d.w * 0.12), top = d.y - 60, wide = Math.min(110, Math.round(d.w * 0.5));
+            c.fillStyle = '#0b1226'; c.fillRect(0, 0, d.w, d.h); c.fillStyle = '#6b7fb5'; for (let i = 0; i < 30; i++) c.fillRect(i * 73 % d.w, i * 37 % (d.y - 20), 1, 1);
+            c.fillStyle = '#1a2c22'; c.fillRect(0, d.y + 8, d.w, d.h);
+            c.fillStyle = '#31422a'; c.fillRect(left, top + 18, wide, d.y + 8 - top - 18); c.fillStyle = '#5b3424'; for (let k = 0; k < 18; k++) c.fillRect(left - 6 + k * (wide / 40), top + 18 - k, wide + 12 - k * (wide / 20), 1);
+            const door = left + wide - 26, window = left + 14;
+            c.fillStyle = '#ffe9a8'; c.fillRect(door, d.y - 16, 16, 24); c.fillRect(window, d.y - 42, 40, 34); // there is nobody else in there
+            const wave = Math.floor(t * 40) % 2;
+            c.save(); c.beginPath(); c.rect(window, d.y - 42, 40, 34); c.clip(); d.put(skin.bosses[8].normal, window + 20, d.y - 18); c.fillStyle = '#6c6236'; c.fillRect(window + 33 + wave * 3, d.y - 36, 4, 12); c.restore();
+            c.fillStyle = '#5b3424'; c.fillRect(window + 19, d.y - 42, 2, 34); c.fillRect(window, d.y - 27, 40, 2);
+            const far = Math.max(0, t - 0.12) / 0.88; d.pac(door + 8 + far * (d.w - door + 20), RIGHT);
+        }},
+        {title: 'Morning', text: 'Coin Street. One dot left.', length: 15, still: 0.8, draw: morning}
     ];
+
+    /* An eye closing over the whole picture: how much of it is lid, and whether it now looks back. */
+    function lids(d, shut, awake) {
+        const {c, w, h} = d, mid = h / 2;
+        for (let x = 0; x < w; x++) {
+            const bow = 1 - ((x - w / 2) / (w * 0.62)) ** 2, gap = Math.max(0, bow * mid * 1.5 * (1 - shut)), top = Math.round(mid - gap), foot = Math.round(mid + gap);
+            c.fillStyle = '#8a4660'; c.fillRect(x, 0, 1, top); c.fillRect(x, foot, 1, h - foot);
+            c.fillStyle = '#a9617a'; for (let y = x * x * 5 % 17; y < h; y += 17) if (y < top - 3 || y > foot + 3) c.fillRect(x, y, 1, 1);
+            if (awake) { // somebody is on the other side of the lid
+                c.fillStyle = '#f3e9f4'; c.fillRect(x, top, 1, foot - top); c.fillStyle = '#c9b4d0'; c.fillRect(x, top, 1, 7);
+                if (Math.abs(x - w / 2) > 46) { c.fillStyle = '#c58aa8'; for (const k of [-0.5, -0.1, 0.35]) { const v = mid + k * gap + Math.sin(x / 7 + k * 9) * 3; if (v > top && v < foot) c.fillRect(x, Math.round(v), 1, 1); } }
+            }
+            c.fillStyle = '#2c1024'; c.fillRect(x, top - 2, 1, 3); c.fillRect(x, foot, 1, 2);
+            if (x % 9 < 2) c.fillRect(x, top, 1, 6);
+        }
+        if (awake) { eye = eye || skin.dream.disc(41, (x, y) => { const r = Math.hypot(x, y); return r > 20 ? null : x < -3 && y < -3 && r > 5 && r < 11 ? '#ffffff' : r < 10 ? '#0d0a22' : r > 17 ? '#0f5a66' : '#3cc7bd'; }); d.put(eye, w / 2, mid); }
+    }
+    let eye = null, dawn = null;
+    /* Everyone it ever swallowed, sitting around the last dot. Nobody takes it. */
+    function morning(d, t) {
+        const {c, w, h, y} = d, light = Math.min(1, t * 1.8);
+        if (!dawn || dawn.width !== w || dawn.height !== h) {
+            dawn = document.createElement('canvas'); dawn.width = w; dawn.height = h;
+            const p = dawn.getContext('2d'), sky = ['#23204e', '#3f2f66', '#6d4677', '#a96179', '#dd8a72', '#f6bd7d'], ground = y - 26;
+            for (let j = 0; j < ground; j++) for (let i = 0; i < w; i++) { const v = j / ground * 5.4, k = Math.floor(v), next = (v - k) * 4 > [0.5, 2.5, 3.5, 1.5][(i & 1) + (j & 1) * 2]; p.fillStyle = sky[Math.min(5, k + (next ? 1 : 0))]; p.fillRect(i, j, 1, 1); }
+            for (let k = 0, x = -6; x < w; k++) { const wide = 18 + k * 13 % 17, tall = 16 + k * 23 % 26; p.fillStyle = '#2a2350'; p.fillRect(x, ground - tall, wide, tall); p.fillStyle = '#3d3168'; p.fillRect(x, ground - tall, wide, 1); for (let a = 3; a < wide - 3; a += 5) for (let b = 4; b < tall - 4; b += 6) { p.fillStyle = (k * 7 + a * 3 + b) % 5 ? '#1d183d' : '#ffd98a'; p.fillRect(x + a, ground - tall + b, 2, 3); } x += wide + 2; }
+            p.fillStyle = '#4a3a63'; p.fillRect(0, ground, w, h); p.fillStyle = '#57456f'; for (let j = ground; j < h; j += 9) for (let i = (j - ground) / 9 % 2 * 9; i < w; i += 18) p.fillRect(i, j, 17, 8); p.fillStyle = '#f0b98a'; p.fillRect(0, ground, w, 1);
+        }
+        c.drawImage(dawn, 0, 0); c.fillStyle = `rgba(12, 9, 34, ${(0.6 * (1 - light)).toFixed(2)})`; c.fillRect(0, 0, w, h);
+        const mid = w / 2, floor = y + 20, wide = Math.min(w * 0.43, 104), breath = i => still.matches ? 0 : Math.round(Math.sin(t * 24 + i) * 0.9);
+        const shade = (x, at, r) => { c.fillStyle = 'rgba(20, 12, 44, .4)'; c.fillRect(Math.round(x - r), Math.round(at), r * 2, 3); };
+        for (let i = 0; i < 9; i++) { const a = Math.PI * (1 + (i + 0.5) / 9), x = mid + Math.cos(a) * wide, at = floor - 6 + Math.sin(a) * 30; shade(x, at + 9, 9); d.put(skin.bosses[i].normal, x, at - 3 + breath(i)); }
+        for (let i = 0; i < 4; i++) { const a = [2.86, 2.36, 0.78, 0.28][i], x = mid + Math.cos(a) * wide * 0.78, at = floor + 6 + Math.sin(a) * 22; shade(x, at + 5, 6); d.ghost(i, x, at - y + breath(i + 9), x < mid ? RIGHT : LEFT); }
+        const arrive = Math.min(1, t / 0.3), x = -14 + (mid + 14) * arrive, seat = floor + 32;
+        shade(x, seat + 5, 6); d.put(art.pac[arrive < 1 ? RIGHT : 0][arrive < 1 ? [0, 1, 2, 1][Math.floor(d.time * 10) % 4] : 0], x, seat);
+        const dot = floor + 7;
+        c.fillStyle = '#fff3d8'; c.fillRect(Math.round(mid) - 2, dot - 2, 4, 4);
+        if (t > 0.42) d.words('Morning', 'Nobody takes it.');
+        if (t > 0.74) { d.words('Morning', 'It is only a dot.'); if (t < 0.8 || t > 0.84) { c.fillStyle = '#2a1038'; c.fillRect(Math.round(mid) - 1, dot - 1 + (t > 0.84 ? 1 : 0), 2, 2); } } // it looks round, blinks, and looks at whoever just sat down
+    }
 
     function scene(index, done) {
         stop();
-        const show = SCENES[index], canvas = ui.canvas, c = canvas.getContext('2d'), length = still.matches ? 3.5 : show.long ? 11 : 7, begun = performance.now();
+        const show = SCENES[index], canvas = ui.canvas, c = canvas.getContext('2d'), length = still.matches ? 3.5 : show.length || 7, begun = performance.now();
         ui.cardName.textContent = show.title; ui.cardHint.textContent = show.text; ui.card.hidden = false; ui.card.classList.add('is-scene');
         say(`${show.title}. ${show.text} Press any key to go on.`);
         sound.play('start');
@@ -245,13 +309,14 @@ window.createMazeScreens = function (game) {
         const w = canvas.width, h = canvas.height, y = Math.round(h * 0.62);
         const put = (image, x, at) => c.drawImage(image, Math.round(x - image.width / 2), Math.round(at - image.height / 2));
         const d = {c, w, h, y, put, time: 0,
+            words(title, text) { if (ui.cardHint.textContent === text) return; ui.cardName.textContent = title; ui.cardHint.textContent = text; say(text); },
             pac: (x, dir, dy = 0) => put(art.pac[dir][[0, 1, 2, 1][Math.floor(d.time * 14) % 4]], x, y + dy),
             ghost(look, x, dy, dir) { put(art.ghosts[look][Math.floor(d.time * 7) % 2], x, y + dy); put(art.eyes[dir], x, y + dy - 1); },
             boss: (look, x, dy = 0, blue = false) => put(skin.bosses[look][blue ? 'blue' : 'normal'], x, y - 4 + dy)};
         const paint = now => {
             d.time = Math.max(0, (now - begun) / 1000); // the first frame can carry a time from before the scene began
             c.fillStyle = '#07040f'; c.fillRect(0, 0, w, h);
-            show.draw(d, still.matches ? 0.62 : Math.min(1, d.time / length));
+            show.draw(d, still.matches ? show.still || 0.62 : Math.min(1, d.time / length));
             if (d.time >= length) finishScene(); else frame = requestAnimationFrame(paint);
         };
         frame = requestAnimationFrame(paint);

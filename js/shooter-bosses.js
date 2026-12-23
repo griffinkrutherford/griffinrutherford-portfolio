@@ -500,7 +500,7 @@
         const pass = {id: 'pass', tell: 0.8, length: 3.4, rest: 1, step(t, dt, api) { if (api.every(t, dt, 6)) api.beam(0, 22, 0.9, 2); if (t > 0.6 && api.every(t, dt, 0.55)) { api.shoot(-36, 6, DOWN + 0.05, 60); api.shoot(36, 6, DOWN - 0.05, 60); } }};
         const glass = {id: 'glass', x: 0, y: 14, w: 22, h: 30, weak: true};
         BOSSES.b7 = {
-            id: 'b7', name: 'The Other Pilot', line: 'It has been practising being you.', w: 86, h: 98, enter: 3.6,
+            id: 'b7', name: 'The Other Pilot', line: 'It has been practicing being you.', w: 86, h: 98, enter: 3.6,
             move(t, phase, out) { const k = phase > 1 ? 1.25 : 1; out.x = 90 + 40 * sin(t * 0.66 * k) * (0.7 + 0.3 * sin(t * 0.31)); out.y = 66 + 4 * sin(t * 1.1); },
             phases: [
                 {hp: 38, parts: [glass, {id: 'left', x: -30, y: -20, w: 24, h: 36, hp: 16}, {id: 'right', x: 30, y: -20, w: 24, h: 36, hp: 16}], attacks: [volley, spread]},
@@ -570,7 +570,9 @@
                 {hp: 70, parts: [pupil], attacks: [everything, lash, stare, tears]}
             ],
             draw(ctx, boss, t, calm) {
-                const {phase, dying, attack} = boss, x = round(boss.x), y = round(boss.y + (boss.entering > 0 ? 0 : 0));
+                const {phase, dying, attack} = boss, come = boss.entering > 0;
+                /* It does not arrive. It opens, in the place where it has always been. */
+                const x = come ? 90 : round(boss.x), y = come ? 90 : round(boss.y);
                 const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : (t * 0.11) % 1 > 0.985 ? 1 : 0;
                 const wide = dying > 0 ? 1 - smooth(dying * 1.15) : boss.entering > 0 ? smooth(1 - boss.entering * 1.15) : 1 - shut, high = 50 * wide;
                 const echo = phase === 1 && attack.id ? ECHO(attack.id) : phase, art = iris()[echo & 3], aim = clamp(((boss.ship || 90) - x) / 90, -1, 1) * 5, ix = x + round(aim), iy = y + 2;

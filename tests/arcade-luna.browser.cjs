@@ -81,9 +81,9 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('pixels',async()=>{
    for(const deviceScaleFactor of [1,1.25,1.5,2,2.625]){
     const {context,page}=await open({deviceScaleFactor,reducedMotion:deviceScaleFactor===2?'reduce':'no-preference'});await toShooter(page);await page.locator('.kv-screen [data-act="play"]').click();await endShooter(page,'over','over');
-    const {face,font,anim}=await page.locator('.luna-face').evaluate(el=>({face:parseFloat(getComputedStyle(el).width),font:parseFloat(getComputedStyle(el).fontSize),anim:getComputedStyle(el).animationName}));
+    const {face,font}=await page.locator('.luna-face').evaluate(el=>({face:parseFloat(getComputedStyle(el).width),font:parseFloat(getComputedStyle(el).fontSize)}));
     const whole=(css,unit)=>{const n=css*deviceScaleFactor/unit;assert(Math.abs(n-Math.round(n))<.02&&n>.9,`${deviceScaleFactor}: ${css} is ${n} per pixel`);};whole(face,114);whole(font,8);assert(font>=10);
-    assert.equal(anim,deviceScaleFactor===2?'none':'luna-idle');await shot(page,`kv-lost-ratio-${deviceScaleFactor}`);await context.close();
+    const frames=await page.evaluate(()=>new Promise(done=>{const seen=new Set(),el=document.querySelector('.luna-face'),t=setInterval(()=>seen.add(el.dataset.frame),40);setTimeout(()=>{clearInterval(t);done([...seen].sort().join(''));},7000);}));assert.equal(frames,deviceScaleFactor===2?'0':'0123');await shot(page,`kv-lost-ratio-${deviceScaleFactor}`);await context.close();
    }
    // With every level open there is no question mark to wonder about.
    const {context,page}=await open();await unlock(page,'maze','9-3');await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.ArcadeLuna&&window.createMazeScreens);await page.locator('#maze-levels').click();

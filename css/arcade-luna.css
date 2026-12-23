@@ -22,15 +22,9 @@
 .luna-link:hover { background: #28366a; color: #fff; }
 .luna-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
-/* A blink, a flick of an ear, now and then a wave. */
-@keyframes luna-idle {
-    0%, 8%, 12%, 38%, 41%, 57%, 60%, 63%, 100% { background-position-x: 0; }
-    4%, 10% { background-position-x: calc(var(--luna-pixel) * -342); }
-    39%, 80% { background-position-x: calc(var(--luna-pixel) * -114); }
-    82% { background-position-x: 0; }
-    58%, 61% { background-position-x: calc(var(--luna-pixel) * -228); }
-}
-@media (prefers-reduced-motion: no-preference) { .luna-face { animation: luna-idle 7s step-end infinite; } }
+.luna-face[data-frame="1"] { background-position-x: calc(var(--luna-pixel) * -114); }
+.luna-face[data-frame="2"] { background-position-x: calc(var(--luna-pixel) * -228); }
+.luna-face[data-frame="3"] { background-position-x: calc(var(--luna-pixel) * -342); }
 
 /* The title screen: one quiet line, and only her helmet. */
 .luna-card.is-title { display: flex; justify-content: center; align-items: center; gap: 10px; width: auto; padding: 0; background: none; box-shadow: none; }

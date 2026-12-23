@@ -101,6 +101,14 @@
     }
     if (here) addEventListener('resize', size);
 
+    /* Rest 0, blink 1, ear 2, wave 3, and how long. She stops when nobody can see her. */
+    const LIFE = [[0, 500], [3, 280], [0, 280], [3, 280], [0, 1900], [1, 140], [0, 1200], [2, 160], [0, 160], [2, 160], [0, 2400], [1, 140], [0, 1600]];
+    function live(face, at = 0) {
+        if (!face.getClientRects().length || matchMedia('(prefers-reduced-motion: reduce)').matches) { face.dataset.frame = 0; return; }
+        const [frame, time] = LIFE[at % LIFE.length];
+        face.dataset.frame = frame; setTimeout(live, time, face, at + 1);
+    }
+
     function link(game, place) {
         const a = el('a', 'luna-link');
         a.href = address(game, place); a.target = '_blank'; a.rel = 'noopener';
@@ -124,7 +132,7 @@
             card.append(el('p', 'luna-says', words), el('p', 'luna-about', place === 'ending' ? SOON : ABOUT[visits++ % ABOUT.length]));
         }
         if (columns) card.style.setProperty('--luna-span', columns - host.children.length % columns); // what is left of the row
-        card.append(link(game, place)); host.append(card); size();
+        card.append(link(game, place)); host.append(card); size(); live(face);
     }
 
     return {visit, pick, address, LINES, ABOUT: [...ABOUT, SOON]};

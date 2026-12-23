@@ -96,6 +96,7 @@ window.ArcadeCabinets = (function () {
             return whole >= fits * .8 ? whole : Math.max(.5, fits);
         };
         const setHeight = () => { stage.style.setProperty('--tall', `${Math.round((inHand.matches ? FEET : TALL) * most() * METRE / (devicePixelRatio || 1))}px`); };
+        addEventListener('resize', setHeight); // before the page is laid out again, so that the observer below finds the height settled
         setHeight();
 
         /* The window onto the plane of the glass for one machine: pixels per metre and the metres at the left and top edge. */
@@ -414,7 +415,7 @@ window.ArcadeCabinets = (function () {
             // The machine itself comes well before the card does, its other sides once it is on screen.
             new IntersectionObserver(entries => { if (!asked && entries.at(-1).isIntersecting) { asked = true; loadSheets().catch(give); } }, {rootMargin: '1400px 0px'}),
             new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; copies(); if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } }),
-            new ResizeObserver(() => { setHeight(); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); })
+            new ResizeObserver(() => { requestAnimationFrame(setHeight); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); })
         ];
         for (const watcher of watchers) watcher.observe(stage);
 

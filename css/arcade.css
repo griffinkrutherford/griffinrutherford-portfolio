@@ -1,0 +1,23 @@
+/* The game selector on the homepage card and in the start screens (js/arcade.js). */
+.arcade-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 2px 0 12px; }
+.arcade-bar .arcade-arrow { min-width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
+.arcade-arrow.is-next svg { transform: scaleX(-1); }
+.arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--pixel-font); color: #fff; }
+.arcade-name strong { font: 400 20px/1.1 var(--pixel-font); text-transform: uppercase; }
+.arcade-name span { font-size: 12px; line-height: 1.4; color: #e2dcf2; }
+.arcade-name i { display: flex; gap: 6px; }
+.arcade-name b { width: 6px; height: 6px; background: rgba(255, 255, 255, .34); }
+.arcade-name b.is-on { background: #ffd93d; }
+
+.arcade-screen {
+    position: relative; display: grid; place-items: center; width: 100%; min-height: 380px; overflow: hidden; cursor: pointer;
+    border-radius: 14px; background: #07040f; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+.maze-screen[hidden], .arcade-screen[hidden] { display: none; }
+.arcade-screen[data-state="loading"]::before, .arcade-screen[data-state="failed"]::before { content: 'Loading'; position: absolute; color: #cfc8e6; font: 400 12px/1 var(--pixel-font); }
+.arcade-screen[data-state="failed"]::before { content: 'Could not load. Try again.'; }
+.maze-screen.from-right, .arcade-screen.from-right { animation: arcade-in .28s steps(7) both; --from: 36px; }
+.maze-screen.from-left, .arcade-screen.from-left { animation: arcade-in .28s steps(7) both; --from: -36px; }
+@keyframes arcade-in { from { opacity: .2; transform: translateX(var(--from)); } }
+@media (max-width: 640px) { .arcade-name strong { font-size: 16px; } .arcade-name span { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .maze-screen, .arcade-screen { animation: none !important; } }

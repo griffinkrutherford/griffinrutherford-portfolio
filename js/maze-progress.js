@@ -1,6 +1,6 @@
 /*
  * What this browser remembers about the maze: opened and cleared levels, best practice scores, achievements and the chosen difficulty.
- * Counted runs open levels. Practice runs only ever change their own best scores.
+ * Counted runs clear levels, set best times and lead to level 256. Practice runs only ever change their own best scores.
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.MazeProgress = make();
@@ -23,7 +23,7 @@
 
     function create(storage = () => window.localStorage) {
         let state = null;
-        const empty = () => ({version: VERSION, open: 0, cleared: [], bosses: [], practice: {}, achievements: [], difficulty: 'normal'});
+        const empty = () => ({version: VERSION, open: 0, cleared: [], bosses: [], times: {}, practice: {}, achievements: [], difficulty: 'normal'});
         function read() {
             if (state) return state;
             state = empty();
@@ -36,6 +36,7 @@
                     state.bosses = list(saved.bosses, n => whole(n, 0, LAST));
                     state.achievements = list(saved.achievements, key => ACHIEVEMENTS.some(a => a.key === key));
                     for (const [index, score] of Object.entries(saved.practice || {})) if (whole(Number(index), 0, KILL) && whole(score, 1, 1e9)) state.practice[index] = score;
+                    for (const [index, seconds] of Object.entries(saved.times || {})) if (whole(Number(index), 0, KILL) && Number.isFinite(seconds) && seconds > 0 && seconds < 36000) state.times[index] = seconds;
                     if (['easy', 'normal', 'hard', 'eater'].includes(saved.difficulty)) state.difficulty = saved.difficulty;
                 }
             } catch (error) { /* blocked or damaged: start fresh */ }
@@ -46,14 +47,17 @@
             get open() { return read().open; },
             get difficulty() { return read().difficulty; },
             set difficulty(key) { read().difficulty = key; write(); },
-            isOpen: index => index <= read().open,
+            // Every level can be practised from the first visit, except the one that should not exist.
+            isOpen: index => index < KILL || read().open >= KILL,
             isCleared: index => read().cleared.includes(index),
             best: index => read().practice[index] || 0,
+            time: index => read().times[index] || 0,
             has: key => read().achievements.includes(key),
             list: () => ACHIEVEMENTS.map(a => ({...a, done: read().achievements.includes(a.key)})),
             /* A level was cleared in a counted run. */
-            clear(index, boss) {
+            clear(index, boss, seconds) {
                 read();
+                if (seconds > 0 && !(state.times[index] <= seconds)) state.times[index] = Math.round(seconds * 10) / 10;
                 if (!state.cleared.includes(index)) state.cleared.push(index);
                 if (boss && !state.bosses.includes(index)) state.bosses.push(index);
                 state.open = Math.max(state.open, Math.min(KILL, index + 1));

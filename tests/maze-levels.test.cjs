@@ -178,14 +178,14 @@ test('the pilot still decides quickly with more ghosts and special floors', () =
     times.sort((a, b) => a - b); assert(times[times.length >> 1] < 2, `${times[times.length >> 1]} ms`);
 });
 
-test('progress: counted runs open levels, practice only keeps its own best', () => {
+test('progress: counted runs clear levels and lead to the last one, practice only keeps its own best', () => {
     const data = {}, storage = () => ({getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = v; }}), p = progressIn(storage);
-    assert.equal(p.isOpen(0), true); assert.equal(p.isOpen(1), false);
-    assert.equal(p.practise(0, 900), true); assert.equal(p.practise(0, 500), false); assert.equal(p.best(0), 900); assert.equal(p.isOpen(1), false); assert.equal(p.isCleared(0), false);
-    p.clear(0, false); assert.equal(p.isOpen(1), true); p.clear(17, true); assert.equal(p.isOpen(18), true);
+    assert.equal(p.isOpen(0) && p.isOpen(17), true); assert.equal(p.isOpen(18), false, 'the last level is hidden');
+    assert.equal(p.practise(0, 900), true); assert.equal(p.practise(0, 500), false); assert.equal(p.best(0), 900); assert.equal(p.isCleared(0), false);
+    p.clear(0, false, 52.34); p.clear(0, false, 80); assert.equal(p.isCleared(0), true); assert.equal(p.time(0), 52.3); assert.equal(p.isOpen(18), false); p.clear(17, true); assert.equal(p.isOpen(18), true);
     assert.equal(p.earn('boss').name, 'Rent strike'); assert.equal(p.earn('boss'), null); assert.equal(progressIn(storage).has('boss'), true);
     for (const junk of ['{', '5', '{"version":1,"open":"x","cleared":[99,"a"],"practice":{"0":-1,"77":5},"achievements":["no"],"difficulty":"god"}']) { data.mazeProgress = junk; const q = progressIn(storage); assert.equal(q.open, 0); assert.equal(q.best(0), 0); assert.equal(q.difficulty, 'normal'); assert.equal(q.bosses(), 0); }
-    const blocked = progressIn(() => { throw new Error('SecurityError'); }); blocked.clear(0); assert.equal(blocked.isOpen(1), true);
+    const blocked = progressIn(() => { throw new Error('SecurityError'); }); blocked.clear(0); assert.equal(blocked.isCleared(0), true);
     assert(ACHIEVEMENTS.length >= 8);
 });
 

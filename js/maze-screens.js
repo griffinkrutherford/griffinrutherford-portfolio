@@ -20,7 +20,8 @@ window.createMazeScreens = function (game) {
 
     /* ---------- The level map ---------- */
 
-    const isOpen = stage => stage === KILL ? secret || progress.isOpen(KILL.index) : progress.isOpen(stage.index);
+    const isOpen = stage => (stage === KILL && secret) || progress.isOpen(stage.index);
+    const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
     /* A world's own maze, three pixels to a tile. */
     function plan(stage) {
@@ -45,13 +46,13 @@ window.createMazeScreens = function (game) {
     const plans = new Map(), planOf = stage => { if (!plans.has(stage)) plans.set(stage, plan(stage)); return plans.get(stage); };
 
     function stageButton(stage) {
-        const node = el('button', 'maze-level'), open = isOpen(stage), done = progress.isCleared(stage.index), best = progress.best(stage.index);
+        const node = el('button', 'maze-level'), done = progress.isCleared(stage.index), best = progress.best(stage.index), time = progress.time(stage.index);
         node.type = 'button'; node.dataset.level = stage.id;
-        node.classList.add(open ? done ? 'is-cleared' : 'is-open' : 'is-locked');
-        node.append(el('b', '', stage.id), el('span', 'maze-level-state', !open ? 'Locked' : best ? points(best) : done ? 'Cleared' : 'Open'));
-        node.setAttribute('aria-label', `${stage.id}, ${open ? stage.name : 'locked'}${stage.boss && open ? ', boss' : ''}${done ? ', cleared' : ''}${best ? `, practice best ${points(best)}` : ''}`);
+        node.classList.add(done ? 'is-cleared' : 'is-open');
+        node.append(el('b', '', stage.id), el('span', 'maze-level-state', done ? `Cleared${time ? ` ${clock(time)}` : ''}` : stage.boss ? 'Boss' : 'Open'));
+        node.setAttribute('aria-label', `${stage.id}, ${stage.name}${stage.boss ? ', boss' : ''}${done ? `, cleared${time ? ` in ${clock(time)}` : ''}` : ''}${best ? `, practice best ${points(best)}` : ''}`);
         node.addEventListener('focus', () => pick(stage));
-        node.addEventListener('click', () => { pick(stage); if (matchMedia('(pointer: coarse)').matches || !isOpen(stage)) return; practise(); });
+        node.addEventListener('click', () => { pick(stage); if (matchMedia('(pointer: coarse)').matches) return; practise(); });
         return node;
     }
 
@@ -59,24 +60,22 @@ window.createMazeScreens = function (game) {
     function pick(stage) {
         picked = stage;
         ui.screens.querySelectorAll('.maze-level').forEach(node => node.classList.toggle('is-picked', node.dataset.level === stage.id));
-        const open = isOpen(stage), best = progress.best(stage.index);
-        detail.name.textContent = open ? `${stage.id} ${stage.name}` : `${stage.id} Locked`;
-        detail.hint.textContent = open ? stage.hint : 'Reach this level in a game from level 1 to open it.';
-        detail.best.textContent = open ? `Practice best: ${best ? points(best) : 'none yet'}` : '';
-        detail.cast.replaceChildren(...(open ? stage.cast.filter(kind => !kind.partner).map(kind => {
+        const best = progress.best(stage.index), time = progress.time(stage.index);
+        detail.name.textContent = `${stage.id} ${stage.name}`; detail.hint.textContent = stage.hint;
+        detail.best.textContent = `Practice best: ${best ? points(best) : 'none yet'}${time ? `. Best time in a game: ${clock(time)}` : ''}`;
+        detail.cast.replaceChildren(...stage.cast.filter(kind => !kind.partner).map(kind => {
             const who = el('li'), look = kind.boss ? skin.bosses[kind.look].normal : kind.look < 4 ? art.ghosts[kind.look][0] : skin.ghosts[kind.look - 4][0];
             const face = picture(look, kind.boss ? 1.5 : 2);
             if (!kind.boss) face.getContext('2d').drawImage(art.eyes[RIGHT], 2, 4);
             who.append(face, el('span', '', kind.nick)); who.title = kind.note || ''; return who;
-        }) : []));
-        detail.practice.disabled = !open;
+        }));
         detail.box.style.setProperty('--world', stage.theme.primary);
     }
     const practise = () => { if (picked && isOpen(picked)) play({practice: true, index: picked.index, difficulty: progress.difficulty}); };
 
-    function map() {
+    function map({focus} = {}) {
         const world = (name, number, stages) => {
-            const box = el('section', `maze-world${stages.some(isOpen) ? '' : ' is-locked'}`), title = el('h4'), badge = el('span', 'maze-badge', String(number)), row = el('div', 'maze-levels');
+            const box = el('section', 'maze-world'), title = el('h4'), badge = el('span', 'maze-badge', String(number)), row = el('div', 'maze-levels');
             badge.addEventListener('click', () => type(String(number))); // the hidden way in, for fingers
             title.append(badge, el('span', '', name)); row.append(...stages.map(stageButton));
             box.style.setProperty('--world', stages[0].theme.primary); box.style.setProperty('--world-2', stages[0].theme.secondary);
@@ -101,15 +100,19 @@ window.createMazeScreens = function (game) {
         const fresh = button('New game', () => play({difficulty: progress.difficulty}), 'glass-btn-primary');
         fresh.setAttribute('aria-describedby', 'maze-count-note');
         act.append(fresh, note);
-        const rule = el('p', 'maze-count-note', 'New game starts at 1-1 and counts for the high scores. Practice does not count, and opens nothing.');
+        const rule = el('p', 'maze-count-note', 'New game starts at 1-1 and counts for the high scores. Practice on any level does not count.');
         rule.id = 'maze-count-note';
         start.append(modes, act, rule);
         box.append(about, detail.cast, detail.practice);
         base.append(box, start);
         ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Close', close)), grid, base);
+        // The arrows that lead to the other games.
+        if (window.Arcade) { const games = el('div', 'arcade-bar maze-games'); ui.screens.firstChild.firstChild.after(games); window.Arcade.selector(games, 'maze'); }
         const first = picked && isOpen(picked) ? picked : ALL[Math.min(progress.open, 17)];
         pick(first);
         const node = ui.screens.querySelector(`[data-level="${first.id}"]`);
+        const arrow = focus && ui.screens.querySelector(`.maze-games [data-step="${focus === 'previous' ? -1 : 1}"]`);
+        if (arrow) { arrow.focus({preventScroll: true}); return; }
         node.focus({preventScroll: true}); node.closest('.maze-world').scrollIntoView({block: 'nearest'});
     }
 

@@ -402,19 +402,23 @@
 
     /* Fixed 120 Hz steps. Frame times close to a whole number of steps are rounded, so 60 and 120 Hz screens stay even. */
     function createLoop(tick) {
-        let frame = 0, last = 0, spare = 0;
+        let frame = 0, last = 0, spare = 0, owed = 0;
         const run = now => {
             frame = requestAnimationFrame(run);
             let passed = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
             const whole = Math.round(passed / STEP);
-            if (whole && Math.abs(passed - whole * STEP) < .0016) passed = whole * STEP;
+            if (whole && Math.abs(passed - whole * STEP) < .0016) {
+                // Rounding always the same way would make the game slower than its music: more than one part in a hundred is paid back.
+                owed += passed - whole * STEP; owed -= Math.sign(owed) * Math.min(Math.abs(owed), passed / 100); passed = whole * STEP;
+                if (Math.abs(owed) >= STEP) { const step = Math.sign(owed) * STEP; owed -= step; passed += step; }
+            }
             spare += passed;
             let steps = 0;
             while (spare >= STEP - 1e-6) { spare -= STEP; steps++; }
             tick(steps, now / 1000);
         };
         return {
-            start() { if (!frame) { last = performance.now(); spare = 0; frame = requestAnimationFrame(run); } },
+            start() { if (!frame) { last = performance.now(); spare = owed = 0; frame = requestAnimationFrame(run); } },
             stop() { cancelAnimationFrame(frame); frame = 0; },
             get running() { return frame !== 0; }
         };

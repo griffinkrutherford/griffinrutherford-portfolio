@@ -101,3 +101,13 @@ test('nothing in the maze sounds like the famous one', () => {
     assert.doesNotMatch(read('js/pacman.js') + read('js/maze-recordings.js'), /bite \^= 1/, 'no two tones in turn');
     for (const [name, rate] of Object.values(bites).map(b => [b[0], b[2]])) assert.ok(name && rate > 0);
 });
+
+test('the shooter runs at the speed of its music on every screen', () => {
+    const text = read('js/shooter.js'), from = text.indexOf('    function createLoop(tick)'), body = text.slice(from, text.indexOf('\n    }\n', from) + 7);
+    for (const hertz of [48, 55, 59.6, 60, 65, 75, 90, 120, 144, 165, 240]) {
+        let steps = 0, next = null, now = 0;
+        const loop = new Function('STEP', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', `${body}\nreturn createLoop;`)(1 / 120, run => { next = run; return 1; }, () => {}, {now: () => now})(n => { steps += n; });
+        loop.start(); for (let i = 0; i < hertz * 60; i++) { now += 1000 / hertz; next(now); }
+        assert.ok(Math.abs(steps / 7200 - 1) < 0.0125, `${hertz} Hz: ${(steps / 72).toFixed(1)} %`);
+    }
+});

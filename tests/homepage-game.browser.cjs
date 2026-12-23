@@ -122,6 +122,7 @@ const fs=require('node:fs');
    for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count(),panes=await page.locator('.glass-lens').count();assert(live<=(width<=768?0:4),`${live} live filters at ${width}`);assert(panes<=(width<=768?7:13),`${panes} glass panes at ${width}`);}
    await page.locator('#play-game').click();assert(await fits());
    assert(await page.locator('.maze-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+.5&&b.top>=0&&b.bottom<=innerHeight+.5;}),`the game fits ${width}`);
+   assert(await page.locator('.maze-stats > div').evaluateAll(all=>{const row=document.querySelector('.maze-stats').getBoundingClientRect();return all.every(d=>{const b=d.getBoundingClientRect();return b.left>=row.left&&b.right<=row.right+.5&&d.scrollWidth<=d.clientWidth+1;});}),`score, best, level and lives fit ${width}`);
    await page.screenshot({path:`${out}/game-${width}.png`});await context.close();
   }
 

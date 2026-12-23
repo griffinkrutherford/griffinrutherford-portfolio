@@ -28,17 +28,22 @@ window.createMazeScreens = function (game) {
         const maze = mazeOf(stage), colours = skin.palette(stage), canvas = el('canvas', 'maze-plan'), S = 3;
         canvas.width = maze.W * S; canvas.height = maze.H * S; canvas.setAttribute('aria-hidden', 'true');
         const c = canvas.getContext('2d'), solid = (x, y) => maze.rows[y]?.[x] === '#';
-        c.fillStyle = '#07040f'; c.fillRect(0, 0, canvas.width, canvas.height);
+        c.fillStyle = '#1d1526'; c.fillRect(0, 0, canvas.width, canvas.height);
         for (let y = 0; y < maze.H; y++) for (let x = 0; x < maze.W; x++) {
             const t = maze.id(x, y);
             if (solid(x, y)) {
                 c.fillStyle = colours.body; c.fillRect(x * S, y * S, S, S);
                 c.fillStyle = colours.light; if (!solid(x, y - 1)) c.fillRect(x * S, y * S, S, 1);
+                c.fillStyle = '#0d0815'; if (!solid(x, y + 1)) c.fillRect(x * S, y * S + 2, S, 1);
             } else if (maze.ice[t]) { c.fillStyle = '#23476e'; c.fillRect(x * S, y * S, S, S); }
             else if (maze.belt[t]) { c.fillStyle = '#4a4433'; c.fillRect(x * S, y * S, S, S); }
             else if (maze.gate[t]) { c.fillStyle = stage.rule === 'soft' ? colours.dark : maze.gate[t] === 1 ? '#f0b84a' : '#7fd8ff'; c.fillRect(x * S, y * S, S, S); }
             else if (maze.portal[t] >= 0) { c.fillStyle = maze.rows[y][x] === 'A' ? '#ffb01f' : '#3ce6d0'; c.fillRect(x * S, y * S, S, S); }
-            if (maze.pellets[t]) { c.fillStyle = colours.dot; c.fillRect(x * S + 1, y * S + 1, maze.pellets[t], maze.pellets[t]); }
+            if (maze.pellets[t] === 2) { c.fillStyle = '#ffd35a'; c.fillRect(x * S, y * S + 1, S, 1); c.fillRect(x * S + 1, y * S, 1, S); }
+        }
+        if (stage.layout !== 'hollow') { // the house, with its light on
+            const x = (maze.home % maze.W) * S + 1, y = ((maze.home / maze.W) | 0) * S;
+            c.fillStyle = '#f3e2c8'; c.fillRect(x - 6, y, 13, 6); c.fillStyle = '#d9694f'; c.fillRect(x - 5, y - 3, 11, 1); c.fillRect(x - 6, y - 2, 13, 1); c.fillRect(x - 7, y - 1, 15, 2); c.fillStyle = '#ffc94d'; c.fillRect(x - 1, y + 2, 3, 4);
         }
         if (stage === KILL) c.drawImage(skin.noise(maze, 1), 0, 0, canvas.width, canvas.height);
         return canvas;
@@ -214,9 +219,11 @@ window.createMazeScreens = function (game) {
     let frame = 0, finishScene = null;
     const SCENES = [
         {title: 'Act 1. The deposit', text: 'He will not be giving it back.', draw(d, t) {
-            // The Landlord chases the runner off; then the runner comes back with a token.
-            if (t < 0.45) { const x = d.w + 20 - t / 0.45 * (d.w + 90); d.pac(x, LEFT); d.boss(0, x + 44); }
-            else { const x = -60 + (t - 0.45) / 0.55 * (d.w + 130); d.boss(0, x + 40, 0, true); d.pac(x, RIGHT); }
+            // The purse pays a coin over the counter and waits for it to come back. The Landlord shuts up shop and leaves with it.
+            const mid = Math.round(d.w / 2), come = Math.min(1, t / 0.28), gone = Math.max(0, t - 0.68) / 0.32, hope = t > 0.42 && t < 0.66 ? -Math.round(Math.abs(Math.sin(t * 50)) * 4) : 0;
+            d.boss(0, mid + 22 + gone * (d.w / 2 + 30), gone > 0 ? -Math.round(Math.abs(Math.sin(t * 60)) * 2) : 0);
+            const paid = Math.min(1, Math.max(0, t - 0.3) / 0.1); if (paid > 0 && paid < 1) d.put(kit.figures.token[0], mid - 22 + paid * 40, d.y - 6 - Math.sin(paid * Math.PI) * 18);
+            if (come < 1) d.pac(-14 + come * (mid - 12), RIGHT); else if (gone > 0.3 && gone < 0.6) d.pac(mid - 26 + (gone - 0.3) * 60, RIGHT); else d.put(kit.figures.clasp.idle[0], mid - 26 + (gone >= 0.6 ? 18 : 0), d.y + hope);
         }},
         {title: 'Act 2. Traction', text: 'Some of us bought skates.', draw(d, t) {
             d.c.fillStyle = '#a8dcf0'; d.c.fillRect(0, d.y + 9, d.w, 1); d.c.fillStyle = '#1d3c60'; d.c.fillRect(0, d.y + 10, d.w, 6);

@@ -48,11 +48,7 @@
     }];
 
     const FRUIT = {
-        icepop: ['...PPPPPP...', '..PWPPPPQP..', '..PWPPPPQP..', '..PWPPPPQP..', '..CCCCCCCC..', '..CWCCCCTC..', '..CWCCCCTC..', '..CCCCCCCC..', '.....NN.....', '.....NN.....', '.....NN.....', '............'],
-        bulb: ['....HHHH....', '...HWWYYY...', '..HWWYYYYY..', '..HWYYYYYY..', '..HYYOOYYY..', '..YYOYYOYY..', '...YOYYOY...', '...YYOOYY...', '....SSSS....', '....KKKK....', '....SSSS....', '.....KK.....'],
-        donut: ['............', '...PPPPPP...', '..PPWPPGPP..', '.PPPPPPPPPP.', '.PGPP..PPWP.', '.PPP....PPP.', '.PPW....PGP.', '.APPP..PPPA.', '.AAPPPPPPAA.', '..AAAPPAAA..', '...AAAAAA...', '............'],
-        comet: ['O...........', '.OO..O......', '..YO..OO....', '..OYYO.OO...', '...YHYYYO...', '....YHHCCC..', '.OO.YHCCWCC.', '..OYYCCWCCC.', '....OCCCCCT.', '.....CCCCTT.', '......CTTT..', '............'],
-        key: ['............', '.HYYY.......', 'HYYOYY......', 'HY..OY......', 'YY..YYYYYYYY', 'YY..YOOOOOYO', 'YO..YO...YO.', 'YYYYYO..YYO.', '.YYYO...YO..', '..OO........', '............', '............']
+        bulb: ['....HHHH....', '...HWWYYY...', '..HWWYYYYY..', '..HWYYYYYY..', '..HYYOOYYY..', '..YYOYYOYY..', '...YOYYOY...', '...YYOOYY...', '....SSSS....', '....KKKK....', '....SSSS....', '.....KK.....']
     };
     const ITEMS = {
         shield: ['..CC....CC..', '.CWWCCCCTTC.', '.CWCCCCCCTC.', '.CWCCWWCCTC.', '.CWCCWWCCTC.', '.CCWWWWWWTC.', '.CCWWWWWWTC.', '.CCCCWWCCTC.', '..CCCWWCTC..', '..CCCCCCTC..', '...CCCTTC...', '.....CC.....'],

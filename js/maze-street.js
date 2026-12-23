@@ -228,7 +228,7 @@
         n: ['##.####..', '########.', '###...###', '##.....##', '##.....##', '##.....##', '##.....##', '##.....##', '##.....##', '##.....##', '##.....##'],
         t: ['.##....', '.##....', '.##....', '######.', '######.', '.##....', '.##....', '.##....', '.##....', '.##....', '.##..##', '.######', '..####.']
     };
-    const WORD = {W: 164, H: 46};
+    const WORD = {W: 166, H: 44};
     /* aMAZEment: gate posts and a banner for the M, a house for the A, stairs for the Z, shelves for the E, and small letters cut from leather. */
     function wordmark(put, ox, oy) {
         const {W, H} = WORD, cells = Array.from({length: H}, () => Array(W).fill(''));

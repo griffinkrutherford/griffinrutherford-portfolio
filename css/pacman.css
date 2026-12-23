@@ -125,6 +125,8 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
     .maze-hud { flex-direction: column; align-items: stretch; }
     .maze-stats { justify-content: space-between; gap: 8px; padding: 8px 10px 4px; }
     .maze-stats dt { font-size: calc(var(--u) * 8); }
+    .maze-stats > div { display: flex; flex-direction: column; justify-content: flex-end; }
+    .maze-stats [data-hud="best-name"] { width: min-content; white-space: normal; }
     .maze-stats dd { font-size: calc(var(--u) * 8); }
     .maze-tools { padding: 0 6px; }
     .maze-dialog .maze-tools .glass-btn { flex: 1 1 auto; min-width: 0; padding: .6rem .3rem .5rem; font-size: calc(var(--u) * 8); }
@@ -143,4 +145,5 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-caption { margin: 12px 0 0; font: 400 calc(var(--u) * 8)/1.625 var(--pixel-font); color: #e8e3f7; }
 .maze-boss, .maze-title-card, .maze-entry, .maze-screens { display: none; } /* until css/maze-worlds.css arrives */
 @media (max-width: 640px) { .maze-actions #play-game { flex: 1 1 100%; } }
+@media (max-width: 350px) { .maze-actions .glass-btn { flex-basis: 100%; } .maze-stats { gap: 4px; padding: 8px 4px 4px; } }
 .maze-screen[hidden] ~ .maze-caption, .maze-screen[hidden] ~ .maze-actions #maze-levels { display: none; } /* another game is up */

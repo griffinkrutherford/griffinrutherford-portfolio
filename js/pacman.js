@@ -402,26 +402,26 @@
             level.gain.setValueAtTime(0.0001, start); level.gain.linearRampToValueAtTime(gain, start + 0.008); level.gain.exponentialRampToValueAtTime(0.0001, start + length);
             tone.connect(level).connect(this.out); tone.start(start); tone.stop(start + length + 0.02);
         },
-        /* Each world has its own tune, waveform and tick for a dot: the first note of `bite`, always the same one, never two in turn. */
+        /* Each world has its own tune, waveform and clink of a coin, always the same one, never two in turn. */
         voices: {
-            classic: {wave: 'triangle', bite: [330, 392, 415, 349], tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
-            ice: {wave: 'sine', bite: [784, 988, 880, 1047], tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
-            cellar: {wave: 'triangle', bite: [196, 220, 233, 208], tune: [220, 262, 247, 208, 220, 165], power: [110, 440]},
-            factory: {wave: 'square', bite: [165, 175, 196, 185], tune: [196, 196, 262, 196, 294, 262], power: [90, 360], soft: 0.35},
-            moon: {wave: 'sine', bite: [440, 660, 554, 831], tune: [440, 554, 659, 831, 1109, 1661], power: [220, 1760]},
-            clock: {wave: 'triangle', bite: [523, 519, 392, 388], tune: [659, 523, 587, 392, 392, 587], power: [262, 784]},
-            glitch: {wave: 'square', bite: [330, 1320, 415, 104], tune: [294, 370, 440, 1175, 110, 587], power: [620, 90], soft: 0.3}
+            classic: {wave: 'triangle', coin: 330, tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
+            ice: {wave: 'sine', coin: 784, tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
+            cellar: {wave: 'triangle', coin: 196, tune: [220, 262, 247, 208, 220, 165], power: [110, 440]},
+            factory: {wave: 'square', coin: 165, tune: [196, 196, 262, 196, 294, 262], power: [90, 360], soft: 0.35},
+            moon: {wave: 'sine', coin: 440, tune: [440, 554, 659, 831, 1109, 1661], power: [220, 1760]},
+            clock: {wave: 'triangle', coin: 523, tune: [659, 523, 587, 392, 392, 587], power: [262, 784]},
+            glitch: {wave: 'square', coin: 330, tune: [294, 370, 440, 1175, 110, 587], power: [620, 90], soft: 0.3}
         },
         voice: null,
         play(type, points = 0) {
             const run = (notes, gap, length, wave, gain) => notes.forEach((n, i) => this.note(n, n * 1.01, length, wave, gain, i * gap));
-            const {wave, bite, tune, power, soft = 1} = this.voice || this.voices.classic;
-            if (type === 'pellet') { this.note(bite[0], bite[0] * 1.02, 0.05, wave, 0.5 * soft); }
-            if (type === 'power') { this.note(power[0], power[1], 0.32, 'sawtooth', 0.35); this.note(power[0] * 1.5, power[1] * 1.5, 0.32, wave, 0.6 * soft); }
-            if (type === 'ghost') { const f = 300 + Math.log2(points / 100) * 90; this.note(f, f * 3, 0.24, 'square', 0.3); this.note(f * 1.5, f * 4, 0.3, 'triangle', 0.7, 0.05); }
+            const {wave, coin, tune, power, soft = 1} = this.voice || this.voices.classic;
+            if (type === 'pellet') { this.note(coin * 4, coin * 4.04, 0.045, 'triangle', 0.26 * soft); this.note(coin * 6.3, coin * 6.3, 0.07, 'sine', 0.13 * soft, 0.012); } // a coin on the others
+            if (type === 'power') { this.note(1900, 1500, 0.03, 'square', 0.2); this.note(power[0], power[1], 0.32, wave, 0.55 * soft, 0.04); run([1319, 1661, 1976, 1760, 2093], 0.045, 0.05, 'triangle', 0.14); } // the lock clicks, the foil crackles
+            if (type === 'ghost') { const f = 520 + Math.log2(points / 100) * 110; this.note(1500, 700, 0.035, 'square', 0.32); this.note(f, f * 1.01, 0.16, 'triangle', 0.7, 0.05); this.note(f * 1.5, f * 1.5, 0.22, 'triangle', 0.55, 0.13); } // snap, and the coins ring
             if (type === 'fruit') run([659, 784, 1047], 0.07, 0.14, 'triangle', 0.8);
             if (type === 'life') run([523, 659, 784, 1047, 1319], 0.08, 0.2, 'triangle', 0.8);
-            if (type === 'death') { this.note(520, 70, 1, 'sawtooth', 0.32); this.note(390, 52, 1.1, 'triangle', 0.8, 0.06); }
+            if (type === 'death') { this.note(170, 60, 0.16, 'triangle', 1); [1976, 1568, 1760, 1319, 1480, 1175, 988].forEach((n, i) => this.note(n, n * 0.98, 0.09, 'triangle', 0.42 - i * 0.04, 0.12 + i * (0.07 + i * 0.012))); } // the purse falls over and the change rolls away
             if (type === 'clear') run([392, 494, 587, 784, 988], 0.1, 0.24, 'triangle', 0.8);
             if (type === 'start') run(tune, 0.13, 0.16, wave, 0.7 * soft);
             if (type === 'chain') run([880, 1175], 0.05, 0.1, 'triangle', 0.5);

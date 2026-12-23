@@ -73,7 +73,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-tools [data-act="pause"] { min-width: 108px; }
 .maze-tools [data-act="mute"] { min-width: 60px; }
 
-.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 4px; background: #07040f; outline: none; touch-action: none; }
+.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 0; background: #07040f; outline: none; touch-action: none; }
 @media (min-width: 769px) and (min-height: 561px) { .maze-stage { aspect-ratio: 27 / 16; } }
 .maze-stage canvas { position: absolute; inset: 0; margin: auto; }
 .maze-stage:focus-visible { box-shadow: 0 0 0 calc(var(--u) * 1) rgba(255, 255, 255, .5); }

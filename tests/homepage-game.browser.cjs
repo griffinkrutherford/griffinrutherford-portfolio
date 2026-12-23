@@ -147,7 +147,9 @@ const fs=require('node:fs');
   // The worlds arrive only when the card comes near.
   ({context,page}=await open());
   const asked=[];page.on('request',r=>asked.push(r.url()));
-  const early=await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>/\/maze-|arcade-scores/.test(e.name)).length);assert.equal(early,0,'the big files wait');
+  const early=await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>/\/maze-|arcade-scores/.test(e.name)).map(e=>[e.name.match(/([^/?]+)(\?|$)/)[1],e.decodedBodySize]));
+  // The card's own street needs four small files at once (people, plans, walls, figures). Nothing else may come early, and they must stay small.
+  assert.deepEqual(early.map(e=>e[0]).sort(),['maze-cast.js','maze-figures.js','maze-layouts.js','maze-street.js'],'the big files wait');assert(early.reduce((n,e)=>n+e[1],0)<80000,'the early files stay small');
   await page.evaluate(()=>{localStorage.setItem('primaryColor','#123456');localStorage.setItem('secondaryColor','#abcdef');});await page.reload();
   const ink=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--tint-primary')),mine=await ink();
 

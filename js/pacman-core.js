@@ -205,7 +205,7 @@
     /* A ghost's kind says how it aims. The first four use the rules above; maze-ghosts.js and maze-bosses.js add more. */
     const KINDS = GHOST_NAMES.map((name, base) => ({key: name.toLowerCase(), name, base, look: base}));
     function aim(maze, kind, i, tile, pacTile, pacDir, leadTile, scatter) {
-        if (scatter && !kind.restless) return maze.corners[i & 3];
+        if (scatter && !kind.restless) return maze.corners[(kind.corner ?? i) & 3];
         return kind.target ? kind.target(maze, tile, pacTile, pacDir, leadTile, i) : ghostTarget(maze, kind.base, tile, pacTile, pacDir, leadTile, false);
     }
     /* A belt carries whoever walks along it and holds back whoever walks against it. */
@@ -263,7 +263,7 @@
     function createGame(options = {}) {
         let maze = options.maze;
         const stage = options.stage || null, cast = stage ? stage.cast : KINDS;
-        const rnd = random(options.seed === undefined ? 1 : options.seed);
+        const rnd = random(options.seed === undefined ? 1 : options.seed), factor = options.factor || 1;
         const game = {
             maze, rnd, stage, state: 'ready', timer: 0, time: 0, score: options.score || 0, lives: options.lives || 3, level: options.level || 1,
             rules: null, pellets: null, left: 0, fright: 0, combo: 0, phase: 0, phaseLeft: 0, freeze: 0,
@@ -297,7 +297,7 @@
         };
 
         function addScore(points) {
-            game.score += game.double > 0 ? points * 2 : points;
+            game.score += Math.round(points * factor * (game.double > 0 ? 2 : 1));
             if (game.score >= game.nextLife) {
                 game.lives++;
                 game.nextLife += 15000;
@@ -497,6 +497,7 @@
                 g.kind.crash?.(game, g);
                 if (g.hold > 0 || game.state !== 'play') return false;
             }
+            if (!g.scared && g.kind.spot && g.kind.spot(game, g)) return false; // crouches here before a charge
             if (g.turn) {
                 g.turn = false;
                 if (maze.next[g.t * 4 + reverse(g.d)] >= 0) { g.d = reverse(g.d); emit('ghost-turn', {i: g.i}); return true; }
@@ -590,6 +591,7 @@
                     game.gate ^= 1; game.gateLeft = stage.gate.period; game.gateWarned = false;
                     maze = game.maze = maze.variants[game.gate];
                     emit('gate');
+                    stage.onGate?.(game, game.gate + 1);
                 }
             }
             stage.tick?.(game, dt);
@@ -672,7 +674,7 @@
             gt: new Int16Array(size * G), gd: new Int8Array(size * G), gp: new Float32Array(size * G), gs: new Int8Array(size * G),
             scared: new Uint8Array(size * G), turn: new Uint8Array(size * G), run: new Uint8Array(size * G), wait: new Float32Array(size * G)
         });
-        let G = 4, now = make(MAX, G), then = make(MAX, G), kinds = KINDS, boosts = [1, 1, 1, 1], flipped = false;
+        let G = 4, now = make(MAX, G), then = make(MAX, G), kinds = KINDS, boosts = [1, 1, 1, 1], charging = [], flipped = false;
         const order = new Int16Array(MAX), perTile = new Uint8Array(N), food = new Uint8Array(N), foodTiles = new Int16Array(N), goal = new Uint8Array(N);
 
         function copy(from, a, to, b) {
@@ -692,7 +694,7 @@
             else if (s.wait[q] > 0 && s.gs[q] === HUNT) { s.wait[q] -= time; return; }
             const t0 = s.gt[q];
             let speed = s.gs[q] === EYES ? rules.eyesSpeed : s.gs[q] === LEAVE ? 3.2 : tunnel[t0] ? rules.tunnelSpeed
-                : s.scared[q] ? rules.frightSpeed : rules.ghostSpeed[i < 3 ? i : 3] * (kinds[i].speed || 1) * (s.run[q] ? boosts[i] : 1);
+                : s.scared[q] ? rules.frightSpeed : rules.ghostSpeed[i < 3 ? i : 3] * (kinds[i].speed || 1) * (s.run[q] || !charging[i] ? boosts[i] : 1);
             if (maze.hasBelts && s.gs[q] !== EYES) speed *= beltPace(maze, t0, s.gd[q], flipped);
             let distance = speed * time;
             while (distance > 1e-6) {
@@ -775,7 +777,7 @@
         return function pilot(game) {
             const {pac, rules, pellets, ghosts} = game;
             if (ghosts.length !== G) { G = ghosts.length; now = make(MAX, G); then = make(MAX, G); }
-            kinds = ghosts.map(g => g.kind); boosts = ghosts.map(g => g.boost); flipped = game.beltFlip;
+            kinds = ghosts.map(g => g.kind); boosts = ghosts.map(g => g.boost); charging = ghosts.map(g => g.run); flipped = game.beltFlip;
             const step = 1 / rules.pacSpeed, gates = maze.variants.length > 1;
             next = game.maze.next; dist = game.maze.dist;
             let foodCount = 0;
@@ -831,7 +833,7 @@
                         if (after < 0) continue;
                         close = Math.min(close, after);
                         if (close < 2.5) then.value[b] -= (2.5 - close) * 14;
-                        if (game.press > 0 && game.stage.danger && game.stage.danger(maze, n) && Math.abs(depth * step - game.press) < 0.3) continue;
+                        if (game.press > 0 && game.stage.danger && game.stage.danger(game, n) && Math.abs(depth * step - game.press) < 0.3) continue;
 
                         if (goal[n] && !ate(then, b, bit[n])) { eat(then, b, bit[n]); then.value[b] += 160 * (1 - depth * 0.025); }
                         else if (pellets[n] && !ate(then, b, bit[n])) {

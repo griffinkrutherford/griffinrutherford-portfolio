@@ -36,7 +36,7 @@ window.createMazeScreens = function (game) {
                 c.fillStyle = colours.light; if (!solid(x, y - 1)) c.fillRect(x * S, y * S, S, 1);
             } else if (maze.ice[t]) { c.fillStyle = '#23476e'; c.fillRect(x * S, y * S, S, S); }
             else if (maze.belt[t]) { c.fillStyle = '#4a4433'; c.fillRect(x * S, y * S, S, S); }
-            else if (maze.gate[t]) { c.fillStyle = maze.gate[t] === 1 ? '#f0b84a' : '#7fd8ff'; c.fillRect(x * S, y * S, S, S); }
+            else if (maze.gate[t]) { c.fillStyle = stage.rule === 'soft' ? colours.dark : maze.gate[t] === 1 ? '#f0b84a' : '#7fd8ff'; c.fillRect(x * S, y * S, S, S); }
             else if (maze.portal[t] >= 0) { c.fillStyle = maze.rows[y][x] === 'A' ? '#ffb01f' : '#3ce6d0'; c.fillRect(x * S, y * S, S, S); }
             if (maze.pellets[t]) { c.fillStyle = colours.dot; c.fillRect(x * S + 1, y * S + 1, maze.pellets[t], maze.pellets[t]); }
         }
@@ -64,8 +64,7 @@ window.createMazeScreens = function (game) {
         detail.name.textContent = `${stage.id} ${stage.name}`; detail.hint.textContent = stage.hint;
         detail.best.textContent = `Practice best: ${best ? points(best) : 'none yet'}${time ? `. Best time in a game: ${clock(time)}` : ''}`;
         detail.cast.replaceChildren(...stage.cast.filter(kind => !kind.partner).map(kind => {
-            const who = el('li'), look = kind.boss ? skin.bosses[kind.look].normal : kind.look < 4 ? art.ghosts[kind.look][0] : skin.ghosts[kind.look - 4][0];
-            const face = picture(look, kind.boss ? 1.5 : 2);
+            const who = el('li'), face = picture(skin.face(kind), kind.boss ? 1.5 : 2);
             if (!kind.boss) face.getContext('2d').drawImage(art.eyes[RIGHT], 2, 4);
             who.append(face, el('span', '', kind.nick)); who.title = kind.note || ''; return who;
         }));
@@ -83,7 +82,7 @@ window.createMazeScreens = function (game) {
             return box;
         };
         const grid = el('div', 'maze-worlds');
-        WORLDS.forEach((w, i) => grid.append(world(w.name, i + 1, STAGES.slice(i * 3, i * 3 + 3))));
+        WORLDS.forEach((w, i) => { const box = world(w.name, i + 1, STAGES.slice(i * 3, i * 3 + 3)); box.classList.toggle('is-dream', i > 5); grid.append(box); });
         if (isOpen(KILL)) { const last = world(KILL.name, '256', [KILL]); last.classList.add('is-last'); grid.append(last); }
 
         const box = el('div', 'maze-detail'), about = el('div', 'maze-about'), modes = el('div', 'maze-modes'), act = el('div', 'maze-detail-actions'), start = el('div', 'maze-start'), base = el('div', 'maze-base');
@@ -108,7 +107,7 @@ window.createMazeScreens = function (game) {
         ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Close', close)), grid, base);
         // The arrows that lead to the other games.
         if (window.Arcade) { const games = el('div', 'arcade-bar maze-games'); ui.screens.firstChild.firstChild.after(games); window.Arcade.selector(games, 'maze'); }
-        const first = picked && isOpen(picked) ? picked : ALL[Math.min(progress.open, 17)];
+        const first = picked && isOpen(picked) ? picked : ALL[progress.open === KILL.index ? KILL.index - 1 : progress.open];
         pick(first);
         const node = ui.screens.querySelector(`[data-level="${first.id}"]`);
         const arrow = focus && ui.screens.querySelector(`.maze-games [data-step="${focus === 'previous' ? -1 : 1}"]`);

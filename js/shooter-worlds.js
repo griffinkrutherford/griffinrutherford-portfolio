@@ -420,7 +420,7 @@
             const ship = view.ship == null ? 0.5 : view.ship / w, beat = view.beat || 0, part = beat - Math.floor(beat);
             live.move = calm ? 0 : 1; live.final = view.final ? 1 : 0; live.count = calm ? 0 : beat; live.beat = calm ? 0 : (1 - part) * (1 - part);
             live.s = calm ? 40 + t * 3 : 40 + (view.scroll || 0);
-            live.open = first || calm ? intensity : live.open + (intensity - live.open) * 0.02; live.ship = calm ? 0.5 : first ? ship : live.ship + (ship - live.ship) * 0.08;
+            live.open = first || calm ? intensity : live.open + (intensity - live.open) * 0.06; live.ship = calm ? 0.5 : first ? ship : live.ship + (ship - live.ship) * 0.08;
             const time = calm ? 7 : t;
             sky.paint(ix, time, live); watchers(ix, sky.pal, index, time, live);
             const pal = sky.pal;

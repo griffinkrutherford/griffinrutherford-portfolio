@@ -167,7 +167,7 @@
                 game.lastDoor = -1; g.clock = 6; leap(game, g, door, 1.3, 'knock');
             }
         },
-        almost: {key: 'almost', name: 'Almost You', nick: 'Almost You', look: 16, note: 'Goes where you are about to go. It has been practising.', base: 1, speed: 1},
+        almost: {key: 'almost', name: 'Almost You', nick: 'Almost You', look: 16, note: 'Goes where you are about to go. It has been practicing.', base: 1, speed: 1},
         wasCinder: {key: 'wasCinder', name: 'Forgotten', nick: 'Cinder?', look: 17, note: 'It used to come straight at you. Now it only hears you.', target: listener(0)},
         wasViolet: {key: 'wasViolet', name: 'Forgotten', nick: 'Violet?', look: 18, note: 'It goes a little past the last sound, and listens.', target: listener(1)},
         wasMinty: {key: 'wasMinty', name: 'Forgotten', nick: 'Minty?', look: 19, note: 'It comes to the sound from the other side.', target: listener(2)},

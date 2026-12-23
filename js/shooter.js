@@ -557,7 +557,7 @@
         dialog.addEventListener('close', onClosed);
         dialog.addEventListener('click', event => { const target = event.target.closest('[data-act]'); if (target) act(target.dataset.act, target.dataset.value, target); });
         hold(); watch();
-        new ResizeObserver(fit).observe(ui.side);
+        new ResizeObserver(() => requestAnimationFrame(fit)).observe(ui.side); // not in the same turn: fit changes what it hears about
         window.addEventListener('resize', () => { if (state !== 'closed') fit(); });
         window.Arcade?.pixels.onChange(() => { if (state !== 'closed') fit(); }); ui.panel.addEventListener('animationend', event => { if (event.target === ui.panel) fit(); });
         document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (state !== 'closed') { loop.stop(); sound.rest(); } } else if (state !== 'closed' && state !== 'paused') loop.start(); });
@@ -1092,6 +1092,7 @@
     }
     function fit() {
         if (!ui || state === 'closed') return;
+        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * (window.Arcade?.pixels.ui || 1.5));
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
         const unit = window.Arcade?.pixels.ui || 1.5, spare = Math.ceil(16 / unit) * 2 * unit; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
         const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);

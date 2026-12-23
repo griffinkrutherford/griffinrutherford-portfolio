@@ -2,7 +2,7 @@
    Serve the site, then: node tests/shooter-pixels.browser.cjs  (BROWSER=webkit, SCREENSHOT_DIR for pictures, ONLY=desk1,phone2) */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const SIZES=[['desk1',1440,900,1],['laptop1',1280,720,1],['desk125',1440,900,1.25],['desk15',1440,900,1.5],['desk175',1300,760,1.75],['desk2',1440,900,2],['desk26',1280,800,2.625],
- ['phone2',390,844,2],['phone26',412,915,2.625],['phone3',390,844,3],['small2',320,568,2],['side3',844,390,3]];
+ ['phone2',390,844,2],['phone26',412,915,2.625],['phone3',390,844,3],['small2',320,568,2],['slim1',390,844,1],['side3',844,390,3]];
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR,only=process.env.ONLY?.split(','),found=[];if(out)fs.mkdirSync(out,{recursive:true});
  for(const [name,width,height,ratio] of SIZES){

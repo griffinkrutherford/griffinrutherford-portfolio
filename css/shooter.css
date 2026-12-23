@@ -185,7 +185,8 @@
 .kv-map li.is-locked .kv-road { display: none; }
 .kv-map li.is-locked b { color: #ffd93d; font: 400 calc(var(--u) * 32)/1 var(--pixel-font); text-shadow: calc(var(--u) * 3) calc(var(--u) * 3) 0 #5a1f8f; }
 .kv-screen.is-map { gap: calc(var(--u) * 7); } .is-map .kv-actions { position: sticky; bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
-@media (max-width: 350px) { .kv-map li { grid-template-columns: 1fr; padding: calc(var(--u) * 3) calc(var(--u) * 3) 0; } }
+/* data-slim: a window of fewer than 240 of the panel's pixels (js/shooter.js, fit). */
+.kv-dialog[data-slim] .kv-map li, .kv-dialog[data-slim] .kv-screen.is-map .kv-map li:not(.is-locked) { grid-template-columns: 1fr; padding: calc(var(--u) * 3) calc(var(--u) * 3) 0; }
 
 /* Mixtures: 28 squares, dark until they are found */
 .kv-screen.is-mixtures { gap: calc(var(--u) * 8); }
@@ -199,7 +200,7 @@
 .is-mixtures .kv-pick { min-height: 5.1em; } .is-mixtures .kv-foot { position: sticky; display: grid; justify-items: center; gap: calc(var(--u) * 5); bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
 .is-title .kv-actions [data-act="play"]:nth-last-child(odd) { grid-column: 1 / -1; } /* two in every row: with an odd number Play has one to itself */
 @media (max-width: 699px) { .kv-mix { min-height: calc(var(--u) * 33); font-size: calc(var(--u) * 8); } .kv-mix canvas { width: calc(var(--u) * 12); height: calc(var(--u) * 12); }}
-@media (max-width: 359px) { .kv-mixtures { gap: calc(var(--u) * 3); } .kv-mix { font-size: calc(var(--u) * 8); padding: calc(var(--u) * 4) 0; } .is-mixtures .kv-note { font-size: calc(var(--u) * 8); } .kv-screen.is-title { gap: calc(var(--u) * 5); }}
+.kv-dialog[data-slim] .kv-mixtures { gap: calc(var(--u) * 3); } .kv-dialog[data-slim] .kv-mix { font-size: calc(var(--u) * 8); padding: calc(var(--u) * 4) 0; } .kv-dialog[data-slim] .is-mixtures .kv-note { font-size: calc(var(--u) * 8); } .kv-dialog[data-slim] .kv-screen.is-title { gap: calc(var(--u) * 5); }
 @media (max-width: 359px) and (max-height: 600px) { .is-title > .kv-line:first-of-type { display: none; }}
 @media (max-width: 699px) { .kv-power { max-width: calc(100vw - calc(var(--u) * 19)); }}
 @media (min-width: 700px) and (max-height: 560px) {
@@ -221,7 +222,7 @@
 @media (pointer: coarse) { .kv-squad .glass-btn { display: none; }}
 @media (min-width: 700px) and (max-height: 560px) { .is-mixtures .kv-pick { min-height: 0; font-size: calc(var(--u) * 8); } .is-mixtures .kv-foot { padding: calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 5); gap: calc(var(--u) * 3); }}
 @media (max-width: 699px) { .kv-panel:has(.kv-screen:not([hidden])) :is(.kv-power, .kv-squad) { display: none; } .kv-hint { top: calc(var(--u) * 27); }}
-@media (max-width: 359px) { .kv-power b { font-size: calc(var(--u) * 8); max-width: calc(var(--u) * 100); } .is-mixtures .kv-pick { font-size: calc(var(--u) * 8); }}
+.kv-dialog[data-slim] .kv-power b { font-size: calc(var(--u) * 8); max-width: calc(var(--u) * 100); } .kv-dialog[data-slim] .is-mixtures .kv-pick { font-size: calc(var(--u) * 8); }
 @media (min-width: 700px) and (max-height: 560px) { .kv-crew { padding: 0; } .kv-crew canvas { width: calc(var(--u) * 13); height: calc(var(--u) * 13); } .kv-crew b { font-size: calc(var(--u) * 8); } .kv-crew span { font-size: calc(var(--u) * 8); } .kv-crew li { column-gap: calc(var(--u) * 4); } .kv-screen.is-paused h3 { font-size: calc(var(--u) * 16); }}
 /* A low window: the list of keys makes way for the fighters. */
 @media (min-width: 700px) and (max-height: 820px) { .kv-side:has(.kv-squad:not([hidden])) .kv-keys { display: none; }}
@@ -238,7 +239,7 @@
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-stage::after { display: none; }
 .kv-dialog[data-spread] .kv-screen { left: var(--beside, 0); }
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-pad { visibility: hidden; }
-@media (max-width: 359px) { .kv-logo { font-size: calc(var(--u) * 24); } .kv-modes { grid-template-columns: 1fr 1fr !important; } }
+.kv-dialog[data-slim] .kv-logo { font-size: calc(var(--u) * 24); } .kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
 /* The boards and codes both games share, in the same unit. */
 .kv-dialog :is(.arcade-board, .arcade-code, .arcade-note, .arcade-hint) { font-size: calc(var(--u) * 8); line-height: 1.5; }
 .kv-dialog .arcade-letter { font-size: calc(var(--u) * 16); border-bottom-width: calc(var(--u) * 2); }
@@ -263,8 +264,5 @@
 .is-map:not([data-snug="0"]) .kv-map li:not(.is-locked) { grid-template-columns: calc(var(--u) * 69) 1fr; gap: 0 calc(var(--u) * 5); padding-inline: calc(var(--u) * 2); }
 .is-scores:not([data-snug="0"]) :is(th, td) { padding-inline: calc(var(--u) * 2); } .is-scores:is([data-snug="2"], [data-snug="3"]) :is(th, td):nth-child(6) { display: none; } .is-scores[data-snug="3"] :is(th, td):nth-child(5) { display: none; }
 @media (max-width: 699px) { .is-map .kv-actions { gap: calc(var(--u) * 6); padding-inline: calc(var(--u) * 2); } }
-@media (max-width: 359px) { /* no room for the best score as well; it is in the list */
-    .kv-stats { grid-template-columns: 2.2fr 1.3fr 1.3fr 1.3fr; } .kv-stats div:nth-child(2) { display: none; }
-    .kv-squad { top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 36)); }
-}
+.kv-dialog[data-slim] .kv-stats { grid-template-columns: 2.2fr 1.3fr 1.3fr 1.3fr; } .kv-dialog[data-slim] .kv-stats div:nth-child(2) { display: none; } .kv-dialog[data-slim] .kv-squad { top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 36)); }
 @media (min-width: 700px) and (max-height: 560px) { .kv-power { padding-inline: calc(var(--u) * 3); } }

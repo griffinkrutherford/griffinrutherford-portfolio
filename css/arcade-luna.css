@@ -49,6 +49,6 @@
 .is-narrow .luna-says { align-self: center; }
 .is-narrow .luna-link { justify-self: stretch; justify-content: center; }
 .luna-card.is-slim { grid-template: 'face' 'says' 'about' 'link' / minmax(0, 1fr); justify-items: center; text-align: center; }
-@media (max-width: 359px) { .luna-card.is-title.is-narrow { gap: 4px; padding: 0; } }
+.kv-dialog[data-slim] .luna-card.is-title { gap: 4px; padding: 0; }
 /* Only until the maze's own letters follow --ui-pixel (they do in its art release: take this line out then). */
 .maze-dialog { --ui-pixel: 1.5px; }

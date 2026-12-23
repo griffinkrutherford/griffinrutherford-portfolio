@@ -9,19 +9,19 @@
     const KEY = 'mazeProgress', VERSION = 1, KILL = 18, LAST = 27; // levels 19 to 27 are saved as 19 to 27, after level 256
     const ACHIEVEMENTS = [
         {key: 'first', name: 'First quarter', note: 'Clear a level.'},
-        {key: 'four', name: 'Full house', note: 'Catch four ghosts on one bright pellet.'},
-        {key: 'chain', name: 'Clean plate', note: 'Eat 60 dots without a pause.'},
-        {key: 'calm', name: 'Nobody got hurt', note: 'Clear a level without catching a ghost.'},
+        {key: 'four', name: 'Full house', note: 'Catch four neighbours on one token.'},
+        {key: 'chain', name: 'Loose change', note: 'Pocket 60 coins without a pause.'},
+        {key: 'calm', name: 'Nobody got hurt', note: 'Clear a level without catching a neighbour.'},
         {key: 'boss', name: 'Rent strike', note: 'Beat a boss.'},
         {key: 'bosses', name: 'Six for six', note: 'Beat six different bosses.'},
-        {key: 'fruit', name: 'Five a day', note: 'Eat five pieces of fruit in one run.'},
-        {key: 'eater', name: 'Paid in full', note: 'Clear a level on Quarter Eater.'},
+        {key: 'fruit', name: 'Finders keepers', note: 'Find five lost things in one run.'},
+        {key: 'eater', name: 'Paid in full', note: 'Clear a level on Pickpocket.'},
         {key: 'end', name: 'Closing time', note: 'Clear six worlds in one run.'},
         {key: 'byte', name: 'Integer overflow', note: 'Clear the level that cannot be cleared.'},
         {key: 'cork', name: 'Like a cork', note: 'Come out of a wall and bowl somebody over.'},
-        {key: 'past', name: 'Let it go', note: 'Bite your own past while a bright pellet lasts.'},
+        {key: 'past', name: 'Let it go', note: 'Snap at your own past while a token lasts.'},
         {key: 'help', name: 'Everybody came', note: 'Ask for help until nobody is missing.'},
-        {key: 'home', name: 'The last dot', note: 'See how it really ends.'}
+        {key: 'home', name: 'The last coin', note: 'See how it really ends.'}
     ];
     const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
 

@@ -34,7 +34,7 @@ test('aMAZEment: about once a world, never on the first level or on 256, always 
     for (const stage of levels.STAGES.slice(1, -1)) assert.ok(Math.abs(seen[stage.index] - MazeLuna.CHANCE) < .1, stage.id);
 });
 
-test('aMAZEment: no dot is counted twice or lost, on any level, with her in it', () => {
+test('aMAZEment: no coin is counted twice or lost, on any level, with her in it', () => {
     for (const stage of levels.STAGES.slice(1, -1)) {
         const game = board(stage.id, {pilot: true, lives: 30});
         let pellets = 0, eaten = 0, own = 0, last = count(game);
@@ -76,7 +76,7 @@ test('aMAZEment: she turns one neighbour round, once, and nobody can catch her',
     assert.equal(barks, 1); assert.equal(game.luna.on, true);
 });
 
-test('aMAZEment: against a boss she carries a bright pellet over and leaves the eating to the runner', () => {
+test('aMAZEment: against a boss she carries a token over and leaves the taking to the runner', () => {
     let fetched = 0, fights = 0;
     for (const stage of levels.STAGES.filter(s => s.boss && !s.boss.partner)) {
         const game = board(stage.id); give(game);

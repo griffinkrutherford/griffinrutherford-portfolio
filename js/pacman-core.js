@@ -396,7 +396,7 @@
             if (what === 2 && stage.powerFlipsBelts) { game.beltFlip = !game.beltFlip; emit('belts'); }
         }
 
-        game.eat = eatPellet;
+        game.pocket = eatPellet;
 
         function arrive() {
             const pac = game.pac;

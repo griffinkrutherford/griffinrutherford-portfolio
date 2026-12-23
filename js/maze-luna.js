@@ -1,10 +1,10 @@
 /*
  * Good Girl: Luna from Lune Synth trots along for a while. Pure logic, called by pacman-core.js through options.luna; maze-luna-look.js draws her.
  * Her helmet lies where the power-ups lie, about once a world, never on the first level, and always on the last one.
- *   gather  she picks up dots near the runner. Each counts at once, exactly as if the runner had eaten it.
+ *   gather  she picks up coins near the runner. Each counts at once, exactly as if the runner had taken it.
  *   bark    one bark, once, turns a neighbour round that comes too close
- *   token   against a boss: when no bright pellet is near, she carries one over and puts it down. Eating it is up to the runner.
- * Nobody can catch her and she stands in nobody's way. A pellet she carries is taken off the count and put back on it, so the level always ends.
+ *   token   against a boss: when no brass token is near, she carries one over and puts it down. Taking it is up to the runner.
+ * Nobody can catch her and she stands in nobody's way. A token she carries is taken off the count and put back on it, so the level always ends.
  */
 (function (root, make) {
     const made = make(typeof module === 'object' && module.exports ? require('./pacman-core.js') : root.PacmanCore);
@@ -24,7 +24,7 @@
         const {stage} = game, here = comes(stage, seed), luna = game.luna = {on: false, left: 0, bye: 0, t: 0, d: 3, p: 0, moving: false, bark: 0, happy: 0, carries: -1};
         let shown = false, barked = false, told = false, waited = 0;
 
-        /* Everybody is put back, or the pellets are. What she carries goes back where she found it. */
+        /* Everybody is put back, or the coins are. What she carries goes back where she found it. */
         function placed() { drop(luna.carries); luna.on = false; luna.bye = 0; }
         function drop(t) {
             if (luna.carries < 0) return;
@@ -64,7 +64,7 @@
         }
         function arrived() {
             const {maze, pac, pellets} = game, t = luna.t;
-            if (pellets[t] === 1) { game.eat(t); luna.happy = 0.3; game.emit('luna-coin', {t}); }
+            if (pellets[t] === 1) { game.pocket(t); luna.happy = 0.3; game.emit('luna-coin', {t}); }
             if (!errand()) return;
             const gap = maze.dist[pac.t * maze.N + t];
             if (luna.carries >= 0) { if (gap > 0 && gap <= NEAR && !pellets[t] && plain(t)) { drop(t); luna.happy = 1; game.emit('luna-token', {t}); } return; }

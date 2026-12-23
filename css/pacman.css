@@ -9,13 +9,14 @@
 }
 .maze-screen canvas { display: block; cursor: pointer; }
 .maze-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 16px 0 4px; }
-.maze-actions .glass-btn { min-width: 150px; font: 400 12px/1.6 var(--pixel-font); }
-:root { --pixel-font: 'Portfolio Pixel Display', 'Courier New', monospace; }
+.maze-actions .glass-btn { min-width: 150px; font: 400 calc(var(--u) * 8)/1.625 var(--pixel-font); }
+:root { --pixel-font: 'Portfolio Pixel Display', 'Courier New', monospace; --u: var(--ui-pixel, 1.5px); } /* --u: one pixel of the panels, a whole number of device pixels (js/arcade.js) */
 
-/* A faint line under every row of maze pixels, like an old screen. It is a still picture and never repaints. */
+/* A faint line at the foot of every row of maze pixels, like an old screen: whole device pixels, on the maze's own rows
+   (js/pacman.js sets both numbers). It is a still picture and never repaints. */
 .maze-screen::after, .maze-stage::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(transparent 0 calc(var(--pixel, 4px) * .7), rgba(0, 0, 0, .2) calc(var(--pixel, 4px) * .7) var(--pixel, 4px));
+    background: repeating-linear-gradient(transparent 0 calc(var(--pixel, 4px) - var(--line, 1px)), rgba(0, 0, 0, .2) calc(var(--pixel, 4px) - var(--line, 1px)) var(--pixel, 4px)) 0 var(--line-top, 0px);
 }
 .nineties-button-container:has(.maze-card) { overflow: visible; padding: 10px 0; }
 .retro-line { margin: 22px 0 28px; text-align: center; }
@@ -50,34 +51,34 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 }
 .maze-hud { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .maze-stats { display: flex; gap: 28px; margin: 0; padding: 8px 16px 4px; background: #07040f; font-family: var(--pixel-font); }
-.maze-stats dt { font-size: 12px; line-height: 1.4; color: var(--ink-primary); text-transform: uppercase; }
-.maze-stats dd { margin: 0; min-height: 1.6rem; font-size: 1rem; line-height: 1.6rem; }
+.maze-stats dt { white-space: nowrap; font-size: calc(var(--u) * 8); line-height: 1.5; color: var(--ink-primary); text-transform: uppercase; }
+.maze-stats dd { margin: 0; min-height: calc(var(--u) * 14); font-size: calc(var(--u) * 8); line-height: calc(var(--u) * 14); }
 .maze-stats [data-hud="score"] { display: inline-block; min-width: 5ch; }
-.maze-lives [data-hud="pips"] { display: inline-flex; gap: 4px; height: 1.6rem; align-items: center; }
-.maze-lives i { width: 24px; height: 24px; background: var(--life) 0 0 / 24px 24px; image-rendering: pixelated; }
+.maze-lives [data-hud="pips"] { display: inline-flex; gap: 4px; height: calc(var(--u) * 14); align-items: center; }
+.maze-lives i { width: calc(var(--u) * 12); height: calc(var(--u) * 12); background: var(--life) 0 0 / 100% 100%; image-rendering: pixelated; }
 .maze-tools { display: flex; gap: 14px; }
 
 /* Buttons and boxes inside the game: stepped corners and a two-tone edge, all in whole pixels. */
 .maze-dialog .glass-btn, .maze-overlay {
-    --edge: 4px; --lit: rgba(255, 255, 255, .38); --shade: rgba(0, 0, 0, .42);
+    --edge: calc(var(--u) * 2); --lit: rgba(255, 255, 255, .38); --shade: rgba(0, 0, 0, .42);
     border-radius: 0;
     box-shadow:
         inset var(--edge) var(--edge) 0 var(--lit), inset calc(var(--edge) * -1) calc(var(--edge) * -1) 0 var(--shade),
         0 calc(var(--edge) * -1) 0 #07040f, 0 var(--edge) 0 #07040f, calc(var(--edge) * -1) 0 0 #07040f, var(--edge) 0 0 #07040f;
 }
-.maze-dialog .glass-btn { min-height: 44px; padding: .75rem 1rem .6rem; background: rgb(var(--tint)); font: 400 12px/1.4 var(--pixel-font); transition: none; }
+.maze-dialog .glass-btn { min-height: 44px; padding: .75rem 1rem .6rem; background: rgb(var(--tint)); font: 400 calc(var(--u) * 8)/1.5 var(--pixel-font); transition: none; }
 .maze-dialog .glass-btn::before, .maze-dialog .glass-sheen { display: none; }
 .maze-dialog .glass-btn:hover { transform: none; filter: brightness(1.18); }
-.maze-dialog .glass-btn:active, .maze-dialog .glass-btn.is-down { --lit: rgba(0, 0, 0, .42); --shade: rgba(255, 255, 255, .3); transform: translateY(2px); }
+.maze-dialog .glass-btn:active, .maze-dialog .glass-btn.is-down { --lit: rgba(0, 0, 0, .42); --shade: rgba(255, 255, 255, .3); transform: translateY(var(--u)); }
 .maze-tools [data-act="pause"] { min-width: 108px; }
 .maze-tools [data-act="mute"] { min-width: 60px; }
 
-.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 4px; background: #07040f; outline: none; touch-action: none; }
+.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 0; background: #07040f; outline: none; touch-action: none; }
 @media (min-width: 769px) and (min-height: 561px) { .maze-stage { aspect-ratio: 27 / 16; } }
 .maze-stage canvas { position: absolute; inset: 0; margin: auto; }
-.maze-stage:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
-/* Letters on the maze's own pixel grid, in the empty corridor under the ghosts' room. */
-.maze-ready { position: absolute; z-index: 1; margin: 0; top: calc(50% + var(--pixel, 4px) * var(--ready-row, 25)); color: #ffd93d; font: 400 calc(var(--pixel, 4px) * 8)/1 var(--pixel-font); transform: translateY(-50%); text-transform: uppercase; }
+.maze-stage:focus-visible { box-shadow: 0 0 0 calc(var(--u) * 1) rgba(255, 255, 255, .5); }
+/* Letters on the maze's own pixel grid, on a plate in the middle: every street has its home somewhere else. */
+.maze-ready { position: absolute; z-index: 1; margin: 0; top: 50%; padding: calc(var(--pixel, 4px) * 3) calc(var(--pixel, 4px) * 4) calc(var(--pixel, 4px) * 2); background: #170c20; color: #ffd93d; font: 400 calc(var(--pixel, 4px) * 8)/1 var(--pixel-font); transform: translateY(-50%); text-transform: uppercase; }
 .maze-ready[hidden], .maze-overlay[hidden], .maze-overlay [hidden] { display: none; }
 .maze-overlay {
     position: absolute; z-index: 1; display: grid; justify-items: center; gap: 14px;
@@ -86,8 +87,8 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
     background: #120a24;
 }
 .maze-overlay p { margin: 0; }
-.maze-overlay-title { color: #ffd93d; font: 400 24px/1.4 var(--pixel-font); text-transform: uppercase; text-shadow: 3px 3px 0 rgb(var(--tint-secondary)); }
-.maze-overlay-text { font: 400 12px/1.9 var(--pixel-font); }
+.maze-overlay-title { color: #ffd93d; font: 400 calc(var(--u) * 16)/1.5 var(--pixel-font); text-transform: uppercase; text-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 rgb(var(--tint-secondary)); }
+.maze-overlay-text { font: 400 calc(var(--u) * 8)/2 var(--pixel-font); }
 .maze-overlay-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 8px; }
 
 /* The pad appears for fingers only. */
@@ -124,14 +125,15 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 @media (max-width: 640px) {
     .maze-hud { flex-direction: column; align-items: stretch; }
     .maze-stats { justify-content: space-between; gap: 8px; padding: 8px 10px 4px; }
-    .maze-stats dt { font-size: 10px; }
-    .maze-stats dd { font-size: 12px; }
-    .maze-lives i { width: 18px; height: 18px; background-size: 18px 18px; }
+    .maze-stats dt { font-size: calc(var(--u) * 8); }
+    .maze-stats > div { display: flex; flex-direction: column; justify-content: flex-end; }
+    .maze-stats [data-hud="best-name"] { width: min-content; white-space: normal; }
+    .maze-stats dd { font-size: calc(var(--u) * 8); }
     .maze-tools { padding: 0 6px; }
-    .maze-dialog .maze-tools .glass-btn { flex: 1 1 auto; min-width: 0; padding: .6rem .3rem .5rem; font-size: 10px; }
-    .maze-overlay-title { font-size: 18px; }
+    .maze-dialog .maze-tools .glass-btn { flex: 1 1 auto; min-width: 0; padding: .6rem .3rem .5rem; font-size: calc(var(--u) * 8); }
+    .maze-overlay-title { font-size: calc(var(--u) * 16); }
     .maze-actions { gap: 10px; }
-    .maze-actions .glass-btn { flex: 1; min-width: 0; padding: .7rem .4rem; font-size: 11px; white-space: nowrap; }
+    .maze-actions .glass-btn { flex: 1; min-width: 0; padding: .7rem .4rem; font-size: calc(var(--u) * 8); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
     .maze-panel { animation: none; }
@@ -141,7 +143,8 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
     .maze-panel { background: rgb(var(--glass-base)); }
     .maze-dialog::backdrop { background: #07040f; }
 }
-.maze-caption { margin: 12px 0 0; font: 400 11px/1.6 var(--pixel-font); color: #e8e3f7; }
+.maze-caption { margin: 12px 0 0; font: 400 calc(var(--u) * 8)/1.625 var(--pixel-font); color: #e8e3f7; }
 .maze-boss, .maze-title-card, .maze-entry, .maze-screens { display: none; } /* until css/maze-worlds.css arrives */
 @media (max-width: 640px) { .maze-actions #play-game { flex: 1 1 100%; } }
+@media (max-width: 350px) { .maze-actions .glass-btn { flex-basis: 100%; } .maze-stats { flex-wrap: wrap; gap: 4px; padding: 8px 4px 4px; } }
 .maze-screen[hidden] ~ .maze-caption, .maze-screen[hidden] ~ .maze-actions #maze-levels { display: none; } /* another game is up */

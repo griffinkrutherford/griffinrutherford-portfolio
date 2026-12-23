@@ -9,7 +9,7 @@ window.addMazeRecordings = function (sound) {
     const ORDER = ['street', 'ice', 'cellar', 'factory', 'moon', 'clock', 'flesh', 'house', 'hum'];
     /* The boss of a stranger world drags its feet. */
     const BOSS_PACE = {flesh: 0.86, house: 0.9, ice: 0.96, moon: 0.95};
-    /* A dot is one small noise, never two tones in turn. Worlds that are not here, and being caught, keep the sounds the maze makes. */
+    /* A coin is one small noise, never two tones in turn. Worlds that are not here, and being caught, keep the sounds the maze makes. */
     const BITES = {ice: ['bite-ice', 0.35, 1], factory: ['bite-metal', 0.35, 1], moon: ['bite-hum', 0.35, 1.5], clock: ['bite-metal', 0.3, 1.4], flesh: ['bite-soft', 0.35, 1], hum: ['bite-hum', 0.35, 1], hollow: ['bite-soft', 0.35, 0.7]};
     /* Name of the recording, loudness, speed, how much the speed varies. A new event needs one line here and its file. The last place is for
        {kinds: half tones for each kind, tone: [from, to, seconds]}; the tone is what plays without the file if the maze has no sound of its own for it. */
@@ -78,7 +78,7 @@ window.addMazeRecordings = function (sound) {
             const pitch = kinds ? 2 ** ((kinds[kind] || 0) / 12) : 1;
             if (!file || !samples?.effects.ready(file)) { if (tone) this.note(tone[0] * pitch, tone[1] * pitch, tone[2], 'triangle', 0.6 * gain); else made.play.call(this, type, points); return; }
             if (type === 'pellet') { samples.effects.play(file, {gain, rate: rate * (scene?.broken && Math.random() < 0.3 ? 2 : 1), vary: 0.04}); return; }
-            // Each ghost after the first is worth twice as much, and sounds like it.
+            // Each neighbour after the first is worth twice as much, and sounds like it.
             samples.effects.play(file, {gain, rate: type === 'ghost' ? 1 + Math.log2(Math.max(200, points) / 200) * 0.14 : rate * pitch, vary, back: type === 'spat'});
         }
     });

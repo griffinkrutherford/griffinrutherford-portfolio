@@ -10,7 +10,8 @@ const dreams = require('../js/maze-dreams.js');
 const finale = require('../js/maze-finale.js');
 const art = require('../js/maze-art.js');
 const dreamArt = require('../js/maze-dream-art.js');
-const pixels = require('../js/pacman-art.js');
+const cast = require('../js/maze-cast.js');
+const later = require('../js/maze-neighbours.js');
 const {create: progressIn, ACHIEVEMENTS} = require('../js/maze-progress.js');
 const {play} = require('./maze-sim.cjs');
 const {UP, LEFT, DOWN, RIGHT} = core, SHAPES = ['wide', 'tall'], normal = levels.DIFFICULTIES[1];
@@ -22,7 +23,16 @@ const start = (id, options = {}) => {
     return game;
 };
 const away = game => game.ghosts.forEach(g => { if (g.state !== 'gone') g.state = 'house'; g.wait = 1e9; });
-const put = (e, maze, x, y, d) => Object.assign(e, {t: maze.id(x, y), d, p: 0, ...('want' in e ? {want: d} : {state: 'hunt', turn: false})});
+const put = (e, maze, x, y, d) => { assert(maze.floor[maze.id(x, y)], `(${x}, ${y}) is a place to stand`); return Object.assign(e, {t: maze.id(x, y), d, p: 0, ...('want' in e ? {want: d} : {state: 'hunt', turn: false})}); };
+const STEP = [[0, -1], [-1, 0], [0, 1], [1, 0]];
+/* The first straight stretch of n tiles that fits, as the places on it. */
+const lane = (maze, d, n, fits = t => maze.pellets[t] === 1) => {
+    for (let t = 0; t < maze.N; t++) {
+        const at = Array.from({length: n}, (_, i) => [t % maze.W + STEP[d][0] * i, (t / maze.W | 0) + STEP[d][1] * i]);
+        if (at.every(([x, y]) => x > 0 && y > 0 && x < maze.W - 1 && y < maze.H - 1 && maze.floor[maze.id(x, y)] && fits(maze.id(x, y)))) return at;
+    }
+    assert.fail(`no such lane of ${n}`);
+};
 const run = (game, seconds) => { for (let i = 0; i < seconds * 120; i++) game.step(); };
 
 test('every maze is whole: reachable and leavable with either set of gates shut, and without dead ends', () => {
@@ -61,15 +71,30 @@ test('on ice every dot can still be reached by sliding', () => {
 test('nine worlds, each with its own mazes, rule, art and colours, and a boss at the end', () => {
     assert.equal(levels.STAGES.length, 27);
     assert.equal(new Set(levels.STAGES.map(s => `${s.theme.primary}${s.theme.secondary}`)).size, 27);
-    assert.equal(new Set(levels.STAGES.filter(s => !s.boss).map(s => s.layout)).size, 18);
+    assert.equal(new Set(levels.STAGES.map(s => s.layout)).size, 27, 'every level has a street plan of its own');
     assert.equal(new Set(levels.STAGES.map(s => s.rule)).size, 9);
     assert.deepEqual(levels.STAGES.filter(s => s.boss).map(s => s.id), ['1-3', '2-3', '3-3', '4-3', '5-3', '6-3', '7-3', '8-3', '9-3']);
     assert.equal(new Set(levels.STAGES.filter(s => s.boss).map(s => s.boss.key)).size, 9);
     for (const [key, kind] of Object.entries({...ghosts, ...dreams.ghosts})) assert(levels.STAGES.some(s => s.cast.includes(kind)), `${key} appears`);
     for (const stage of levels.ALL) {
-        assert(art.WALLS[stage.art] || dreamArt.WORLDS.includes(stage.art), stage.art); assert(art.FRUIT[stage.fruit] || dreamArt.FRUIT[stage.fruit] || pixels.FRUIT[stage.fruit], stage.fruit);
+        assert(art.WALLS[stage.art] || dreamArt.WORLDS.includes(stage.art), stage.art); assert(art.FRUIT[stage.fruit] || dreamArt.FRUIT[stage.fruit] || cast.TREATS[stage.fruit], stage.fruit);
         for (const colour of Object.values(stage.theme)) assert.match(colour, /^#[0-9a-f]{6}$/);
         for (const item of stage.items || []) assert(art.ITEMS[item]);
+    }
+});
+
+test('the street plans are our own: lopsided, with the home, the tokens and the ways through in places of their own', () => {
+    for (const shape of SHAPES) {
+        const homes = new Set(), sides = new Set();
+        for (const stage of levels.ALL.filter(s => s.layout !== 'hollow')) {
+            const maze = levels.maze(stage, shape), {W, H, floor} = maze, at = `${stage.id} ${shape}`; let same = 0, all = 0;
+            for (let y = 1; y < H - 1; y++) for (let x = 1; x < W >> 1; x++) { all++; same += floor[maze.id(x, y)] === floor[maze.id(W - 1 - x, y)]; }
+            assert(same / all < 0.8, `${at} is no mirror image: ${same / all}`);
+            const corners = maze.pellets.reduce((n, p, t) => n + (p === 2 && Math.min(t % W, W - 1 - t % W) <= 1 && (Math.min((t / W | 0), H - 1 - (t / W | 0)) <= 3)), 0);
+            assert(corners < 4, `${at}: not a token in every corner`);
+            homes.add(maze.home); for (let t = 0; t < maze.N; t++) if (maze.portal[t] >= 0 && t % W === 0) sides.add(t / W | 0);
+        }
+        assert(homes.size > 8, `${shape}: ${homes.size} places for the home`);
     }
 });
 
@@ -78,20 +103,20 @@ test('difficulties change speed, cunning, fright, lives and points', () => {
     for (const [a, b] of [[easy, plain], [plain, hard], [hard, eater]]) { assert(a.ghostSpeed[0] < b.ghostSpeed[0]); assert(a.fright > b.fright); assert(a.cunning <= b.cunning); }
     assert.deepEqual(levels.DIFFICULTIES.map(d => d.lives), [5, 3, 3, 1]);
     for (const stage of levels.STAGES) for (const mode of levels.DIFFICULTIES) { const r = levels.rules(stage, mode); if (mode.key !== 'eater') assert(r.ghostSpeed[0] < r.pacSpeed * 1.01, `${stage.id} ${mode.key}`); assert(r.fright > 1.5); }
-    const game = start('1-1', {factor: 2.5}); away(game); put(game.pac, game.maze, 3, 4, RIGHT); run(game, 0.3);
+    const game = start('1-1', {factor: 2.5}); away(game); put(game.pac, game.maze, ...lane(game.maze, RIGHT, 4)[0], RIGHT); run(game, 0.16);
     assert.equal(game.score, 25);
 });
 
 test('floors: ice holds a direction, belts carry, portals join, gates take turns, the lantern burns down', () => {
     let game = start('2-1'); away(game);
-    put(game.pac, game.maze, 6, 1, RIGHT); run(game, 0.2); // the ice begins at column 7
+    put(game.pac, game.maze, 9, 11, RIGHT); run(game, 0.2); assert(game.maze.ice[game.pac.t]); // the ice begins at column 10
     game.turn(RIGHT); run(game, 0.3); game.turn(LEFT); run(game, 0.3);
     assert.equal(game.pac.d, RIGHT, 'no turning back on ice');
 
     game = start('4-1'); away(game);
-    const pace = (dir, x) => { put(game.pac, game.maze, x, 4, dir); game.pac.moving = true; const from = game.position(game.pac).x; run(game, 0.2); return Math.abs(game.position(game.pac).x - from); };
-    assert(pace(LEFT, 6) > pace(RIGHT, 3) * 2, 'with the belt and against it');
-    game.pellets[game.maze.id(1, 3)] = 2; put(game.pac, game.maze, 1, 4, UP); run(game, 0.3); assert.equal(game.beltFlip, true);
+    const pace = (dir, x) => { put(game.pac, game.maze, x, 7, dir); game.pac.moving = true; const from = game.position(game.pac).x; run(game, 0.2); return Math.abs(game.position(game.pac).x - from); };
+    assert(pace(LEFT, 11) > pace(RIGHT, 8) * 2, 'with the belt and against it');
+    game.pellets[game.maze.id(1, 8)] = 2; put(game.pac, game.maze, 1, 9, UP); run(game, 0.3); assert.equal(game.beltFlip, true);
 
     game = start('5-1'); away(game);
     const a = game.maze.portal.findIndex(t => t >= 0), twin = game.maze.portal[a], into = [0, 1, 2, 3].find(d => game.maze.next[(a + [27, 1, -27, -1][d]) * 4 + d] === twin);
@@ -101,16 +126,17 @@ test('floors: ice holds a direction, belts carry, portals join, gates take turns
     game = start('6-1'); away(game);
     const shut = game.maze; run(game, 7.2); assert.notEqual(game.maze.next, shut.next); assert(game.events.some(e => e.type === 'gate-warn'));
 
-    game = start('3-1'); away(game); put(game.pac, game.maze, 1, 1, UP); game.pellets.fill(0); game.left = 5; const light = game.light; run(game, 4); assert(game.light < light - 0.5);
+    game = start('3-1'); away(game); game.pellets.fill(0); game.left = 5; const light = game.light; run(game, 4); assert(game.light < light - 0.5);
 });
 
 test('the new ghosts do what their notes say', () => {
-    const {maze} = start('1-2');
-    assert.equal(ghosts.echo.target(maze, 0, maze.id(1, 4)), maze.id(25, 4), 'Echo mirrors you');
+    const {maze} = start('1-2'); let mirrored = 0;
+    for (let y = 1; y < maze.H - 1; y++) for (let x = 1; x < maze.W - 1; x++) if (maze.floor[maze.id(x, y)] && maze.floor[maze.id(maze.W - 1 - x, y)] && !maze.house[maze.id(maze.W - 1 - x, y)]) { mirrored++; assert.equal(ghosts.echo.target(maze, 0, maze.id(x, y)), maze.id(maze.W - 1 - x, y), 'Echo mirrors you'); }
+    assert(mirrored > 40);
 
     let game = start('3-2'), g = game.ghosts.find(one => one.kind.key === 'peep'); away(game);
-    put(g, game.maze, 6, 14, LEFT); put(game.pac, game.maze, 2, 14, RIGHT); game.pac.p = 0; game.rules = {...game.rules, pacSpeed: 0.001};
-    run(game, 1); const held = g.t; assert(game.maze.dist[held * game.maze.N + maze.id(6, 14)] <= 1, 'watched, Peep stands still');
+    const seen = lane(game.maze, RIGHT, 5); put(g, game.maze, ...seen[4], LEFT); put(game.pac, game.maze, ...seen[0], RIGHT); game.pac.p = 0; game.rules = {...game.rules, pacSpeed: 0.001};
+    run(game, 1); const held = g.t; assert(game.maze.dist[held * game.maze.N + maze.id(...seen[4])] <= 1, 'watched, Peep stands still');
     game.pac.p = 0; game.pac.d = game.pac.want = LEFT; run(game, 0.4); assert.notEqual(g.t, held, 'and comes when you look away');
 
     game = start('5-1'); away(game); g = game.ghosts[1]; const other = game.ghosts[2];
@@ -119,11 +145,11 @@ test('the new ghosts do what their notes say', () => {
     for (let i = 0; i < 40 * 120 && other.state !== 'gone' && game.state === 'play'; i++) game.step();
     assert.equal(other.state, 'gone', 'and joins up to rest');
 
-    game = start('4-1'); away(game); g = game.ghosts[1]; put(g, game.maze, 12, 12, LEFT); put(game.pac, game.maze, 25, 1, LEFT); game.rules = {...game.rules, pacSpeed: 0.001}; run(game, 3);
+    game = start('4-1'); away(game); g = game.ghosts[1]; put(g, game.maze, 12, 1, LEFT); put(game.pac, game.maze, 25, 12, LEFT); game.rules = {...game.rules, pacSpeed: 0.001}; run(game, 3);
     assert(game.bricks.length > 0, 'Brix lays bricks');
-    const tile = game.maze.id(3, 1); game.rules = levels.rules(game.stage, normal); away(game); game.bricks.splice(0, 9, {t: tile, left: 9}); put(game.pac, game.maze, 2, 1, RIGHT); run(game, 0.15); assert.equal(game.pac.t, game.maze.id(2, 1), 'slow through a brick'); run(game, 0.5); assert.equal(game.bricks.length, 0, 'but through');
+    const tile = game.maze.id(7, 14); game.rules = levels.rules(game.stage, normal); away(game); game.bricks.splice(0, 9, {t: tile, left: 9}); put(game.pac, game.maze, 6, 14, RIGHT); run(game, 0.15); assert.equal(game.pac.t, game.maze.id(6, 14), 'slow through a brick'); run(game, 0.5); assert.equal(game.bricks.length, 0, 'but through');
 
-    game = start('2-2'); away(game); g = game.ghosts[1]; put(g, game.maze, 25, 14, LEFT); put(game.pac, game.maze, 18, 14, LEFT); game.rules = {...game.rules, pacSpeed: 0.001}; game.step();
+    game = start('2-2'); away(game); g = game.ghosts[1]; put(g, game.maze, 25, 3, LEFT); put(game.pac, game.maze, 18, 3, LEFT); game.rules = {...game.rules, pacSpeed: 0.001}; game.step();
     assert(g.run && g.hold > 0.4, 'Bolt crouches first'); assert(game.events.some(e => e.type === 'tell')); run(game, 0.7); assert(g.boost > 1.5 || game.state !== 'play', 'then runs');
 
     game = start('6-1'); away(game); g = game.ghosts[1]; put(g, game.maze, 1, 1, RIGHT); put(game.pac, game.maze, 25, 14, LEFT); run(game, 1); assert.equal(g.asleep, true); assert.equal(g.t, game.maze.id(1, 1), 'Doze sleeps');
@@ -131,12 +157,14 @@ test('the new ghosts do what their notes say', () => {
 
 test('power-ups, chains and the shield', () => {
     const game = start('1-1'), {maze} = game; away(game);
-    const take = name => { game.item = {t: maze.fruit, left: 5, name}; put(game.pac, maze, 14, 10, LEFT); run(game, 0.2); assert.equal(game.item, null, name); };
-    take('double'); assert(game.double > 10); let was = game.score; put(game.pac, maze, 3, 4, RIGHT); run(game, 0.16); assert.equal(game.score - was, 20);
-    take('magnet'); was = game.left; put(game.pac, maze, 5, 13, UP); run(game, 0.2); assert(was - game.left >= 3, 'dots come along'); game.magnet = 0;
-    take('freeze'); put(game.ghosts[0], maze, 1, 14, RIGHT); run(game, 0.5); assert.equal(game.ghosts[0].t, maze.id(1, 14), 'nobody moves'); game.frozen = 0;
-    take('shield'); put(game.pac, maze, 10, 14, RIGHT); put(game.ghosts[0], maze, 13, 14, LEFT); run(game, 0.4); assert.equal(game.lives, 3); assert.equal(game.shield, false); assert.equal(game.ghosts[0].state, 'eyes');
-    game.chain = 19; game.chainLeft = 1; game.pellets[maze.id(2, 1)] = 1; put(game.pac, maze, 1, 1, RIGHT); game.events.length = 0; run(game, 0.16);
+    const row = lane(maze, RIGHT, 5), beside = [0, 1, 2, 3].find(d => maze.open[maze.fruit * 4 + d] >= 0), next = maze.open[maze.fruit * 4 + beside];
+    const take = name => { game.item = {t: maze.fruit, left: 5, name}; put(game.pac, maze, next % maze.W, next / maze.W | 0, core.reverse(beside)); run(game, 0.2); assert.equal(game.item, null, name); };
+    take('double'); assert(game.double > 10); let was = game.score; put(game.pac, maze, ...row[0], RIGHT); run(game, 0.16); assert.equal(game.score - was, 20);
+    const cross = [...maze.pellets.keys()].find(t => maze.pellets[t] === 1 && [0, 1, 2, 3].filter(d => maze.pellets[maze.open[t * 4 + d]] === 1).length >= 3 && maze.open[t * 4 + UP] >= 0 && Math.abs(t % maze.W - next % maze.W) + Math.abs((t / maze.W | 0) - (next / maze.W | 0)) > 6 && !row.some(([x, y]) => Math.abs(x - t % maze.W) + Math.abs(y - (t / maze.W | 0)) < 4));
+    take('magnet'); was = game.left; put(game.pac, maze, cross % maze.W, cross / maze.W | 0, UP); run(game, 0.2); assert(was - game.left >= 3, 'coins come along'); game.magnet = 0;
+    take('freeze'); put(game.ghosts[0], maze, ...row[4], RIGHT); run(game, 0.5); assert.equal(game.ghosts[0].t, maze.id(...row[4]), 'nobody moves'); game.frozen = 0;
+    take('shield'); put(game.pac, maze, ...row[0], RIGHT); put(game.ghosts[0], maze, ...row[3], LEFT); run(game, 0.4); assert.equal(game.lives, 3); assert.equal(game.shield, false); assert.equal(game.ghosts[0].state, 'eyes');
+    game.chain = 19; game.chainLeft = 1; game.pellets[maze.id(...row[1])] = 1; put(game.pac, maze, ...row[0], RIGHT); game.events.length = 0; run(game, 0.16);
     assert.equal(game.events.find(e => e.type === 'chain').points, 50);
 });
 
@@ -144,45 +172,45 @@ const BOSSES = levels.STAGES.filter(stage => stage.boss && !stage.once), bright 
 const bite = (game, g = game.ghosts.find(one => one.boss)) => { game.lives = 9; Object.assign(g, {state: 'hunt', p: 0, t: game.pac.t, d: game.pac.d}); game.step(); };
 const eatAt = (game, t) => { const {maze} = game, d = [0, 1, 2, 3].find(way => maze.open[t * 4 + way] >= 0 && maze.portal[maze.open[t * 4 + way]] < 0); Object.assign(game.pac, {t: maze.open[t * 4 + d], d: core.reverse(d), want: core.reverse(d), p: 0.95, moving: true}); run(game, 0.05); };
 
-test('every boss is beaten the same way: a bright pellet, then a bite, and one pellet is one bite', () => {
+test('every boss is beaten the same way: a token, then a snap, and one token is one snap', () => {
     assert.deepEqual(BOSSES.map(s => s.id), ['1-3', '2-3', '3-3', '4-3', '5-3', '6-3', '7-3', '8-3']);
     for (const stage of BOSSES) for (const shape of SHAPES) for (const who of stage.cast.filter(kind => kind.boss)) {
-        assert.match(stage.hint, /bright pellet.*bite/, stage.id); assert(stage.boss.hp >= 3);
+        assert.match(stage.hint, /token.*\bsnap\b/, stage.id); assert.doesNotMatch(stage.hint, /pellet|\bbit|ghost|\bdot|blue/i, stage.id); assert(stage.boss.hp >= 3);
         const game = start(stage.id, {shape}), g = game.ghosts.find(one => one.kind === who), full = game.boss.hp, at = `${stage.id} ${shape} ${who.nick}`; away(game);
-        bite(game, g); assert.equal(game.boss.hp, full, `${at}: not without a pellet`); assert(game.deaths === 1 || g.stun > 0, at);
+        bite(game, g); assert.equal(game.boss.hp, full, `${at}: not without a token`); assert(game.deaths === 1 || g.stun > 0, at);
         const again = start(stage.id, {shape}), h = again.ghosts.find(one => one.kind === who); away(again); if (again.selves) again.selves.forEach(self => { self.at = -1e9; });
-        h.state = 'hunt'; eatAt(again, again.maze.pellets.indexOf(2)); assert.equal(h.scared, true, `${at} turns blue`); assert(again.events.some(e => e.type === 'boss-blue'));
-        bite(again, h); assert.equal(again.boss.hp, full - 1, `${at} is bitten`); assert.equal(h.scared, false);
-        const from = again.maze.dist[again.pac.t * again.maze.N + h.t]; for (let i = 0; i < 5; i++) { bite(again, h); } assert.equal(again.boss.hp, full - 1, `${at}: once per pellet`); assert.equal(again.deaths, 0, 'and nobody is caught by a boss that runs away');
+        h.state = 'hunt'; eatAt(again, again.maze.pellets.indexOf(2)); assert.equal(h.scared, true, `${at} is wrapped in foil`); assert(again.events.some(e => e.type === 'boss-blue'));
+        bite(again, h); assert.equal(again.boss.hp, full - 1, `${at} is snapped at`); assert.equal(h.scared, false);
+        const from = again.maze.dist[again.pac.t * again.maze.N + h.t]; for (let i = 0; i < 5; i++) { bite(again, h); } assert.equal(again.boss.hp, full - 1, `${at}: once per token`); assert.equal(again.deaths, 0, 'and nobody is caught by a boss that runs away');
         run(again, 1.6); assert(again.maze.dist[again.pac.t * again.maze.N + h.t] > from + 2, `${at} gets away`);
         again.boss.hp = 1; h.stun = h.flee = 0; again.startFright(); bite(again, h); assert.equal(again.boss.hp, 0); run(again, 0.1); assert.equal(again.state, 'won', at);
     }
 });
 
-test('what the mazes do to bosses makes a bite easy, but takes no health', () => {
+test('what the mazes do to bosses makes a snap easy, but takes no health', () => {
     const dazed = (game, g, why) => { assert(g.daze > 2, why); assert.equal(game.boss.hp, game.boss.max, why); const was = g.t; game.startFright(); assert(g.scared); run(game, 0.5); assert.equal(g.t, was, 'and it stays there'); bite(game, g); assert.equal(game.boss.hp, game.boss.max - 1); };
-    let game = start('2-3'), g = game.ghosts[0]; put(g, game.maze, 8, 1, LEFT); put(game.pac, game.maze, 1, 5, DOWN); Object.assign(g, {run: true, boost: 2.5}); run(game, 1.2); assert(game.marks.some(m => m.on), 'icicles need time to grow back'); dazed(game, g, 'an icicle');
-    game = start('3-3'); g = game.ghosts[0]; put(g, game.maze, 25, 14, LEFT); for (const mark of game.marks) game.stage.onMark(game, mark); assert.equal(g.scared, true, 'all lamps lit'); dazed(game, g, 'lamps');
-    game = start('4-3'); g = game.ghosts[0]; away(game); const lever = game.marks[0]; put(game.pac, game.maze, 25, 14, UP); put(g, game.maze, 25, 1, LEFT); g.hold = 9; g.t = lever.zone[1]; game.stage.onMark(game, lever); run(game, 1); dazed(game, g, 'the press');
+    let game = start('2-3'), g = game.ghosts[0]; put(g, game.maze, 8, 1, LEFT); put(game.pac, game.maze, 1, 4, DOWN); Object.assign(g, {run: true, boost: 2.5}); run(game, 1.2); assert(game.marks.some(m => m.on), 'icicles need time to grow back'); dazed(game, g, 'an icicle');
+    game = start('3-3'); g = game.ghosts[0]; put(g, game.maze, 25, 12, LEFT); for (const mark of game.marks) game.stage.onMark(game, mark); assert.equal(g.scared, true, 'all lamps lit'); dazed(game, g, 'lamps');
+    game = start('4-3'); g = game.ghosts[0]; away(game); const lever = game.marks[0]; put(game.pac, game.maze, 25, 14, UP); Object.assign(g, {state: 'hunt', t: lever.zone[1], d: LEFT, p: 0}); g.hold = 9; game.stage.onMark(game, lever); run(game, 1); dazed(game, g, 'the press');
     game = start('6-3'); g = game.ghosts[0]; away(game); put(game.pac, game.maze, 25, 14, DOWN); Object.assign(g, {state: 'hunt', t: game.maze.gate.indexOf(2), p: 0, hold: 9}); run(game, 5.1); dazed(game, g, 'a closing gate');
-    game = start('7-3'); g = game.ghosts[0]; away(game); put(game.pac, game.maze, 6, 1, RIGHT); put(g, game.maze, 9, 1, LEFT); g.hold = 9; run(game, 0.4); dazed(game, g, 'a cork');
+    game = start('7-3'); g = game.ghosts[0]; away(game); put(game.pac, game.maze, 14, 1, RIGHT); put(g, game.maze, 17, 1, LEFT); g.hold = 9; run(game, 0.4); dazed(game, g, 'a cork');
     // Dazed is harmless: walking into it costs nothing.
     game = start('1-3'); g = game.ghosts[0]; away(game); game.daze(g, 3); Object.assign(g, {state: 'hunt', t: game.pac.t, p: 0}); run(game, 0.2); assert.equal(game.deaths, 0);
 });
 
-test('no boss can be left without a way to win: bright pellets always grow back', {timeout: 600000}, () => {
+test('no boss can be left without a way to win: the tokens always come back', {timeout: 600000}, () => {
     for (const stage of BOSSES) for (const mode of levels.DIFFICULTIES) for (const shape of SHAPES) {
         const at = `${stage.id} ${shape} ${mode.key}`, setup = levels.setup(stage, mode, shape), brain = core.createPilot(setup.maze, {goals: true});
         let playing = false; const game = core.createGame({...setup, seed: 5, quick: true, pilot: g => playing ? brain(g) : g.pac.d}); game.step();
         const hide = () => { away(game); game.selves?.forEach(self => { self.at = -1e9; }); };
-        // Everything is eaten and wasted, dots and bright pellets, twice over.
+        // Everything is eaten and wasted, coins and tokens, twice over.
         for (let round = 0; round < 2; round++) {
             hide(); const powers = []; for (let t = 0; t < game.maze.N; t++) if (game.maze.pellets[t] === 2) powers.push(t);
             game.pellets.fill(0); game.left = 0; for (const t of powers) { game.pellets[t] = 2; game.left++; } game.regrow.length = 0;
-            game.left++; // one dot is somewhere else, so that this is not the moment when all dots come back
+            game.left++; // one coin is somewhere else, so that this is not the moment when all coins come back
             for (const t of powers) eatAt(game, t); assert.equal(bright(game), 0, `${at}: all gone`); assert.equal(game.regrow.length, powers.length);
             put(game.pac, game.maze, game.maze.start % game.maze.W, game.maze.start / game.maze.W | 0, LEFT); game.rules = {...setup.rules, pacSpeed: 0.001};
-            let waited = 0; while (bright(game) < 2) { run(game, 0.1); waited += 0.1; assert(waited < 14, `${at}: ${waited} s without a bright pellet`); }
+            let waited = 0; while (bright(game) < 2) { run(game, 0.1); waited += 0.1; assert(waited < 14, `${at}: ${waited} s without a token`); }
             run(game, 1); assert.equal(bright(game), powers.length); game.rules = setup.rules;
             for (const t of powers) assert(game.maze.variants.every(maze => maze.dist[game.maze.start * maze.N + t] < 255), `${at}: in reach`);
         }
@@ -191,33 +219,38 @@ test('no boss can be left without a way to win: bright pellets always grow back'
         for (let i = 0; i < 300 * 120 && !['won', 'over'].includes(game.state); i++) game.step();
         assert.equal(game.state, 'won', at);
     }
-    // Eating the last dot does not end a boss level either.
-    const game = start('1-3'); away(game); game.pellets.fill(0); game.left = 1; game.pellets[game.maze.id(3, 1)] = 1; eatAt(game, game.maze.id(3, 1)); run(game, 0.1); assert.equal(game.state, 'play'); assert.equal(bright(game), 4);
+    // Taking the last coin does not end a boss level either.
+    const game = start('1-3'); away(game); game.pellets.fill(0); game.left = 1; game.pellets[game.maze.id(3, 1)] = 1; eatAt(game, game.maze.id(3, 1)); run(game, 0.1); assert.equal(game.state, 'play'); assert.equal(bright(game), game.maze.pellets.filter(p => p === 2).length);
     // Whoever does not find out is told.
     game.events.length = 0; run(game, 26); assert(game.events.some(e => e.type === 'nudge'));
 });
 
 test('world 7: soft walls let you out, fast, and nobody can stop you then', () => {
     const game = start('7-1'), {maze} = game, g = game.ghosts[0]; away(game);
-    const row = 1; assert.deepEqual([5, 6, 7].map(x => maze.gate[maze.id(x, row)]), [1, 1, 1]); assert.equal(game.gate, 0);
-    put(game.pac, maze, 4, row, RIGHT); run(game, 0.4); assert.equal(game.pac.t, maze.id(4, row), 'a closed wall is a wall');
-    put(game.pac, maze, 6, row, RIGHT); game.events.length = 0; run(game, 0.05); assert.equal(game.swallowed, true, 'inside when it closes');
-    put(g, maze, 10, row, LEFT); g.hold = 9; run(game, 0.5); assert(game.events.some(e => e.type === 'spat')); assert.equal(g.state, 'eyes', 'like a cork'); assert.equal(game.lives, 3);
+    const row = 1; assert.deepEqual([4, 5, 6].map(x => maze.gate[maze.id(x, row)]), [1, 1, 1]); assert.equal(game.gate, 0);
+    put(game.pac, maze, 3, row, RIGHT); run(game, 0.4); assert.equal(game.pac.t, maze.id(3, row), 'a closed wall is a wall');
+    put(game.pac, maze, 5, row, RIGHT); game.events.length = 0; run(game, 0.05); assert.equal(game.swallowed, true, 'inside when it closes');
+    put(g, maze, 9, row, LEFT); g.hold = 9; run(game, 0.5); assert(game.events.some(e => e.type === 'spat')); assert.equal(g.state, 'eyes', 'like a cork'); assert.equal(game.lives, 3);
     run(game, 2); put(g, maze, game.pac.t % maze.W, game.pac.t / maze.W | 0, LEFT); game.gulp = 0; run(game, 0.05); assert.equal(game.lives, 2, 'but only then');
     const three = start('7-2'); away(three); const seen = new Set(); for (let i = 0; i < 16; i++) { seen.add(three.gate); run(three, 1); } assert.equal(seen.size, 3, 'three shapes');
 });
 
 test('the ghosts of world 7: over the fence, down the stairs, and teeth put back', () => {
     let game = start('7-1'), {maze} = game, g = game.ghosts[1]; away(game); game.phase = 1; game.phaseLeft = 99;
-    put(g, maze, 5, 5, DOWN); put(game.pac, maze, 9, 8, UP); game.rules = {...game.rules, pacSpeed: 0.001}; g.clock = 0;
+    let fence = null; // a place with a fence that is worth a jump, and somebody behind it
+    for (let t = 0; t < maze.N && !fence; t++) for (let d = 0; d < 4 && !fence; d++) {
+        const behind = t + 2 * [-maze.W, -1, maze.W, 1][d], to = behind + 3 * [-maze.W, -1, maze.W, 1][d];
+        if (maze.floor[t] && !maze.house[t] && maze.open[t * 4 + d] < 0 && maze.pellets[behind] === 1 && maze.pellets[to] === 1 && maze.dist[behind * maze.N + to] === 3 && maze.dist[t * maze.N + to] >= 12) fence = {t, d, to};
+    }
+    put(g, maze, fence.t % maze.W, fence.t / maze.W | 0, fence.d); put(game.pac, maze, fence.to % maze.W, fence.to / maze.W | 0, UP); game.rules = {...game.rules, pacSpeed: 0.001}; g.clock = 0;
     run(game, 1); assert(game.events.some(e => e.type === 'hop'), 'Number Nine jumps');
-    game = start('7-2'); away(game); g = game.ghosts[2]; game.pellets.fill(0); game.left = 1; game.rules = {...game.rules, pacSpeed: 0.001}; put(game.pac, game.maze, 1, 1, UP); put(g, game.maze, 25, 14, LEFT); run(game, 4);
+    game = start('7-2'); away(game); g = game.ghosts[2]; game.pellets.fill(0); game.left = 1; game.rules = {...game.rules, pacSpeed: 0.001}; put(game.pac, game.maze, 1, 1, UP); put(g, game.maze, 24, 11, LEFT); run(game, 4);
     assert(game.left > 1 && game.events.some(e => e.type === 'tooth'), 'Molly puts teeth back');
 });
 
-test('world 8: you follow yourself, exactly, and only the bright pellet makes that safe', () => {
+test('world 8: you follow yourself, exactly, and only a token makes that safe', () => {
     const game = start('8-1'), {maze} = game, [self] = game.selves; away(game); game.lives = 9;
-    const trail = []; put(game.pac, maze, 12, 14, LEFT);
+    const trail = []; put(game.pac, maze, 20, 14, LEFT);
     for (let i = 0; i < 9 * 120 && game.state === 'play'; i++) { trail.push(game.pac.t); game.step(); if (i === 200) game.turn(UP); }
     assert.equal(self.on, true); assert.equal(self.t, trail[trail.length - 8 * 120], 'the same way, eight seconds later');
     Object.assign(game.pac, {t: self.t, d: self.d, want: self.d, p: self.p, moving: true});
@@ -229,7 +262,7 @@ test('world 8: you follow yourself, exactly, and only the bright pellet makes th
 
 test('world 9: ghosts go where the last sound was, not where you are', () => {
     const game = start('9-1'), {maze} = game, kind = game.ghosts[0].kind; away(game);
-    put(game.pac, maze, 3, 14, RIGHT); run(game, 0.3); assert.equal(maze.heard, game.pac.t); assert(maze.quiet < 0.3);
+    put(game.pac, maze, ...lane(maze, RIGHT, 5)[0], RIGHT); run(game, 0.3); assert.equal(maze.heard, game.pac.t); assert(maze.quiet < 0.3);
     const heard = maze.heard; game.pellets.fill(0); game.left = 5; run(game, 1); assert.notEqual(game.pac.t, heard); assert.equal(kind.target(maze, 0, game.pac.t, RIGHT, 0, 0), heard);
     run(game, 3); assert(maze.corners.includes(kind.target(maze, 0, game.pac.t, RIGHT, 0, 0)), 'after a while they give up');
 });
@@ -237,7 +270,7 @@ test('world 9: ghosts go where the last sound was, not where you are', () => {
 test('9-3 is won by holding still, asking for help and taking its name away, and by nothing else', () => {
     let running = false; const onward = g => { const d = g.pac.d, next = g.maze.next, t = g.pac.t * 4; return [d, (d + 1) & 3, (d + 3) & 3].find(way => next[t + way] >= 0) ?? d; };
     const game = start('9-3', {lives: 1, pilot: g => running ? onward(g) : g.pac.d}), f = game.finale, texts = []; const go = seconds => { run(game, seconds); texts.push(...game.events.splice(0)); };
-    game.pellets[game.maze.id(1, 1)] = 2; put(game.pac, game.maze, 2, 1, LEFT); go(0.3); assert.equal(game.fright, 0, 'a bright pellet does nothing'); assert(texts.some(e => e.type === 'stare'));
+    game.pellets[game.maze.id(1, 1)] = 2; put(game.pac, game.maze, 2, 1, LEFT); go(0.3); assert.equal(game.fright, 0, 'a token does nothing'); assert(texts.some(e => e.type === 'stare'));
     // Running never helps, and never ends it either.
     running = true; go(30); running = false; assert.equal(game.state, 'play'); assert(f.lives < 1, 'the counter goes below zero'); assert.equal(game.lives >= 1, true, 'the real one does not'); assert.equal(game.boss.hp, 3);
     // Touching anything while it leans in wakes it.
@@ -261,12 +294,13 @@ test('9-3 gives plainer and plainer hints, and gets easier for slow hands', () =
     assert.equal(slow.boss.hp < 3, true); assert.equal(f.known, 0, 'fewer than two presses a second are enough in the end');
 });
 
-test('level 256 cannot be eaten empty, but it has a way out', () => {
+test('level 256 can never be emptied, but it has a way out', () => {
     for (const shape of SHAPES) {
         const game = start('256', {shape}), {maze} = game; away(game);
-        for (let t = 0; t < maze.N; t++) if (game.pellets[t] && t !== maze.id(1, 1)) { game.pellets[t] = 0; game.left--; }
-        put(game.pac, maze, 2, 1, LEFT); run(game, 0.3);
-        assert.equal(game.state, 'play', 'nine dots short'); assert(game.events.some(e => e.type === 'short'));
+        const [from, last] = lane(maze, RIGHT, 2);
+        for (let t = 0; t < maze.N; t++) if (game.pellets[t] && t !== maze.id(...last)) { game.pellets[t] = 0; game.left--; }
+        put(game.pac, maze, ...from, RIGHT); run(game, 0.3);
+        assert.equal(game.state, 'play', 'nine coins short'); assert(game.events.some(e => e.type === 'short'));
         for (const n of [5, 2, 6, 2, 5, 6]) {
             const t = maze.key.indexOf(n), d = [0, 1, 2, 3].find(way => maze.open[t * 4 + core.reverse(way)] >= 0), from = maze.open[t * 4 + core.reverse(d)];
             assert.equal(game.state, 'play'); Object.assign(game.pac, {t: from, d, want: d, p: 0}); run(game, 0.17);
@@ -311,13 +345,24 @@ test('progress: counted runs clear levels and lead to the last one, practice onl
 
 test('sprites are clean grids with known colours', () => {
     const check = (name, rows, width, colours) => rows.forEach(row => { assert.equal(row.length, width, name); for (const key of row) assert(key === '.' || colours[key], `${name}: ${key}`); });
-    art.HEADS.forEach((rows, i) => { assert.equal(rows.length, 11); check(`head ${i}`, rows, 14, {W: '#fff', ...art.BODIES[i]}); });
     art.BOSSES.forEach((boss, i) => { assert.equal(boss.rows.length, 22); check(`boss ${i}`, boss.rows, boss.whole ? 22 : 11, boss.colours); });
+    check('the one who stayed', dreamArt.STAYED.rows, dreamArt.STAYED.rows[0].length, dreamArt.STAYED.colours);
     for (const group of ['FRUIT', 'ITEMS', 'MARKS']) for (const [name, rows] of Object.entries(art[group])) check(name, rows, rows[0].length, art.PALETTE);
-    dreamArt.HEADS.forEach((rows, i) => { assert.equal(rows.length, 11); check(`dream head ${i}`, rows, 14, {W: '#fff', ...dreamArt.BODIES[i]}); });
     for (const group of ['FRUIT', 'MARKS']) for (const [name, rows] of Object.entries(dreamArt[group])) check(name, rows, rows[0].length, dreamArt.PALETTE);
-    const outline = rows => rows.join('|').replace(/[^.|]/g, '#');
-    assert.equal(new Set([...art.HEADS, ...dreamArt.HEADS, ...pixels.GHOSTS.map(frames => frames[0].slice(0, 11))].map(outline)).size, 11 + dreamArt.HEADS.length, 'told apart without colour');
+    for (const [name, rows] of Object.entries(cast.TREATS)) check(name, rows, rows[0].length, cast.FOUND);
+    for (const [name, pictures] of [['coin', cast.COINS], ['token', cast.TOKEN]]) pictures.forEach(rows => check(name, rows, rows[0].length, cast.METAL));
+    for (const [pose, pictures] of Object.entries(cast.CLASP)) pictures.forEach(rows => check(`Clasp ${pose}`, rows, rows[0].length, cast.LEATHER));
+
+    // Everybody has a look of their own: two different steps, a face and a back, and an outline nobody else has.
+    const everybody = [...cast.NEIGHBOURS, ...Object.values(later)], outline = rows => rows.join('|').replace(/[^.|]/g, '#');
+    assert.equal(everybody.length, 4 + Object.keys(later).length);
+    for (const {name, art: views, colours} of everybody) {
+        for (const view of ['side', 'front', 'back']) { views[view].forEach(rows => check(`${name} ${view}`, rows, rows[0].length, colours)); assert.notDeepEqual(views[view][0], views[view][1], `${name} walks`); }
+        assert.notDeepEqual(views.front[0], views.back[0], `${name} has a front and a back`);
+        for (const left of [0, 3, 7]) { const w = cast.wrap(views.front[0], colours, left); check(`${name} in foil`, w.rows, w.rows[0].length, w.colours); assert(w.rows.some(row => /[1-4]/.test(row)), `${name} is wrapped`); }
+    }
+    assert.equal(new Set([cast.CLASP.front[0], ...everybody.map(one => one.art.front[0])].map(outline)).size, everybody.length + 1, 'told apart without colour');
+
 });
 
 test('no borrowed names and no network calls in the game', () => {

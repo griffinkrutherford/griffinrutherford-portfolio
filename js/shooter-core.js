@@ -83,7 +83,7 @@
             kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0,
             out: false, outside: {w: 79, tall: 110, line: 14, glass: 0}, safety: false, outcome: '', rules: NONE, newRules: [],
             roof: HIGH,
-            ship: {x: 90, y: SHIP_Y, home: false, tilt: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, cool: 0},
+            firedAt: -9, ship: {x: 90, y: SHIP_Y, home: false, tilt: 0, climb: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, cool: 0},
             enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, cargo: '', snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
             // loose: nobody fired it, it came from a power-up. p, its behaviour, and the rest: shooter-powers.js.
             shots: pool(128, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0, loose: false, p: Powers.PLAIN, left: 0, last: -1, side: 0, ink: 0, foe: null, part: false, think: 0, turned: false, weight: 1})),
@@ -545,7 +545,7 @@
             for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley, i === ship.ships >> 1, i === ship.ships >> 1 ? 1 : .6);
             for (let i = 0; i < ship.ships; i++) if (i !== ship.ships >> 1) flank.fire(flank.wingAt(i), ship.x + (i - (ship.ships - 1) / 2) * WING, ship.y, beat, volley);
             if (echo) for (const e of g.echoes) if (e.on) powers.volleyFrom(e.x, e.y, beat, volley, true);
-            luna.fire(beat); ship.cool = cool;
+            luna.fire(beat); ship.cool = cool; g.firedAt = g.time;
             emit('shot', ship.x, ship.y - 8, 0, '', ship.hue, beat);
         }
         function movePlayer(input, dt) {
@@ -572,7 +572,7 @@
             if (g.rules.throat) { dream.throat(ship.y); low = Math.max(low, g.wallL + 8); high = Math.min(high, g.wallR - 8); }
             ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + half, high - half);
             const lean = go / dt / SHIP_SPEED;
-            ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14);
+            ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14); ship.climb += (clamp((y0 - ship.y) / (dt * SHIP_SPEED), -1, 1) - ship.climb) * Math.min(1, dt * 14);
             powers.follow(dt, x0, y0); flank.tick(dt); luna.tick(dt);
             if (input.fuse) flank.fuse();
             if (input.shift && g.rules.hue) { ship.hue ^= 1; emit('shift', ship.x, ship.y, ship.hue, '', ship.hue); }

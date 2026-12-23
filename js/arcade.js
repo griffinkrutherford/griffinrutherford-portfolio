@@ -98,7 +98,9 @@
             const {half, soft} = g, w = source.width >> 1, h = source.height >> 1;
             if (half.c.width !== w || half.c.height !== h) { half.c.width = w; half.c.height = h; soft.c.width = w >> 1; soft.c.height = h >> 1; }
             if (g.css !== source.style.cssText) { // right over the picture, however that is placed
-                    g.css = source.style.cssText; soft.c.style.cssText = g.css; if (getComputedStyle(source).position !== 'absolute') { const row = getComputedStyle(source.parentElement).display.includes('flex'); soft.c.style[row ? 'marginLeft' : 'marginTop'] = `-${row ? source.style.width : source.style.height}`; } }
+                g.css = source.style.cssText; soft.c.style.cssText = g.css;
+                if (getComputedStyle(source).position !== 'absolute') { const row = getComputedStyle(source.parentElement).display.includes('flex'); soft.c.style[row ? 'marginLeft' : 'marginTop'] = `-${row ? source.style.width : source.style.height}`; }
+            }
             half.ctx.drawImage(source, 0, 0, w, h);
             soft.ctx.globalCompositeOperation = 'copy'; soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
             half.ctx.drawImage(soft.c, 0, 0, w, h); soft.ctx.globalCompositeOperation = 'multiply';

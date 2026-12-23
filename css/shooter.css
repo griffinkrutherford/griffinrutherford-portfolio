@@ -278,11 +278,11 @@
 .kv-dialog[data-full] .kv-panel::after { display: none; }
 .kv-dialog[data-full] .kv-panel .kv-stage { position: absolute; inset: 0; background: none; border-radius: 0; }
 .kv-dialog[data-full] .kv-stage::after { display: block; border-radius: 0; box-shadow: none; background: repeating-linear-gradient(transparent 0 var(--lit-rows, 2px), rgba(3, 0, 10, var(--tube-lines)) var(--lit-rows, 2px) var(--pixel, 3px)); }
-.kv-dialog[data-full] .kv-stage > canvas:first-child { position: absolute; }
+.kv-dialog[data-full] .kv-stage > canvas:first-child { position: absolute; left: 0; top: 0; }
 .kv-dialog[data-full] .kv-side { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); width: auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0; pointer-events: none; }
 .kv-dialog[data-full] .kv-side > :not(.kv-stats, .kv-tools, .kv-power, .kv-squad) { display: none; }
 .kv-dialog[data-full] .kv-stats { display: flex; align-items: center; gap: calc(var(--u) * 16); padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
-.kv-dialog[data-full] .kv-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.kv-dialog[data-full] .kv-stats dt { position: absolute; clip-path: inset(50%); }
 .kv-dialog[data-full] .kv-stats div:is(:nth-child(2), :nth-child(3), :nth-child(6)) { display: none; }
 .kv-dialog[data-full] .kv-stats [data-hud="score"] { min-width: 6ch; font-size: calc(var(--u) * 16); line-height: 1; }
 .kv-dialog[data-full] .kv-stats [data-hud="lives"] { display: flex; align-items: center; gap: calc(var(--u) * 5); }
@@ -298,6 +298,8 @@
 .kv-dialog[data-full] .kv-squad .glass-btn { display: none; }
 .kv-dialog[data-full] .kv-screen { inset: 0; padding: calc(var(--below, 60px) + var(--u) * 6) max(calc(var(--u) * 8), env(safe-area-inset-right, 0px)) max(calc(var(--u) * 13), env(safe-area-inset-bottom, 0px)) max(calc(var(--u) * 8), env(safe-area-inset-left, 0px)); }
 .kv-dialog[data-full] .kv-hint { top: var(--below, 60px); }
+.kv-dialog[data-full][data-slim] .kv-stats { gap: calc(var(--u) * 8); } .kv-dialog[data-full][data-slim] .kv-stats [data-hud="score"] { min-width: 10ch; font-size: calc(var(--u) * 8); } /* room for millions beside Pause */
+.kv-dialog[data-full][data-slim] .kv-logo { margin-inline: calc(var(--u) * -8); }
 .kv-dialog[data-full] .kv-pad { position: absolute; z-index: 2; left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: max(calc(var(--u) * 9), env(safe-area-inset-right, 0px)); bottom: max(calc(var(--u) * 7), env(safe-area-inset-bottom, 0px)); width: auto; min-height: 0; margin: 0; display: flex; flex-direction: row-reverse; align-items: end; justify-content: space-between; pointer-events: none; }
 .kv-dialog[data-full] .kv-pad p { display: none; } .kv-dialog[data-full] .kv-pad .glass-btn { min-height: var(--tap); pointer-events: auto; }
 @media (orientation: landscape) { .kv-dialog[data-full] .kv-hint { left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: auto; width: calc(50% - var(--pixel, 2px) * 90 - var(--u) * 18 - env(safe-area-inset-left, 0px)); box-sizing: border-box; top: 30%; text-align: left; } }

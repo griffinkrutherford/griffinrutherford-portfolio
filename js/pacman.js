@@ -806,7 +806,8 @@
         const someone = finale?.caller();
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : run.practice ? `Practice: this does not count for the high scores. ${how}` : how;
-        showOverlay('Paused', codeLine() ? `${codeLine()}. ${text}` : text, ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : [])], 'resume');
+        const kept = full ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
+        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : [])], 'resume');
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */

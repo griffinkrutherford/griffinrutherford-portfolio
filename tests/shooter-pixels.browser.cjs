@@ -23,7 +23,8 @@ const SIZES=[['desk1',1440,900,1],['laptop1',1280,720,1],['desk125',1440,900,1.2
       if(!whole(parseFloat(style.fontSize)*d/8))bad.push(`letters of ${parseFloat(style.fontSize)*d}: ${named(e)}`);
       if(e.scrollWidth>e.clientWidth+2&&style.display!=='inline'&&e.clientWidth)bad.push(`too wide: ${named(e)}`);
      }
-     if(r.right>innerWidth+1||r.left<-1)bad.push(`outside: ${named(e)}`);
+     // The sky around the playfield is drawn in whole game pixels, so its last column may run past the edge of the screen.
+     if((r.right>innerWidth+1||r.left<-1)&&!e.matches('.kv-around'))bad.push(`outside: ${named(e)}`);
      if(e.tagName==='CANVAS'&&!e.closest('.kv-stage')&&!e.matches('.glass-lens')&&!whole(r.width*d/e.width))bad.push(`an icon at ${r.width*d/e.width}: ${e.className} ${e.width}`);
      if(e.matches('.kv-side .glass-btn')&&r.bottom>innerHeight+1)bad.push(`below the window: ${named(e)}`);
     }

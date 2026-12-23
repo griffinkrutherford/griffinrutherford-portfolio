@@ -1142,7 +1142,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         // Upright, most of the spare sky lies below: that is where the thumb is, and the color button.
         const line = Math.ceil((ui.side.offsetTop + parseFloat(ui.dialog.style.getPropertyValue('--tap'))) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.max(line, Math.round(spare * .3)))) : spare >> 1, picture = canvasElement();
         view.surround(cols, rows, left, top);
-        picture.style.left = `${left * scale}px`; picture.style.top = `${top * scale}px`; picture.style.translate = '';
+        picture.style.translate = `${left * scale}px ${top * scale}px`; // left and top would be rounded to 1/64 of a pixel
         placed(left * scale, top * scale, scale);
         const rim = ui.panel.querySelector('.kv-around'); rim.style.width = `${cols * scale}px`; rim.style.height = `${rows * scale}px`;
     }
@@ -1157,7 +1157,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             snug(); if (!loop.running) view.draw(game || demo.game, 5);
             return;
         }
-        view.surround(0); canvasElement().style.left = canvasElement().style.top = '';
+        view.surround(0); canvasElement().style.translate = '';
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
         const spare = Math.ceil(16 / unit) * 2 * unit;
         const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);

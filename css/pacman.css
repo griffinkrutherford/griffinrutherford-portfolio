@@ -163,7 +163,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-dialog[data-full] .maze-around { display: block; position: absolute; pointer-events: none; image-rendering: pixelated; }
 .maze-dialog[data-full] .maze-hud { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(10px, env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); display: flex; flex-direction: row; align-items: center; gap: 0; pointer-events: none; }
 .maze-dialog[data-full] .maze-stats { display: flex; flex-wrap: nowrap; align-items: center; justify-content: start; gap: 16px; padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
-.maze-dialog[data-full] .maze-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.maze-dialog[data-full] .maze-stats dt { position: absolute; clip-path: inset(50%); }
 .maze-dialog[data-full] .maze-stats > div:is(:nth-child(2), :nth-child(3)) { display: none; }
 .maze-dialog[data-full] .maze-stats dd { min-height: 0; line-height: 1; }
 .maze-dialog[data-full] .maze-stats [data-hud="score"] { font-size: calc(var(--u) * 16); }

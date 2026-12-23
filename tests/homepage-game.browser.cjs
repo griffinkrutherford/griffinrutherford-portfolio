@@ -125,7 +125,8 @@ const fs=require('node:fs');
    for(let y=0;y<height;y+=800){await page.evaluate(top=>scrollTo({top,behavior:'instant'}),y);await page.waitForTimeout(90);const live=await page.locator('.glass-live').count(),panes=await page.locator('.glass-lens').count();assert(live<=(width<=768?0:4),`${live} live filters at ${width}`);assert(panes<=(width<=768?7:13),`${panes} glass panes at ${width}`);}
    await page.locator('#play-game').click();assert(await fits());
    assert(await page.locator('.maze-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+.5&&b.top>=0&&b.bottom<=innerHeight+.5;}),`the game fits ${width}`);
-   assert(await page.locator('.maze-stats > div').evaluateAll(all=>{const row=document.querySelector('.maze-stats').getBoundingClientRect();return all.every(d=>{const b=d.getBoundingClientRect();return b.left>=row.left&&b.right<=row.right+.5&&d.scrollWidth<=d.clientWidth+1;});}),`score, best, level and lives fit ${width}`);
+   assert(await page.locator('.maze-stats > div:visible').evaluateAll(all=>{const row=document.querySelector('.maze-stats').getBoundingClientRect();return all.every(d=>{const b=d.getBoundingClientRect();return b.left>=row.left&&b.right<=row.right+.5&&d.scrollWidth<=d.clientWidth+1;});}),`score, best, level and lives fit ${width}`);
+   if(await page.locator('.maze-dialog[data-full]').count()){assert.equal(await page.locator('.maze-stats > div:visible').count(),2,'score and lives');await settle(page);await page.locator('.maze-tools [data-act="pause"]').click();assert.match(await page.locator('.maze-overlay-text').textContent(),/Level \S+\. Best [\d,]+\./,'level and best wait in Pause');}else assert.equal(await page.locator('.maze-stats > div:visible').count(),4);
    await page.screenshot({path:`${out}/game-${width}.png`});await context.close();
   }
 

@@ -434,15 +434,17 @@
             if (!this.context) {
                 try { this.context = new Audio(); } catch (error) { return; }
                 this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
-                this.music = window.ShooterMusic.create(this.context, this.out);
+                this.music = window.ShooterMusic.create(this.context, this.out, window.ArcadeSamples);
             }
-            if (this.context.state !== 'running') this.context.resume().catch(() => {});
+            this.context.resume().catch(() => {});
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { if (this.context?.state === 'running') this.context.suspend().catch(() => {}); },
-        play(type, value) { if (this.music && !this.muted) this.music.sound(type, value); },
+        rest() { this.context?.suspend().catch(() => {}); }, // even while it is still waking
+        play(type, value, kind) { if (this.music && !this.muted) this.music.sound(type, value, kind); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
+
+    const THEMED = new Set(['title', 'map', 'scores', 'help', 'ending']); // screens that have the theme under them
 
     /* ---------- The dialog ---------- */
 
@@ -900,7 +902,7 @@
     }
 
     function tick(steps, time) {
-        if (state !== 'playing') { demo.run(steps, time); sound.music?.sync(demo.game.beat, demo.game.bpm, !sound.muted && state === 'title'); return; }
+        if (state !== 'playing') { demo.run(steps, time); if (THEMED.has(state) && state !== 'ending') sound.cue('title'); sound.music?.sync(demo.game.beat, demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -915,7 +917,7 @@
         }
         for (let i = 0; i < game.eventCount; i++) {
             const e = game.events[i];
-            view.show(e, game); sound.play(e.type, e.value);
+            view.show(e, game); sound.play(e.type, e.value, e.role);
             if (e.type === 'playerHit' && e.role === 'ship') { navigator.vibrate?.(60); ui.status.textContent = `Ship lost. ${game.lives} left.`; }
             if (e.type === 'bossPhase' && game.boss.def.pageMoment?.phase === e.value) window.HomeGlass?.gaze(game.boss.def.pageMoment.seconds);
             if (e.type === 'dot') { holdFire(true); held.fire = false; }

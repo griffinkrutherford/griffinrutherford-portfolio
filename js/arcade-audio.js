@@ -15,7 +15,7 @@
  */
 window.ArcadeAudio = (() => {
     'use strict';
-    const LOOK = 250, STUCK = 1500, DEAD = 5000, SOON = 400, LATE = 0.03; // ms between looks, until a standing clock is woken, until a silent one is replaced, for which a sound may wait for the context; the buffer in seconds, against crackle on a busy device
+    const LOOK = 250, STUCK = 1500, DEAD = 5000, SOON = 400; // ms between looks, until a standing clock is woken, until a silent one is replaced, for which a sound may wait for the context
     const Context = window.AudioContext || window.webkitAudioContext;
 
     function keep({needed, muted = () => false, playing = () => false, build}) {
@@ -25,7 +25,8 @@ window.ArcadeAudio = (() => {
 
         function make() {
             if (!Context) return false;
-            let next; try { next = new Context({latencyHint: LATE}); } catch (error) { try { next = new Context(); } catch (none) { return false; } }
+            let next; // a little more room than for an instrument: 10 ms instead of 5 in Chrome
+            try { next = new Context({latencyHint: 'balanced'}); } catch (error) { try { next = new Context(); } catch (none) { return false; } }
             const old = context; context = next; ear = context.createAnalyser(); ear.fftSize = 256; ear.connect(context.destination);
             asked = null; clock = -1; kicked = false; sleepsFrom = 0; builtAt = movedAt = heardAt = wokeAt = time(); context.onstatechange = settle;
             if (old) { old.onstatechange = null; if (old.state !== 'closed') old.close().catch(() => {}); }

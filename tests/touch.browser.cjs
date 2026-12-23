@@ -61,7 +61,7 @@ const fs=require('node:fs');
     await wait(40);b=await ship(page);
     await touch('down',4,...base);await wait(40);assert(Math.abs((await ship(page)).x-b.x)<.01,'a new finger does not make it jump');
     // Finger to ship: from the event to the first frame that shows it.
-    await calm();const late=page.evaluate(()=>new Promise(done=>{const all=[];let last=0;addEventListener('pointermove',e=>{const x=ShooterGame.game.ship.x,t=performance.now();const look=()=>{if(ShooterGame.game.ship.x!==x){all.push(performance.now()-t);if(all.length===10)done(all);}else if(performance.now()-t<500)requestAnimationFrame(look);};requestAnimationFrame(look);},true);setTimeout(()=>done(all),8000);}));
+    await calm();const late=page.evaluate(()=>new Promise(done=>{const all=[];let last=0;addEventListener('pointermove',e=>{if(!ShooterGame.game)return;const x=ShooterGame.game.ship.x,t=performance.now();const look=()=>{if(!ShooterGame.game)return;if(ShooterGame.game.ship.x!==x){all.push(performance.now()-t);if(all.length===10)done(all);}else if(performance.now()-t<500)requestAnimationFrame(look);};requestAnimationFrame(look);},true);setTimeout(()=>done(all),8000);}));
     for(let i=1;i<=14;i++){await touch('move',4,base[0]+(i%2?-12:12),base[1]);await wait(70);}
     const ms=(await late).sort((p,q)=>p-q);console.log(`${tag} ${name}: finger to ship ${ms[ms.length>>1].toFixed(1)} ms in the middle, ${ms.at(-1).toFixed(1)} at most`);assert(ms.length>=5&&ms[ms.length>>1]<50);
     // A flick across the whole stage arrives at the edge within a few frames, and turns back at once.

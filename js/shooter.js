@@ -277,7 +277,18 @@
         }
         /* A boss arrives as a dark shape and lights up as it settles. Its fine shading would flicker while it slides in;
            one that comes apart in bright pieces (`fades`) goes dark again for the same reason. */
+        /* A boss that holds still lights up on the same spot each time it is hit, so with Reduce Motion it does so more seldom. */
+        let litAt = -9;
         function drawBoss(b, calm) {
+            if (!calm) { drawLit(b, calm); return; }
+            if (b.hurt > .9 && Math.abs(b.t - litAt) > 1.2) litAt = b.t;
+            if (Math.abs(b.t - litAt) < .2) { drawLit(b, calm); return; }
+            const lights = [b, ...b.parts], were = lights.map(p => p.hurt);
+            for (const p of lights) p.hurt = 0;
+            drawLit(b, calm);
+            lights.forEach((p, i) => { p.hurt = were[i]; });
+        }
+        function drawLit(b, calm) {
             const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : b.def.dim ? b.def.dim(b) : 0;
             if (!shade) { b.def.draw(ctx, b, b.t, calm); return; }
             if (!layer) layer = makeCanvas(W, H).getContext('2d');

@@ -9,9 +9,9 @@
     const KEY = 'mazeProgress', VERSION = 1, KILL = 18, LAST = 27; // levels 19 to 27 are saved as 19 to 27, after level 256
     const ACHIEVEMENTS = [
         {key: 'first', name: 'First quarter', note: 'Clear a level.'},
-        {key: 'four', name: 'Full house', note: 'Catch four neighbours on one token.'},
+        {key: 'four', name: 'Full house', note: 'Catch four neighbors on one token.'},
         {key: 'chain', name: 'Loose change', note: 'Pocket 60 coins without a pause.'},
-        {key: 'calm', name: 'Nobody got hurt', note: 'Clear a level without catching a neighbour.'},
+        {key: 'calm', name: 'Nobody got hurt', note: 'Clear a level without catching a neighbor.'},
         {key: 'boss', name: 'Rent strike', note: 'Beat a boss.'},
         {key: 'bosses', name: 'Six for six', note: 'Beat six different bosses.'},
         {key: 'fruit', name: 'Finders keepers', note: 'Find five lost things in one run.'},

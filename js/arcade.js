@@ -47,10 +47,10 @@
         };
     })();
     window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
-    const VERSION = '15';
+    const VERSION = '16';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbours.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
+        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], biggest: ratio => Math.ceil(350 / 270 * ratio), styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
     ];
     const FOLDER = 'images/arcade/';
@@ -108,13 +108,21 @@
     mazeScreen.before(bar); card.append(note);
 
     const ARROW = '<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h1v8h-1zM4 1h1v6h-1zM3 2h1v4h-1zM2 3h1v2h-1z" fill="currentColor"/></svg>';
-    /* aMAZEment has lettering of its own, drawn in maze-street.js. The name stays in the page as text. */
-    let lettering = '';
-    function wordmark() {
-        if (lettering || !window.MazeStreet) return lettering;
-        const {WORD, wordmark: draw} = window.MazeStreet, c = document.createElement('canvas'), x = c.getContext('2d');
-        c.width = WORD.W; c.height = WORD.H; draw((px, py, w, h, colour) => { x.fillStyle = colour; x.fillRect(px, py, w, h); }, 0, 0);
-        return (lettering = c.toDataURL());
+    /* Both games have lettering of their own, drawn in maze-street.js and arcade-lettering.js. The name stays in the page as text. */
+    const lettering = {}, LETTERERS = {
+        maze: () => window.MazeStreet && {...window.MazeStreet.WORD, draw: window.MazeStreet.wordmark}, shooter: () => window.ArcadeLettering
+    };
+    function wordmark(id) {
+        const own = lettering[id] || LETTERERS[id]?.(); if (!own || own.url) return own;
+        const {W, H, draw} = own, c = document.createElement('canvas'), x = c.getContext('2d');
+        c.width = W; c.height = H; draw((px, py, w, h, colour) => { x.fillStyle = colour; x.fillRect(px, py, w, h); }, 0, 0);
+        return (lettering[id] = {W, H, url: c.toDataURL()});
+    }
+    /* Shows a game's lettering over its name, each dot as large as `room` CSS pixels allow. */
+    function letter(title, id, room = 1) {
+        const sign = wordmark(id); title.classList.toggle('is-sign', !!sign); title.style.backgroundImage = sign ? `url(${sign.url})` : '';
+        if (sign) for (const [key, value] of [['--dot', `${pixels.scale(Math.min(room, (document.documentElement.clientWidth - 24) / sign.W))}px`], ['--dots-wide', sign.W], ['--dots-high', sign.H]]) title.style.setProperty(key, value);
+        return !!sign;
     }
     /* Arrows, the name between them and a dot per game. onPick(id) hears about every change. */
     function selector(host, id, onPick) {
@@ -129,9 +137,8 @@
             host.dataset.game = id = now;
             const mini = host.querySelector('.arcade-mini');
             if (mini) { mini.onerror = () => mini.remove(); mini.src = `${base}${FOLDER}${now}/mini.webp`; }
-            const title = host.querySelector('strong'), sign = game.id === 'maze' && wordmark();
-            title.textContent = game.name; title.classList.toggle('is-sign', !!sign);
-            if (sign) { title.style.backgroundImage = `url(${sign})`; title.style.setProperty('--dot', `${pixels.scale(1)}px`); } else title.style.backgroundImage = '';
+            const title = host.querySelector('strong'); title.textContent = game.name;
+            letter(title, inside && now === 'shooter' ? '' : now); // Kaleidovoid's start screen has it large, below
             host.querySelector('span').textContent = game.line;
             host.querySelectorAll('b').forEach((dot, i) => dot.classList.toggle('is-on', GAMES[i] === game));
             host.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-label', `${button.dataset.step < 0 ? 'Previous' : 'Next'} game: ${step(now, Number(button.dataset.step)).name}`));
@@ -255,6 +262,7 @@
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,
+        letter,
         /* For start screens: arrows that close this game's dialog and open the next one's. */
         selector(host, id) {
             return selector(host, id, async (next, by) => { await this.change(id, next, by); });

@@ -17,7 +17,7 @@
 .maze-title-card { position: absolute; z-index: 1; top: 12%; display: grid; gap: 8px; max-width: min(560px, calc(100% - 28px)); padding: 16px 22px 12px; background: #07040f; box-shadow: 0 0 0 calc(var(--u) * 2) var(--ink-primary); text-align: center; pointer-events: none; }
 .maze-title-card p { margin: 0; font: 400 calc(var(--u) * 8)/1.75 var(--pixel-font); }
 .maze-title-card p:first-child { color: #ffd93d; font-size: calc(var(--u) * 16); text-transform: uppercase; }
-.maze-title-card.is-scene { background: none; box-shadow: none; text-shadow: calc(var(--u) * 1) calc(var(--u) * 1) 0 #07040f, calc(var(--u) * -1) calc(var(--u) * -1) 0 #07040f; }
+.maze-title-card.is-scene { top: 4%; background: none; box-shadow: none; text-shadow: calc(var(--u) * 1) calc(var(--u) * 1) 0 #07040f, calc(var(--u) * -1) calc(var(--u) * -1) 0 #07040f; }
 /* pacman.css hides these until this file has loaded. */
 .maze-boss { position: absolute; z-index: 1; top: 3px; left: 50%; display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #07040f; font: 400 calc(var(--u) * 8)/1.5 var(--pixel-font); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
 .maze-boss-bar { display: inline-flex; gap: calc(var(--u) * 2); }

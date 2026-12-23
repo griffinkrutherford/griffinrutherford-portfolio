@@ -14,6 +14,7 @@ uniform vec3 uGlowA;
 uniform vec3 uGlowB;
 uniform vec3 uPointer;     // x, y, strength
 uniform vec3 uRipple;      // x, y, age in seconds
+uniform float uZen;        // 0 the contour map, 1 the still garden
 
 float flowHeight(vec2 p) {
   vec2 q = p / uSpread;
@@ -31,7 +32,31 @@ vec3 flowGlow(vec3 color, vec3 glow, vec2 p, vec2 at) {
   float d = length(p - at * uView) / (max(uView.x, uView.y) * 0.5);
   return mix(color, glow, 0.9 * (1.0 - smoothstep(0.0, 1.0, d)));
 }
-vec3 flowScene(vec2 p) {
+/* The Zen theme: a raked garden at night. The lines part around three stones like water. Low contrast, hardly any motion. */
+void zenStone(inout vec3 color, inout float rake, inout float sand, vec2 p, vec2 at, float size, vec3 ground) {
+  float radius = size * uSpread;
+  vec2 d = p - at * uView;
+  float far = length(d) / radius;
+  rake -= d.y / max(far * far, 0.6);
+  sand *= smoothstep(1.0, 1.12, far);
+  color *= mix(0.62, 1.0, smoothstep(0.75, 1.55, length(d - vec2(0.1, 0.26) * radius) / radius));
+  vec3 stone = mix(ground * 0.9, uGlowA * 1.05, smoothstep(1.0, -1.0, (d.y + 0.5 * d.x) / radius));
+  color = mix(color, stone, 1.0 - smoothstep(0.97, 1.0, far));
+}
+vec3 zenScene(vec2 p) {
+  float down = p.y / uView.y;
+  vec3 ground = uGlowA * 0.3;
+  vec3 color = mix(uGlowA * 0.62, ground, down);
+  float mist = 0.5 + 0.5 * sin(p.x / uSpread * 0.7 + uTime * 0.05 + sin(down * 3.0 + uTime * 0.035));
+  color = mix(color, uGlowB, 0.16 * mist * (1.0 - down));
+  float rake = p.y + 0.05 * uSpread * sin(p.x / uSpread * 0.9 + uTime * 0.06), sand = 1.0;
+  zenStone(color, rake, sand, p, vec2(0.93, 0.27), 0.34, ground);
+  zenStone(color, rake, sand, p, vec2(0.04, 0.66), 0.42, ground);
+  zenStone(color, rake, sand, p, vec2(0.74, 0.9), 0.2, ground);
+  float groove = 0.5 + 0.5 * sin(rake * 0.2417);   // a line every 26 pixels
+  return color + sand * uGlowA * 0.34 * (groove * groove - 0.4);
+}
+vec3 mapScene(vec2 p) {
   float h = flowHeight(p);
   vec2 slope = vec2(flowHeight(p + vec2(1.0, 0.0)) - h, flowHeight(p + vec2(0.0, 1.0)) - h);
   float steep = max(length(slope), 0.0007);
@@ -51,11 +76,16 @@ vec3 flowScene(vec2 p) {
   float line = 1.0 - smoothstep(0.35 + 0.35 * strong, 1.15 + 0.5 * strong, edge);
   float glint = pow(0.5 + 0.5 * sin(atan(slope.y, slope.x) * 2.0 + uTime * 0.8 + (p.x + p.y) * 0.003), 5.0);
   return mix(color, vec3(1.0), line * (0.1 + 0.12 * strong + 0.2 * glint));
+}
+vec3 flowScene(vec2 p) {
+  if (uZen < 0.004) return mapScene(p);
+  if (uZen > 0.996) return zenScene(p);
+  return mix(mapScene(p), zenScene(p), uZen);
 }`;
 
     /* Hands the current state to a program that contains SCENE. */
     function apply(gl, uniform, state) {
-        gl.uniform1f(uniform('uTime'), state.time); gl.uniform1f(uniform('uSpread'), state.spread);
+        gl.uniform1f(uniform('uTime'), state.time); gl.uniform1f(uniform('uSpread'), state.spread); gl.uniform1f(uniform('uZen'), state.zen);
         gl.uniform2f(uniform('uView'), state.width, state.height);
         gl.uniform3fv(uniform('uBase'), state.base); gl.uniform3fv(uniform('uGlowA'), state.glowA); gl.uniform3fv(uniform('uGlowB'), state.glowB);
         gl.uniform3fv(uniform('uPointer'), state.pointer); gl.uniform3fv(uniform('uRipple'), state.ripple);

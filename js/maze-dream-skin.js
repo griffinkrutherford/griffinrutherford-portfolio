@@ -352,7 +352,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     /* ---------- World 9: nothing is painted; sound shows it ---------- */
 
     const WHEEL = 120, wheel = new Uint8Array(WHEEL * 3);
-    [[92, 122, 255], [90, 214, 255], [255, 178, 92], [255, 226, 110], [214, 108, 255], [255, 96, 128]].forEach((from, k, all) => { const to = all[(k + 1) % all.length]; for (let i = 0; i < 20; i++) for (let j = 0; j < 3; j++) wheel[(k * 20 + i) * 3 + j] = from[j] + (to[j] - from[j]) * i / 20; });
+    [[176, 108, 232], [122, 214, 190], [255, 178, 92], [255, 226, 110], [232, 116, 214], [255, 96, 128]].forEach((from, k, all) => { const to = all[(k + 1) % all.length]; for (let i = 0; i < 20; i++) for (let j = 0; j < 3; j++) wheel[(k * 20 + i) * 3 + j] = from[j] + (to[j] - from[j]) * i / 20; });
     /* Moving interference: two slow stones in the same pond, seen in five dark steps, as fine as the maze. */
     function createPond(W, H, shades) {
         const w = W, h = H, picture = canvasOf(w, h), c = picture.getContext('2d'), image = c.createImageData(w, h), pixels32 = new Uint32Array(image.data.buffer), inks = Uint32Array.from(shades.map(s => { const [r, g, b] = rgb(s); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; })), wave = Float32Array.from({length: 1024}, (_, i) => Math.sin(i / 1024 * Math.PI * 2));
@@ -384,6 +384,7 @@ window.createMazeDreamSkin = function (kit, skin) {
             xs[i] = x; ys[i] = y; hue[i] = Math.floor(x * 0.32 + y * 0.45 + Math.sin(x / 19) * 10 + 240) % WHEEL;
             rest[i] = deep > -0.75 ? 1 : tone === 'light' ? 0.62 : tone === 'speck' ? 0.5 : tone === 'dark' ? 0.12 : 0.3;
         }
+        const coins = [figures.coins[0], figures.coins[2]].map(coin => tinted(coin, '#b9a9e6')), token = figures.token[0];
         const home = kit.picture(kit.street.fixtures(maze, 'hum', false)), RINGS = 6, rings = Array.from({length: RINGS}, () => ({x: 0, y: 0, r: 999, power: 0}));
         let turn = 0, last = 0, wait = 0;
         const ring = (x, y, power) => { const one = rings[turn = (turn + 1) % RINGS]; one.x = x; one.y = y; one.r = 0; one.power = power; };
@@ -404,7 +405,7 @@ window.createMazeDreamSkin = function (kit, skin) {
                         if (gap < 7) { const now = one.power * (1 - one.r / 200) * (1 - gap / 9); if (now > g) g = now; }
                     }
                     glow[i] = g;
-                    const at = place[i] * 4, ink = ((hue[i] + shift) % WHEEL) * 3, edge = rest[i] === 1, shine = (edge ? 0.3 + g * 0.75 : g * 0.9) * rest[i], white = g > 0.8 ? (g - 0.8) * 200 : 0;
+                    const at = place[i] * 4, ink = ((hue[i] + shift) % WHEEL) * 3, edge = rest[i] === 1, shine = edge ? 0.4 + g * 0.65 : (0.62 + g * 0.55) * rest[i], white = g > 0.8 ? (g - 0.8) * 200 : 0;
                     data[at] = wheel[ink] + white; data[at + 1] = wheel[ink + 1] + white; data[at + 2] = wheel[ink + 2] + white; data[at + 3] = shine > 1 ? 255 : Math.round(shine * 5) * 51; // six steps, no smooth fade
                 }
                 p.putImageData(image, 0, 0);
@@ -423,10 +424,9 @@ window.createMazeDreamSkin = function (kit, skin) {
                     const kind = game.pellets[t];
                     if (!kind) continue;
                     const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5;
-                    c.fillStyle = '#e8e6ff';
-                    if (kind === 1) { c.fillRect(x - 1, y - 1, 2, 2); continue; }
-                    c.fillRect(x - 2, y - 2, 4, 4); // it hums
-                    const r = 3 + beat; c.fillStyle = beat === 2 ? '#7a74b0' : '#c9c4ff';
+                    if (kind === 1) { const coin = coins[figures.shine(time, t) ? 1 : 0]; c.drawImage(coin, x - (coin.width >> 1), y - (coin.height >> 1)); continue; }
+                    c.drawImage(token, x - (token.width >> 1), y - (token.height >> 1)); // it hums
+                    const r = 5 + beat; c.fillStyle = beat === 2 ? '#7a74b0' : '#c9c4ff';
                     c.fillRect(x - 1, y - r - 1, 2, 1); c.fillRect(x - 1, y + r, 2, 1); c.fillRect(x - r - 1, y - 1, 1, 2); c.fillRect(x + r, y - 1, 1, 2);
                 }
             },

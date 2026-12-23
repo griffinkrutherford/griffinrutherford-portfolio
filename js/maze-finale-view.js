@@ -86,7 +86,7 @@ window.createMazeFinaleView = function (kit, skin) {
             dots(c, game, time) {
                 const pac = game.position(game.pac), f = game.finale, awake = game.pac.moving || f.phase > 1;
                 c.fillStyle = '#ffd2c2';
-                for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 1) c.fillRect((t % maze.W) * TILE + 4, ((t / maze.W) | 0) * TILE + 4, 2, 2);
+                for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 1) { const x = (t % maze.W) * TILE, y = ((t / maze.W) | 0) * TILE; c.fillRect(x + 3, y + 4, 4, 1); c.fillRect(x + 4, y + 5, 2, 1); } // coins, seen from the side
                 for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 2) { // they look back
                     const x = t % maze.W, y = (t / maze.W) | 0, blink = !still.matches && (time + t) % 4.3 < 0.14;
                     c.drawImage(blink || (f.phase === 1 && f.doubt > 0.55) ? shutEye : glance, x * TILE + 0.5 | 0, y * TILE + 0.5 | 0);

@@ -22,15 +22,15 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
    const hum=OscillatorNode.prototype.start;OscillatorNode.prototype.start=function(...a){tones++;window.game=this.context;return hum.apply(this,a);};
    window.listen=()=>{let top=0;for(const e of ears_()){const t=e.ear.context.currentTime,moved=t!==e.clock;e.clock=t;if(e.ear.context.state!=='running'||!moved)continue;e.ear.getFloatTimeDomainData(e.data);for(const v of e.data)top=Math.max(top,Number.isFinite(v)?Math.abs(v):0);}return top;};
    function ears_(){return window.ears;}
-   /* For so many ms: the share of time something was heard, and the loudest moment. */
-   window.hear=ms=>new Promise(done=>{const end=performance.now()+ms;let all=0,on=0,top=0,last=performance.now(),silent=0,longest=0;const id=setInterval(()=>{const now=performance.now(),v=listen();all++;if(v>1e-4){on++;silent=0;}else{silent+=now-last;longest=Math.max(longest,silent);}top=Math.max(top,v);last=now;if(now>=end){clearInterval(id);done({share:all<3?0:on/all,top,longest:Math.round(longest)});}},60);});
+   /* For so many ms, and at least three looks however slow the page is: the share of looks at which something was heard, and the loudest moment. */
+   window.hear=ms=>new Promise(done=>{const end=performance.now()+ms;let all=0,on=0,top=0,last=performance.now(),silent=0,longest=0,gap=0;const id=setInterval(()=>{const now=performance.now(),v=listen();all++;gap=Math.max(gap,now-last);if(v>1e-4){on++;silent=0;}else{silent+=now-last;longest=Math.max(longest,silent);}top=Math.max(top,v);last=now;if(now>=end&&all>=3){clearInterval(id);done({share:on/all,top,longest:Math.round(longest),all,on,gap:Math.round(gap),state:window.game?.state,music:window.samples?.music.playing?.name});}},60);});
    let hidden=false;Object.defineProperty(document,'hidden',{get:()=>hidden});window.hide=v=>{hidden=v;document.dispatchEvent(new Event('visibilitychange'));};
   });
   await page.goto(new URL('index.html',root).href);await page.locator('.maze-card').scrollIntoViewIfNeeded();return {context,page};
  };
  const part=async(name,run)=>{if(only&&!only.split(',').includes(name))return;const t=Date.now();console.log('==',name);try{await run();}catch(e){bad.push(`${name}: ${e.message.split('\n')[0]}`);console.log('  BAD ',name,e.message.split('\n')[0]);}console.log('  ',((Date.now()-t)/1000).toFixed(1),'s');};
  const hear=(page,ms=1500)=>page.evaluate(ms=>window.hear(ms),ms),state=page=>page.evaluate(()=>window.game?.state);
- const sounding=async(page,ms=12000)=>{const t=Date.now();while(Date.now()-t<ms){if((await hear(page,400)).share>.6)return Date.now()-t;}return -1;};
+ const sounding=async(page,ms=12000)=>{const t=Date.now(),seen=[];while(Date.now()-t<ms){const h=await hear(page,400);if(h.share>.6){if(seen.length>3)console.log('   waited through',JSON.stringify(seen));return Date.now()-t;}seen.push([h.all,h.on,h.gap,h.state,h.music]);}console.log('   waited through',JSON.stringify(seen));return -1;};
  const pick=async(page,name)=>{for(let i=0;i<3;i++){if((await page.locator('.maze-card .arcade-bar .arcade-name').innerText()).toLowerCase().includes(name))break;await page.locator('.maze-card .arcade-bar .is-next').click();await page.waitForTimeout(900);}};
  const title=async page=>{await pick(page,'kaleido');await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');};
  const flying=async page=>{await title(page);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;});await sounding(page);};
@@ -59,6 +59,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
    const gaps=async(ms,every,n)=>{await page.evaluate(()=>{loops.length=0;});const ear=hear(page,every*n);await page.evaluate(([ms,every,n])=>new Promise(done=>{let i=0;const go=()=>{const end=performance.now()+ms;while(performance.now()<end);if(++i<n)setTimeout(go,every-ms);else done();};go();}),[ms,every,n]);await ear;const n2=await page.evaluate(()=>loops.length);console.log(`   ${n} stops of ${ms} ms: the music starts over ${n2} times`);return n2;};
    for(const ms of [200,350,500]){check(`no restart after stops of ${ms} ms`,await gaps(ms,1100,8)===0);await back('12 calm seconds');}
    check('no restart after many stops of 130 ms',await gaps(130,260,30)===0);
+   await back('12 calm seconds'); // what the stops left behind is not the slow device's
    if(engine===chromium){const wire=await context.newCDPSession(page);await wire.send('Emulation.setCPUThrottlingRate',{rate:6});await page.evaluate(()=>{loops.length=0;});await page.waitForTimeout(10000);const n=await page.evaluate(()=>loops.length);console.log(`   six times slower for 10 s: the music starts over ${n} times`);check('no restart on a slow device',n===0);await wire.send('Emulation.setCPUThrottlingRate',{rate:1});}
    await context.close();
   });

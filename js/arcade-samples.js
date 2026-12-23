@@ -22,7 +22,7 @@
 
     const folder = typeof document === 'undefined' ? '' : document.currentScript.src.replace(/js\/arcade-samples\.js.*$/, 'audio/arcade/');
     const PAD = list.pad, PATIENCE = 20000;
-    const CROSS = 0.7, FADE = 0.12, NUDGE = 0.012, PULL = 0.018, TRY = 10, REST = 15, LOST = 0.045, STUMBLE = 0.1, CALM = 1, SELDOM = 8; // seconds from one loop to another that came late, seconds, largest change of speed to get back on the beat, the same after a stop of the page, how many seconds it tries, how long it then leaves it, and for a new start: seconds off the beat, what counts as a stop of the page, how long it has to run smoothly, and how rarely it may happen, twice as rarely each time within a minute
+    const CROSS = 0.7, FADE = 0.12, NUDGE = 0.012, PULL = 0.018, TRY = 10, REST = 15, LOST = 0.045, STUMBLE = 0.1, CALM = 1, SELDOM = 8; // seconds from one loop to another that came late, seconds, largest change of speed to get back on the beat, the same after a stop of the page, how many seconds it tries, how long it then leaves it, and for a new start: seconds off the beat, what counts as a stop of the page, how long it has to run smoothly, and how rarely it may happen
     const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
     /* Decoded away from the context that plays, which may be asleep or gone by then. */
@@ -103,7 +103,7 @@
     }
 
     function createMusic(context, output, effects, from) {
-        const tracks = from ? from.leave() : new Map(), tries = {}, level = context.createGain(); let voice = null, wanted = [], error = 0, pulls = 0, rests = 0, seen = 0, smooth = 0, jumped = -99, seldom = SELDOM, bar = 0, loudness = 1, tuned = null, waiting = [];
+        const tracks = from ? from.leave() : new Map(), tries = {}, level = context.createGain(); let voice = null, wanted = [], error = 0, pulls = 0, rests = 0, seen = 0, smooth = 0, jumped = -99, bar = 0, loudness = 1, tuned = null, waiting = [];
         level.connect(output);
         /* Where a loop begins depends on the browser; one small effect with several takes tells. It is asked for with the first music. */
         const CLUE = Object.keys(list.effects).filter(name => list.effects[name].hits.length > 1).sort((a, b) => list.effects[a].seconds - list.effects[b].seconds)[0];
@@ -194,7 +194,7 @@
                 if (now - seen > STUMBLE) smooth = now; seen = now;
                 error = Math.abs(far) > 0.08 ? off : around(error + far * 0.08, own.seconds);
                 const atBar = line !== bar; bar = line;
-                if (atBar && Math.abs(error) > LOST && now - smooth > CALM && now - jumped > seldom) { const {shift} = voice; seldom = now - jumped > 60 ? SELDOM : seldom * 2; jumped = now; end(0.04); begin(name, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; return name; }
+                if (atBar && Math.abs(error) > LOST && now - smooth > CALM && now - jumped > SELDOM) { const {shift} = voice; jumped = now; end(0.04); begin(name, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; return name; }
                 const late = around(error, step), much = Math.abs(late); if (much < 0.015) pulls = 0; else if (!pulls) pulls = now; else if (now - pulls > TRY) { pulls = 0; rests = now + REST; }
                 speed(pace * (1 + (now < rests || much < 0.004 ? 0 : much < 0.015 ? clamp(late * 0.8, -NUDGE, NUDGE) : clamp(late * 2, -PULL, PULL))));
                 return name;

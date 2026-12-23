@@ -205,7 +205,25 @@ test('time turns back: everything retraces its way, nothing dead returns, and th
 const last = (phase, input = still, difficulty = 'drift') => { const g = start('10-F', {difficulty}); g.ship.safe = 1e9; run(g, 4.2, input); for (let i = 0; i < phase; i++) { g.boss.hp = 0; const s = g.boss.last; s.kind === 'feed' ? s.hunger = 0 : 0; if (s.kind !== 'feed') skip(g, input); run(g, 2, input); } assert.equal(g.boss.last.kind, ['feed', 'frame', 'voice', 'power'][phase]); return g; };
 const skip = (g, input = still) => { const s = g.boss.last; if (s.kind === 'frame') { g.out = true; s.loose = 0; g.boss.hp = 1; run(g, .02, input); const def = g.boss.def; shot(g, def.slotX(g, s.at), def.lineY(g)); run(g, .02, input); } else if (s.kind === 'voice') { g.boss.hp = 1; const other = {...still, heard: !s.home}; run(g, .1, other); shot(g, g.boss.x, g.boss.y); run(g, .1, other); } };
 
-test('the last boss, 1: shots feed it, and nothing starves it but silence', () => {
+test('the last boss, 1: its health stands still until nobody has hit it for a good while, and nothing says so too soon', () => {
+    const {WORDS, HINTS} = require('../js/shooter-last.js'), aim = g => { g.ship.x = g.boss.x; };
+    const waits = {}; for (const difficulty of Object.keys(DIFFICULTIES)) {
+        const g = last(0, still, difficulty), s = g.boss.last; run(g, 3, {...still, fire: true}, aim); const full = g.boss.hp, big = s.hunger; assert.equal(full, g.boss.maxHp);
+        let t = 0; while (s.hunger >= big && t < 20) { run(g, STEP); t += STEP; } waits[difficulty] = t; assert(t >= 5 && t <= 10, `${difficulty} waits ${t} s`);
+        t = 0; while (g.boss.phase === 0 && t < 20) { run(g, STEP); t += STEP; } assert(t > 6 && t < 13, `${difficulty} starves in ${t} s`);
+    }
+    assert(waits.calm < waits.drift && waits.drift <= waits.abyss);
+    // A pause to dodge is not enough, however often; one hit starts the wait again, and what is lost stays lost.
+    const g = last(0), s = g.boss.last; for (let i = 0; i < 6; i++) { run(g, 4, still); run(g, .5, {...still, fire: true}, aim); } assert.equal(g.boss.hp, g.boss.maxHp);
+    run(g, 10); const thin = s.hunger; assert(thin < .9); run(g, .6, {...still, fire: true}, aim); run(g, 4); assert(Math.abs(s.hunger - thin) < .12, `${thin} to ${s.hunger}`); const held = s.hunger; run(g, .5); assert.equal(s.hunger, held); assert.equal(g.boss.phase, 0);
+    // A shot that misses is no shot at it, and one that was fired long ago counts from then.
+    const m = last(0), was = m.boss.last; m.ship.x = 12; run(m, 9, {...still, fire: true}, g => { g.ship.x = 12; }); assert(was.hunger < 1, 'only hits count');
+    const late = last(0), l = late.boss.last; run(late, 6); const old = late.shots.find(q => !q.on); Object.assign(old, {on: true, x: late.boss.x, y: late.boss.y, vx: 0, vy: -1, life: 1.9, volley: 9e6, loose: false, hue: -1}); run(late, .05); assert(l.quiet > 1.8 && l.quiet < 2.1, `${l.quiet}`);
+    // Late, vague hints; only the last one says it, and nothing else does.
+    const h = last(0), at = []; let seenHint = 0; run(h, 95, {...still, fire: true}, g => { aim(g); if (g.hint !== seenHint) { seenHint = g.hint; at.push(Math.round(g.boss.last.stuck)); } }); assert.deepEqual(at, [30, 60, 90]);
+    const secret = /shoot|shot|fire|stop|feed|fed|hungry|starve|eat|more|again/i; for (const line of [...WORDS.start, ...WORDS.near, ...WORDS.thin, ...HINTS.feed.slice(0, 2)]) assert.doesNotMatch(line, secret, line); assert.match(HINTS.feed[2], /Hold your fire/);
+});
+test('the last boss, 1: shots make it bigger, and holding fire ends it', () => {
     const g = last(0), s = g.boss.last, before = s.hunger;
     run(g, 6, {...still, fire: true}); assert(s.hunger > before, `${before} to ${s.hunger}`); assert.equal(g.boss.phase, 0);
     run(g, 20); assert.equal(g.boss.phase, 1, 'it starved');

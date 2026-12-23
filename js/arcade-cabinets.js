@@ -13,7 +13,7 @@
  */
 window.ArcadeCabinets = (function () {
     'use strict';
-    const VERSION = '1', TURN_TIME = 1150, PARKED = {x: .66, deep: .8, yaw: -24}, DIM = .42, GRIP = .34; // GRIP: how far from its axis one takes hold of a machine
+    const VERSION = '2', TURN_TIME = 1150, PARKED = {x: .66, deep: .8, yaw: -24}, DIM = .42, GRIP = .34; // GRIP: how far from its axis one takes hold of a machine
     const LABELS = {stick: 'Joystick', fire: 'Fire button', color: 'Color button', left: 'Left button', right: 'Right button', coin: 'Coin slot: insert a coin and play', sign: 'Lamp behind the name', side: 'Side of the machine: knock'};
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const mixed = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

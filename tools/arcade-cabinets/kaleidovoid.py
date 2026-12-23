@@ -58,7 +58,9 @@ def across(name, high, low, material, deep=0.0, **more):
 
 # The light box bows out toward the player under a round hood.
 SIGN_TOP, SIGN_LOW, BOW = (-0.124, 1.632), (-0.140, 1.531), 0.05
-sign = across('marquee', SIGN_TOP, SIGN_LOW, surface('marquee', art='kaleidovoid-marquee', rough=0.12, coat=1, glow=1.35, scratches=0.06), BOW)
+light_box = surface('marquee', art='kaleidovoid-marquee', rough=0.35, glow=1.25, scratches=0.06)
+light_box.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.12  # the studio lamp must not lie over the lettering
+sign = across('marquee', SIGN_TOP, SIGN_LOW, light_box, BOW)
 for y, z in (SIGN_TOP, SIGN_LOW):
     tube('sign edge', [Vector(((2 * u - 1) * HALF, y - 0.003 - bow(u, BOW), z)) for u in (i / 40 for i in range(41))], 0.0075, root, chrome)
 

@@ -21,3 +21,5 @@
 @keyframes arcade-in { from { opacity: .2; transform: translateX(var(--from)); } }
 @media (max-width: 640px) { .arcade-name strong { font-size: 16px; } .arcade-name span { font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { .maze-screen, .arcade-screen { animation: none !important; } }
+/* As wide as it can be, whichever game stands in it. */
+.maze-card { width: min(100%, 584px); box-sizing: border-box; }

@@ -85,7 +85,7 @@
             beams: pool(6, () => ({on: false, x: 0, dx: 0, y: 0, width: 0, t: 0, tell: 0, hold: 0})),
             wells: pool(6, () => ({on: false, x: 0, y: 0, x0: 0, pull: 0, sway: 0, rate: 0, t: 0, left: 0})),
             rescue: {on: false, x: 0, y: 0, t: 0},
-            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90},
+            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90, lift: 0},
             events: pool(64, () => ({type: '', x: 0, y: 0, role: '', hue: -1, value: 0, beat: false})), eventCount: 0,
             grid: {cols: 8, rows: 0, joined: 0, offset: 0, t: 0}
         };
@@ -383,6 +383,10 @@
             get ship() { return ship.x; }, get beat() { return g.beat; }, get level() { return mode.level; }, get time() { return boss.t; }
         };
         function arrive(def) {
+            // Every boss hangs clear of the health bar at the top, whatever its course.
+            let top = Infinity;
+            for (let n = 0; n < def.phases.length; n++) for (let t = 0; t < 60; t += .25) { def.move(t, n, out); top = Math.min(top, out.y - def.h / 2); }
+            boss.lift = Math.max(0, 13 - top);
             boss.on = true; boss.def = def; boss.t = 0; boss.entering = 1; boss.dying = 0; boss.hurt = 0; boss.x = 90; boss.y = -def.h;
             boss.fresh = -1; setPhase(0);
         }
@@ -404,7 +408,7 @@
             }
             if (g.state !== 'play') return;
             boss.t += dt;
-            def.move(boss.t, boss.phase, out);
+            def.move(boss.t, boss.phase, out); out.y += boss.lift;
             if (boss.entering > 0) {
                 boss.entering = Math.max(0, boss.entering - dt / (def.enter || 2.5));
                 const k = 1 - boss.entering, soft = k * k * (3 - 2 * k);

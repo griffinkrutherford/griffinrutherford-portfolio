@@ -5,7 +5,7 @@
  *   cabinet.json   where everything is, in metres on the plane of the glass, from its middle, y down
  *   rest.avif      the machine facing the visitor; its glass is see-through, so the game's own canvas lies behind it
  *   machine.bin, turn-NN.avif   its shape and its looks from all sides, for js/arcade-machine.js, loaded when the card is on screen
- *   part-NAME.avif the parts one can touch, each pose beside the next: stick, buttons, eye, the lamp behind the name
+ *   part-NAME.avif the parts one can touch, each pose beside the next: stick, buttons, the glass ball, the lamp behind the name
  *   still.webp     what the screen shows before the game runs, mini.webp the machine for the start screens
  * At rest the glass is an exact rectangle, so the game keeps whole pixels. While a machine turns, and for the
  * one behind, js/arcade-machine.js draws everything, screen included. If anything is missing, create() calls `fail` and the plain card returns;
@@ -325,7 +325,7 @@ window.ArcadeCabinets = (function () {
                 setTimeout(() => { coin.remove(); if (machine === current && !turning) onPlay(); }, still.matches ? 250 : 760);
             }
         }
-        /* The eye follows the pointer, slowly; the stick leans when a hand comes near. */
+        /* The glass ball turns after the pointer, slowly; the stick leans when a hand comes near. */
         let glance = 0;
         card.addEventListener('pointermove', event => {
             if (event.pointerType !== 'mouse' || glance || !view || !near) return;

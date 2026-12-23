@@ -86,8 +86,8 @@ board('back dark', -0.18, 0.18, VENT[0] + 0.01, VENT[1] - 0.01, -0.05, surface('
 for k in range(7):
     z = VENT[0] - 0.014 - k * 0.0253
     box('slat', back(0, z, -0.004), (0.345, 0.018, 0.0045), root, surface('slat', (0.06, 0.02, 0.16), 0.3, 0.8, coat=1, film=430), Matrix.Rotation(math.radians(-38), 4, 'X'), 0.001)
-for x, z, r in ((-0.045, 1.262, 0.024), (0.032, 1.262, 0.024)):
-    disc('watcher', back(x, z, -0.030), r, root, surface('watcher', art='kaleidovoid-eye', rough=0.1, glow=1.1), 40)
+for x, z, r in ((-0.03, 1.262, 0.036),):  # somebody left a marble in there
+    disc('marble', back(x, z, -0.030), r, root, surface('marble', art='kaleidovoid-lens', rough=0.1, glow=1.1), 40)
 tube('vent rim', [back(x, z, 0.001) for x, z in ((-0.172, VENT[0]), (0.172, VENT[0]), (0.172, VENT[1]), (-0.172, VENT[1]))], 0.004, root, chrome, closed=True)
 board('door', -0.17, 0.17, 0.62, 0.20, 0.010, surface('door print', art='kaleidovoid-door', rough=0.35, coat=0.6, scratches=0.3, glow=0.2), thick=0.010, width=0.002)
 for z in (0.56, 0.26):
@@ -106,7 +106,7 @@ for x in (-0.087, 0.087):
 tube('cable', [Vector(p) for p in ((0.21, 0.34, 0.115), (0.21, 0.375, 0.11), (0.212, 0.41, 0.075), (0.214, 0.43, 0.03), (0.19, 0.45, 0.009), (0.13, 0.475, 0.006), (0.04, 0.485, 0.006))], 0.0055, root, black)
 skin('crown back', lambda u, v: Vector(((2 * u - 1) * HALF, 0.08 + 0.28 * v, 1.77 - 0.22 * v * v)), root, paint, 24, 24)
 
-# A glass eye between two lids sits on the hood and watches the player.
+# The end of a kaleidoscope sits on the hood: a ball of cut glass in a cog, which turns toward the player.
 EYE, GAZE = Vector((0, -0.150, 1.722)), Vector((0.10, -1, 0.02)).normalized()
 SIDE = GAZE.cross(Vector((0, 0, 1))).normalized()
 RISE = SIDE.cross(GAZE).normalized()
@@ -118,15 +118,14 @@ def ball(u, v):
     return EYE + BALL * (GAZE * math.cos(a) * math.cos(b) + SIDE * math.sin(a) * math.cos(b) + RISE * math.sin(b))
 
 
-eyeball = skin('eye', ball, root, surface('glass eye', art='kaleidovoid-eye', rough=0.05, coat=1, glow=0.75, scratches=0), 40, 40)
-for way, open_by in ((1, 34), (-1, 22)):
-    def lid(u, v, way=way, open_by=open_by):
-        a = (u - 0.5) * math.pi
-        b = way * (math.radians(open_by) * math.cos(a) + v * math.radians(100 - open_by * math.cos(a)))
-        return EYE + BALL * 1.13 * (GAZE * math.cos(a) * math.cos(b) + SIDE * math.sin(a) + RISE * math.sin(b) * math.cos(a))
-    made = skin('lid', lid, root, pearl, 40, 16)
-    thick = made.modifiers.new('thick', 'SOLIDIFY')
-    thick.thickness = 0.005
+eyeball = skin('eye', ball, root, surface('cut glass', art='kaleidovoid-lens', rough=0.05, coat=1, glow=0.75, scratches=0), 40, 40)
+gold = surface('gold', (0.95, 0.52, 0.14), 0.2, 1, coat=1, scratches=0.3)
+lathe('cog', EYE - GAZE * 0.012, [(0.050, -0.03), (0.0655, -0.03), (0.0655, 0.016), (0.062, 0.021), (0.054, 0.021), (0.0475, 0.014)], root, gold, GAZE, 96)
+for k in range(12):
+    a = (k + 0.5) / 12 * math.tau
+    way = SIDE * math.cos(a) + RISE * math.sin(a)
+    turn = Matrix((way.cross(GAZE), GAZE, way)).transposed().to_4x4()
+    box('tooth', EYE - GAZE * 0.012 + way * 0.069, (0.014, 0.024, 0.014), root, gold, turn, 0.002)
 
 # The glass stands between two walls of folded mirrors.
 MASK = 0.402
@@ -185,7 +184,7 @@ def rings(u, v):
 skin('front', rings, root, paint, 120, 150)
 across('kick', (-0.268, 0.09), (-0.262, 0.0), surface('shadow', (0, 0, 0), 1))
 lathe('coin ring', Vector((0, -0.290, HEART.z)), [(0.095, 0), (0.095, 0.016), (0.088, 0.022), (0.078, 0.022), (0.074, 0.012)], root, chrome, Vector((0, -1, 0)), 72)
-disc('iris', Vector((0, -0.306, HEART.z)), 0.077, root, surface('iris', art='kaleidovoid-eye', rough=0.1, coat=1, glow=0.35, tint=(0.75, 0.6, 1)))
+disc('iris', Vector((0, -0.306, HEART.z)), 0.077, root, surface('iris', art='kaleidovoid-lens', rough=0.1, coat=1, glow=0.35, tint=(0.75, 0.6, 1)))
 box('coin slot', Vector((0, -0.310, HEART.z)), (0.007, 0.004, 0.044), root, surface('slot', (0, 0, 0), 1), width=0.001)
 
 screen(MIDDLE, WIDE, HIGH, root, 6, (0.75, 0.4, 1))

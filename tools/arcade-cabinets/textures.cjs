@@ -135,7 +135,8 @@ async function paint() {
 
     const {WORLDS, W, H} = window.ShooterWorlds, {SPRITES} = window.ShooterArt, SHIP = SPRITES.ship;
     const sight = {W, H, scroll: 40, beat: 3, calm: true, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
-    /* The games keep their skies dark so that shots stand out; ink on a cabinet may be as loud as it likes. */
+    /* Only the first three worlds: a machine must not give away what comes later.
+     * The games keep their skies dark so that shots stand out; ink on a cabinet may be as loud as it likes. */
     function sky(index, time, gain) {
         const g = make(W, H); WORLDS[index].prepare((w, h) => make(w, h).canvas); WORLDS[index].draw(g, time, .5, sight);
         const image = g.getImageData(0, 0, W, H), d = image.data;
@@ -151,28 +152,42 @@ async function paint() {
             g.imageSmoothingEnabled = true; const k = radius / H * 1.5 * zoom; g.rotate(-Math.PI / 2 + step / 2); g.drawImage(picture, -W * k / 2, -20 * k, W * k, H * k); g.restore();
         }
     }
-    function eye(g, x, y, r, hues) {
+    /* The sign of the machine: a kaleidoscope's end, a wound-up cog around petals of cut glass. */
+    function petals(g, r, hues, layers = 5) {
+        for (let k = layers; k; k--) {
+            const n = 12, q = r * k / layers, inner = q * .62;
+            for (let i = 0; i < n; i++) {
+                const a = (i + k % 2 / 2) / n * TAU, h = Math.PI / n;
+                for (const [side, shade] of [[-1, 0], [1, .28]]) {
+                    const cut = () => { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a + side * h) * inner, Math.sin(a + side * h) * inner); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); g.closePath(); };
+                    cut(); g.fillStyle = hues[(k + i % 2) % hues.length]; g.fill(); if (shade) { cut(); g.fillStyle = `rgba(20,4,60,${shade})`; g.fill(); }
+                    g.lineWidth = Math.max(1, r * .012); g.strokeStyle = '#0b0420'; cut(); g.stroke();
+                }
+            }
+        }
+        g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = r * (i % 2 ? .06 : .17); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill();
+    }
+    function lens(g, x, y, r, hues) {
         g.save(); g.translate(x, y);
-        const lid = () => { g.beginPath(); g.moveTo(-r * 1.75, 0); g.quadraticCurveTo(0, -r * 1.75, r * 1.75, 0); g.quadraticCurveTo(0, r * 1.75, -r * 1.75, 0); g.closePath(); };
-        lid(); g.fillStyle = '#f4eeff'; g.fill(); g.save(); lid(); g.clip();
-        for (let k = 6; k; k--) { g.fillStyle = hues[k % hues.length]; g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, q = r * (.3 + k * .105) * (1 + .09 * Math.cos(a * 12 + k)); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill(); }
-        g.fillStyle = '#05020c'; g.beginPath(); g.arc(0, 0, r * .36, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-r * .2, -r * .24, r * .12, 0, TAU); g.fill(); g.restore();
-        lid(); g.lineWidth = r * .16; g.strokeStyle = '#0b0420'; g.stroke(); g.lineWidth = r * .05; g.strokeStyle = hues[0]; g.stroke(); g.restore();
+        const cog = (big, small) => { g.beginPath(); for (let i = 0; i < 16; i++) for (const [d, q] of [[-.34, small], [-.2, big], [.2, big], [.34, small]]) { const a = (i + d) / 16 * TAU; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); };
+        g.lineJoin = 'round'; cog(r * 1.36, r * 1.17); g.lineWidth = r * .12; g.strokeStyle = '#0b0420'; g.stroke(); g.fillStyle = '#ffb03a'; g.fill();
+        g.lineWidth = r * .05; g.strokeStyle = '#fff0b8'; g.beginPath(); g.arc(0, 0, r * 1.09, 0, TAU); g.stroke();
+        g.fillStyle = '#2a1280'; g.beginPath(); g.arc(0, 0, r * 1.02, 0, TAU); g.fill(); petals(g, r * .98, hues); g.restore();
     }
     const HUES = ['#5ff2ff', '#ff5fa2', '#6c1aff', '#ffb03a', '#1fb7a0'];
     const shipAt = (g, x, y, size, angle = 0) => { g.save(); g.translate(x, y); g.rotate(angle); sticker(g, SHIP.frames[0], SHIP.palette, -8 * size, -8 * size, size, '#0b0420', 'rgba(5,2,12,.5)'); g.restore(); };
     {
         const g = make(1000, 2300); g.fillStyle = '#12062e'; g.fillRect(0, 0, 1000, 2300);
-        kaleidoscope(g, sky(3, 6, 3.4), 520, 930, 1500, 12, .26); kaleidoscope(g, sky(4, 9, 3.3), 520, 930, 640, 12, 0); kaleidoscope(g, sky(0, 5, 3.6), 520, 930, 360, 12, .26, 1.4);
+        kaleidoscope(g, sky(1, 6, 3), 520, 930, 1500, 12, .26); kaleidoscope(g, sky(2, 9, 2.7), 520, 930, 640, 12, 0); kaleidoscope(g, sky(0, 5, 3.6), 520, 930, 360, 12, .26, 1.4);
         for (const [r, colour, wide] of [[640, '#0b0420', 26], [640, HUES[1], 8], [360, '#0b0420', 22], [360, HUES[0], 7]]) {
             g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); for (let i = 0; i <= 240; i++) { const a = i / 240 * TAU, q = r * (1 + .05 * Math.cos(a * 12)); g.lineTo(520 + Math.cos(a) * q, 930 + Math.sin(a) * q); } g.closePath(); g.stroke();
         }
         for (let i = 0; i < 6; i++) { const a = i / 6 * TAU - Math.PI / 2; shipAt(g, 520 + Math.cos(a) * 500, 930 + Math.sin(a) * 500, i ? 8 : 9, a + Math.PI / 2); }
-        eye(g, 520, 930, 190, HUES); save('kaleidovoid-side', g);
+        lens(g, 520, 930, 200, HUES); save('kaleidovoid-side', g);
     }
-    {   // The O looks back.
+    {   // The O is the kaleidoscope itself.
         const g = make(1800, 440); g.fillStyle = '#0b0420'; g.fillRect(0, 0, 1800, 440);
-        kaleidoscope(g, sky(4, 9, 3.1), 900, 220, 1000, 16, 0, .8);
+        kaleidoscope(g, sky(1, 9, 2.8), 900, 220, 1000, 16, 0, .8);
         const shade = g.createLinearGradient(0, 0, 0, 440); shade.addColorStop(0, 'rgba(20,4,60,.1)'); shade.addColorStop(.5, 'rgba(9,2,30,.78)'); shade.addColorStop(1, 'rgba(60,4,60,.1)'); g.fillStyle = shade; g.fillRect(0, 0, 1800, 440);
         g.font = `150px ${FONT}`; const word = 'KALEIDOVOID', wide = g.measureText(word).width, size = 150 * 1500 / wide, each = 1500 / word.length;
         [...word].forEach((letter, i) => {
@@ -180,25 +195,22 @@ async function paint() {
             const y = 226 + Math.sin(i * .9) * 9;
             for (const [dx, dy, colour] of [[0, 14, '#05020c'], [-9, 0, HUES[1]], [9, 0, HUES[0]], [0, 0, '#ffffff']]) text(g, letter, x + dx, y + dy, size, colour);
         });
-        eye(g, 150 + each * 6.5, 218, 44, HUES);
+        lens(g, 150 + each * 6.5, 218, 52, HUES);
         shipAt(g, 78, 214, 6.6, .5); shipAt(g, 1722, 214, 6.6, -.5); save('kaleidovoid-marquee', g);
     }
-    {   // The glass eye on top: only what shows between the lids.
-        const g = make(512, 512); g.fillStyle = '#efe6ff'; g.fillRect(0, 0, 512, 512);
-        for (let k = 0; k < 60; k++) { const a = k / 60 * TAU + Math.sin(k * 7) * .1; line(g, [[256 + Math.cos(a) * 256, 256 + Math.sin(a) * 256], [256 + Math.cos(a + .06) * 205, 256 + Math.sin(a + .06) * 205]], 2.5, '#d78ad0'); }
-        for (let k = 7; k; k--) { g.fillStyle = HUES[k % HUES.length]; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * TAU, q = (64 + k * 15) * (1 + .07 * Math.cos(a * 12 + k)); g.lineTo(256 + Math.cos(a) * q, 256 + Math.sin(a) * q); } g.fill(); }
-        g.fillStyle = '#05020c'; g.beginPath(); g.arc(256, 256, 62, 0, TAU); g.fill(); save('kaleidovoid-eye', g);
+    {   // The glass ball on top.
+        const g = make(512, 512); g.fillStyle = '#1b0a4a'; g.fillRect(0, 0, 512, 512); g.translate(256, 256); petals(g, 250, HUES, 6); g.setTransform(1, 0, 0, 1, 0, 0); save('kaleidovoid-lens', g);
     }
-    { const g = make(512, 1536); for (let i = 0; i < 4; i++) kaleidoscope(g, sky([4, 0, 3, 2][i], 7 + i, 3.6), 256, 192 + i * 384, 300, 6, i * .5, 1.2); save('kaleidovoid-mirror', g); }
+    { const g = make(512, 1536); for (let i = 0; i < 4; i++) kaleidoscope(g, sky([1, 0, 2, 1][i], 7 + i, 3), 256, 192 + i * 384, 300, 6, i * .5, 1.2); save('kaleidovoid-mirror', g); }
     {
-        const g = make(1400, 900); g.fillStyle = '#0b0420'; g.fillRect(0, 0, 1400, 900); kaleidoscope(g, sky(5, 4, 3), 700, 450, 1000, 16, .1); g.fillStyle = 'rgba(8,2,26,.5)'; g.fillRect(0, 0, 1400, 900);
+        const g = make(1400, 900); g.fillStyle = '#0b0420'; g.fillRect(0, 0, 1400, 900); kaleidoscope(g, sky(1, 4, 2.4), 700, 450, 1000, 16, .1); g.fillStyle = 'rgba(8,2,26,.5)'; g.fillRect(0, 0, 1400, 900);
         for (const [x, y, r, colour] of [[400, 450, 190, HUES[3]], [860, 480, 130, HUES[0]], [1130, 400, 130, HUES[1]]]) { g.fillStyle = '#0b0420'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.lineWidth = 12; g.strokeStyle = colour; g.stroke(); }
         text(g, 'FIRE', 860, 672, 50, '#fff'); text(g, 'COLOR', 1130, 592, 50, '#fff'); text(g, 'STEER', 400, 700, 50, '#fff'); save('kaleidovoid-deck', g);
     }
-    { const g = make(1100, 1900); g.fillStyle = '#12062e'; g.fillRect(0, 0, 1100, 1900); kaleidoscope(g, sky(4, 3, 3), 550, 560, 1500, 12, .26); eye(g, 550, 560, 210, HUES); save('kaleidovoid-front', g); }
+    { const g = make(1100, 1900); g.fillStyle = '#12062e'; g.fillRect(0, 0, 1100, 1900); kaleidoscope(g, sky(1, 3, 2.8), 550, 560, 1500, 12, .26); lens(g, 550, 560, 210, HUES); save('kaleidovoid-front', g); }
     {   // The back: one ink on a dark board, the same rose as on the side, and a few words nobody was meant to read.
         const g = make(1240, 3080), rose = make(1240, 3080); g.fillStyle = '#1a0a44'; g.fillRect(0, 0, 1240, 3080);
-        kaleidoscope(rose, sky(4, 3, 3.2), 620, 1230, 1900, 12, .26); g.globalAlpha = .55; g.drawImage(rose.canvas, 0, 0); g.globalAlpha = 1;
+        kaleidoscope(rose, sky(1, 3, 3), 620, 1230, 1900, 12, .26); g.globalAlpha = .55; g.drawImage(rose.canvas, 0, 0); g.globalAlpha = 1;
         for (const [r, wide] of [[560, 10], [520, 4], [330, 6]]) { g.strokeStyle = '#6fe6ff'; g.lineWidth = wide; g.beginPath(); for (let i = 0; i <= 240; i++) { const a = i / 240 * TAU, q = r * (1 + .05 * Math.cos(a * 12)); g.lineTo(620 + Math.cos(a) * q, 1230 + Math.sin(a) * q); } g.closePath(); g.stroke(); }
         g.fillStyle = 'rgba(16,6,44,.9)'; g.beginPath(); g.arc(620, 1230, 385, 0, TAU); g.fill(); text(g, 'THIS SIDE', 620, 1090, 72, '#ffffff'); text(g, 'IS ALSO', 620, 1190, 72, '#ffffff'); text(g, 'THE FRONT', 620, 1290, 72, '#ffb03a');
         for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; shipAt(g, 620 + Math.cos(a) * 465, 1230 + Math.sin(a) * 465, i ? 5 : 6, a + Math.PI / 2); }
@@ -206,7 +218,7 @@ async function paint() {
     }
     {
         const g = make(1020, 1260); g.fillStyle = '#0f0530'; g.fillRect(0, 0, 1020, 1260); g.lineWidth = 12; g.strokeStyle = HUES[1]; g.beginPath(); g.roundRect(40, 40, 940, 1180, 50); g.stroke();
-        eye(g, 510, 450, 150, HUES); text(g, 'SERVICE DOOR', 510, 800, 64, '#ffffff'); text(g, 'Knock first.', 510, 910, 42, HUES[0]); text(g, 'If it knocks back,', 510, 985, 42, HUES[0]); text(g, 'wait.', 510, 1060, 42, HUES[0]); speckle(g, 5000, .05); save('kaleidovoid-door', g);
+        lens(g, 510, 450, 150, HUES); text(g, 'SERVICE DOOR', 510, 800, 64, '#ffffff'); text(g, 'Knock first.', 510, 910, 42, HUES[0]); text(g, 'If it knocks back,', 510, 985, 42, HUES[0]); text(g, 'wait.', 510, 1060, 42, HUES[0]); speckle(g, 5000, .05); save('kaleidovoid-door', g);
     }
     {
         const g = make(900, 420); g.fillStyle = '#c9c4d6'; g.fillRect(0, 0, 900, 420); g.lineWidth = 8; g.strokeStyle = '#1a1030'; g.strokeRect(40, 40, 820, 340);

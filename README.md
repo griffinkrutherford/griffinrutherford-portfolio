@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-22: The game card is now a small arcade: arrows, swipes, and arrow keys switch between the maze and Kaleidovoid, an original space shooter with seven worlds, 30 stages, eight bosses, four difficulties, a practice map, and a top ten kept in the browser. Its files load only when it is picked, and each world lends the page its colors until the game closes.
 - 2026-12-22: The homepage glass now comes from the Liquid Glass library (MIT, vendored in `vendor/liquid-glass`), the same one as on the Coherascent Labs site. Its WebGL shader refracts in Chrome, Safari, Firefox, and on phones. The maze game is redrawn as pixel art with hand-made sprites, a pixel font, flying pixels, and faint scanlines.
 - 2026-12-22: Rebuilt the homepage glass (edge refraction in Chromium, a painted fallback elsewhere, pointer highlights, a slow contour-line backdrop, and theme colors that stay readable). The maze is now a playable game with its own Play game button, four distinct ghosts, and a self-playing demo that plans ahead. Retro Mode has its own button beside it.
 
@@ -46,6 +47,8 @@ To run this portfolio locally:
    ```bash
    git clone https://github.com/griffinkrutherford/griffinrutherford-portfolio.git
    ```
+
+The game selector is `js/arcade.js` (its header explains how to add a third game). The shooter's rules (`js/shooter-core.js`), journey (`js/shooter-stages.js`), and pilot (`js/shooter-pilot.js`) run without a page: `node --test tests/shooter-core.test.cjs tests/shooter-content.test.cjs` checks them and proves every stage can be beaten, and `node tests/shooter-sim.cjs 3 drift` prints what each stage costs the pilot. `node tests/shooter.browser.cjs` checks the page and how well bullets and enemies stand out from each sky (`PART=eyes` for that alone). `tests/shooter-gallery.html` shows all the art.
 
 The homepage maze lives in `js/pacman-core.js` (mazes, rules, ghosts, and the self-playing pilot, without any DOM), `js/pacman-art.js` (hand-drawn sprites, one character per pixel), and `js/pacman.js` (drawing, sound, and controls). Run `node --test tests/pacman-core.test.cjs tests/pacman-art.test.cjs` for the rules and sprites, `node tests/pacman-sim.cjs 200` to compare the old and new self-playing AI on the same seeds, and `node tests/homepage-game.browser.cjs` with Playwright (`SITE_URL` set to the served folder, `BROWSER=webkit` for Safari's engine) for the page itself. Homepage glass is in `css/home-glass.css` and `js/home-glass.js`.
 

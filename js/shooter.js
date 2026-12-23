@@ -40,26 +40,40 @@
     const BALL = ['...KKKKK...', '.KKRRRRRKK.', '.KRRWWWRRK.', 'KRRWWWWWRRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRRWWWWWRRK', '.KRRWWWRRK.', '.KKRRRRRKK.', '...KKKKK...'];
     const DIGITS = ['###|#.#|#.#|#.#|###', '.#.|##.|.#.|.#.|###', '###|..#|###|#..|###', '###|..#|.##|..#|###', '#.#|#.#|###|..#|..#', '###|#..|###|..#|###', '###|#..|###|#.#|###', '###|..#|..#|.#.|.#.', '###|#.#|###|#.#|###', '###|#.#|###|..#|###'].map(d => d.split('|'));
 
+    /* A veil in the sky's own dark tone softens it behind the action: shots, small enemies and the ship come first.
+       The strengths were set with the readability measure in tests/shooter.browser.cjs. */
+    const VEILS = {w1: 'rgba(8, 10, 52, .3)', w2: 'rgba(22, 8, 40, .16)', w3: 'rgba(14, 7, 26, .4)', w4: 'rgba(18, 8, 32, .1)', w5: 'rgba(10, 14, 44, .4)', w6: 'rgba(9, 5, 22, .16)', w7: 'rgba(6, 4, 14, .46)'};
+    function sky(ctx, world, time, intensity, sight) {
+        world.draw(ctx, time, intensity, sight);
+        ctx.fillStyle = world.veil || VEILS[world.id]; ctx.fillRect(0, 0, W, H);
+        if (sight.dark) ctx.drawImage(darkness(), Math.round(sight.ship) - W, 0);
+    }
+    /* "Lights out" puts the sky in the dark, but only shades the creatures, so they loom instead of vanishing. */
+    const GLOOM = .15;
+    let night = null;
+    function darkness() {
+        if (night) return night;
+        // A clear circle round the ship, the rest in shade; the edge is dithered like everything else.
+        night = makeCanvas(W * 2, H);
+        const c = night.getContext('2d'), image = c.createImageData(W * 2, H), order = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W * 2; x++) {
+            const d = Math.hypot((x - W) * 1.1, (y - SHIP_Y + 8) * .82), k = Math.max(0, Math.min(1, (d - 58) / 74)), step = Math.floor(k * 4 + order[(y % 4) * 4 + x % 4] / 16) / 4;
+            image.data.set([5, 2, 12, step * 205], (y * W * 2 + x) * 4);
+        }
+        c.putImageData(image, 0, 0);
+        return night;
+    }
+
     /* ---------- One screen: the playable game and every demo use it ---------- */
 
     function createView(canvas) {
         const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
-        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90};
+        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
         const prepared = new Set();
-        let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, dark = null, popAt = 0, intensity = 0;
+        let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0;
 
         const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
-        function darkness() {
-            // A clear circle round the ship, the rest in shade; the edge is dithered like everything else.
-            dark = makeCanvas(W * 2, H);
-            const c = dark.getContext('2d'), image = c.createImageData(W * 2, H), order = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-            for (let y = 0; y < H; y++) for (let x = 0; x < W * 2; x++) {
-                const d = Math.hypot((x - W) * 1.1, (y - SHIP_Y + 8) * .82), k = Math.max(0, Math.min(1, (d - 58) / 74)), step = Math.floor(k * 4 + order[(y % 4) * 4 + x % 4] / 16) / 4;
-                image.data.set([5, 2, 12, step * 205], (y * W * 2 + x) * 4);
-            }
-            c.putImageData(image, 0, 0);
-        }
         function enter(next) {
             world = next;
             const {hues, bullet} = world.palette;
@@ -185,13 +199,14 @@
             if (g.world !== world) enter(g.world);
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
-            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x;
-            world.draw(ctx, time, intensity, sight);
+            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.dark = !!g.rules.dark;
+            sky(ctx, world, time, intensity, sight);
+            world.under?.(ctx, g, time, STATES.SLOT, calm);
             drawWells(g, time);
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
             if (g.boss.on) g.boss.def.draw(ctx, g.boss, g.boss.t, calm);
-            if (g.rules.dark) { if (!dark) darkness(); ctx.drawImage(dark, Math.round(g.ship.x) - W, 0); }
+            if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, 0); ctx.globalAlpha = 1; }
             drawBeams(g);
             effects.draw(ctx);
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
@@ -268,8 +283,8 @@
         const canvas = host.querySelector('canvas'), view = createView(canvas), demo = createDemo(view);
         const loop = createLoop((steps, time) => demo.run(steps, time));
         const size = () => {
-            const ratio = devicePixelRatio || 1, width = host.clientWidth;
-            if (!width) return;
+            const ratio = devicePixelRatio || 1, side = host.querySelector('.kv-marquee').offsetWidth ? 188 : 0, width = host.clientWidth - side;
+            if (width <= 0) return;
             // The smallest whole-number size that is still a proper picture.
             let k = Math.ceil(350 / H * ratio); while (k > 1 && W * k / ratio > width) k--;
             view.fit(W * k / ratio + .5, H * k / ratio + .5); host.style.height = `${Math.ceil(H * k / ratio)}px`;
@@ -346,13 +361,13 @@
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
                     <div class="kv-screen" hidden></div>
                 </div>
-                <div class="kv-pad"><p>Drag anywhere to fly. Tap to fire on the beat.</p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button></div>
+                <div class="kv-pad"><p></p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button></div>
                 <p class="visually-hidden" role="status" data-hud="status"></p>
             </div>`;
         document.body.append(dialog);
         window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
-        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), practice: find('.kv-practice'),
+        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), status: part('status')};
         view = createView(find('canvas')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
@@ -472,7 +487,7 @@
             <ol class="kv-map">${rows}</ol>
             <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
             <p class="kv-pick" role="status"></p>
-            <div class="kv-actions">${button('practise', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
+            <div class="kv-actions">${button('practice', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
         choose(chosen);
     }
     function choose(id) {
@@ -571,7 +586,7 @@
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
         if (name === 'stop') choose(value);
-        if (name === 'practise') begin(chosen);
+        if (name === 'practice') begin(chosen);
         if (name === 'next') { chosen = value; begin(value); }
         if (name === 'resume') resume();
         if (name === 'restart') begin(practice ? chosen : null);
@@ -607,7 +622,7 @@
             const {stage, world} = game;
             title = nameOf(stage); small = stage.kind === 'boss' ? `Boss of ${world.name}` : `${stage.id} ${world.name}`;
             const rule = game.newRules[0];
-            text = stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? data.BOSSES[stage.boss].line : '';
+            text = stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => game.newRules.length > 2 ? RULES[r][2] : `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? data.BOSSES[stage.boss].line : '';
         } else if (game.state === 'clear') {
             const perfect = game.dancers && game.danced === game.dancers;
             title = game.stage.kind === 'dance' ? perfect ? 'Perfect' : `${game.danced} of ${game.dancers}` : game.stage.kind === 'boss' ? 'It is gone' : 'Clear';
@@ -624,6 +639,8 @@
     function dress() {
         const {world, stage} = game;
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
+        const tip = game.rules.beat ? 'Drag anywhere to fly. Tap on the beat for double.' : 'Drag anywhere to fly.';
+        if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
         ui.shift.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
         sound.cue(stage.kind === 'boss' ? stage.final ? 'final' : world.bossMusic : world.music);
@@ -662,7 +679,7 @@
     function fit() {
         if (!ui || state === 'closed') return;
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
-        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + 32 : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? 32 : 0 : ui.side.offsetHeight + 60 + gap * 2);
+        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + 32 + (getComputedStyle(ui.pad).gridColumnStart === '3' ? 150 + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? 32 : 0 : ui.side.offsetHeight + 60 + gap * 2);
         const scale = view.fit(roomX, roomY);
         ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; ui.stage.style.setProperty('--pixel', `${scale}px`);
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
@@ -683,5 +700,5 @@
         window.Arcade?.closed();
     }
 
-    window.ShooterGame = {open, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
+    window.ShooterGame = {open, sky, GLOOM, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
 })();

@@ -81,12 +81,12 @@
     /* 1. A rock pool at night. Light ripples on the water, and moons swim in it like jellyfish. */
     function moonpool(seed) {
         const pal = new Uint32Array(256), a = noise(seed + 1, 6, 2), b = noise(seed + 2, 6, 2), next = random(seed + 3);
-        ramp(pal, 0, 64, ['#0c1260', '#0e2580', '#1240a0', '#1c7ab8', '#6fe9e0'], CAP);
-        ramp(pal, 64, 64, ['#083a66', '#0a4c7c', '#0c6090', '#139aa0', '#a0ffe0'], CAP);
-        ramp(pal, 128, 64, ['#2c1070', '#431688', '#6a22a0', '#b0409f', '#ffb0c0'], CAP);
-        ramp(pal, 192, 32, ['#2c1a66', '#7a3a9c', '#c2607a', '#f2a65a'], CAP);
-        ramp(pal, 224, 32, ['#0e2a66', '#1f6a9c', '#4fc0c8'], CAP);
-        const moons = Array.from({length: 5}, (_, i) => ({x: (0.08 + 0.21 * i + next() * 0.06) * w, r: 12 + next() * 15, y: (i * 0.37 % 1) * (h + 120), v: 0.25 + next() * 0.4, p: next(), bank: i % 2 ? 224 : 192}));
+        ramp(pal, 0, 64, ['#0c1260', '#0e2580', '#1240a0', '#1c7ab8', '#6fe9e0'], 0.076);
+        ramp(pal, 64, 64, ['#083a66', '#0a4c7c', '#0c6090', '#139aa0', '#a0ffe0'], 0.076);
+        ramp(pal, 128, 64, ['#2c1070', '#431688', '#6a22a0', '#b0409f', '#ffb0c0'], 0.076);
+        ramp(pal, 192, 32, ['#2c1a66', '#6a3494', '#94467e', '#a85a5c', '#f2a65a'], CAP);
+        ramp(pal, 224, 32, ['#0e2a66', '#1c5088', '#1f6a92', '#4fc0c8'], CAP);
+        const moons = Array.from({length: 5}, (_, i) => ({x: (0.08 + 0.21 * i + next() * 0.06) * w, r: 11 + next() * 12, y: (i * 0.37 % 1) * (h + 120), v: 0.25 + next() * 0.4, p: next(), bank: i % 2 ? 224 : 192}));
         return {pal, paint(ix, t, live) {
             const ay = 25600000 - Math.floor(live.s * 0.8), ax = Math.floor(20 * wave(t * 0.02)) + 256, by = 25600000 - Math.floor(live.s * 1.25), bx = Math.floor(t * 5);
             for (let y = 0, i = 0; y < h; y++) {
@@ -124,8 +124,8 @@
         const pal = new Uint32Array(256), angle = new Uint8Array(SIZE), far = new Uint8Array(SIZE), next = random(seed);
         ramp(pal, 0, 32, ['#1c0832', '#4a1050', '#8a1a58', '#b8304a']);
         ramp(pal, 32, 32, ['#0c0a30', '#1b1460', '#1d2a80', '#2456a0']);
-        ramp(pal, 64, 32, ['#1a0826', '#4a1a3a', '#9a4a2a', '#e09a3a'], 0.1);
-        ramp(pal, 96, 32, ['#0a0c2c', '#123a6a', '#1f7a94', '#5fd8d8'], 0.1);
+        ramp(pal, 64, 32, ['#1a0826', '#4a1a3a', '#8a4428', '#e09a3a'], 0.087);
+        ramp(pal, 96, 32, ['#0a0c2c', '#123a6a', '#1a6684', '#5fd8d8'], 0.087);
         ramp(pal, 128, 8, ['#4a2420', '#e0a84a'], CAP); ramp(pal, 136, 8, ['#10304a', '#6fd6ee'], CAP);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
             const dx = x - w / 2 + 0.5, dy = y - h * 0.4 + 0.5, r = Math.hypot(dx, dy);
@@ -270,8 +270,8 @@
         const near = [], away = [], blank = () => new Uint32Array(8);
         [['#2c2e7a', '#6a7ae0'], ['#181b50', '#3f45a4'], ['#0b0d2c', '#262866']].forEach((c, k) => ramp(near[k] = blank(), 0, 8, c));
         [['#7a2a4a', '#f07a5a'], ['#4a184e', '#a83a6a'], ['#1e0a2c', '#5a1c50']].forEach((c, k) => ramp(away[k] = blank(), 0, 8, c));
-        ramp(pal, 48, 8, ['#0a0614', '#3a2a3e', '#b08a52'], 0.1);
-        ['#e8486a', '#3a7af0', '#e8a83a', '#2fb88a', '#8a4af0', '#e8653a'].forEach((c, k) => ramp(pal, 64 + k * 8, 8, ['#0c0818', c], 0.1));
+        ramp(pal, 48, 8, ['#0a0614', '#3a2a3e', '#b08a52'], 0.079);
+        ['#e8486a', '#3a7af0', '#e8a83a', '#2fb88a', '#8a4af0', '#e8653a'].forEach((c, k) => ramp(pal, 64 + k * 8, 8, ['#0c0818', c], 0.079));
         return {pal, paint(ix, t, live) {
             /* Light moves from face to face, so the same drawing is read a different way up. */
             const turn = t * 0.085, whole = Math.floor(turn), part = clamp((turn - whole) * 2.6 - 1.6, 0, 1);
@@ -302,7 +302,7 @@
         const pal = new Uint32Array(256), threads = noise(seed + 5, 4, 3), rough = noise(seed + 9, 4, 4), swirl = new Uint8Array(SIZE), run = new Uint32Array(128);
         ramp(pal, 0, 64, ['#07041a', '#0d0828', '#1a0f48', '#33186e', '#6a42aa']);
         ramp(run, 0, 128, ['#08282e', '#0f6a62', '#23a888', '#5a3a8a', '#c03a88', '#6a1c5e', '#1c1048', '#08282e']);
-        ramp(pal, 192, 16, ['#3a1a5a', '#c05a9a', '#ffd0ea'], CAP); ramp(pal, 208, 8, ['#4a3a6a', '#b9aad8'], CAP); ramp(pal, 216, 16, ['#010a0c', '#0a3a3a', '#4affc8'], 0.1);
+        ramp(pal, 192, 16, ['#3a1a5a', '#c05a9a', '#ffd0ea'], CAP); ramp(pal, 208, 8, ['#4a3a6a', '#b9aad8'], CAP); ramp(pal, 216, 16, ['#010a0c', '#0a3a3a', '#4affc8'], 0.078);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
             const dx = x - w / 2 + 0.5, dy = (y - h * 0.38) * 0.8, r = Math.hypot(dx, dy);
             swirl[y * w + x] = Math.floor(Math.log(r + 6) * 64 + Math.atan2(dy, dx) / TAU * 256 + 12 * Math.sin(r / 9)) & 127;
@@ -400,11 +400,11 @@
 
     /* Bends the picture along a circle: the pixels there are swapped for the ones a little further out. */
     function bend(pixels, cx, cy, radius, power) {
-        const steps = Math.floor(radius * 6.6), push = 1 + power * 5, k = 1 + power * 0.14;
+        const steps = Math.floor(radius * 6.6), push = 1 + power * 5;
         for (let s = 0; s < steps; s++) {
             const f = s / steps, c = wave(f + 0.25), d = wave(f), x = Math.floor(cx + c * radius), y = Math.floor(cy + d * radius), x2 = Math.floor(cx + c * (radius + push)), y2 = Math.floor(cy + d * (radius + push));
             if (x < 0 || y < 0 || x >= w || y >= h || x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue;
-            const p = pixels[y2 * w + x2];
+            const p = pixels[y2 * w + x2], r = p & 255, g = p >> 8 & 255, k = r * r * 0.21 + g * g * 0.72 + (p >> 16 & 255) * (p >> 16 & 255) * 0.07 < 4200 ? 1 + power * 0.16 : 1;
             pixels[y * w + x] = (255 << 24 | Math.min(255, (p >> 16 & 255) * k) << 16 | (p >> 8 & 255) * k << 8 | Math.min(255, (p & 255) * k)) >>> 0;
         }
     }
@@ -420,7 +420,7 @@
             const ship = view.ship == null ? 0.5 : view.ship / w, beat = view.beat || 0, part = beat - Math.floor(beat);
             live.move = calm ? 0 : 1; live.final = view.final ? 1 : 0; live.count = calm ? 0 : beat; live.beat = calm ? 0 : (1 - part) * (1 - part);
             live.s = calm ? 40 + t * 3 : 40 + (view.scroll || 0);
-            live.open = first || calm ? intensity : live.open + (intensity - live.open) * 0.02; live.ship = calm ? 0.5 : first ? ship : live.ship + (ship - live.ship) * 0.08;
+            live.open = first || calm ? intensity : live.open + (intensity - live.open) * 0.06; live.ship = calm ? 0.5 : first ? ship : live.ship + (ship - live.ship) * 0.08;
             const time = calm ? 7 : t;
             sky.paint(ix, time, live); watchers(ix, sky.pal, index, time, live);
             const pal = sky.pal;
@@ -446,14 +446,31 @@
         };
     }
 
+    /* In The Seam the formation is one creature: threads join its pieces, a pulse runs along them, and a gap opens where one is lost. */
+    function threads(ctx, game, t, slot, calm) {
+        const all = game.enemies;
+        for (let i = 0; i < all.length; i++) {
+            const a = all[i]; if (a.state !== slot) continue;
+            for (let k = i + 1; k < all.length; k++) {
+                const b = all[k]; if (b.state !== slot) continue;
+                const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 620) continue;
+                for (let j = 1; j < 9; j++) {
+                    const f = j / 9, hot = !calm && (t * 1.4 + (a.col + a.row) * 0.17 + f * 0.2) % 1 < 0.16;
+                    ctx.fillStyle = hot ? '#7dffd6' : '#8a68c8'; ctx.fillRect(Math.round(a.x + dx * f), Math.round(a.y + dy * f + (calm ? 1 : 2 * wave(t * 0.7 + f * 0.5 + i * 0.1))), 1, 1);
+                }
+            }
+        }
+    }
+
     const WORLDS = [
         world(0, moonpool, {name: 'Moonpool', line: 'The tide went out and left the moons behind.', bpm: 112, palette: {primary: '#0e6aa8', secondary: '#b83a8a', hues: ['#7ffcff', '#ffb03a'], bullet: '#ff4f8b', dark: '#080726'}}),
         world(1, pier, {name: 'Wind-Up Pier', line: 'Everything here runs on a spring, and somebody keeps winding it.', bpm: 120, palette: {primary: '#a81f4f', secondary: '#1f5fae', hues: ['#8ff3ff', '#ffb52e'], bullet: '#ff4b3a', dark: '#120828'}}),
-        world(2, library, {name: 'The Unbound Library', line: 'The books have learned to fly, and the shelves have no floor.', bpm: 116, palette: {primary: '#8a2a3c', secondary: '#2a4fae', hues: ['#8fd0ff', '#ff7a4a'], bullet: '#ffcf4a', dark: '#0d0716'}}),
+        world(2, library, {name: 'The Unbound Library', line: 'The books have learned to fly, and the shelves have no floor.', bpm: 116, palette: {primary: '#8a2a3c', secondary: '#2a4fae', hues: ['#8fd0ff', '#ff9a6a'], bullet: '#ffcf4a', dark: '#0d0716'}}),
         world(3, garden, {name: 'Garden of Regard', line: 'Do not mind the flowers. They are only looking.', bpm: 108, palette: {primary: '#8a1f7a', secondary: '#2f7a2a', hues: ['#c8ff6b', '#ff8fe0'], bullet: '#ff5fc0', dark: '#0a0a1c'}}),
         world(4, cathedral, {name: 'Cathedral of Wrong Stairs', line: 'Every step goes up, and all of them lead here.', bpm: 126, palette: {primary: '#3a45b8', secondary: '#b0405a', hues: ['#8fdcff', '#ffb35a'], bullet: '#ff6a5a', dark: '#090a22'}}),
         world(5, seam, {name: 'The Seam', line: 'Someone sewed the sky shut. The thread is wearing thin.', bpm: 100, palette: {primary: '#5a2a9a', secondary: '#0f7a6a', hues: ['#8fffe0', '#ff9ad0'], bullet: '#ff5fa8', dark: '#070418'}}),
         world(6, behind, {name: 'What Was Behind It', line: 'It was there in every sky. You flew past it six times.', bpm: 92, palette: {primary: '#3a2f9a', secondary: '#8a2a5a', hues: ['#c4ccff', '#ffd27a'], bullet: '#b47bff', dark: '#04020c'}})
     ];
+    WORLDS[5].under = threads;
     return {WORLDS, W: w, H: h, CAP, WIDE, EYES: {x: EYE_X, y: EYE_Y}, random, noise, luminance: (r, g, b) => luminance([r, g, b].map(v => toLinear(v / 255)))};
 });

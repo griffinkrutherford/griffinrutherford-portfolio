@@ -45,7 +45,7 @@
 .kv-banner { position: absolute; left: 0; right: 0; top: 40%; display: grid; gap: 8px; justify-items: center; padding: 16px 12px; text-align: center; background: rgba(7, 4, 15, .86); pointer-events: none; }
 .kv-banner strong { order: 1; color: #ffd93d; font: 400 clamp(16px, calc(var(--pixel) * 9), 28px)/1.2 var(--pixel-font); }
 .kv-banner span { font-size: 12px; }
-.kv-banner p { order: 2; margin: 0; max-width: 40ch; line-height: 1.7; white-space: pre-line; }
+.kv-banner p { order: 2; margin: 0; font-size: clamp(9px, calc(var(--pixel) * 6.5), 12px); max-width: 40ch; line-height: 1.7; white-space: pre-line; }
 
 .kv-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 20px; overflow-y: auto; text-align: center; background: rgba(7, 4, 15, .84); touch-action: pan-y; scrollbar-width: thin; }
 .kv-screen h3 { margin: 0; padding: 0; border: 0; color: #ffd93d; font: 400 24px/1.3 var(--pixel-font); }
@@ -116,7 +116,10 @@
 }
 [data-act="shift"] { border-bottom: 6px solid var(--hue, #fff) !important; min-width: 150px; }
 @media (min-width: 700px) and (pointer: coarse) {
-    .kv-pad { display: block; position: absolute; right: 22px; bottom: 22px; z-index: 2; } .kv-pad p { display: none; } .kv-pad.is-idle { display: none; }
+    /* The color button waits in the free middle of the side column. */
+    .kv-pad { display: grid; grid-column: 1; grid-row: 1; align-self: center; margin-top: 60px; } .kv-pad p { display: none; } .kv-pad.is-idle { visibility: hidden; }
+    .kv-dialog .kv-pad .glass-btn { min-height: 64px; }
+    .kv-stage { grid-column: 2; grid-row: 1; } .kv-side { grid-column: 1; grid-row: 1; }
     .kv-keys { display: none; }
 }
 @media (min-width: 700px) and (max-height: 560px) {
@@ -130,9 +133,16 @@
 .arcade-screen .kv-marquee { display: none; }
 .arcade-screen canvas { display: block; image-rendering: pixelated; }
 @media (min-width: 560px) {
-    .arcade-screen[data-cabinet="shooter"] { grid-template-columns: 1fr auto; }
+    .arcade-screen[data-cabinet="shooter"] { grid-template-columns: minmax(0, 1fr) auto; }
     .arcade-screen .kv-marquee { display: grid; align-content: center; justify-items: center; gap: 12px; align-self: stretch; color: #fff; font: 400 12px/1.4 var(--pixel-font); background: radial-gradient(circle at 50% 38%, #6c1aff 0 18%, #3a0b8f 18% 34%, #a3105c 34% 50%, #4a0a3e 50% 68%, #160a2e 68%); }
-    .arcade-screen .kv-marquee b { font: 400 34px/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: 2px 0 0 #1f8fa0, -2px 0 0 #b0206a, 0 4px 0 #07040f; }
+    .arcade-screen .kv-marquee b { font: 400 26px/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: 2px 0 0 #1f8fa0, -2px 0 0 #b0206a, 0 4px 0 #07040f; }
 }
 @media (prefers-reduced-motion: reduce) { .kv-panel { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .kv-panel { background: rgb(var(--glass-base)); } .kv-dialog::backdrop { background: #07040f; } }
+/* A phone on its side: score on the left, the picture in the middle, the color button under the right thumb. */
+@media (min-width: 700px) and (max-height: 560px) and (pointer: coarse) {
+    .kv-panel { grid-template-columns: 190px auto 150px; }
+    .kv-pad { grid-column: 3; align-self: end; margin: 0; }
+    .kv-dialog .kv-pad .glass-btn { min-width: 0; padding-inline: 6px; min-height: 72px; }
+}
+@media (min-width: 700px) and (max-height: 560px) { .kv-banner { top: 14%; } .kv-banner p { font-size: 10px; line-height: 1.5; } }

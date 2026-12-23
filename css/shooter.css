@@ -300,6 +300,8 @@
 .kv-dialog[data-full] .kv-hint { top: var(--below, 60px); }
 .kv-dialog[data-full][data-slim] .kv-stats { gap: calc(var(--u) * 8); } .kv-dialog[data-full][data-slim] .kv-stats [data-hud="score"] { min-width: 10ch; font-size: calc(var(--u) * 8); } /* room for millions beside Pause */
 .kv-dialog[data-full][data-slim] .kv-logo { margin-inline: calc(var(--u) * -8); }
+.kv-dialog[data-full][data-slim] .kv-power b { flex: 1 1 100%; } /* the name under its icons, clear of the crew on the right */
+.kv-dialog[data-full][data-slim] .kv-power { width: calc(var(--u) * 112); }
 .kv-dialog[data-full] .kv-pad { position: absolute; z-index: 2; left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: max(calc(var(--u) * 9), env(safe-area-inset-right, 0px)); bottom: max(calc(var(--u) * 7), env(safe-area-inset-bottom, 0px)); width: auto; min-height: 0; margin: 0; display: flex; flex-direction: row-reverse; align-items: end; justify-content: space-between; pointer-events: none; }
 .kv-dialog[data-full] .kv-pad p { display: none; } .kv-dialog[data-full] .kv-pad .glass-btn { min-height: var(--tap); pointer-events: auto; }
 @media (orientation: landscape) { .kv-dialog[data-full] .kv-hint { left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: auto; width: calc(50% - var(--pixel, 2px) * 90 - var(--u) * 18 - env(safe-area-inset-left, 0px)); box-sizing: border-box; top: 30%; text-align: left; } }
@@ -308,3 +310,4 @@
     .kv-dialog[data-full] .kv-panel .kv-hint { top: calc(var(--below, 60px) + var(--u) * 48); }
     .kv-dialog[data-full] .kv-screen.is-title { padding-top: calc(var(--u) * 6); } .kv-dialog[data-full] .is-title .kv-cabinet { width: calc(100% - var(--u) * 240); } /* beside the sound and Close, not under them */
 }
+.kv-logo.is-sign > [aria-hidden] { display: none; } /* the drawn sign stands for them */

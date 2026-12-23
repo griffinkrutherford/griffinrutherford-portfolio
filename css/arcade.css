@@ -3,7 +3,8 @@
 .arcade-bar .arcade-arrow { min-width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
 .arcade-arrow.is-next svg { transform: scaleX(-1); }
 .arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--pixel-font); color: #fff; }
-.arcade-name strong { font: 400 20px/1.1 var(--pixel-font); text-transform: uppercase; }
+.arcade-name strong { font: 400 20px/1.1 var(--pixel-font); }
+[data-game]:not([data-game="maze"]) > .arcade-name strong { text-transform: uppercase; } /* aMAZEment is written just so */
 .arcade-name span { font-size: 12px; line-height: 1.4; color: #e2dcf2; }
 .arcade-name i { display: flex; gap: 6px; }
 .arcade-name b { width: 6px; height: 6px; background: rgba(255, 255, 255, .34); }
@@ -23,3 +24,47 @@
 @media (prefers-reduced-motion: reduce) { .maze-screen, .arcade-screen { animation: none !important; } }
 /* As wide as it can be, whichever game stands in it. */
 .maze-card { width: min(100%, 584px); box-sizing: border-box; }
+
+/* The rendered machines (js/arcade-cabinets.js): a window into a dark arcade, one layer per machine. */
+.maze-card.has-cabinets { width: min(100%, 920px); max-width: none; }
+.arcade-stage {
+    position: relative; overflow: hidden; isolation: isolate; height: clamp(560px, 100vh - 206px, 780px); border-radius: 18px; contain: strict;
+    background: #07040f radial-gradient(90% 60% at 60% 40%, #1a1038, #07040f); box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
+}
+.arcade-stage::after { content: ''; position: absolute; inset: 0; z-index: 200; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 -26px 34px -18px rgba(4, 2, 12, .85), inset 0 0 40px rgba(4, 2, 12, .5); }
+.arcade-room { position: absolute; left: 0; top: 0; transform-origin: 0 0; background-size: 100% 100%; }
+.arcade-machine { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; transition: opacity .18s; opacity: 0; }
+.arcade-stage.is-ready .arcade-machine { opacity: 1; }
+.arcade-stage[data-turning="fade"] .arcade-machine, .arcade-stage.is-ready .arcade-machine.is-gone { opacity: 0; pointer-events: none; }
+.arcade-machine > * { position: absolute; left: 0; top: 0; }
+.arcade-turn, .arcade-front, .arcade-light { pointer-events: none; max-width: none; }
+.arcade-front, .is-front .arcade-turn { visibility: hidden; }
+.is-front .arcade-front { visibility: visible; }
+/* Behind the glass: the game, or a picture of it until it runs. A little larger than the picture, so no gap shows at the round corners. */
+.arcade-plate { transform-origin: 0 0; background: #07040f center / 100% 100% no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 calc(var(--metre, 0px) * .014) #07040f; }
+.arcade-plate::after { content: ''; position: absolute; z-index: 2; inset: 0; background: #04020c; opacity: var(--dark, 0); pointer-events: none; }
+.arcade-plate :is(.maze-screen, .arcade-screen) { display: block; width: var(--wide); height: auto !important; min-height: 0; aspect-ratio: auto; overflow: visible; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.arcade-plate .arcade-screen .kv-marquee { display: none; }
+.arcade-plate .arcade-screen[data-state="loading"]::before { content: none; }
+.arcade-machine:not(.is-front) .arcade-plate { pointer-events: none; }
+.arcade-hit { display: none; }
+.is-parked .arcade-hit { display: block; left: calc(var(--metre) * -.3); top: calc(var(--metre) * -.45); width: calc(var(--metre) * .6); height: calc(var(--metre) * 1.7); cursor: pointer; }
+/* What the game throws on the deck in front of it. */
+.arcade-light {
+    left: calc(var(--metre) * -.36); top: calc(var(--metre) * .16); width: calc(var(--metre) * .72); height: calc(var(--metre) * .4); color: transparent; opacity: 0; transition: color 1s linear, opacity .4s;
+    background: radial-gradient(50% 50% at 50% 34%, currentColor, transparent); 
+}
+.is-front .arcade-light { opacity: .2; }
+.has-cabinets .maze-caption { margin-top: 10px; }
+.has-cabinets[data-game]:not([data-game="maze"]) .maze-caption { display: block; visibility: hidden; }
+.has-cabinets .arcade-bar { padding-bottom: 10px; }
+.has-cabinets .maze-actions { padding-top: 10px; }
+
+/* In the start screens a small machine stands beside the name. */
+.arcade-mini { position: relative; height: 72px; width: auto; }
+@media (max-width: 640px) {
+    .arcade-stage { height: clamp(400px, 100vh - 290px, 620px); height: clamp(400px, 100svh - 290px, 620px); margin: 0 -14px; border-radius: 0; }
+    .has-cabinets .arcade-name span { min-height: 4.2em; display: grid; place-items: center; }
+    .arcade-mini { height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .arcade-light { transition: none; } }

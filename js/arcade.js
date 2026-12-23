@@ -8,6 +8,9 @@
  *   attract(host)      builds a self-playing demo inside `host`; returns {start(), stop()}
  * A game that is part of the page already (the maze) says so with `builtIn`.
  *
+ * Its machine is a folder of pictures, images/arcade/<id>/, made with tools/arcade-cabinets and shown by
+ * js/arcade-cabinets.js; `screen` is the size of its picture in game pixels. Without the folder the plain card shows.
+ *
  * Start screens show the same arrows with Arcade.selector(host, id).
  * Arcade.theme.set(primary, secondary) lends the page a game's colours, Arcade.theme.restore() gives the visitor's back.
  * The visitor's saved colours are never written.
@@ -17,9 +20,10 @@
     const VERSION = '4';
     const shooter = ['dream-rules', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'Maze', line: 'Eat every dot, mind the ghosts.', builtIn: true},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Seven strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', ...shooter, 'js/shooter.js']}
+        {id: 'maze', name: 'aMAZEment', line: 'Eat every dot, mind the ghosts.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Seven strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], biggest: ratio => Math.ceil(350 / 270 * ratio), styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', ...shooter, 'js/shooter.js']}
     ];
+    const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
     if (!card || !playButton) return;
 
@@ -66,7 +70,7 @@
     const remember = value => { try { if (value === undefined) return localStorage.getItem('arcadeGame'); localStorage.setItem('arcadeGame', value); } catch (error) { /* storage is blocked */ } return null; };
     const at = id => GAMES.findIndex(game => game.id === id);
     const step = (id, by) => GAMES[(at(id) + by + GAMES.length) % GAMES.length];
-    let current = GAMES[Math.max(0, at(remember()))], demos = {}, dialogOpen = false, inView = false;
+    let current = GAMES[Math.max(0, at(remember()))], demos = {}, dialogOpen = false, inView = false, turning = false, cabinets = null;
 
     const mazeScreen = card.querySelector('.maze-screen'), actions = card.querySelector('.maze-actions');
     const bar = document.createElement('div'), note = document.createElement('p');
@@ -76,14 +80,17 @@
     const ARROW = '<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h1v8h-1zM4 1h1v6h-1zM3 2h1v4h-1zM2 3h1v2h-1z" fill="currentColor"/></svg>';
     /* Arrows, the name between them and a dot per game. onPick(id) hears about every change. */
     function selector(host, id, onPick) {
+        const inside = host !== bar; // a start screen: a small machine stands next to the name
         host.innerHTML = `
             <button type="button" class="glass-btn arcade-arrow" data-step="-1">${ARROW}</button>
-            <div class="arcade-name"><strong></strong><span></span><i aria-hidden="true">${GAMES.map(() => '<b></b>').join('')}</i></div>
+            <div class="arcade-name">${inside ? '<img class="arcade-mini" alt="" height="88">' : ''}<strong></strong><span></span><i aria-hidden="true">${GAMES.map(() => '<b></b>').join('')}</i></div>
             <button type="button" class="glass-btn arcade-arrow is-next" data-step="1">${ARROW}</button>`;
         host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'Choose a game');
         const show = now => {
             const game = GAMES[at(now)];
             host.dataset.game = id = now;
+            const mini = host.querySelector('.arcade-mini');
+            if (mini) { mini.onerror = () => mini.remove(); mini.src = `${base}${FOLDER}${now}/mini.webp`; }
             host.querySelector('strong').textContent = game.name; host.querySelector('span').textContent = game.line;
             host.querySelectorAll('b').forEach((dot, i) => dot.classList.toggle('is-on', GAMES[i] === game));
             host.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-label', `${button.dataset.step < 0 ? 'Previous' : 'Next'} game: ${step(now, Number(button.dataset.step)).name}`));
@@ -93,15 +100,15 @@
         return {show};
     }
 
-    async function pick(id, by = 1) {
+    async function pick(id, by = 1, quick = false) {
         const game = GAMES[at(id)];
         if (!game || game === current) return;
         demos[current.id]?.stop();
-        current = game; remember(id);
+        current = game; remember(id); card.dataset.game = id;
         cardSelector.show(id);
         note.textContent = `${game.name}. ${game.line}`;
         playButton.setAttribute('aria-label', `Play ${game.name}`);
-        await showCabinet(by);
+        await showCabinet(by, quick);
     }
 
     function hostFor(game) {
@@ -110,15 +117,16 @@
         if (!host) { host = document.createElement('div'); host.className = 'arcade-screen'; host.dataset.cabinet = game.id; mazeScreen.after(host); }
         return host;
     }
-    async function showCabinet(by) {
-        const game = current;
-        for (const other of GAMES) if (other !== game && (other.builtIn || card.querySelector(`[data-cabinet="${other.id}"]`))) hostFor(other).hidden = true;
-        const host = hostFor(game);
-        host.hidden = false;
-        host.classList.remove('from-left', 'from-right');
-        if (by) { void host.offsetWidth; host.classList.add(by < 0 ? 'from-left' : 'from-right'); }
+    async function showCabinet(by, quick) {
+        const game = current, host = hostFor(game);
+        if (!game.builtIn) host.dataset.state = demos[game.id] ? 'ready' : 'loading';
+        if (cabinets) {
+            cabinets.adopt(game.id); turning = true; runDemos();
+            await cabinets.show(game.id, quick ? 0 : by);
+            if (game !== current) return; // somebody was faster
+            turning = false; runDemos();
+        } else showPlain(host, by);
         if (game.builtIn) return;
-        host.dataset.state = demos[game.id] ? 'ready' : 'loading';
         try {
             const api = await load(game);
             if (!demos[game.id]) { demos[game.id] = api.attract(host); host.addEventListener('click', () => playButton.click()); }
@@ -126,14 +134,23 @@
         } catch (error) { host.dataset.state = 'failed'; note.textContent = `${game.name} could not be loaded. Check the connection and try again.`; }
         runDemos();
     }
+    /* Without the rendered machines the screens simply take turns. */
+    function showPlain(host, by = 0) {
+        for (const other of GAMES) if (other !== current && (other.builtIn || card.querySelector(`[data-cabinet="${other.id}"]`))) hostFor(other).hidden = true;
+        host.hidden = false;
+        host.classList.remove('from-left', 'from-right');
+        if (by) { void host.offsetWidth; host.classList.add(by < 0 ? 'from-left' : 'from-right'); }
+    }
     function runDemos() {
+        window.MazeGame?.attract(current.builtIn && !turning);
         for (const game of GAMES) {
             const demo = demos[game.id];
             if (!demo) continue;
-            if (game === current && inView && !dialogOpen && !document.hidden) demo.start(); else demo.stop();
+            if (game === current && inView && !turning && !dialogOpen && !document.hidden) demo.start(); else demo.stop();
         }
     }
 
+    card.dataset.game = current.id;
     const cardSelector = selector(bar, current.id, pick);
     playButton.setAttribute('aria-label', `Play ${current.name}`);
     bar.addEventListener('keydown', event => {
@@ -184,7 +201,14 @@
         runDemos();
     }, {rootMargin: '200px'}).observe(card);
     document.addEventListener('visibilitychange', runDemos);
-    if (!current.builtIn) { mazeScreen.hidden = true; hostFor(current).dataset.state = 'loading'; }
+    if (!current.builtIn) hostFor(current).dataset.state = 'loading';
+    cabinets = window.ArcadeCabinets?.create({
+        card, before: mazeScreen, games: GAMES, folder: base + FOLDER,
+        hostFor: id => id === 'maze' ? mazeScreen : card.querySelector(`[data-cabinet="${id}"]`),
+        onPick: id => pick(id, 1),
+        fail() { cabinets = null; turning = false; for (const host of card.querySelectorAll('.maze-screen, .arcade-screen')) host.style.height = ''; showPlain(hostFor(current)); }
+    }) || null;
+    if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
     window.Arcade = {
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
@@ -198,7 +222,7 @@
             const game = GAMES[at(from)];
             if (to === from) return;
             if (game.builtIn) window.MazeGame?.close?.(); else window[game.global].close();
-            await pick(to, by);
+            await pick(to, by, true);
             await open(to, {focus: by < 0 ? 'previous' : 'next'});
         },
         neighbour: (id, by) => step(id, by).id,

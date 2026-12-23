@@ -1,0 +1,157 @@
+"""Kaleidovoid: a showpiece of the late eighties that has gone strange.
+blender -b -P tools/arcade-cabinets/kaleidovoid.py -- textures=<folder> out=<folder> [blend=<file>] [grey=1] [only=rest|turn|<angle>] [samples=n]"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit import *  # noqa: F403
+
+root = fresh()
+MIDDLE = Vector((0, -0.02, 1.215))
+WIDE, HIGH = 0.36, 0.54  # 180 x 270 game pixels
+HALF, WALL = 0.262, 0.026
+TAN = math.tan(LEAN)
+
+art = surface('side art', art='kaleidovoid-side', rough=0.28, coat=0.8, coat_rough=0.06, scratches=0.12, tint=(0.85, 0.85, 0.9))
+paint = surface('iridescent paint', (0.10, 0.03, 0.34), 0.2, 0.85, coat=1, coat_rough=0.04, film=430, scratches=0.08)
+pearl = surface('pearl', (0.30, 0.12, 0.62), 0.16, 0.9, coat=1, film=620, scratches=0.05)
+black = surface('piano black', (0.006, 0.004, 0.014), 0.14, coat=1, scratches=0.12)
+mirror = surface('mirror', (0.95, 0.95, 1), 0.2, 1, scratches=0.05, art='kaleidovoid-mirror', glow=0.22)
+chrome = surface('chrome', (0.85, 0.85, 0.92), 0.08, 1, scratches=0.12)
+smoke = surface('smoked acrylic', (0.004, 0.002, 0.010), 0.06, coat=1, scratches=0.1)
+
+
+def wave(z, size=1):
+    return size * 0.011 * math.sin(z * 34)
+
+
+# The front edge never runs straight: it moves like the skies inside.
+FRONT = [(-0.275, 0.0), (-0.275, 0.10)]
+FRONT += [(-0.285 + wave(z, 1.3), z) for z in (0.12 + i * 0.012 for i in range(51))]
+FRONT += [(-0.335, 0.755), (-0.385, 0.785), (-0.405, 0.82), (-0.398, 0.855), (-0.36, 0.885), (-0.18, 0.925), (-0.145, 0.955)]
+FRONT += [(-0.125 + (z - 0.96) * TAN + wave(z), z) for z in (0.975 + i * 0.012 for i in range(43))]
+FRONT += [(-0.075, 1.500), (-0.115, 1.515), (-0.140, 1.540), (-0.143, 1.58), (-0.138, 1.62), (-0.118, 1.67), (-0.075, 1.725), (-0.01, 1.77), (0.07, 1.792)]
+OUTLINE = FRONT + [(0.17, 1.77), (0.26, 1.71), (0.33, 1.62), (0.365, 1.50), (0.37, 1.30), (0.37, 0.0)]
+for side in (-1, 1):
+    a, b = side * HALF, side * (HALF + WALL)
+    prism('side', OUTLINE, min(a, b), max(a, b), root, art, black)
+    # Three pearl ribs, each a step behind the last.
+    for k, (radius, x) in enumerate(((0.010, 0.006), (0.0085, 0.021), (0.0065, 0.033))):
+        ribs = [Vector((side * (HALF + x + 0.0035 * math.sin(z * 34 + k * 1.6)), y - 0.004 + k * 0.007, z)) for y, z in OUTLINE]
+        tube('rib', ribs, radius, root, (pearl, chrome, paint)[k], closed=True)
+
+
+def bow(u, deep):
+    return deep * (1 - (2 * u - 1) ** 2)
+
+
+def across(name, high, low, material, deep=0.0, **more):
+    return skin(name, lambda u, v: Vector(((2 * u - 1) * HALF, high[0] + (low[0] - high[0]) * v - bow(u, deep), high[1] + (low[1] - high[1]) * v)), root, material, 40, 6, **more)
+
+
+# The light box bows out toward the player under a round hood.
+SIGN_TOP, SIGN_LOW, BOW = (-0.124, 1.632), (-0.140, 1.531), 0.05
+across('marquee', SIGN_TOP, SIGN_LOW, surface('marquee', art='kaleidovoid-marquee', rough=0.12, coat=1, glow=1.35, scratches=0.06), BOW)
+for y, z in (SIGN_TOP, SIGN_LOW):
+    tube('sign edge', [Vector(((2 * u - 1) * HALF, y - 0.003 - bow(u, BOW), z)) for u in (i / 40 for i in range(41))], 0.0075, root, chrome)
+
+
+def hood(u, v):
+    x, a = 2 * u - 1, v * math.radians(100)
+    ripple = 0.006 * math.sin(v * 26 + abs(x) * 5) * math.sin(min(1, v * 6) * math.pi / 2)
+    y = SIGN_TOP[0] - bow(u, BOW) * math.cos(a) + 0.19 * (1 - math.cos(a)) - ripple * math.cos(a)
+    return Vector((x * HALF, y, SIGN_TOP[1] + 0.004 + (0.135 + bow(u, 0.045)) * math.sin(a) + ripple * math.sin(a)))
+
+
+skin('hood', hood, root, paint, 60, 70)
+across('soffit', (-0.138, 1.528), (0.035, 1.508), black, BOW * 0.6)
+across('back', (0.36, 1.56), (0.36, 0.02), black)
+skin('crown back', lambda u, v: Vector(((2 * u - 1) * HALF, 0.08 + 0.28 * v, 1.77 - 0.22 * v * v)), root, black, 8, 12)
+
+# A glass eye between two lids sits on the hood and watches the player.
+EYE, GAZE = Vector((0, -0.150, 1.722)), Vector((0.10, -1, 0.02)).normalized()
+SIDE = GAZE.cross(Vector((0, 0, 1))).normalized()
+RISE = SIDE.cross(GAZE).normalized()
+BALL = 0.05
+
+
+def ball(u, v):
+    a, b = (u - 0.5) * math.radians(170), (0.5 - v) * math.radians(170)
+    return EYE + BALL * (GAZE * math.cos(a) * math.cos(b) + SIDE * math.sin(a) * math.cos(b) + RISE * math.sin(b))
+
+
+skin('eye', ball, root, surface('glass eye', art='kaleidovoid-eye', rough=0.05, coat=1, glow=0.75, scratches=0), 40, 40)
+for way, open_by in ((1, 34), (-1, 22)):
+    def lid(u, v, way=way, open_by=open_by):
+        a = (u - 0.5) * math.pi
+        b = way * (math.radians(open_by) * math.cos(a) + v * math.radians(100 - open_by * math.cos(a)))
+        return EYE + BALL * 1.13 * (GAZE * math.cos(a) * math.cos(b) + SIDE * math.sin(a) + RISE * math.sin(b) * math.cos(a))
+    made = skin('lid', lid, root, pearl, 40, 16)
+    thick = made.modifiers.new('thick', 'SOLIDIFY')
+    thick.thickness = 0.005
+
+# The glass stands between two walls of folded mirrors.
+MASK = 0.402
+frame('mask', MIDDLE, MASK, 0.592, (WIDE, HIGH), 0.03, root, black, drop=0.004)
+for side in (-1, 1):
+    def fold(u, v, side=side):
+        x = MASK / 2 + (HALF - MASK / 2) * u
+        ridge = 0.010 * (1 - abs((v * 9) % 1 * 2 - 1)) * (1 - abs(2 * u - 1))
+        return MIDDLE + RIGHT * side * x + UP * (0.292 - 0.592 * v) + NORMAL * (0.02 + 0.060 * u + ridge)
+    made = skin('mirror', fold, root, mirror, 2, 18, flat=True)
+    tube('mirror edge', [fold(0, v / 10) + NORMAL * 0.001 for v in range(11)], 0.0032, root, chrome)
+
+# The deck swells toward the player.
+BACK, EDGE = Vector((0, -0.095, 0.932)), Vector((0, -0.392, 0.866))
+slope = (EDGE - BACK).normalized()
+rise = RIGHT.cross(-slope).normalized()
+
+
+def deck(u, v):
+    return BACK.lerp(EDGE, v) + RIGHT * (2 * u - 1) * HALF + slope * bow(u, 0.045) * v
+
+
+on = lambda x, t: BACK.lerp(EDGE, t) + RIGHT * x
+skin('deck', deck, root, surface('deck', art='kaleidovoid-deck', rough=0.16, coat=1, coat_rough=0.04, scratches=0.2), 40, 20)
+tube('deck edge', [deck(i / 40, 1) - rise * 0.004 for i in range(41)], 0.0095, root, chrome)
+skin('apron', lambda u, v: deck(u, 1) - rise * 0.008 + Vector((0, 0.012 + 0.105 * v ** 2 + bow(u, 0.03) * v, -0.115 * v)), root, paint, 40, 12)
+
+
+def lamp(spot, colour, size=0.021):
+    lathe('rim', spot, [(size * 1.4, 0), (size * 1.4, 0.005), (size * 1.25, 0.009), (size * 1.06, 0.009), (size * 1.04, 0.003)], root, chrome, rise)
+    lathe('lamp', spot, [(size, 0), (size, 0.012), (size * 0.93, 0.0155), (size * 0.6, 0.0165)], root, surface('lamp', colour, 0.1, coat=1, glow=1.1, emit=colour, scratches=0), rise)
+    area(spot + rise * 0.03, rise * -1, (0.05, 0.05), 0.12, colour, root, glossy=False)
+
+
+STICK, FIRE, COLOR = on(-0.1125, 0.5), on(0.060, 0.533), on(0.1613, 0.445)
+lean = (rise + RIGHT * -0.10 - slope * 0.10).normalized()
+lathe('collar', STICK, [(0.034, 0), (0.033, 0.004), (0.013, 0.007), (0.012, 0.007)], root, chrome, rise)
+lathe('shaft', STICK, [(0.006, 0), (0.006, 0.055)], root, chrome, lean, 24)
+gem = lathe('gem', STICK + lean * 0.05, [(0.006, 0), (0.021, 0.024), (0.017, 0.037), (0.008, 0.045)], root, surface('gem', (0.30, 0.80, 1), 0.04, 0.1, coat=1, film=500, glow=0.5, emit=(0.12, 0.7, 1), scratches=0), lean, 8)
+gem.data.polygons.foreach_set('use_smooth', [False] * len(gem.data.polygons))
+lamp(FIRE, (0.05, 0.75, 1))
+lamp(COLOR, (1, 0.10, 0.42))
+
+# Below: rings run out from a coin slot shaped like a pupil.
+HEART = Vector((0, 0, 0.43))
+
+
+def rings(u, v):
+    x, z = (2 * u - 1) * HALF, 0.765 - 0.70 * v
+    r = math.hypot(x, z - HEART.z)
+    calm = min(1, max(0, (r - 0.085) / 0.05)) * min(1, (1 - abs(2 * u - 1)) * 6)
+    return Vector((x, -0.292 - 0.014 * math.cos(r * 105) * calm, z))
+
+
+skin('front', rings, root, paint, 120, 150)
+across('kick', (-0.268, 0.09), (-0.262, 0.0), black)
+lathe('coin ring', Vector((0, -0.290, HEART.z)), [(0.095, 0), (0.095, 0.016), (0.088, 0.022), (0.078, 0.022), (0.074, 0.012)], root, chrome, Vector((0, -1, 0)), 72)
+disc('iris', Vector((0, -0.306, HEART.z)), 0.077, root, surface('iris', art='kaleidovoid-eye', rough=0.1, coat=1, glow=0.35, tint=(0.75, 0.6, 1)))
+box('coin slot', Vector((0, -0.310, HEART.z)), (0.007, 0.004, 0.044), root, surface('slot', (0, 0, 0), 1), width=0.001)
+
+screen(MIDDLE, WIDE, HIGH, root, 6, (0.75, 0.4, 1))
+area((0, -0.19, 1.535), (0, 0.2, -1), (0.42, 0.05), 1.4, (1, 0.6, 0.9), root, glossy=False)
+room()
+floor()
+render(root, 'kaleidovoid', MIDDLE, WIDE, HIGH, TURNS, {'left': FIRE, 'right': COLOR, 'stick': STICK, 'floor': Vector((0, 0, 0)), 'sign': Vector((0, SIGN_TOP[0] - BOW, SIGN_TOP[1] + 0.012))})

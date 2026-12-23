@@ -551,7 +551,7 @@
         addEventListener('resize', sizeStage);
         view = createView(ui.canvas);
         loop = createLoop(tick);
-        new ResizeObserver(() => fitGame()).observe(ui.stage);
+        const fits = new ResizeObserver(() => fitGame()); for (const box of [ui.stage, ui.stage.parentElement, ui.stage.parentElement.querySelector('.maze-hud')]) fits.observe(box); // the row above can push the maze down by a part of a pixel
         ui.stage.parentElement.addEventListener('animationend', event => { if (event.target === ui.stage.parentElement) fitGame(); });
         window.Arcade?.pixels?.onChange(() => { sizeStage(); fitGame(); });
 

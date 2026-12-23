@@ -1,45 +1,65 @@
-/* Sprites for the shooter. STUB by PF3: plain shapes so the rules can run. PF4 replaces this file. */
+/*
+ * Every sprite of the homepage shooter, as rows of characters: the ship, what it can pick up, and ten roles for each of
+ * the seven worlds. The enemies are drawn in shooter-enemies.js; here they get a dark outline and their job.
+ */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterArt = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-enemies.js')); else root.ShooterArt = make(root.ShooterEnemies);
+})(typeof self !== 'undefined' ? self : this, function (enemies) {
     'use strict';
 
-    /* Builds a mirrored sprite from left halves. */
-    const both = rows => rows.map(r => r + [...r].reverse().join(''));
-    const P = {1: '#d9f3ff', 2: '#58a6e8', 3: '#234a86', K: '#07040f', W: '#ffffff', R: '#ff5c7a', Y: '#ffd93d', G: '#7dffb0', V: '#b48cff', S: '#c9d3ea', D: '#6d7896', B: '#4df3ff', O: '#ff9a3d'};
-    const make = (frames, fps = 4, extra) => ({frames: frames.map(both), palette: {...P, ...extra}, fps});
-    const SPRITES = {
-        ship: {frames: [
-            both(['......W', '......W', '.....SW', '.....SB', '.....SB', '....SSB', '....SSS', '...SSSW', 'R..SDSW', 'R.SSDSS', 'SSSDDSS', 'SSDD.SS', 'SD...DS', 'D....OO', '.....YO', '......Y'])
-        ], palette: P, fps: 1},
-        stolen: make([['......W', '......W', '.....RW', '.....RV', '.....RV', '....RRV', '....RRR', '...RRRW', 'V..RVRW', 'V.RRVRR', 'RRRVVRR', 'RRVV.RR', 'RV...VR', 'V....VV']]),
-        echo: make([['......B', '......B', '.....B.', '.....B.', '....B..', '....B..', '...B...', '..B....', '.B..BBB', 'BBBB...']]),
-        capsule: make([['..YYY', '.YWWY', 'YWYYY', 'YWYOO', 'YWYOO', 'YYYOO', 'YYYYO', 'YOYYY', '.YOOY', '..YYY']]),
-        'item-halo': make([['..BBB', '.B...', 'B....', 'B...W', 'B..WW', 'B..WW', 'B...W', 'B....', '.B...', '..BBB']]),
-        'item-prism': make([['....W', '....W', '...WR', '...WR', '..WYY', '..WYY', '.WGGG', '.WGGG', 'WWWWW', '.....']]),
-        'item-slow': make([['.VVVV', '..V..', '..VWW', '...VW', '....V', '....V', '...V.', '..V.W', '..VWW', '.VVVV']]),
-        'item-echo': make([['....G', '....G', '...G.', '..G.W', '.G..W', 'G..WG', '..WG.', '.WG..', 'WGGGG', '.....']]),
-        life: make([['...W', '...S', '..SB', '..SS', '.SSS', 'SSDS', 'SD.S', 'S..O']]),
-        grunt: make([
-            ['.......', 'K.....K', 'KK..K11', '.K.K122', '..K1222', '.K12W22', '.K12W22', '.K12222', '..K2222', '.K3K233', 'K3K.K33', 'K3K..KK', 'KK.....', '.......'],
-            ['.......', '.......', '.K..K11', '.K.K122', '..K1222', '.K12W22', '.K12W22', '.K12222', '..K2222', '..K3233', '..K3K33', '..K3KKK', '..KK...', '.......']]),
-        wing: make([
-            ['KK.....', 'K1K....', 'K12K.K1', 'K122K12', '.K12122', '.K22W22', '..K2W22', '..K2222', '...K222', '...K332', '....K33', '....K3K', '.....K.', '.......'],
-            ['.......', '.......', '..K..K1', '.K1KK12', 'K122122', 'K122W22', 'K23KW22', 'K3K2222', 'KK.K222', '...K332', '....K33', '....K3K', '.....K.', '.......']]),
-        heavy: make([
-            ['...KKKKK', '..K11111', '.K122222', 'K1222222', 'K12WW222', 'K12WR222', 'K1222222', 'K2222222', 'K2233333', '.K23K3K3', '..KK3K3K', '..K3K.K3', '.K3K...K', '.KK.....', '........', '........']]),
-        captor: make([
-            ['....KKKKK', '..KK11111', '.K1122222', 'K12222222', 'K1222WWWW', 'K122WWRRW', 'K122WWRKK', 'K1222WWWW', 'K22222222', 'K3K333333', 'K3K3K3K33', 'K3K3K3K3K', 'KK.KK.K3K', '......K3K', '.......K.', '.........']]),
-        courier: make([
-            ['......KK', '.KK..K11', 'K11KK122', 'K1221222', '.K22YYYY', '..K2YWWY', '..K2YWYY', '..K2YYYY', '..K22YYY', '.K322222', 'K33K3333', 'K3K.K333', 'KK...K3K', '......K.', '........', '........']]),
-        splitter: make([
-            ['..KKKK.', '.K1111K', 'K12222K', 'K12W22K', 'K12W22K', 'K12222K', 'K22222K', 'K22222K', 'K23333K', 'K33333K', '.K3333K', '..KKKK.', '.......', '.......']]),
-        mote: make([['.KKK', 'K112', 'K12W', 'K122', 'K223', 'K233', '.KKK', '....']]),
-        dancer: make([
-            ['.......', '...KK..', '..K11K.', '.K1221K', 'K122212', '.K22W22', '..K2W22', '.K22222', 'K222332', '.K233K3', '..K33K.', '...KK..', '.......', '.......']]),
-        drifter: make([
-            ['......K', '.....K1', '....K12', '...K122', '..K1222', '.K122WW', 'K1222WR', '.K222WW', '..K2222', '...K333', '....K33', '.....K3', '......K', '.......']]),
-        rock: make([['....KKKKK.', '..KKDDDDSK', '.KDDSSSDDD', 'KDSSSDDDDD', 'KDSSDDDDSS', 'KDSDDDDSSD', 'KDDDDSSDDD', 'KDDDSSDDDD', 'KDDDSDDKKD', 'KDDDDDKKKD', 'KKDDDDKKDD', '.KDDKDDDDD', '.KDDKKDDDD', '..KDDKKDDD', '..KKDDDDDK', '....KKDDKK', '......KKK.', '..........']])
+    /* Role by role: which creature does the job in each world. A second word names a colouring from TINTS. */
+    const CAST = [
+        {grunt: 'starlet', wing: 'moonjelly', heavy: 'skate', captor: 'elderjelly', courier: 'bubblet', splitter: 'clam', mote: 'pearl', dancer: 'starlet party', drifter: 'moonjelly dusk', rock: 'coral'},
+        {grunt: 'tinfish', wing: 'windkey', heavy: 'drumcrab', captor: 'winder', courier: 'jackbox', splitter: 'nesting', mote: 'chick', dancer: 'tinfish party', drifter: 'windkey dusk', rock: 'crate'},
+        {grunt: 'tome', wing: 'paperbird', heavy: 'inkblot', captor: 'readinglamp', courier: 'bookmark', splitter: 'diptych', mote: 'scrap', dancer: 'paperbird party', drifter: 'tome dusk', rock: 'bookpile'},
+        {grunt: 'regardflower', wing: 'petalmoth', heavy: 'stalkeye', captor: 'pitcher', courier: 'seedpod', splitter: 'twinbud', mote: 'sprite', dancer: 'petalmoth party', drifter: 'seedpod dusk', rock: 'bramble'},
+        {grunt: 'taper', wing: 'bellringer', heavy: 'rosepane', captor: 'censer', courier: 'pilgrim', splitter: 'stepcube', mote: 'halfstep', dancer: 'bellringer party', drifter: 'pilgrim dusk', rock: 'capital'},
+        {grunt: 'seamnode', wing: 'seamhand', heavy: 'choirmouth', captor: 'spool', courier: 'seamrib', splitter: 'knot', mote: 'bead', dancer: 'seamnode party', drifter: 'choirmouth dusk', rock: 'button'},
+        {grunt: 'starpair', wing: 'foldling', heavy: 'nobody', captor: 'eclipse', courier: 'bubblet void', splitter: 'twostars', mote: 'onestar', dancer: 'moonjelly void', drifter: 'paperbird void', rock: 'skypiece'}
+    ];
+    const TINTS = {
+        party: {L: '#fffbd0', B: '#ffe066', D: '#e88a3a', A: '#ff7fb0', C: '#7fffe0'},
+        dusk: {L: '#e6d6ff', B: '#b592f5', D: '#6a48b0', A: '#ffb36b', C: '#7fe6ff'},
+        void: {L: '#ffffff', B: '#8f86ff', D: '#4a3fb8', K: '#0b0718', A: '#ffe7a3', C: '#c4ccff'}
     };
-    return {SPRITES};
+    const FPS = {windkey: 7, tinfish: 6, tome: 3, paperbird: 6, regardflower: 2, stalkeye: 2, petalmoth: 8, moonjelly: 3, starlet: 3, seamhand: 3, choirmouth: 3, rosepane: 2, starpair: 2, nobody: 2, clam: 2, nesting: 2};
+
+    /* Adds one dark pixel all the way round. */
+    function outlined(rows) {
+        const wide = rows[0].length, at = (x, y) => rows[y] && rows[y][x] && rows[y][x] !== '.';
+        return Array.from({length: rows.length + 2}, (_, y) => Array.from({length: wide + 2}, (_, x) =>
+            at(x - 1, y - 1) ? rows[y - 1][x - 1] : at(x - 2, y - 1) || at(x, y - 1) || at(x - 1, y - 2) || at(x - 1, y) ? 'K' : '.').join(''));
+    }
+    /* On the two-colour stages the engine repaints 1, 2 and 3, so those are the light, middle and dark of the body. */
+    const BODY = {L: '1', B: '2', D: '3'};
+    function creature(entry) {
+        const [kind, tint] = entry.split(' '), colours = {...enemies.PALETTES[kind], ...(tint ? TINTS[tint] : {})}, palette = {};
+        for (const [key, colour] of Object.entries(colours)) palette[BODY[key] || key] = colour;
+        const frames = Array.from({length: enemies.frames(kind)}, (_, i) => outlined(enemies.rows(kind, i)).map(row => row.replace(/[LBD]/g, key => BODY[key])));
+        /* Three drawings make a swing: there and back again. */
+        return {frames: frames.length === 3 ? [frames[0], frames[1], frames[2], frames[1]] : frames, palette, fps: FPS[kind] || 4};
+    }
+
+    const both = rows => rows.map(row => row + [...row].reverse().join(''));
+    const P = {W: '#ffffff', L: '#dfe9ff', S: '#9db4e8', D: '#4a5a9a', K: '#07040f', A: '#ff5fa2', C: '#5ff2ff', O: '#ff9a3d', Y: '#ffe066', G: '#7dffb0', V: '#b48cff'};
+    /* The ship: a splinter of coloured glass with folded wings. */
+    const SHIP = ['......W', '......W', '.....LC', '.....LC', '....LLC', '....LSC', '...ALSS', '...ALSS', 'A..LLSV', 'L.ALSSV', 'LLALSDV', 'LLLSSDS', 'LLSSDDS', 'LSSDD.O', 'LSD...O', 'SD....Y'];
+    /* Leaning folds one wing away and shows more of the other. */
+    const lean = SHIP.map(row => '.' + row.slice(0, 1) + row.slice(2) + [...row].reverse().join(''));
+    const flip = rows => rows.map(row => [...row].reverse().join(''));
+    const make = (halves, fps = 4) => ({frames: halves.map(both), palette: P, fps});
+    const SPRITES = {
+        ship: {frames: [both(SHIP), lean, flip(lean)], palette: P, fps: 1},
+        stolen: {frames: [both(SHIP)], palette: {...P, L: '#ffc2d6', S: '#e0608f', D: '#7a2456', C: '#ffe066', V: '#ff9a3d', A: '#b48cff'}, fps: 1},
+        echo: {frames: [both(SHIP).map(row => row.replace(/[LSDA]/g, (key, x) => 'LA'.includes(key) ? 'C' : (x & 1) ? 'D' : '.'))], palette: {...P, D: '#2f8fae'}, fps: 1},
+        life: {frames: [both(['...W', '...C', '..LC', '..LS', 'A.LV', 'LLSV', 'LSDS', 'S..O'])], palette: P, fps: 1},
+        capsule: make([['..LLL', '.LYYY', 'LYWWY', 'LYWYY', 'YYYYG', 'OYYGG', 'OYYYG', 'OOYYY', '.OOYY', '..OOO'], ['..LLL', '.LGGG', 'LGWWG', 'LGWGG', 'GGGGY', 'OGGYY', 'OGGGY', 'OOGGG', '.OOGG', '..OOO']], 3),
+        'item-halo': make([['...CC', '.CCWW', '.CW..', 'CW..L', 'CW.LL', 'CW.LL', 'CW..L', '.CW..', '.CCWW', '...CC'], ['...WW', '.WWCC', '.WC..', 'WC..L', 'WC.LL', 'WC.LL', 'WC..L', '.WC..', '.WWCC', '...WW']], 3),
+        'item-prism': make([['....W', '....W', '...WL', '...WL', '..WLA', '..WAO', '.WAOY', '.WOYG', 'WYGCV', 'WWWWW']]),
+        'item-slow': make([['VVVVV', '.VLLL', '.VWYY', '..VYY', '...VY', '...VY', '..VL.', '.VLLY', '.VYYY', 'VVVVV'], ['VVVVV', '.VLLL', '.VLLL', '..VYY', '...VY', '...VY', '..VLY', '.VYYY', '.VYYY', 'VVVVV']], 2),
+        'item-echo': {frames: [['..W..G....', '..W..G....', '.WLW.G.G..', '.WLWG...G.', 'WLLLWG..G.', 'WLLLWG..G.', 'WLSLWG..GG', 'WS.SWGG.GG', 'W...WG...G', '..........']], palette: P, fps: 1}
+    };
+    CAST.forEach((roles, i) => { for (const [role, entry] of Object.entries(roles)) SPRITES[`w${i + 1}-${role}`] = creature(entry); });
+
+    return {SPRITES, CAST, creature};
 });

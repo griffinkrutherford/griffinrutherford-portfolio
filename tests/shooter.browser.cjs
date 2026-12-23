@@ -75,7 +75,7 @@ const fs=require('node:fs');
 
    // Practice: every stage is open, says so, and leaves no trace.
    await page.locator('[data-act="title"]').click();await page.locator('[data-act="map"]').click();
-   assert.equal(await page.locator('.kv-stop').count(),30);assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
+   assert.equal(await page.locator('.kv-stop').count(),42);assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
    await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);
    await page.screenshot({path:`${out}/map.png`});
    const board=await page.evaluate(()=>localStorage['arcadeScores.shooter']);
@@ -112,6 +112,42 @@ const fs=require('node:fs');
     assert(await page.locator('.kv-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-.5&&b.right<=innerWidth+.5&&b.top>=-.5&&b.bottom<=innerHeight+.5;}),`the game fits ${width}x${height}`);
     await page.screenshot({path:`${out}/size-${width}.png`});await context.close();
    }
+  });
+  await part('last',async()=>{
+   // The last boss with real keys: every trick on the page, and everything given back.
+   const {context,page}=await open(),kind=()=>game(page,g=>g.boss.last&&g.boss.last.kind),until=(k,ms=9000)=>page.waitForFunction(k=>ShooterGame.game.boss.last?.kind===k&&!ShooterGame.game.boss.ease&&!ShooterGame.game.boss.entering,k,{timeout:ms});
+   await title(page);await play(page);
+   await game(page,g=>{g.lives=9;g.score=48250;g.begin('10-F');g.timer=.05;g.ship.safe=1e9;});await until('feed');
+   const hunger=()=>game(page,g=>g.boss.last.hunger),one=await hunger();await page.keyboard.down(' ');await page.waitForTimeout(900);const two=await hunger();assert(two>one,'it grows when it is shot');await page.screenshot({path:`${out}/last-feed.png`});
+   await page.keyboard.up(' ');await page.waitForTimeout(2600);assert(await hunger()<two,'and starves when it is not');
+   await game(page,g=>{g.boss.last.stuck=61;});await page.waitForSelector('.kv-hint:visible');assert.match(await page.locator('.kv-hint').textContent(),/Stop shooting/);await game(page,g=>{g.boss.last.hunger=.01;});
+   await until('frame');await page.keyboard.down('ArrowLeft');await page.waitForFunction(()=>ShooterGame.game.out,null,{timeout:6000});await page.keyboard.up('ArrowLeft');
+   const room=await page.locator('.kv-outside').boundingBox(),side=await page.locator('.kv-side').boundingBox(),screen=await page.locator('.kv-stage').boundingBox();assert(room.x>=side.x-2&&room.x+room.width<=screen.x,'the ship is over the score panel');
+   await page.keyboard.down(' ');await page.waitForTimeout(500);await page.screenshot({path:`${out}/last-out.png`});
+   await game(page,g=>{const s=g.boss.last;g.boss.hp=1;s.hop=99;const def=g.boss.def;g.ship.x=def.slotX(g,s.at);});await until('voice');await page.keyboard.up(' ');
+   assert(await page.locator('.kv-outside').isHidden());assert((await game(page,g=>g.score))>=48250,'the score is whole');
+   const heard=await page.evaluate(()=>localStorage.mazeMuted||'none');await page.waitForFunction(()=>ShooterGame.game.boss.last.waves.some(w=>w.on),null,{timeout:6000});await page.screenshot({path:`${out}/last-voice.png`});
+   await page.keyboard.press('m');await page.waitForFunction(()=>ShooterGame.game.boss.last.bare);assert.match(await page.locator('[data-act="mute"]').textContent(),/off/);assert.equal(await page.evaluate(()=>localStorage.mazeMuted||'none'),heard,'the saved setting is left alone');
+   await game(page,g=>{g.boss.hp=1;g.ship.x=g.boss.x;});await page.waitForTimeout(500);await page.screenshot({path:`${out}/last-bare.png`});await page.keyboard.down(' ');await until('power');await page.keyboard.up(' ');
+   assert.match(await page.locator('[data-act="mute"]').textContent(),/on/,'the sound is back as it was');
+   await page.waitForFunction(()=>document.querySelector('.kv-tools [data-act="pause"]').textContent==='Power');await page.evaluate(()=>dispatchEvent(new Event('blur')));assert.equal(await state(page),'paused','losing the window still pauses');await page.locator('[data-act="resume"]').click();
+   await page.waitForTimeout(300);await page.screenshot({path:`${out}/last-power.png`});await page.locator('.kv-tools [data-act="pause"]').click();assert.equal(await state(page),'playing');await page.waitForFunction(()=>ShooterGame.game.boss.last.dotT>.5,null,{timeout:6000});await page.screenshot({path:`${out}/last-dot.png`});
+   await game(page,g=>{g.boss.last.dotT=10.8;});await page.waitForFunction(()=>ShooterGame.game.outcome==='kept');await page.waitForSelector('.kv-dialog[data-state="ending"]',{timeout:12000});await page.waitForTimeout(100);await page.screenshot({path:`${out}/last-ending.png`});
+   assert.match(await page.locator('.kv-screen').innerText(),/small now/i);assert.equal(await page.locator('.kv-dialog').getAttribute('data-off'),null);
+   await page.locator('[data-act="again"]').click();assert.equal(await game(page,g=>g.stage.id),'1-1');
+   // The false ending: credits that can be skipped, a way on and a way to stop.
+   await game(page,g=>{g.begin('7-F');g.state='ending';});await page.waitForTimeout(2500);await page.screenshot({path:`${out}/credits.png`});assert.equal(await state(page),'playing');await page.keyboard.press('Enter');await page.waitForSelector('.kv-dialog[data-state="ending"]');await page.screenshot({path:`${out}/false-ending.png`});
+   await page.locator('[data-act="onward"]').click();assert.equal(await game(page,g=>g.stage.id),'8-1');
+   await game(page,g=>{g.begin('7-F');g.state='ending';});await page.waitForTimeout(200);await page.keyboard.press('p');await page.locator('[data-act="finish"]').click();await page.waitForSelector('.arcade-entry');await page.keyboard.type('END');await page.keyboard.press('Enter');await page.waitForSelector('.arcade-board .is-new');assert.match(await page.locator('.arcade-board .is-new').textContent(),/END.*7-F/);
+   await context.close();
+   // Fingers only, fire going by itself.
+   const phone=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3}),p=phone.page;await title(p);await play(p);await game(p,g=>{g.lives=9;g.score=48250;g.begin('10-F');g.timer=.05;g.ship.safe=1e9;});
+   await p.waitForFunction(()=>ShooterGame.game.boss.last?.hunger>.8,null,{timeout:9000});await p.locator('.kv-pad [data-act="hold"]').tap();const full=await game(p,g=>g.boss.last.hunger);await p.waitForTimeout(2600);assert(await game(p,g=>g.boss.last.hunger)<full,'Hold fire starves it');await p.screenshot({path:`${out}/last-phone-feed.png`});
+   await game(p,g=>{g.boss.last.hunger=.01;});await p.waitForFunction(()=>ShooterGame.game.boss.last.door>=.5,null,{timeout:9000});
+   await p.locator('.kv-panel').evaluate(async el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:780,bubbles:true}));el.setPointerCapture=()=>{};go('pointerdown',300);for(let i=1;i<=60&&!ShooterGame.game.out;i++){go('pointermove',300-i*6);await new Promise(r=>setTimeout(r,16));}go('pointerup',0);});
+   assert(await game(p,g=>g.out),'a drag past the edge leaves the picture');await p.locator('.kv-pad [data-act="hold"]').tap();await p.waitForTimeout(700);await p.screenshot({path:`${out}/last-phone-out.png`});
+   const bar=await p.locator('.kv-outside').boundingBox(),pic=await p.locator('.kv-stage').boundingBox();assert(bar.y+bar.height<=pic.y+1&&bar.y>=0,'over the bar above the picture');
+   await phone.context.close();
   });
   await part('calm',async()=>{
    const {context,page}=await open({reducedMotion:'reduce'});await title(page);assert.equal(await page.locator('.arcade-screen canvas').getAttribute('data-running'),'false','the cabinet holds still');

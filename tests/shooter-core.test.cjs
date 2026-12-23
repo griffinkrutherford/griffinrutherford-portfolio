@@ -163,8 +163,8 @@ test('time turns back: everything retraces its way, nothing dead returns, and th
 });
 
 /* The last boss, one phase at a time. */
-const last = (phase, input = still, difficulty = 'drift') => { const g = start('10-F', {difficulty}); g.ship.safe = 1e9; run(g, 4.2, input); for (let i = 0; i < phase; i++) { g.boss.hp = 0; const s = g.boss.last; s.kind === 'feed' ? s.hunger = 0 : 0; if (s.kind !== 'feed') skip(g); run(g, 2, input); } assert.equal(g.boss.last.kind, ['feed', 'frame', 'voice', 'power'][phase]); return g; };
-const skip = g => { const s = g.boss.last; if (s.kind === 'frame') { g.out = true; s.loose = 0; g.boss.hp = 1; run(g, .02); const def = g.boss.def; shot(g, def.slotX(g, s.at), def.lineY(g)); run(g, .02); } else if (s.kind === 'voice') { g.boss.hp = 1; const other = {...still, heard: !s.home}; run(g, .1, other); shot(g, g.boss.x, g.boss.y); run(g, .1, other); } };
+const last = (phase, input = still, difficulty = 'drift') => { const g = start('10-F', {difficulty}); g.ship.safe = 1e9; run(g, 4.2, input); for (let i = 0; i < phase; i++) { g.boss.hp = 0; const s = g.boss.last; s.kind === 'feed' ? s.hunger = 0 : 0; if (s.kind !== 'feed') skip(g, input); run(g, 2, input); } assert.equal(g.boss.last.kind, ['feed', 'frame', 'voice', 'power'][phase]); return g; };
+const skip = (g, input = still) => { const s = g.boss.last; if (s.kind === 'frame') { g.out = true; s.loose = 0; g.boss.hp = 1; run(g, .02, input); const def = g.boss.def; shot(g, def.slotX(g, s.at), def.lineY(g)); run(g, .02, input); } else if (s.kind === 'voice') { g.boss.hp = 1; const other = {...still, heard: !s.home}; run(g, .1, other); shot(g, g.boss.x, g.boss.y); run(g, .1, other); } };
 
 test('the last boss, 1: shots feed it, and nothing starves it but silence', () => {
     const g = last(0), s = g.boss.last, before = s.hunger;

@@ -1,6 +1,6 @@
 /*
  * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
- *   PART=high|low|calm|page runs one part; SEED= and LEVEL= fly another journey. REPORT=1 also lists the worst moments.
+ *   PART=high|low|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there. REPORT=1 also lists the worst moments.
  *
  * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
  * A transition is a change of .1 in relative luminance with the darker side under .8, or, for saturated red
@@ -77,14 +77,15 @@ function meterSource(){
 }
 
 /* Flies the whole journey through the game's own drawing and measures every frame. */
-async function film({high,difficulty,seed}){
+async function film({high,difficulty,seed,from}){
  const core=ShooterCore,data={...ShooterStages,...ShooterWorlds,...ShooterBosses},W=180,H=270;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
  const box=document.createElement('div');box.append(canvas);
- const g=core.createGame({data,difficulty,seed}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(W,H,10,15,4,3,60);
+ const g=core.createGame({data,difficulty,seed,...(from&&{start:from})}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(W,H,10,15,4,3,60);
  const stages={},events={},moments=[];let tail=0,time=0,hit='',last='',taken='',recent=[];
- while(tail<120&&time<2400){
+ while(tail<120&&time<3600){
   g.lives=Math.max(g.lives,4);
+  if(g.state==='ending'&&g.stage.onward)g.onward(); // past the false ending
   if(g.stage.next?.low)g.capsules=high?2:0;
   // Every stage also loses a ship.
   if(g.state==='play'&&hit!==g.stage.id&&g.stageTime>(g.stage.kind==='boss'?9:7)&&g.ship.dead<=0&&g.ship.taken<=0&&!g.boss.dying){hit=g.stage.id;g.ship.ships=1;g.ship.halo=false;g.ship.safe=0;Object.assign(g.bullets[0],{on:true,x:g.ship.x,y:246,vx:0,vy:1,size:2,t:0,near:false});}
@@ -118,7 +119,7 @@ async function film({high,difficulty,seed}){
  const journey=async(name,options,plan)=>{
   const {context,page}=await ready(options);await page.evaluate(()=>{document.querySelector('.maze-card').style.display='none';});const r=await page.evaluate(film,plan);await context.close();
   const worlds={};
-  for(const [id,s] of Object.entries(r.stages)){const w=worlds['w'+id[0]]||(worlds['w'+id[0]]={flashes:0,area:0,stage:'',red:0,redArea:0,alone:0,sum:0,frames:0});if(s.flashes>w.flashes||(s.flashes===w.flashes&&s.area>w.area)){w.flashes=s.flashes;w.area=s.area;w.stage=id;}w.red=Math.max(w.red,s.red);w.redArea=Math.max(w.redArea,s.redArea);w.alone=Math.max(w.alone,s.alone);w.sum+=s.sum;w.frames+=s.frames;}
+  for(const [id,s] of Object.entries(r.stages)){const w=worlds['w'+parseInt(id)]||(worlds['w'+parseInt(id)]={flashes:0,area:0,stage:'',red:0,redArea:0,alone:0,sum:0,frames:0});if(s.flashes>w.flashes||(s.flashes===w.flashes&&s.area>w.area)){w.flashes=s.flashes;w.area=s.area;w.stage=id;}w.red=Math.max(w.red,s.red);w.redArea=Math.max(w.redArea,s.redArea);w.alone=Math.max(w.alone,s.alone);w.sum+=s.sum;w.frames+=s.frames;}
   console.log(`${name}: ${Object.keys(r.stages).length} stages, ${Math.round(r.time)} s, ${r.state}`);
   console.table(Object.fromEntries(Object.entries(worlds).map(([w,v])=>[w,{'flashes a second':v.flashes,'of the field':Math.round(v.area*100)+'%',stage:v.stage,'red a second':v.red,alone:v.alone,'mean share flashing':(v.sum/v.frames*100).toFixed(1)+'%'}])));
   if(process.env.REPORT)for(const [id,s] of Object.entries(r.stages))if(s.flashes>1||s.red>1)console.log(id,`${s.flashes} (${Math.round(s.area*100)}%) red ${s.red} (${Math.round(s.redArea*100)}%) alone ${s.alone}`,`at ${s.at?.toFixed(1)} s`,s.state,s.attack,'|',s.near);
@@ -133,9 +134,9 @@ async function film({high,difficulty,seed}){
    assert.deepEqual(known['thin shots, 8 a second'],[0,0]);
    const near=(name,g,r)=>{const [a,b]=known[name];assert(a>=g&&a<=g+1&&b>=r&&b<=r+1,name);};near('whole picture, 2 a second',2,0);near('whole picture, 5 a second',5,0);near('one-frame strobe, 5 a second',5,0);near('quarter-second fades, 2 a second',2,0);near('broad bands sweeping by, 5 a second',5,0);assert(known['red and black, 5 a second'][1]>=5);
    for(const name of ['small patch, 10 a second','faint, 10 a second','one lasting change'])assert.deepEqual(known[name],[0,0],name);}
-  if(!only||only==='high')keep(await journey('high roads, Drift',{}, {high:true,difficulty:process.env.LEVEL||'drift',seed:+process.env.SEED||5}));
-  if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9}));
-  if(!only){assert.equal(seen.size,30,'all stages were filmed');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','stage','ending'])assert(events.has(e),`${e} was filmed`);}
+  if(!only||only==='high')keep(await journey('high roads, Drift',{}, {high:true,difficulty:process.env.LEVEL||'drift',seed:+process.env.SEED||5,from:process.env.FROM}));
+  if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9,from:process.env.FROM}));
+  if(!only){assert.equal(seen.size,42,'all stages were filmed');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
   if(!only||only==='calm'){
    const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);
    for(const w of Object.keys(full.worlds)){const share=v=>v.sum/v.frames;assert(calm.worlds[w].flashes<=full.worlds[w].flashes,w);assert(share(calm.worlds[w])<=share(full.worlds[w])+1e-6,`${w}: Reduce Motion flashes less`);}
@@ -146,7 +147,7 @@ async function film({high,difficulty,seed}){
    await paper.evaluate(()=>{window.meter=createMeter(360,225,16,10,4,3,20);window.most=[0,0];});
    await page.locator('#play-game').click();await page.locator('.kv-dialog [data-act="play"]').click();
    const shoot=async()=>{const shot=(await page.screenshot({type:'png'})).toString('base64');await paper.evaluate(async b64=>{const image=new Image();image.src='data:image/png;base64,'+b64;await image.decode();const c=window.c||(window.c=Object.assign(document.createElement('canvas'),{width:360,height:225})),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(image,0,0,360,225);meter.add(x.getImageData(0,0,360,225).data).forEach((r,k)=>{most[k]=Math.max(most[k],r.flashes);});},shot);};
-   for(const id of ['1-1','2-1','3-1','4-1','5-1','6-1','7-1']){await page.evaluate(id=>ShooterGame.game.begin(id),id);for(let i=0;i<30;i++){await page.clock.runFor(50);await shoot();}}
+   for(const id of ['1-1','2-1','3-1','4-1','5-1','6-1','7-1','8-1','9-1','10-1','10-F']){await page.evaluate(id=>ShooterGame.game.begin(id),id);for(let i=0;i<30;i++){await page.clock.runFor(50);await shoot();}}
    const most=await paper.evaluate(()=>most);console.log(`page recolor: general ${most[0]}, red ${most[1]} flashes a second`);assert(most[0]<=LIMIT&&most[1]<=LIMIT);await context.close();
   }
   assert.deepEqual(errors,[]);console.log('PASS');

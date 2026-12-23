@@ -81,6 +81,7 @@
                     for (const l of LIDS) { const p = b.parts.find(q => q.id === l.id); p.x = l.x - b.x; p.y = l.y - b.y; p.alive = l.wall !== r.wall; }
                     for (let i = 0; i < 4; i++) { if (i !== r.wall && r.wake[i] > 0 && r.wake[i] < 9) r.wake[i] = max(0, r.wake[i] - dt * .15); }
                     if (b.entering > 0) return;
+                    r.landed = r.fall < 1 ? 0 : (r.landed ?? 1) + dt;
                     if (r.fall < 1) {
                         r.fall = min(1, r.fall + dt / .95);
                         const k = r.fall * r.fall; out.x = from.x + (to.x - from.x) * k; out.y = from.y + (to.y - from.y) * k;
@@ -105,6 +106,8 @@
                     if (++r.wake[lid.wall] > NEED[api.mode.level] - .7) { r.wake.fill(0); r.from = r.wall; r.wall = lid.wall; r.fall = 0; r.open = 0; api.dream.turnRoom(lid.wall); }
                     return 'taken';
                 },
+                /* Its glass would flicker as it turns over in the air, so it falls in shadow. */
+                dim: boss => boss.room.fall < 1 ? .78 * min(1, boss.room.fall * 7) : max(0, .78 - (boss.room.landed || 0) * 2.6),
                 stuck: boss => boss.room.stuck,
                 /* What is worth shooting at, for the pilot. */
                 lure: (boss, part) => part.id === 'inside' ? 90 : part.id === 'front' || boss.room.fall < 1 ? 0 : 60 + boss.room.wake[LIDS.find(l => l.id === part.id).wall] * 12,
@@ -195,9 +198,9 @@
                 hints: ['It eats your shots, and its next word only gets longer.', 'Its words are made of letters. Letters can be sent back.', 'Hold fire at the mouth. Shoot the falling letters, and it chokes on them.'],
                 move(t, phase, out) { out.x = 90 + (phase ? 16 : 9) * sin(t * .55); out.y = 58 + 3 * sin(t * 1.1); },
                 phases: [{hp: 58, parts: [mouth], attacks: [say, spit]}, {hp: 72, parts: [mouth], attacks: [say, chew, say, spit]}],
-                start(api, phase) { const b = api.boss; if (!b.phase) b.speech = {text: '', said: 0, back: 0, longer: 0, next: 0, open: 0, choke: 0, stuck: 0, eaten: 0}; b.speech.stuck = 0; },
+                start(api, phase) { const b = api.boss; if (!b.phase) b.speech = {text: '', said: 0, back: 0, longer: 0, next: 0, open: 0, jaw: .34, choke: 0, stuck: 0, eaten: 0}; b.speech.stuck = 0; },
                 steer(api, phase, out, dt) {
-                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
+                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); s.jaw += clamp(max(s.open, s.choke * .7, telling(api.boss) ? api.boss.attack.p * .35 : 0, .34) - s.jaw, -dt * .7, dt * 1.7); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
                 },
                 hit(api, part, shot) {
                     const s = api.boss.speech; s.open = max(s.open, .5);
@@ -212,9 +215,9 @@
                 },
                 stuck: boss => boss.speech.stuck, lure: () => 0,
                 draw(ctx, boss, t, calm) {
-                    const s = boss.speech || {open: 0, choke: 0}, {dying} = boss, tell = telling(boss) ? boss.attack.p * .35 : 0, breath = calm ? .34 : .34 + .08 * sin(t * 2);
-                    const open = dying ? clamp(.6 + dying) * (1 - dying) : clamp(max(s.open, tell, breath, s.choke * (calm ? .8 : .55 + .45 * sin(t * 19)))), n = round(open * (FRAMES - 1)), picture = art()[n];
-                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 30) * 2 * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
+                    const s = boss.speech || {jaw: .34, choke: 0}, {dying} = boss;
+                    const open = dying ? clamp(.6 + dying) * (1 - dying) : clamp(s.jaw + (calm ? 0 : .04 * sin(t * 2))), n = round(open * (FRAMES - 1)), picture = art()[n];
+                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 9) * 1.5 * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
                     if (dying) { waver(ctx, picture, x, y, dying * 26, t, dying); return; }
                     put(ctx, picture, x, y);
                     /* Down there is somebody who would rather not hear it. */

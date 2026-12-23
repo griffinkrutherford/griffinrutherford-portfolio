@@ -154,7 +154,7 @@
         return [
             [room, {name: 'Room Tone', line: 'The sound a house makes when it thinks you have left.', bpm: 96, veil: 'rgba(6, 6, 16, .3)', palette: {primary: '#2f6a50', secondary: '#7a4a1c', hues: ['#a8ffd8', '#ffc46a'], bullet: '#ff6a4a', dark: '#070d14'}}],
             [swallow, {name: 'The Swallow', line: 'It has not been fed by hand before.', bpm: 88, veil: 'rgba(14, 3, 16, .3)', palette: {primary: '#8a2450', secondary: '#1c6a6a', hues: ['#8ff0ff', '#ffe08a'], bullet: '#ff5a86', dark: '#14040f'}}],
-            [before, {name: 'Before Colour', line: 'It was on when you came in.', bpm: 80, holes: true, veil: 'rgba(8, 8, 12, .3)', palette: {primary: '#3a3a4a', secondary: '#6a4a78', hues: ['#ffffff', '#8ff0ff'], bullet: '#ff7a5a', dark: '#060609'}}]
+            [before, {name: 'Before Color', line: 'It was on when you came in.', bpm: 80, holes: true, veil: 'rgba(8, 8, 12, .3)', palette: {primary: '#3a3a4a', secondary: '#6a4a78', hues: ['#ffffff', '#8ff0ff'], bullet: '#ff7a5a', dark: '#060609'}}]
         ];
     };
 });

@@ -264,7 +264,7 @@
         /* A boss arrives as a dark shape and lights up as it settles. Its fine shading would flicker while it slides in;
            one that comes apart in bright pieces (`fades`) goes dark again for the same reason. */
         function drawBoss(b, calm) {
-            const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : 0;
+            const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : b.def.dim ? b.def.dim(b) : 0;
             if (!shade) { b.def.draw(ctx, b, b.t, calm); return; }
             if (!layer) layer = makeCanvas(W, H).getContext('2d');
             layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, W, H);
@@ -477,8 +477,8 @@
                         <div><dt>Move</dt><dd>Left, Right or A, D</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
                         <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C or Down</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
                     </dl>
+                    <div class="kv-hold"><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                     <div class="kv-tools">
-                        <button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button>
                         <button type="button" class="glass-btn" data-act="pause">Pause</button>
                         <button type="button" class="glass-btn" data-act="mute" aria-pressed="false">Sound on</button>
                         <button type="button" class="glass-btn" data-act="close">Close</button>
@@ -621,7 +621,7 @@
             `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''}${cleared.has(s.id) ? ' is-cleared' : ''}" data-act="stop" data-value="${s.id}" aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: ${nameOf(s)}${cleared.has(s.id) ? ', cleared' : ''}"><i></i></button>`).join('')}</span></li>`).join('');
         showScreen('map', `
             <h3>Level select</h3>
-            <p class="kv-note">Practice only. Nothing here counts for the high score or marks a stage as cleared.</p>
+            <p class="kv-note">Practice only: not scored, not saved.</p>
             <ol class="kv-map">${rows}</ol>
             <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
             <p class="kv-pick" role="status"></p>
@@ -710,7 +710,7 @@
     /* The seven skies end here, and a run may stop here. But the credits do not. */
     let credits = null, skipCredits = false;
     function startCredits() {
-        game.credits(); skipCredits = false; sound.cue('ending');
+        game.credits(); skipCredits = false; ui.banner.hidden = true; bannerKey = ''; sound.cue('ending');
         credits = window.ShooterCredits.create(STAGES.filter(s => WORLDS.findIndex(w => w.id === s.world) < 7 && s.kind === 'boss').map(nameOf), {calm: stillMotion.matches});
         ui.status.textContent = 'Credits. You can still fly. Press Enter or Pause to skip them.';
     }
@@ -767,7 +767,7 @@
         if (name === 'restart') begin(practice ? chosen : null);
         if (name === 'auto') { autoFire = !autoFire; setting('shooterAutofire', String(autoFire)); showAuto(); }
         if (name === 'shift' && state === 'playing') { if (fromKeyboard()) pressed.shift = true; ui.stage.focus({preventScroll: true}); }
-        if (name === 'hold' && state === 'playing') { if (document.activeElement !== target || target.matches(':focus-visible') || !ui.pad.contains(target)) holdFire(!holding); ui.stage.focus({preventScroll: true}); }
+        if (name === 'hold' && state === 'playing') { if (!ui.pad.contains(target) || target.matches(':focus-visible')) holdFire(!holding); ui.stage.focus({preventScroll: true}); }
         if (name === 'again') { game.again(); sound.last = ''; play(); }
         if (name === 'onward') { game.onward(); sound.last = ''; play(); }
         if (name === 'finish') finish();

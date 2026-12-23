@@ -69,7 +69,7 @@
                     case 'swallow': burst(e.x, e.y, 4, 26, style, false); break;
                     case 'hatch': ring(e.x, e.y, 20, style.inks[1]); burst(e.x, e.y, 10, 60, style, false); break;
                     case 'back': ring(e.x, e.y, 12, style.inks[2]); break;
-                    case 'choke': burst(e.x, e.y, 14, 100, style, false); break;
+                    case 'choke': burst(e.x, e.y, 8, 90, style, false); break;
                     case 'crash': ring(e.x, e.y, 60, style.inks[1]); burst(e.x, e.y, 26, 130, style, false); break;
                     case 'bossPhase': ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 24, 120, style, true); break;
                     case 'bossDown':

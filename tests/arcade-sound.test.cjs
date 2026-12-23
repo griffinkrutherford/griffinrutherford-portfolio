@@ -44,7 +44,7 @@ test('Kaleidovoid: every world, boss, ending and screen has a recording', () => 
     const asked = [...read('js/shooter.js').matchAll(/sound\.cue\(([^;]*)\);/g)].flatMap(m => [...m[1].matchAll(/'([a-z0-9]+)'/g)].map(n => n[1])).filter(cue => cue !== 'off');
     for (const cue of ['title', 'ending', 'last', 'final']) assert.ok(asked.includes(cue), `the game asks for ${cue}`);
     for (const cue of [...asked.filter(cue => cue in CUES), ...Object.keys(CUES)]) has(cue, 'the game');
-    for (const cue of Object.keys(CUES)) for (const next of soon(cue)) assert.ok(music(next), `${cue} asks for ${next}`);
+    for (const cue of Object.keys(CUES)) { assert.equal(soon(cue)[0], loopOf(cue).file, `${cue}: its own recording must be fetched first, or it is never heard`); for (const next of soon(cue)) assert.ok(music(next), `${cue} asks for ${next}`); }
     assert.equal(loopOf('off'), null, 'when it is off there is nothing to hear');
 });
 

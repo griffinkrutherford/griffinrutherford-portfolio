@@ -184,7 +184,7 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(0, 0, W, H);
             if (ground) ctx.drawImage(ground, 0, 0);
             if (stage) skin.under(ctx, game, time, colours);
-            ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 5) % 2 && !stillMotion.matches ? wallsLit : walls, 0, 0);
+            ctx.drawImage(game.state === 'clear' && Math.floor(game.timer * 4) % 2 && !stillMotion.matches ? wallsLit : walls, 0, 0);
             if (stage && stage.rule === 'glitch') {
                 const now = stillMotion.matches ? 0 : Math.floor(time / 1.6); // the mess shifts slowly: no flashing
                 if (now !== noiseAt) { noise = skin.noise(maze, now % 5); noiseAt = now; }

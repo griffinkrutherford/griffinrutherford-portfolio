@@ -21,7 +21,7 @@
         room: ['Whichever wall looks', 'The wall with its eye open is down. Everything falls toward it, your shots too.', 'The wall that looks is down.'],
         swallow: ['It eats what you miss', 'Shots that hit nothing are swallowed. When the teeth at the top are full, they come back alive.', 'What you miss comes back.'],
         throat: ['The walls push', 'They do not bite. A shot that touches them is swallowed.', 'The walls push.'],
-        time: ['Time turns back', 'For a moment everything un-happens. What flew past you comes back from below. Only you go on.', 'Time turns back.']
+        time: ['Time turns back', 'For a moment everything un-happens. What flew past comes back from below. Only you go on, so fly on over it.', 'Time turns back.']
     };
 
     const STAGES = [

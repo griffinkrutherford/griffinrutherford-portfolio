@@ -314,6 +314,7 @@
         const gaze = {id: 'gaze', tell: 0.8, length: 3, rest: 0.9, step(t, dt, api) {
             /* It looks, then it speaks: two lines of shots with the ship between them, closing slowly. */
             if (api.every(t, dt, 0.2)) { const a = api.aim(0, 6), w = 0.3 - t * 0.035; api.shoot(0, 6, a - w, 82); api.shoot(0, 6, a + w, 82); }
+            if (api.every(t, dt, 1.4)) api.shoot(0, 6, api.aim(0, 6), 60, BIG); // and whoever waits in a corner is seen as well
         }};
         const pollen = {id: 'pollen', tell: 0.8, length: 4, rest: 1, step(t, dt, api) {
             if (api.every(t, dt, 5)) { api.well(50, 168, 700, 4); api.well(130, 168, 700, 4); }
@@ -490,7 +491,7 @@
             if (api.every(t, dt, 0.2)) { api.shoot(-7, 46, DOWN, 90, BOLT); api.shoot(7, 46, DOWN, 90, BOLT); if (api.level > 0 && floor(t / 0.2) % 3 === 0) { api.shoot(-34, 0, DOWN + 0.12, 70); api.shoot(34, 0, DOWN - 0.12, 70); } }
         }};
         const spread = {id: 'spread', tell: 0.7, length: 3.6, rest: 0.8, step(t, dt, api) {
-            if (api.every(t, dt, 0.9 - api.level * 0.07)) { const o = (floor(t / 0.9 + 0.5) & 1) * 0.13; const n = 3 + (api.level > 1 ? 1 : 0); for (let i = -n; i <= n; i++) api.shoot(0, 40, DOWN + i * 0.26 + o, 72); }
+            if (api.every(t, dt, 0.9 - api.level * 0.07)) { const o = (floor(t / 0.9 + 0.5) & 1) * 0.13; const n = 3 + (api.level > 1 ? 1 : 0); for (let i = -n; i <= n; i++) api.shoot(0, 40, DOWN + i * 0.26 + o, 72); const at = api.aim(0, 40); if (abs(at - DOWN) > n * 0.26 + 0.15) api.shoot(0, 40, at, 72); /* beside it is not behind it */ }
         }};
         const memory = {id: 'memory', tell: 0.7, length: 4, rest: 0.9, step(t, dt, api) {
             /* It shoots where you were. */

@@ -60,6 +60,7 @@
                     case 'rescue': case 'extraLife': burst(e.x, e.y, 18, 80, GIFT, true); break;
                     case 'capsule': case 'item': burst(e.x, e.y, 6, 52, GIFT, true); break;
                     case 'perfect': for (let i = 0; i < 5; i++) burst(34 + i * 28, 100 + (i & 1) * 26, 12, 74, GIFT, true); break;
+                    case 'mix': ring(e.x, e.y, 30, '#ffd93d'); ring(e.x, e.y, 20, '#ff6ad5'); burst(e.x, e.y, 12, 90, GIFT, true); break;
                     case 'combo': ring(e.x, e.y + 12, 16, '#ffe066'); break;
                     case 'shift': ring(e.x, e.y, 13, e.hue === 1 ? '#ffb03a' : '#4df3ff'); break;
                     case 'bossPart': burst(e.x, e.y, 24, 100, style, true); break;
@@ -91,7 +92,7 @@
                 for (let i = 0; i < RINGS; i++) if (rage[i] < 1) rage[i] += dt * 1.9;
                 for (let i = 0; i < LATER; i++) if (lt[i] > 0) { lt[i] -= dt; if (lt[i] <= 0) burst(lx[i], ly[i], 16, 84, style, (i & 1) === 0); }
                 const ship = game && game.ship;
-                if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, 255, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
+                if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, ship.y + 9, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
             },
             draw(ctx) {
                 for (let i = 0; i < RINGS; i++) {

@@ -136,6 +136,7 @@
     /* Menus use all the room under the score, not just the picture. */
     .kv-dialog:not([data-state="playing"]) .kv-stage { position: static; }
     .kv-dialog:not([data-state="playing"]) .kv-stage::after { display: none; }
+    .kv-dialog:not([data-state="playing"]) .kv-pad { height: 0; min-height: 0; overflow: hidden; }
     .kv-screen { gap: calc(var(--u) * 9); padding: calc(var(--u) * 8); inset: var(--below, calc(var(--u) * 87)) calc(var(--u) * 7) max(calc(var(--u) * 7), env(safe-area-inset-bottom)); }
     .kv-screen h3 { font-size: calc(var(--u) * 16); }
     .kv-map li { grid-template-columns: calc(var(--u) * 69) 1fr; gap: 0 calc(var(--u) * 5); font-size: calc(var(--u) * 8); line-height: 1.25; padding-inline: calc(var(--u) * 2); }
@@ -239,7 +240,7 @@
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-stage::after { display: none; }
 .kv-dialog[data-spread] .kv-screen { left: var(--beside, 0); }
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-pad { visibility: hidden; }
-.kv-dialog[data-slim] .kv-logo { font-size: calc(var(--u) * 24); } .kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
+.kv-dialog[data-slim] .kv-logo { margin-inline: calc(var(--u) * -4); font-size: calc(var(--u) * 24); } .kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
 /* The boards and codes both games share, in the same unit. */
 .kv-dialog :is(.arcade-board, .arcade-code, .arcade-note, .arcade-hint) { font-size: calc(var(--u) * 8); line-height: 1.5; }
 .kv-dialog .arcade-letter { font-size: calc(var(--u) * 16); border-bottom-width: calc(var(--u) * 2); }

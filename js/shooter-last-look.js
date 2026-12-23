@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function (letters) {
     'use strict';
     const W = 180, H = 270, M = 24, TAU = Math.PI * 2, {sin, cos, floor, round, hypot, min, max, abs} = Math, CAP = 0.095, SHIP_Y = 248;
-    const clamp = (v, low = 0, high = 1) => v < low ? low : v > high ? high : v;
+    const clamp = (v, low = 0, high = 1) => v < low ? low : v > high ? high : v; const steps = v => Math.round(clamp(v) * 6) / 6; // fades go in whole steps
     const WAVE = Float32Array.from({length: 1024}, (_, i) => sin(i / 1024 * TAU)), wave = v => WAVE[floor((v - floor(v)) * 1024) & 1023];
     const line = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, back = v => v <= 0.0031308 ? v * 12.92 * 255 : (1.055 * v ** (1 / 2.4) - 0.055) * 255;
 
@@ -118,7 +118,7 @@
         const k = s.door; if (k <= 0) return;
         for (let side = 0; side < 2; side++) for (let i = 0; i < 9; i++) {
             const tall = round((40 - i * 3.4) * k), wide = 2; if (tall < 2) continue;
-            ctx.globalAlpha = (1 - i / 9) ** 1.6 * .8; ctx.fillStyle = i < 2 ? '#e8f4ff' : '#7ab0e0'; ctx.fillRect(side ? W - (i + 1) * wide : i * wide, round(s.iy) - (tall >> 1), wide, tall);
+            ctx.globalAlpha = steps((1 - i / 9) ** 1.6 * .8); ctx.fillStyle = i < 2 ? '#e8f4ff' : '#7ab0e0'; ctx.fillRect(side ? W - (i + 1) * wide : i * wide, round(s.iy) - (tall >> 1), wide, tall);
         }
         ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
         /* With the last hint: arrows, moving out. */
@@ -156,11 +156,11 @@
         if (s.off || dying) { off(ctx, boss, s, t, calm); return; }
         const kind = s.kind, shaky = kind === 'feed' && !calm ? clamp(s.lull * 3 - 1.5) : 0, size = kind === 'feed' ? 34 + 140 * clamp(s.hunger, 0, 1.3) + 14 * s.lull * clamp(s.hunger * 2) : kind === 'voice' ? 230 - 165 * s.show : 235, swell = s.pulse * (calm ? 2 : 7);
         ctx.drawImage(whirl(kind, kind === 'feed' ? t - s.lag : t, size * into * into + swell, kind === 'power' ? 1.7 : kind === 'feed' ? 1.15 - .4 * s.hunger + .07 * shaky * sin(t * 2.6) : 1.1, kind === 'feed' ? .7 + s.hunger : kind === 'power' ? .5 : 1.4, calm), 0, 0);
-        if (kind === 'feed' && s.hunger < .32) { ctx.globalAlpha = clamp((.32 - s.hunger) * 5); const f = little()[floor(t * 1.4) & 1]; ctx.drawImage(f, round(boss.x - 23), round(boss.y - 28 + (calm ? 0 : 2 * sin(t * 2)))); ctx.globalAlpha = 1; }
+        if (kind === 'feed' && s.hunger < .32) { ctx.globalAlpha = steps(clamp((.32 - s.hunger) * 5)); const f = little()[floor(t * 1.4) & 1]; ctx.drawImage(f, round(boss.x - 23), round(boss.y - 28 + (calm ? 0 : 2 * sin(t * 2)))); ctx.globalAlpha = 1; }
         if (kind === 'frame') { iris(ctx, s, t, calm); if (s.key === 'score') searching(ctx, s, t, calm); else doors(ctx, s, t, calm); }
         if (kind === 'voice') {
             if (s.show > .05) {
-                ctx.globalAlpha = clamp(s.show * 1.3); const f = little()[floor(t * (s.done ? 1 : 5)) & 1], hurt = boss.hurt > .5 && !calm ? 2 : 0;
+                ctx.globalAlpha = steps(clamp(s.show * 1.3)); const f = little()[floor(t * (s.done ? 1 : 5)) & 1], hurt = boss.hurt > .5 && !calm ? 2 : 0;
                 ctx.drawImage(f, round(boss.x - 23 + hurt), round(boss.y - 28)); ctx.globalAlpha = 1;
             }
             for (const w of s.waves) if (w.on) sound(ctx, w, calm ? 0 : t, '#ff9ab0');
@@ -172,7 +172,7 @@
         const k = s.off; ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H);
         if (k < .55) {
             const p = k / .55, picture = whirl('power', t, 235, 1.7, .2, calm);
-            if (calm) { ctx.globalAlpha = 1 - p; ctx.drawImage(picture, 0, 0); ctx.globalAlpha = 1; }
+            if (calm) { ctx.globalAlpha = steps(1 - p); ctx.drawImage(picture, 0, 0); ctx.globalAlpha = 1; }
             else { const tall = max(2, round(H * (1 - p) ** 2.4)); ctx.drawImage(picture, 0, round(112 - 112 * tall / H), W, tall); ctx.fillStyle = `rgba(214, 226, 255, ${p * .8})`; ctx.fillRect(0, round(112 - tall * .04), W, max(1, round(tall * .08))); }
             return;
         }

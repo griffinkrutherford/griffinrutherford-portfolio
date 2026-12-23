@@ -512,7 +512,7 @@
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying, phase} = boss, art = hull();
-                if (phase > 1 && !dying && !calm) { ctx.globalAlpha = 0.3; put(ctx, art, x + sin(t * 1.3) * 16, y - 5); put(ctx, art, x - sin(t * 1.3) * 16, y - 5); ctx.globalAlpha = 1; }
+                if (phase > 1 && !dying && !calm) { waver(ctx, art, x + sin(t * 1.3) * 16, y - 5, 0, t, 0.65); waver(ctx, art, x - sin(t * 1.3) * 16, y - 5, 0, t, 0.65); }
                 if (dying > 0) waver(ctx, art, x, y, 0, t, dying * 1.3); else if (boss.entering > 0.02) waver(ctx, art, x, y, boss.entering * 5, t, boss.entering * 0.9); else put(ctx, art, x, y);
                 for (let k = 0; k < STARS.length; k++) {
                     const s = STARS[k], out = dying * dying * 3; if (boss.entering > s.p) continue;

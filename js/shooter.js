@@ -114,11 +114,18 @@
                 ctx.fillStyle = world.palette.hues[0];
                 for (let ring = 0; ring < 3; ring++) {
                     const r = 30 - ((time * (sight.calm ? 2 : 9) + ring * 9) % 27), n = 10 + ring * 3;
-                    ctx.globalAlpha = Math.min(.75, (30 - r) / 14);
+                    ctx.globalAlpha = steps(Math.min(.75, (30 - r) / 14));
                     for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + time * .5 + 9 / r; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
                 }
                 ctx.globalAlpha = 1;
             }
+        }
+        /* Seen through: every second pixel of a colour, or every fourth. Fades go in whole steps. */
+        const steps = v => Math.round(Math.max(0, Math.min(1, v)) * 6) / 6, dots = new Map();
+        function dotted(colour, thick) {
+            const key = colour + thick; let made = dots.get(key);
+            if (!made) { const c = makeCanvas(2, 2), to = c.getContext('2d'); to.fillStyle = colour; to.fillRect(0, 0, 1, 1); if (thick) to.fillRect(1, 1, 1, 1); dots.set(key, made = ctx.createPattern(c, 'repeat')); }
+            return made;
         }
         function drawSnare(g, e, time) {
             const reach = Math.min(1, Math.max(0, (e.snare - .5) / .6)) * (e.carry ? 0 : Math.min(1, Math.max(0, (3.4 - e.snare) / .3)));
@@ -126,10 +133,9 @@
             const top = e.y + 8, end = top + (Math.max(top, g.ship.y + 8) - top) * reach;
             for (let y = 0; top + y < end; y++) {
                 const wide = 3 + y * .115, band = Math.floor((y - time * 14) / 5) & 1;
-                ctx.globalAlpha = band ? .5 : .24; ctx.fillStyle = world.palette.hues[band];
+                ctx.fillStyle = dotted(world.palette.hues[band], band);
                 ctx.fillRect(Math.round(e.x - wide), Math.round(top + y), Math.round(wide * 2), 1);
             }
-            ctx.globalAlpha = 1;
         }
         /* In the house everybody keeps their feet on the wall that is down. */
         const TURNS = [2, 3, 0, 1], turnedArt = new Map();
@@ -297,13 +303,13 @@
             if (!layer) layer = makeCanvas(W, H).getContext('2d');
             layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, W, H);
             b.def.draw(layer, b, b.t, calm);
-            layer.globalCompositeOperation = 'source-atop'; layer.globalAlpha = shade; layer.fillStyle = '#0a0618'; layer.fillRect(0, 0, W, H); layer.globalAlpha = 1;
+            layer.globalCompositeOperation = 'source-atop'; layer.globalAlpha = steps(shade); layer.fillStyle = '#0a0618'; layer.fillRect(0, 0, W, H); layer.globalAlpha = 1;
             ctx.drawImage(layer.canvas, 0, 0);
         }
         /* The last one arrives as the sky giving way, and after it the picture warms up again from black. */
         function drawWhole(g, time, calm) {
             const b = g.boss;
-            if (b.entering > 0) { sky(ctx, world, time, intensity, sight); ctx.globalAlpha = Math.min(1, (1 - b.entering) * 1.6); }
+            if (b.entering > 0) { sky(ctx, world, time, intensity, sight); ctx.globalAlpha = steps((1 - b.entering) * 1.6); }
             if (b.entering > 0) { if (!layer) layer = makeCanvas(W, H).getContext('2d'); layer.globalCompositeOperation = 'source-over'; b.def.draw(layer, b, b.t, calm); ctx.drawImage(layer.canvas, 0, 0); ctx.globalAlpha = 1; } else b.def.draw(ctx, b, b.t, calm);
         }
         /* Over the page: the ship beside the picture, under a number with something behind it. `to` is a clear canvas of
@@ -370,7 +376,7 @@
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);
-            if (g.outcome && g.state === 'clear') { ctx.globalAlpha = Math.max(0, Math.min(1, g.timer / 1.6)); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
+            if (g.outcome && g.state === 'clear') { ctx.globalAlpha = steps(g.timer / 1.6); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying && !(whole && g.boss.last.off)) drawBossBar(g);
@@ -382,7 +388,9 @@
                 const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
                 if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
                 canvas.style.width = `${W * scale}px`; canvas.style.height = `${H * scale}px`;
-                canvas.parentElement.style.setProperty('--pixel', `${scale}px`);
+                // The tube's lines and grille lie on whole pixels of the screen too: a dark line at the foot of every row of game pixels.
+                const n = Math.max(1, Math.round(scale * ratio)), box = canvas.parentElement.style;
+                box.setProperty('--pixel', `${scale}px`); box.setProperty('--lit-rows', `${(n - Math.max(1, Math.round(n / 3))) / ratio}px`); box.setProperty('--third', `${Math.max(1, Math.floor(n / 3)) / ratio}px`);
                 return scale;
             },
             show(event, g) {
@@ -448,6 +456,7 @@
             // The smallest whole-number size that is still a proper picture.
             let k = Math.ceil(350 / H * ratio); while (k > 1 && W * k / ratio > width) k--;
             view.fit(W * k / ratio + .5, H * k / ratio + .5); host.style.height = `${Math.ceil(H * k / ratio)}px`;
+            window.Arcade?.pixels.snap(canvas.parentElement);
             if (!loop.running) view.draw(demo.game, 5);
         };
         new ResizeObserver(size).observe(host); size();
@@ -548,8 +557,9 @@
         dialog.addEventListener('close', onClosed);
         dialog.addEventListener('click', event => { const target = event.target.closest('[data-act]'); if (target) act(target.dataset.act, target.dataset.value, target); });
         hold(); watch();
-        new ResizeObserver(fit).observe(ui.side);
+        new ResizeObserver(() => requestAnimationFrame(fit)).observe(ui.side); // not in the same turn: fit changes what it hears about
         window.addEventListener('resize', () => { if (state !== 'closed') fit(); });
+        window.Arcade?.pixels.onChange(() => { if (state !== 'closed') fit(); }); ui.panel.addEventListener('animationend', event => { if (event.target === ui.panel) fit(); });
         document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (state !== 'closed') { loop.stop(); sound.rest(); } } else if (state !== 'closed' && state !== 'paused') loop.start(); });
         window.addEventListener('blur', pause); window.addEventListener('pagehide', pause);
     }
@@ -658,6 +668,7 @@
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
+        fit(); queueMicrotask(snug); // some screens add their table or list right after this
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
@@ -685,7 +696,7 @@
             <h3>Level select</h3>
             <p class="kv-note">Practice only: not scored, not saved.</p>
             <ol class="kv-map">${rows}</ol>
-            <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
+            <p class="kv-legend"><b><span class="is-formation"></span>Fight</b> <b><span class="is-scroll"></span>Flight</b> <b><span class="is-dance"></span>Dance</b> <b><span class="is-boss"></span>Boss</b></p>
             <p class="kv-pick" role="status"></p>
             <div class="kv-actions">${button('practice', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
         const form = window.ArcadeCodes.form(unlock);
@@ -738,9 +749,11 @@
             <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
     }
-    /* A power-up as a picture, twice its size on the page. */
+    /* A picture on the page, as large as its pixels say (css/shooter.css). */
+    const sized = c => { c.classList.add('kv-icon'); c.style.setProperty('--w', c.width); c.style.setProperty('--h', c.height); return c; };
+    /* A power-up as a picture. */
     function icon(kind, to) {
-        const c = to || makeCanvas(12, 12), ctx = c.getContext('2d'), art = look(`item-${kind}`, ['#ffffff', '#ffffff']).plain[0];
+        const c = sized(to || makeCanvas(12, 12)), ctx = c.getContext('2d'), art = look(`item-${kind}`, ['#ffffff', '#ffffff']).plain[0];
         ctx.clearRect(0, 0, 12, 12); if (kind) ctx.drawImage(art, 1, 1);
         return c;
     }
@@ -751,7 +764,7 @@
     function toMixtures() {
         const list = (part, label) => `<div class="kv-mixtures" role="group" aria-label="${label}">${part.all.map(id => {
             const found = part.found.has(id), {name} = part.of[id], of = madeOf(id);
-            return `<button type="button" class="kv-mix${found ? ' is-found' : hinted(id) ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${name}${of && `: ${of}`}` : hinted(id) ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${name.replace('Kaleidoscope', 'Kaleido\u00adscope').replace('Gatekeeper', 'Gate\u00adkeeper')}</b>` : ''}</button>`;
+            return `<button type="button" class="kv-mix${found ? ' is-found' : hinted(id) ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${name}${of && `: ${of}`}` : hinted(id) ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${name.replace('Kaleidoscope', 'Kaleido\u00adscope').replace('Gatekeeper', 'Gate\u00adkeeper').replace('Sleepwalker', 'Sleep\u00adwalker')}</b>` : ''}</button>`;
         }).join('')}</div>`;
         showScreen('mixtures', `
             <h3>Mixtures</h3>
@@ -909,7 +922,7 @@
     function showPower() {
         const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), key = `${power.id}${time}${halo}`;
         if (key === powerKey) return;
-        powerKey = key; ui.power.hidden = !power.a && !halo;
+        const was = ui.power.hidden; powerKey = key; ui.power.hidden = !power.a && !halo; if (was !== ui.power.hidden) fit();
         const [one, two, name, bar] = ui.power.children, spec = power.b ? MIXTURES[power.id] : POWERS[power.a];
         icon(power.a || 'halo', one); two.hidden = !power.b; if (power.b) icon(power.b, two);
         name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : 'Halo'; ui.power.classList.toggle('is-mix', !!power.b);
@@ -924,10 +937,11 @@
         if (key === squadKey) return;
         squadKey = key; ui.squad.hidden = !list.length; ui.squad.firstElementChild.replaceChildren(...rowsOf(list));
         for (const b of ui.fuses) b.hidden = !game.fusable;
+        fit();
         if (game.fusable && !fighters.size) ui.status.textContent = 'Press F to fuse your two fighters, or keep both.';
     }
     /* A fighter as a picture. */
-    function face(id) { const c = makeCanvas(26, 26), art = squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((26 - art.width) / 2), Math.round((26 - art.height) / 2)); return c; }
+    function face(id) { const c = sized(makeCanvas(26, 26)), art = squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((26 - art.width) / 2), Math.round((26 - art.height) / 2)); return c; }
     function showBanner() {
         let title = '', small = '', text = '';
         if (game.state === 'ready') {
@@ -1073,13 +1087,32 @@
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }
     }
 
+    const canvasElement = () => ui.stage.querySelector('canvas');
+    /* A menu that is wider than its place, or a title that is taller, draws closer together, step by step (css/shooter.css, data-snug). */
+    function snug() {
+        const {screen} = ui, over = () => screen.scrollWidth > screen.clientWidth + 1 || state === 'title' && innerWidth >= 700 && screen.scrollHeight > screen.clientHeight + 1;
+        screen.dataset.snug = '0'; if (screen.hidden) return;
+        for (let n = 1; n < 4 && over(); n++) screen.dataset.snug = String(n);
+    }
+    /* The panel beside the picture never grows out of the window: first the list of keys goes, then what each fighter does, then the space between. */
+    function trim() {
+        ui.side.dataset.trim = '0';
+        for (let n = 1; n < 4 && ui.panel.offsetHeight > innerHeight; n++) ui.side.dataset.trim = String(n);
+    }
     function fit() {
         if (!ui || state === 'closed') return;
+        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * (window.Arcade?.pixels.ui || 1.5));
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
-        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + 32 + (getComputedStyle(ui.pad).gridColumnStart === '3' ? 150 + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? 32 : 0 : ui.side.offsetHeight + 60 + gap * 2);
+        const unit = window.Arcade?.pixels.ui || 1.5, spare = Math.ceil(16 / unit) * 2 * unit; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
+        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);
         const scale = view.fit(roomX, roomY);
-        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; ui.stage.style.setProperty('--pixel', `${scale}px`);
+        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`;
+        const spread = wide && W * scale < 250 * unit, picture = canvasElement(); ui.dialog.toggleAttribute('data-spread', spread); ui.panel.style.setProperty('--beside', `${ui.side.offsetLeft + ui.side.offsetWidth + gap}px`);
+        if (wide) trim(); else ui.side.dataset.trim = '0';
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
+        window.Arcade?.pixels.snap(ui.panel); // a moved stage would hold the menus that lie beside it
+        const free = (spread || !wide) && state !== 'playing'; (free ? ui.stage : picture).style.translate = 'none'; window.Arcade?.pixels.snap(free ? picture : ui.stage);
+        snug();
         if (borrowed.out) placeOutside();
         if (!loop.running) view.draw(game || demo.game, 5);
     }

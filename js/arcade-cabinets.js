@@ -3,7 +3,7 @@
  *
  * Every machine is a folder of pictures rendered by tools/arcade-cabinets: images/arcade/<game id>/
  *   cabinet.json   where the glass is in every picture, in metres on the plane of the glass, from its middle, y down
- *   rest.webp      the machine facing the visitor; its glass is see-through, so the game's own canvas lies behind it
+ *   rest.avif      the machine facing the visitor; its glass is see-through, so the game's own canvas lies behind it
  *   turn-NN.avif   the machine turning, loaded when the card is on screen
  *   still.webp     what the screen shows before the game runs, mini.webp the machine for the start screens
  * At rest the glass is an exact rectangle, so the game keeps whole pixels. While the machine turns, the picture is
@@ -29,8 +29,8 @@ window.ArcadeCabinets = (function () {
      * [moment, sideways, depth, angle]. Coming to the front is the same way backwards.
      */
     const WAYS = {
-        left: [[0, 0, 0, 0], [.45, -.72, .5, 52], [.75, -.1, 1.25, 20], [1, PARKED.x, PARKED.deep, PARKED.yaw]],
-        right: [[0, 0, 0, 0], [.5, .86, .28, -56], [1, PARKED.x, PARKED.deep, PARKED.yaw]]
+        left: [[0, 0, 0, 0], [.45, -.6, .5, 52], [.75, -.1, 1.25, 20], [1, PARKED.x, PARKED.deep, PARKED.yaw]],
+        right: [[0, 0, 0, 0], [.5, .68, .28, -56], [1, PARKED.x, PARKED.deep, PARKED.yaw]]
     };
     function along(way, t) {
         const points = WAYS[way]; let i = 0;
@@ -75,9 +75,9 @@ window.ArcadeCabinets = (function () {
             const small = W < 560, unit = k => k * step * metre;
             // The largest whole-number size that still shows the marquee and the deck, but never a tiny game.
             let k = Math.max(1, Math.floor(game.biggest(ratio)));
-            while (k > 1 && (unit(k) * (sheet.screen[0] + .07) > W || (H / unit(k) < .9 && (k - 1) * step >= 1.3))) k--;
+            while (k > 1 && (unit(k) * (sheet.screen[0] + .07) > W || H / unit(k) < sheet.screen[1] + .03 || (H / unit(k) < .9 && (k - 1) * step >= 1.3))) k--;
             const size = unit(k), wide = W / size, tall = H / size, [bx, by, bw] = sheet.rest.box, crown = sheet.crown - .02, sign = sheet.spots.sign[1] - .012, deck = .56;
-            const top = tall > deck - crown ? crown - (tall - deck + crown) * .3 : clamp(deck - tall, crown, sign);
+            const top = tall > deck - crown ? crown - (tall - deck + crown) * .3 : Math.max(clamp(deck - tall, crown, sign), sheet.screen[1] / 2 + .012 - tall); // rather less of the name than less of the game
             // Close up, the name reaches further to the left than the glass does.
             const spare = (wide - sheet.screen[0]) / 2 - .02, left = small || wide < .8 ? -wide / 2 - clamp(spare, 0, .05) : sheet.edge - .035 - Math.max(0, wide - .85) * .16;
             const snap = v => Math.round(v * size * ratio) / ratio / size; // the game's pixels start on the display's pixels
@@ -136,10 +136,10 @@ window.ArcadeCabinets = (function () {
             view = seen;
             const [x, y, w, h] = ROOM;
             // The wall is far away, so it moves less than the machines do.
-            room.style.transform = `translate(${((x - seen.left) * seen.unit).toFixed(2)}px, ${((y - seen.top) * seen.unit).toFixed(2)}px) scale(${(seen.unit / 100).toFixed(5)})`;
+            room.style.transform = `translate(${((x - seen.left) * seen.unit).toFixed(2)}px, ${((y - seen.top) * seen.unit).toFixed(2)}px) scale(${(seen.unit / ROOM_DOTS).toFixed(5)})`;
         }
-        const ROOM = [-1.5, -.95, 3.4, 2.7];
-        room.style.width = `${ROOM[2] * 100}px`; room.style.height = `${ROOM[3] * 100}px`;
+        const ROOM = [-1.5, -.95, 3.4, 2.7], ROOM_DOTS = 520; // where the picture of the room lies, and its pixels per metre
+        room.style.width = `${ROOM[2] * ROOM_DOTS}px`; room.style.height = `${ROOM[3] * ROOM_DOTS}px`;
 
         const front = {x: 0, deep: 0, yaw: 0, dark: 0}, back = {...PARKED, dark: 1};
         const follower = machine => { const list = [...machines.values()].filter(m => m.sheet); return list.length > 1 ? list[(list.indexOf(machine) + 1) % list.length] : null; };
@@ -207,7 +207,7 @@ window.ArcadeCabinets = (function () {
                 sheet.bounds = [left, top, Math.max(...boxes.map(b => b[0] + b[2])) - left, Math.max(...boxes.map(b => b[1] + b[3])) - top];
                 const beside = nearest(sheet, PARKED.yaw), first = machine === current;
                 machine.plate.style.backgroundImage = `url("${at(id, 'still.webp')}")`;
-                const [rested, turned] = await Promise.all([picture(at(id, 'rest.webp')), first ? null : picture(at(id, sheet.turn[beside].file))]);
+                const [rested, turned] = await Promise.all([picture(at(id, 'rest.avif')), first ? null : picture(at(id, sheet.turn[beside].file))]);
                 await rested.decode?.().catch(() => {});
                 machine.front.src = rested.src; if (turned) machine.frames[beside] = turned;
                 machine.sheet = sheet;

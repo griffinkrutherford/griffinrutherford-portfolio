@@ -51,7 +51,7 @@ const fs=require('node:fs'),path=require('node:path');
    await page.keyboard.press('Escape');await page.locator('[data-act="quit"], [data-act="close"]').first().click();
    assert.equal(await page.locator('.arcade-stage img:not([alt=""])').count(),0,'the pictures are silent for screen readers');
    const folder=path.join(__dirname,'../images/arcade'),size=f=>fs.statSync(path.join(folder,f)).size;
-   let first=size('room.webp');for(const id of ['maze','shooter']){const sheet=JSON.parse(fs.readFileSync(path.join(folder,id,'cabinet.json')));first+=size(`${id}/rest.webp`)+size(`${id}/still.webp`);const turn=sheet.turn.reduce((n,s)=>n+size(`${id}/${s.file}`),0);assert(turn<=1.2*1048576,`${id} turns in ${turn} bytes`);}
+   let first=size('room.webp');for(const id of ['maze','shooter']){const sheet=JSON.parse(fs.readFileSync(path.join(folder,id,'cabinet.json')));first+=size(`${id}/rest.avif`)+size(`${id}/still.webp`);const turn=sheet.turn.reduce((n,s)=>n+size(`${id}/${s.file}`),0);assert(turn<=1.2*1048576,`${id} turns in ${turn} bytes`);}
    assert(first<=350*1024,`the pictures at rest weigh ${first} bytes`);
    await context.close();
   },
@@ -61,9 +61,9 @@ const fs=require('node:fs'),path=require('node:path');
    const film=await page.evaluate(()=>new Promise(done=>{
     const stage=document.querySelector('.arcade-stage'),plates=[...document.querySelectorAll('.arcade-plate')],times=[],shapes=new Set();let last=0;
     document.querySelector('.arcade-bar .is-next').click();
-    const run=now=>{if(last)times.push(now-last);last=now;shapes.add(plates.map(p=>/matrix3d/.test(p.style.transform)).join());if(stage.dataset.turning)requestAnimationFrame(run);else done({times,shapes:[...shapes],kind:stage.dataset.turning});};requestAnimationFrame(run);
+    const run=now=>{if(last)times.push(now-last);last=now;shapes.add(plates.map(p=>/matrix3d/.test(p.style.transform)).join());if(stage.dataset.turning)requestAnimationFrame(run);else done({times,late:times.indexOf(Math.max(...times)),shapes:[...shapes],kind:stage.dataset.turning});};requestAnimationFrame(run);
    }));
-   const sorted=[...film.times].sort((a,b)=>a-b);console.log(`turn: ${film.times.length} frames, median ${sorted[sorted.length>>1].toFixed(1)} ms, 95% ${sorted[Math.floor(sorted.length*.95)].toFixed(1)} ms, longest ${sorted.at(-1).toFixed(1)} ms`);
+   const sorted=[...film.times].sort((a,b)=>a-b);console.log(`turn: ${film.times.length} frames, median ${sorted[sorted.length>>1].toFixed(1)} ms, 95% ${sorted[Math.floor(sorted.length*.95)].toFixed(1)} ms, longest ${sorted.at(-1).toFixed(1)} ms (number ${film.late+1})`);
    assert(film.times.length>20,'the machines move, they do not jump');assert(film.shapes.includes('true,true'),'both screens stay pinned to their glass on the way');assert(sorted[sorted.length>>1]<34);
    await settled(page,'shooter');await page.waitForSelector('.arcade-screen[data-state="ready"]');await pinned(page,'shooter','Kaleidovoid');
    const after=await box(page,'.maze-card');assert(Math.abs(after.height-before.height)<1&&Math.abs(after.top-before.top)<1,'nothing on the page moves');
@@ -78,14 +78,14 @@ const fs=require('node:fs'),path=require('node:path');
    await context.close();
   },
   async sizes(){
-   for(const [width,height,deviceScaleFactor] of [[320,640,2],[390,844,3],[768,1024,2],[1024,768,1],[1280,720,1.5],[1440,900,2],[1920,1080,1]]){
+   for(const [width,height,deviceScaleFactor] of [[320,640,2],[390,844,3],[390,664,3],[768,1024,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
     const {context,page}=await open({viewport:{width,height},deviceScaleFactor,...(width<800?{hasTouch:true}:{})});await near(page);await settled(page,'maze');
     for(const id of ['maze','shooter']){
      if(id==='shooter'){await page.locator('.arcade-bar .is-next').click();await settled(page,id);await page.waitForSelector('.arcade-screen[data-state="ready"]');}
-     const seen=await pinned(page,id,`${id} at ${width}`);assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2],`${id} at ${width}: the whole screen shows`);
+     const seen=await pinned(page,id,`${id} at ${width}`);assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'no sideways scrolling');
-     if(width===390){await middle(page);const card=await box(page,'.maze-card');for(const s of ['#play-game','#retro-link',SCREEN[id][0]]){const b=await box(page,s);assert(b.top>=0&&b.bottom<=height,`${s} in view on a phone (card ${card.height})`);}}
-     await page.screenshot({path:`${out}/${id}-${width}.png`});
+     if(height===844){await middle(page);const card=await box(page,'.maze-card');for(const s of ['#play-game','#retro-link',SCREEN[id][0]]){const b=await box(page,s);assert(b.top>=0&&b.bottom<=height,`${s} in view on a phone (card ${card.height})`);}}
+     await page.screenshot({path:`${out}/${id}-${width}x${height}.png`});
     }
     await context.close();
    }

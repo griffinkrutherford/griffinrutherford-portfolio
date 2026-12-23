@@ -33,6 +33,12 @@ FRONT += [(-0.335, 0.755), (-0.385, 0.785), (-0.405, 0.82), (-0.398, 0.855), (-0
 FRONT += [(-0.125 + (z - 0.96) * TAN + wave(z), z) for z in (0.975 + i * 0.012 for i in range(43))]
 FRONT += [(-0.075, 1.500), (-0.115, 1.515), (-0.140, 1.540), (-0.143, 1.58), (-0.138, 1.62), (-0.118, 1.67), (-0.075, 1.725), (-0.01, 1.77), (0.07, 1.792)]
 OUTLINE = FRONT + [(0.17, 1.77), (0.26, 1.71), (0.33, 1.62), (0.365, 1.50), (0.37, 1.30), (0.37, 0.0)]
+# Soften the coarse part of the outline, from the brow over the hood to the back; the floor stays square.
+low = next(i for i, p in enumerate(OUTLINE) if p[1] >= 1.50)
+hood_line = OUTLINE[low - 1:-1]
+for _ in range(3):
+    hood_line = [hood_line[0]] + [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1]) for a, b in zip(hood_line, hood_line[1:]) for t in (0.25, 0.75)] + [hood_line[-1]]
+OUTLINE = OUTLINE[:low - 1] + hood_line + OUTLINE[-1:]
 for side in (-1, 1):
     a, b = side * HALF, side * (HALF + WALL)
     prism('side', OUTLINE, min(a, b), max(a, b), root, art, black)

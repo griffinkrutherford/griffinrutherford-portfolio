@@ -7,6 +7,7 @@
     --glow-primary: 87, 19, 207;
     --glow-secondary: 132, 10, 36;
     --glass-base: 22, 5, 58;
+    --card-base: 38, 8, 92;
     --spring: cubic-bezier(.3, 1.5, .5, 1);
 }
 
@@ -65,7 +66,8 @@
     border-radius: 30px;
     transition: transform .45s cubic-bezier(.2, .9, .3, 1.15);
     /* How solid the cards are. Higher hides more of the moving backdrop behind the words. */
-    --body: .86;
+    --tint: var(--card-base);
+    --body: .955;
 }
 .experience-item, .education-item { padding: 1.35rem; }
 
@@ -122,8 +124,8 @@
 /* Ventures and education keep their inverted colour. */
 #ventures .experience-item, #education .education-item { --tint: var(--tint-secondary); background: var(--surface); --surface:
         linear-gradient(155deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 36%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, .06)),
-        linear-gradient(35deg, rgba(var(--tint), .5), rgba(var(--tint), .26)),
-        rgba(var(--glass-base), .8); }
+        linear-gradient(35deg, rgba(var(--tint), .56), rgba(var(--tint), .34)),
+        rgba(var(--glass-base), .93); }
 
 .skills-section { padding: 1.5rem; }
 .courses-container {
@@ -214,16 +216,22 @@
     .quick-links-nav a { padding: 9px 14px; }
     .quick-links-nav .social-divider { margin: 9px 0; }
 }
+.theme-action-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+/* Zen: nothing glints or drifts by itself. */
+.zen .glass-idle > .glass-sheen > i { animation: none; }
+.zen .ambient-view > i { animation: none; opacity: .5; }
 .theme-picker-panel h3 { border: 0; padding: 0; }
 .color-picker-group input[type="color"] { border: 1px solid rgba(255, 255, 255, .35); border-radius: 12px; }
 .theme-action-btn { border-radius: 999px; background: rgba(var(--tint-primary), .75); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .35); transition: transform .3s var(--spring); }
 .reset-theme-btn { background: rgba(var(--tint-secondary), .8); }
+.zen-theme-btn { background: #1f5c53; }
+.zen-theme-btn[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff; }
 .rainbow-theme-btn { background: linear-gradient(90deg, #a80000, #8a4300, #735300, #007000, #0000cc, #330066, #660099, #a80000); background-size: 200% 100%; animation: none; }
 
 /* ---------- Readable text in every theme ---------- */
 /* The introduction lies on the moving backdrop itself, so the light behind it is turned down. */
 .about-section { position: relative; }
-.about-section::before { content: ''; position: absolute; inset: -.9rem -.5rem; z-index: -1; border-radius: 34px; background: rgba(var(--glass-base), .66); filter: blur(14px); pointer-events: none; }
+.about-section::before { content: ''; position: absolute; inset: -.9rem -.5rem; z-index: -1; border-radius: 34px; background: rgba(var(--glass-base), .86); filter: blur(14px); pointer-events: none; }
 h2, h3, .lune-section-kicker, .lune-section h3 { color: var(--ink-primary); }
 h3 { border-bottom-color: rgba(var(--primary-red-rgb), .8); }
 .lune-section h3, .calendar-section h3 { border-bottom: 0; }

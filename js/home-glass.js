@@ -37,7 +37,10 @@
         const now = luminance(c), k = now >= floor ? 0 : (floor - now) / (1 - now);
         return c.map(v => v + (1 - v) * k);
     };
-    function applyTheme(primary, secondary) {
+    let zen = false;
+    function applyTheme(primary, secondary, calm) {
+        zen = Boolean(calm);
+        root.classList.toggle('zen', zen);
         const p = parse(primary), s = parse(secondary), set = (name, value) => root.style.setProperty(name, value);
         set('--ink-primary', `rgb(${css(lifted(p, 0.42))})`);
         set('--ink-secondary', `rgb(${css(lifted(s, 0.42))})`);
@@ -46,13 +49,14 @@
         set('--glow-primary', css(dimmed(p, 0.045)));
         set('--glow-secondary', css(dimmed(s, 0.034)));
         set('--glass-base', css(dimmed(p, 0.007)));
+        set('--card-base', css(dimmed(p, 0.016)));
         glow = [dimmed(p, 0.045), dimmed(s, 0.034)];
         awake = performance.now() + 1500; // even behind a game the new colours flow in, then the map rests again
         if (flow) wake(); else redraw(120);
     }
     let awake = 0;
     let glow = [parse('#5713cf'), parse('#840a24')];
-    window.addEventListener('portfolio:theme', event => applyTheme(event.detail.primary, event.detail.secondary));
+    window.addEventListener('portfolio:theme', event => applyTheme(event.detail.primary, event.detail.secondary, event.detail.zen));
 
     /* ---------- Contour map ---------- */
 
@@ -98,7 +102,7 @@
                 for (let k = 0; k + 1 < hits.length; k += 2) { ctx.moveTo(hits[k][0] * cell, hits[k][1] * cell); ctx.lineTo(hits[k + 1][0] * cell, hits[k + 1][1] * cell); }
             }
             const strong = step % 4 === 1;
-            ctx.strokeStyle = `rgba(255,255,255,${strong ? 0.34 : 0.15})`; ctx.lineWidth = strong ? 1.6 : 1;
+            ctx.strokeStyle = `rgba(255,255,255,${zen ? 0.05 : strong ? 0.34 : 0.15})`; ctx.lineWidth = strong ? 1.6 : 1;
             ctx.stroke();
         }
     }
@@ -117,7 +121,7 @@
 
     const base = (getComputedStyle(content).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(v => v / 255);
     const inks = () => glow.map(c => c.map(v => encoded(v) / 255));
-    const state = {time: 20, spread: light.matches ? 230 : 330, width: 0, height: 0, base, glowA: inks()[0], glowB: inks()[1], pointer: [0, 0, 0], ripple: [0, 0, 9]};
+    const state = {time: 20, spread: light.matches ? 230 : 330, width: 0, height: 0, base, glowA: inks()[0], glowB: inks()[1], pointer: [0, 0, 0], ripple: [0, 0, 9], zen: 0};
     const scene = {code: HomeFlow.SCENE, name: 'flowScene', apply: (gl, uniform) => HomeFlow.apply(gl, uniform, state)};
     let flow = null, flowing = 0, flowLast = 0, aim = [0, 0, 0], ticks = [];
     // Sharpness steps down on a slow machine; past the last step the map stands still.
@@ -142,6 +146,7 @@
         flowLast = now;
         const ease = 1 - Math.exp(-step * 5), wanted = inks();
         for (const [name, index] of [['glowA', 0], ['glowB', 1]]) state[name] = state[name].map((v, i) => v + (wanted[index][i] - v) * (reducedMotion.matches ? 1 : ease));
+        state.zen += ((zen ? 1 : 0) - state.zen) * (reducedMotion.matches ? 1 : ease);
         if (reducedMotion.matches) {
             state.pointer[2] = 0; state.ripple[2] = 9;
             paint(); cancelAnimationFrame(flowing); flowing = 0; flowLast = 0;

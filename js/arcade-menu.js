@@ -1,0 +1,246 @@
+/*
+ * Arcade menus: a screen of a game drawn in its own big pixels, with one cursor for keys, gamepad, mouse and finger.
+ *
+ * The game still writes every screen as plain page: headings, text, real buttons. This file lays those buttons, unseen, over the drawing, so
+ * screen readers, Tab, tests and fingers meet real controls. What a screen looks like is the business of one file per game (js/shooter-menu.js).
+ *
+ *   const menu = ArcadeMenu.create({screen, frame, look, info, cue, change});
+ *     screen      the element the game writes its screens into
+ *     frame()     {el, pixel, x, y, W, H}: the picture's corner inside el in CSS pixels, the size of one game pixel, and the picture in game pixels.
+ *                 The drawing covers all of el; (0, 0) is the picture's own corner, and nothing that matters may lie outside it
+ *     look        {name: {place(m), draw(pen, m), enter?(m), follow?(m), aim?(m)}, pass(pen, before, share)}; a screen without a drawing
+ *                 keeps its page look, and pass() is the change from one screen to the next
+ *     info()      what the drawings need to know about the game
+ *     cue(name)   plays a sound: 'move'
+ *     change(by)  the cursor flew off the left (-1) or right (1) edge
+ *   menu.show(name)   after the screen was written       menu.hide()   the game goes on
+ *   menu.fit()        after the window changed           menu.key(event)   true when the menu used the key
+ *
+ *   ArcadeMenu.createHome({key, open, reached})   which level hangs on the first screen: {id, picked, set(id), turn(worldOf)}
+ *
+ *   m = {name, W, H, out, tap, t, still, items, at, cursor, info, quiet}
+ *     items       [{el, act, value, text, box: [x, y, w, h]}], the buttons and fields in page order; place() returns one box for each
+ *     out         {left, top, right, bottom}, game pixels around the picture    tap    44 CSS pixels in game pixels: no box is smaller
+ *     words(selector)   what the page says there
+ *     at          the index the cursor is on, or -1        cursor   {x, y}, on its way there
+ *     t           seconds on this screen                   quiet    seconds since the player did anything
+ *     attract     set by a drawing while the machine plays by itself; the first press ends it
+ *     still       reduced motion: one picture for each state
+ */
+(function (root, make) {
+    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ArcadeMenu = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    /* ---------- Pixels and letters ---------- */
+
+    const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], dither = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16;
+    const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const FACE = "8px 'Portfolio Pixel Display'";
+    const glyphs = new Map();
+    /* The font's own 8x8 pixels, on or off: the browser would smooth their edges. */
+    function glyph(letter) {
+        const found = glyphs.get(letter);
+        if (found) return found;
+        const c = canvas(8, 8), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
+        ctx.font = FACE; ctx.fillStyle = '#fff'; ctx.fillText(letter, 0, 8);
+        const {data} = ctx.getImageData(0, 0, 8, 8), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
+        if (document.fonts.check(FACE)) glyphs.set(letter, runs);
+        return runs;
+    }
+
+    /* Draws only whole pixels. */
+    function createPen(ctx) {
+        const veils = new Map();
+        return {
+            ctx,
+            box(x, y, w, h, colour) { ctx.fillStyle = colour; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+            put(picture, x, y) { ctx.drawImage(picture, Math.round(x), Math.round(y)); },
+            center(picture, x, y) { ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2)); },
+            /* Capitals, 8 pixels each; `edge` draws a dark line around them so that they stay readable over any picture. */
+            text(text, x, y, colour, {align = 'left', size = 1, edge = ''} = {}) {
+                const letters = [...String(text).toUpperCase()], wide = letters.length * 8 * size - size;
+                x = Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x); y = Math.round(y);
+                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
+                if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) run(dx * size, dy * size, edge);
+                run(0, 0, colour);
+                return wide;
+            },
+            /* Whole words in lines of at most `wide` pixels; returns the height used. */
+            lines(text, x, y, wide, colour, more = {}) {
+                const gap = more.gap || 12, rows = ['']; let used = 0;
+                for (const word of String(text).split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
+                for (const row of rows) { this.text(row, x, y + used, colour, more); used += gap; }
+                return used;
+            },
+            /* Darkens by leaving out pixels: 0 nothing, 1 everything. */
+            veil(x, y, w, h, colour, amount) {
+                const key = `${colour}${Math.round(amount * 16)}`;
+                let tile = veils.get(key);
+                if (!tile) {
+                    const c = canvas(4, 4), t = c.getContext('2d'); t.fillStyle = colour;
+                    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (dither(i, j) < amount) t.fillRect(i, j, 1, 1);
+                    veils.set(key, tile = ctx.createPattern(c, 'repeat'));
+                }
+                ctx.fillStyle = tile; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+            },
+            line(x0, y0, x1, y1, colour, on = 1, off = 0) {
+                const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); ctx.fillStyle = colour;
+                for (let i = 0; i <= n; i++) if (i % (on + off) < on) ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1);
+            },
+            disc(cx, cy, r, colour) {
+                ctx.fillStyle = colour; cx = Math.round(cx); cy = Math.round(cy);
+                for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r + r - y * y)); ctx.fillRect(cx - w, cy + y, w * 2 + 1, 1); }
+            },
+            arrow(x, y, way, colour, n = 5) {
+                ctx.fillStyle = colour; x = Math.round(x); y = Math.round(y);
+                for (let i = 0; i < n; i++) if (way === 'up' || way === 'down') ctx.fillRect(x - i, y + (way === 'up' ? i : -i), i * 2 + 1, 1); else ctx.fillRect(x + (way === 'left' ? i : -i), y - i, 1, i * 2 + 1);
+            }
+        };
+    }
+
+    /* The next box in one direction: straight ahead counts more than close by. */
+    function nearest(boxes, from, way) {
+        const mid = b => [b[0] + b[2] / 2, b[1] + b[3] / 2], [x, y] = mid(boxes[from]);
+        let best = -1, near = Infinity;
+        boxes.forEach((box, i) => {
+            if (i === from || !box) return;
+            const [bx, by] = mid(box), dx = bx - x, dy = by - y, side = way === 'left' || way === 'right';
+            const ahead = way === 'left' ? -dx : way === 'right' ? dx : way === 'up' ? -dy : dy, off = Math.abs(side ? dy : dx);
+            if (ahead < 4 || off > ahead * 3) return;
+            if (ahead + off * 2 < near) { near = ahead + off * 2; best = i; }
+        });
+        return best;
+    }
+
+    const WAYS = {arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down'};
+
+    function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}}) {
+        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1), motion = matchMedia('(prefers-reduced-motion: reduce)');
+        picture.className = 'arcade-menu'; picture.setAttribute('aria-hidden', 'true');
+        const m = {name: '', W: 0, H: 0, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
+        let frame = 0, last = 0, began = 0, size = null, pads = [];
+        const drawn = () => look[m.name];
+        m.words = selector => screen.querySelector(selector)?.textContent.trim() || '';
+
+        function collect() {
+            m.items = [...screen.querySelectorAll('button, input')].filter(el => !el.closest('[hidden], .luna-card'))
+                .map(el => ({el, act: el.dataset.act || '', value: el.dataset.value || '', text: el.textContent.trim(), box: null}));
+        }
+        /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
+        function lay() {
+            const boxes = drawn().place(m), {pixel} = size, corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            m.items.forEach((item, i) => {
+                const {style} = item.el, box = item.box = boxes[i] || null;
+                item.el.classList.toggle('is-laid', !!box); if (!box) return;
+                style.left = style.top = '0'; style.width = `${box[2] * pixel}px`; style.height = `${box[3] * pixel}px`;
+                const at = item.el.getBoundingClientRect(); style.left = `${home.left + box[0] * pixel - at.left}px`; style.top = `${home.top + box[1] * pixel - at.top}px`;
+            });
+        }
+        function find() {
+            const at = m.items.findIndex(item => item.el === document.activeElement);
+            if (at === m.at) return;
+            const moved = m.at >= 0 && at >= 0; m.at = at; m.quiet = 0;
+            if (moved) cue('move');
+            if (at >= 0 && drawn().follow?.(m)) lay(); // the drawing itself moved along, such as another sky on the chart
+        }
+        const aim = () => { const box = m.items[m.at]?.box; return drawn().aim?.(m) || (box ? {x: box[0] + box[2] / 2, y: box[1] + box[3] / 2} : null); };
+
+        function paint(now) {
+            const step = Math.min(.05, (now - last) / 1000 || 0), goal = aim(); last = now;
+            m.t = (now - began) / 1000; m.quiet += step; m.still = motion.matches;
+            if (goal) { const k = m.still || m.t < .02 ? 1 : 1 - Math.exp(-step * 18); m.cursor.x += (goal.x - m.cursor.x) * k; m.cursor.y += (goal.y - m.cursor.y) * k; }
+            ctx.setTransform(1, 0, 0, 1, m.out.left, m.out.top); drawn().draw(pen, m);
+            const gone = m.t / .3;
+            if (gone < 1 && !m.still && before.width === picture.width && before.height === picture.height) { ctx.setTransform(1, 0, 0, 1, 0, 0); look.pass(pen, before, gone); }
+        }
+        function run(now) {
+            if (!m.name) return;
+            frame = requestAnimationFrame(run); readPads();
+            if (m.name) paint(now);
+        }
+        function move(way) {
+            const boxes = m.items.map(item => item.el.disabled ? null : item.box), from = m.at < 0 || !boxes[m.at] ? boxes.findIndex(Boolean) : m.at;
+            if (from < 0) return;
+            const to = nearest(boxes, from, way);
+            if (to >= 0) m.items[to].el.focus({preventScroll: true}); else if (way === 'left' || way === 'right') change(way === 'left' ? -1 : 1, m.name);
+        }
+        /* A gamepad: the stick or the cross moves, the first button chooses, the second goes back. */
+        function readPads() {
+            const pad = navigator.getGamepads?.().find?.(Boolean);
+            if (!pad) return;
+            const on = i => !!pad.buttons[i]?.pressed, x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+            const now = [on(14) || x < -.5, on(15) || x > .5, on(12) || y < -.5, on(13) || y > .5, on(0) || on(9), on(1)], was = pads; pads = now;
+            const hit = i => now[i] && was[i] === false;
+            ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach((key, i) => { if (hit(i)) send(key); });
+            if (hit(4)) { const el = document.activeElement; if (el?.matches('button')) el.click(); else send('Enter'); }
+            if (hit(5)) send('Escape');
+        }
+        const send = key => (screen.contains(document.activeElement) ? document.activeElement : screen).dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+
+        // While the machine plays by itself, a press only brings the menu back, unless it is on Play.
+        screen.addEventListener('click', event => { const {attract} = m; m.quiet = 0; m.attract = false; if (attract && event.isTrusted && event.detail && !event.target.closest('[data-act="play"], a')) { event.preventDefault(); event.stopPropagation(); } }, true);
+        screen.addEventListener('focusin', () => { if (m.name) find(); });
+        screen.addEventListener('pointermove', event => {
+            m.quiet = 0;
+            const el = m.name && event.pointerType === 'mouse' && event.target.closest?.('button.is-laid');
+            if (el && el !== document.activeElement && !el.disabled && document.activeElement?.tagName !== 'INPUT') el.focus({preventScroll: true});
+        });
+
+        const menu = {
+            m,
+            show(name) {
+                cancelAnimationFrame(frame);
+                if (m.name) { before.width = picture.width; before.height = picture.height; before.getContext('2d').drawImage(picture, 0, 0); } else before.width = 1;
+                m.name = look[name] ? name : ''; screen.toggleAttribute('data-drawn', !!m.name);
+                if (!m.name) { picture.remove(); return false; }
+                screen.prepend(picture); m.info = info(); m.at = -1; m.quiet = 0; m.t = 0; m.attract = false; m.still = motion.matches; began = last = performance.now(); pads = [];
+                collect(); drawn().enter?.(m); menu.fit(); find();
+                const goal = aim(); if (goal) Object.assign(m.cursor, goal);
+                run(began);
+                return true;
+            },
+            /* The screen changed a part of itself: another text on a button, another list. */
+            refresh() { if (!m.name) return; m.info = info(); collect(); m.at = -1; menu.fit(); find(); },
+            hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); picture.remove(); },
+            fit() {
+                if (!m.name) return;
+                size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
+                m.W = size.W; m.H = size.H; m.tap = Math.ceil(44 / pixel - .01);
+                Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
+                const wide = out.left + m.W + out.right, tall = out.top + m.H + out.bottom;
+                if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
+                picture.style.width = `${wide * pixel}px`; picture.style.height = `${tall * pixel}px`; picture.style.left = picture.style.top = '0';
+                const at = picture.getBoundingClientRect(); picture.style.left = `${area.left + x - out.left * pixel - at.left}px`; picture.style.top = `${area.top + y - out.top * pixel - at.top}px`;
+                lay(); paint(performance.now());
+            },
+            key(event) {
+                if (!m.name) return false;
+                const key = event.key.toLowerCase(), typing = document.activeElement?.tagName === 'INPUT', way = typing && !key.startsWith('arrow') ? '' : WAYS[key];
+                m.quiet = 0;
+                if (way) { if (typing && (way === 'left' || way === 'right')) return false; event.preventDefault(); move(way); return true; }
+                if (!typing && (key === 'z' || key === 'j') && document.activeElement?.matches('button')) { event.preventDefault(); if (!event.repeat) document.activeElement.click(); return true; }
+                return false;
+            }
+        };
+        return menu;
+    }
+
+    /* The level a player hangs on the first screen, in either game: any open one, remembered, and until somebody chooses the furthest one reached.
+       open() lists the ids of the open levels in order; reached() is the furthest one the player has been in. */
+    function createHome({key, open, reached, storage = () => window.localStorage}) {
+        let chosen = null; try { chosen = storage().getItem(key); } catch (error) { /* storage is blocked */ }
+        const home = {
+            get id() { const ids = open(); return ids.includes(chosen) ? chosen : ids.includes(reached()) ? reached() : ids[0]; },
+            get picked() { return open().includes(chosen); },
+            set(id) { if (!open().includes(id)) return; chosen = id; try { storage().setItem(key, id); } catch (error) { /* this visit keeps it */ } },
+            /* The first open level of the next world, round and round. worldOf(id) names a level's world. */
+            turn(worldOf) { const ids = open(), worlds = [...new Set(ids.map(worldOf))], next = worlds[(worlds.indexOf(worldOf(home.id)) + 1) % worlds.length]; home.set(ids.find(id => worldOf(id) === next)); return home.id; }
+        };
+        return home;
+    }
+
+    return {create, createPen, createHome, nearest, canvas, dither, hash};
+});

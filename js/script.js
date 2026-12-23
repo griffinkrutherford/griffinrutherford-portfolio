@@ -130,6 +130,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const resetThemeBtn = document.querySelector('.reset-theme-btn');
     const randomThemeBtn = document.querySelector('.random-theme-btn');
     const rainbowThemeBtn = document.querySelector('.rainbow-theme-btn');
+    const zenThemeBtn = document.querySelector('.zen-theme-btn');
 
     if (!themePickerButton || !themePickerMenu || !primaryColorInput || !secondaryColorInput || !resetThemeBtn || !randomThemeBtn || !rainbowThemeBtn) {
       return;
@@ -171,7 +172,7 @@ document.addEventListener('DOMContentLoaded', function() {
     secondaryColorInput.value = savedSecondaryColor;
 
     // Apply saved colors
-    applyThemeColors(savedPrimaryColor, savedSecondaryColor);
+    applyThemeColors(savedPrimaryColor, savedSecondaryColor, localStorage.getItem('zenTheme') === 'on');
 
     // Primary color change handler
     primaryColorInput.addEventListener('input', (e) => {
@@ -215,6 +216,17 @@ document.addEventListener('DOMContentLoaded', function() {
       localStorage.setItem('secondaryColor', randomSecondary);
     });
 
+    // Zen: calm colours and a still garden instead of the moving map. Choosing any other colours leaves it.
+    zenThemeBtn?.addEventListener('click', () => {
+      stopRainbowMode();
+      const [zenPrimary, zenSecondary] = ['#2F7F73', '#A8895B'];
+      primaryColorInput.value = zenPrimary;
+      secondaryColorInput.value = zenSecondary;
+      applyThemeColors(zenPrimary, zenSecondary, true);
+      localStorage.setItem('primaryColor', zenPrimary);
+      localStorage.setItem('secondaryColor', zenSecondary);
+    });
+
     // Rainbow mode
     rainbowThemeBtn.addEventListener('click', () => {
       if (rainbowInterval) {
@@ -248,8 +260,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Function to apply theme colors
-    function applyThemeColors(primaryColor, secondaryColor) {
+    function applyThemeColors(primaryColor, secondaryColor, zen = false) {
       const root = document.documentElement;
+      if (zen !== (localStorage.getItem('zenTheme') === 'on')) localStorage.setItem('zenTheme', zen ? 'on' : 'off');
+      zenThemeBtn?.setAttribute('aria-pressed', String(zen));
 
       // Set primary color (purple) and variations
       root.style.setProperty('--primary-purple', primaryColor);
@@ -271,7 +285,7 @@ document.addEventListener('DOMContentLoaded', function() {
       root.style.setProperty('--primary-purple-rgb', `${primaryRgb.r}, ${primaryRgb.g}, ${primaryRgb.b}`);
 
       // The homepage glass and the maze derive their own readable shades from these.
-      window.dispatchEvent(new CustomEvent('portfolio:theme', { detail: { primary: primaryColor, secondary: secondaryColor } }));
+      window.dispatchEvent(new CustomEvent('portfolio:theme', { detail: { primary: primaryColor, secondary: secondaryColor, zen } }));
     }
   }
 

@@ -115,6 +115,7 @@ window.createMazeScreens = function (game) {
         box.append(about, detail.cast, detail.practice);
         base.append(box, start);
         ui.screens.append(head('Levels', button('Scores', () => open('scores')), button('Awards', () => open('awards')), button('Close', close)), window.ArcadeCodes.form(unlock).element, grid, base);
+        window.ArcadeLuna?.visit(grid, 'amazement', 'map', {columns: 3});
         // The arrows that lead to the other games.
         if (window.Arcade) { const games = el('div', 'arcade-bar maze-games'); ui.screens.firstChild.firstChild.after(games); window.Arcade.selector(games, 'maze'); }
         const first = picked && isOpen(picked) ? picked : STAGES.filter(s => isOpen(s) && s.index <= progress.open).at(-1);
@@ -177,6 +178,7 @@ window.createMazeScreens = function (game) {
         stop(); shown = name; setState('screen'); wear(null);
         ui.screens.hidden = false; ui.screens.replaceChildren(); ui.screens.dataset.screen = name; ui.screens.scrollTop = 0;
         ({map, scores, awards})[name](details);
+        const snap = window.Arcade?.pixels?.snap; if (snap) for (const small of ui.screens.querySelectorAll('canvas')) snap(small); // whole device pixels, like the game
     }
 
     function key(event) {

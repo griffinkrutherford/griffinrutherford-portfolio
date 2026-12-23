@@ -405,7 +405,10 @@
         window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
     }
     /* Any standard pad: stick or cross moves, A fires, B or X changes colour, Start pauses. */
+    let padSeen = false;
+    window.addEventListener('gamepadconnected', () => { padSeen = true; });
     function readPad() {
+        if (!padSeen) return 0;
         const pad = navigator.getGamepads?.().find?.(Boolean);
         if (!pad) return 0;
         const on = i => !!pad.buttons[i]?.pressed, fire = on(0) || on(7), shift = on(1) || on(2), start = on(9);
@@ -612,7 +615,7 @@
         hudKey = now;
         ui.score.textContent = game.score.toLocaleString('en-US');
         if (!practice) ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
-        ui.stageName.textContent = game.stage.id; ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${game.capsules}/${CAPSULES}`;
+        ui.stageName.textContent = game.stage.id; ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${Math.min(CAPSULES, game.capsules)}/${CAPSULES}`;
         ui.power.textContent = [power && 'Halo', prism && `Prism ${prism}`, echoes && `Echo ${echoes}`, slow && `Slow light ${slow}`].filter(Boolean).join('  ');
         ui.dialog.dataset.score = game.score; ui.dialog.dataset.stage = game.stage.id;
     }

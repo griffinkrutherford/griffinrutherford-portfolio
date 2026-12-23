@@ -99,7 +99,7 @@
     .kv-stats dt { font-size: 10px; } .kv-stats dd, .kv-wide dd { font-size: 12px; }
     .kv-keys { display: none; }
     .kv-practice { padding: 4px 10px; }
-    .kv-power { position: absolute; z-index: 1; pointer-events: none; margin-top: 118px; padding: 0 8px; font-size: 10px; }
+    .kv-power { position: absolute; z-index: 1; left: 16px; top: calc(var(--below, 130px) + 18px); pointer-events: none; padding: 0 8px; font-size: 10px; text-shadow: 1px 1px 0 #07040f, -1px -1px 0 #07040f; }
     .kv-tools { grid-template-columns: repeat(3, 1fr); }
     .kv-dialog .kv-tools .glass-btn { padding: .6rem .2rem .5rem; font-size: 10px; }
     /* Menus use all the room under the score, not just the picture. */

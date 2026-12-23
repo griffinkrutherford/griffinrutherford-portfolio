@@ -36,7 +36,7 @@
         [4, 'Far Side', 'farside', [chaser, twofer, other, flanker, shy], ['#a63de0', '#3ce6d0'], ['shield', 'magnet']],
         [4, 'Moonwalk', 'moonwalk', [chaser, twofer, other, echo, peep], ['#2747b8', '#ff6fd0'], ['magnet', 'freeze', 'double']],
         [4, 'The Eclipse', 'moonwalk', [bosses.sun, bosses.moon, shy], ['#e07a12', '#7f8cff']],
-        [5, 'Clock Tower', 'clocktower', [chaser, doze, ambusher, mason, shy], ['#b3283f', '#e8b04a'], ['shield', 'freeze']],
+        [5, 'Clock Tower', 'clocktower', [chaser, doze, ambusher, shy], ['#b3283f', '#e8b04a'], ['shield', 'freeze']],
         [5, 'Overwound', 'overwound', [chaser, doze, twofer, other, bolt], ['#1f7a5c', '#f0c24b'], ['shield', 'magnet', 'double']],
         [5, 'Closing Time', 'overwound', [bosses.clock, bolt, shy], ['#7a1f8a', '#ffb84a']]
     ];
@@ -54,7 +54,8 @@
     /* The last level. It counts dots in one byte and there are not enough of them. */
     const KILL = {
         index: 18, id: '256', level: 256, world: 6, name: 'Out of Memory', layout: 'killscreen', cast: plain, rule: 'glitch', items: ['shield'], boss: null,
-        theme: {primary: '#00a85a', secondary: '#ff2fa0'}, art: 'glitch', fruit: 'key', hint: 'This level cannot be finished. Everybody knows that.', missing: 9, gate: null
+        theme: {primary: '#00a85a', secondary: '#ff2fa0'}, art: 'glitch', fruit: 'key', hint: 'This level cannot be finished. Everybody knows that.', missing: 9, gate: null,
+        goals: game => [[2, 5, 6][game.code]].map(n => game.maze.key.indexOf(n)) // for the pilot in the tests
     };
     const ALL = [...STAGES, KILL];
 
@@ -74,7 +75,7 @@
             pacSpeed: 6.6 + 0.7 * curve,
             ghostSpeed: [ghost, ghost * 0.98, ghost * 0.97, ghost * 0.94],
             frightSpeed: 3.3 + 0.7 * curve, tunnelSpeed: 3 + 0.8 * curve, eyesSpeed: 13,
-            fright: (7 - 2.8 * curve) * difficulty.fright,
+            fright: Math.max(stage.boss ? 4.2 : 0, (7 - 2.8 * curve) * difficulty.fright), // a boss always leaves time for a bite
             release: [0, 2, 5.5, 9].map(s => s * (1 - 0.45 * curve)),
             scatterScale: 1 - 0.5 * curve,
             cunning: Math.min(1, difficulty.cunning + 0.1 * curve),

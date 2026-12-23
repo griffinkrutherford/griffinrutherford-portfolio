@@ -234,7 +234,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const secondaryColor = hslToHex((rainbowHue + 180) % 360, 80, 55);
         primaryColorInput.value = primaryColor;
         secondaryColorInput.value = secondaryColor;
-        applyThemeColors(primaryColor, secondaryColor);
+        if (!borrowed) applyThemeColors(primaryColor, secondaryColor);
       }, 50); // Update every 50ms for smooth animation
     }
 
@@ -246,6 +246,21 @@ document.addEventListener('DOMContentLoaded', function() {
         rainbowThemeBtn.classList.remove('active');
       }
     }
+
+    // The maze game lends the page its level's colors for a while. The visitor's choice stays in the
+    // two inputs and in storage; only keep() replaces it.
+    let borrowed = false;
+    window.portfolioTheme = {
+      own: () => ({ primary: primaryColorInput.value, secondary: secondaryColorInput.value }),
+      borrow(primary, secondary) { borrowed = true; applyThemeColors(primary, secondary); },
+      giveBack() { borrowed = false; applyThemeColors(primaryColorInput.value, secondaryColorInput.value); },
+      keep(primary, secondary) {
+        stopRainbowMode();
+        primaryColorInput.value = primary;
+        secondaryColorInput.value = secondary;
+        try { localStorage.setItem('primaryColor', primary); localStorage.setItem('secondaryColor', secondary); } catch (error) { /* storage is blocked */ }
+      }
+    };
 
     // Function to apply theme colors
     function applyThemeColors(primaryColor, secondaryColor) {

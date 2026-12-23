@@ -39,7 +39,7 @@
             fight: {goals: game => bosses(game)[0].scared ? [bosses(game)[0].t] : powers(game)}
         },
         avalanche: {
-            key: 'avalanche', name: 'Avalanche', nick: 'Avalanche', look: 1, boss: true, hp: 4, speed: 0.72, base: 0, restless: true, immune: true,
+            key: 'avalanche', name: 'Avalanche', nick: 'Avalanche', look: 1, boss: true, hp: 3, speed: 0.72, base: 0, restless: true, immune: true,
             note: 'Rolls where it sees you and cannot stop. Make it hit the icicles.',
             think(game, g, dt) {
                 g.boost = g.run ? g.boost : 1 + 0.08 * lost(game);
@@ -96,7 +96,7 @@
                 // Every lever drops the presses in its own stretch of corridor, after a moment's warning.
                 marks: maze => {
                     const row = (y, from, to) => (m, side) => ({zone: Array.from({length: to - from + 1}, (_, i) => m.id(side(from + i), y))});
-                    return mirrored(maze, maze.W === 27 ? [[1, 4, row(4, 3, 7)], [8, 14, row(14, 3, 6)]] : [[1, 4, row(4, 3, 6)], [1, 17, row(17, 3, 6)]]);
+                    return mirrored(maze, maze.W === 27 ? [[1, 4, row(4, 2, 7)], [8, 14, row(14, 3, 6)]] : [[1, 4, row(4, 3, 6)], [1, 17, row(17, 3, 6)]]);
                 },
                 onMark(game, mark) {
                     if (mark.on || game.press > 0) return;

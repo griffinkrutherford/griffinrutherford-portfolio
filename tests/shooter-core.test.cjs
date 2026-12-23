@@ -177,7 +177,12 @@ test('the last boss, 2: the ship flies out over the page, the shown score falls,
     let least = g.score; const real = [];
     for (let i = 0; i < 60 && g.out; i++) { shot(g, def.slotX(g, i % 3 ? s.at : 0), def.lineY(g) + 2); run(g, .05); if (g.out) { least = Math.min(least, def.shown(g)); real.push(g.score); } }
     assert(!g.out && boss.phase === 2); assert(least < 40000 - 4000, `${least} shown`); assert(real.every(v => v === 40000), 'the score is safe'); const back = seen(g).find(e => e.type === 'repay').value; assert(back > 8000 && g.score >= 40000 + back); assert(g.ship.x > 60);
-    const slow = last(1), hits = () => types(slow).filter(t => t === 'squeeze').length; run(slow, 45); assert(hits() >= 1, 'staying inside costs ships'); assert(!slow.out); assert.equal(slow.hint, 2);
+    const slow = last(1), hits = () => types(slow).filter(t => t === 'squeeze').length; run(slow, 45); assert(hits() >= 1, 'staying inside costs ships'); assert(!slow.out); assert.equal(slow.hint, 3);
+    for (const difficulty of Object.keys(DIFFICULTIES)) { // whoever does not know the way is told all of it in time: the picture alone never ends the game
+        const g = last(1, still, difficulty); let told = 0; g.ship.safe = 0; for (const b of g.bullets) b.on = false;
+        run(g, 90, still, () => { for (const b of g.bullets) b.on = false; if (g.hint === 3 && !told) told = g.boss.last.stuck; });
+        assert(told > 20 && told < 30, `${difficulty}: told after ${told} s`); assert.equal(g.lives, 1, difficulty); assert.notEqual(g.state, 'over', difficulty); run(g, 3, {...still, move: -1}); assert(g.out, `${difficulty}: the way out is still open`);
+    }
 });
 test('the last boss, 3: only the other setting of the sound lets it out, whichever the player came with', () => {
     for (const home of [true, false]) {

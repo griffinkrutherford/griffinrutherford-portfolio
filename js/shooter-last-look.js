@@ -121,6 +121,10 @@
             ctx.globalAlpha = (1 - i / 9) ** 1.6 * .8; ctx.fillStyle = i < 2 ? '#e8f4ff' : '#7ab0e0'; ctx.fillRect(side ? W - (i + 1) * wide : i * wide, SHIP_Y - (tall >> 1), wide, tall);
         }
         ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
+        /* With the last hint: arrows, moving out. */
+        if (s.stuck > 28) for (let side = 0; side < 2; side++) for (let i = 0; i < 3; i++) for (let j = -4; j <= 4; j++) {
+            const x = 6 + i * 9 + abs(j) - (calm ? 0 : floor(t * 6) % 3); ctx.fillRect(side ? W - 2 - x : x, SHIP_Y - 30 + j, 2, 1);
+        }
         for (let i = 0; i < 12; i++) { const go = ((calm ? 0 : t * .35) + i * .137) % 1, x = 50 * (1 - go) * (1 - go); if (go * k > .1) ctx.fillRect(round(i & 1 ? W - 1 - x : x), round(SHIP_Y - 22 + (i * 37 % 44)), 1, 1); }
     }
     /* You are not in the picture any more. It has noticed. */

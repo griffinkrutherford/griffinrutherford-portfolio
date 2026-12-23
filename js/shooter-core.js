@@ -446,7 +446,7 @@
             boss.t += dt;
             def.move(boss.t, boss.phase, out); out.y += boss.lift;
             def.steer?.(api, phase, out, dt);
-            const stuck = def.stuck ? def.stuck(boss) : 0; g.hint = HINTS_AT.reduce((n, at) => n + (stuck >= at), 0); // how many hints are due
+            const stuck = def.stuck ? def.stuck(boss) : 0; g.hint = (def.hintsAt ? def.hintsAt(boss) : HINTS_AT).reduce((n, at) => n + (stuck >= at), 0); // how many hints are due
             if (boss.dying > 0 || boss.phase !== def.phases.indexOf(phase)) return;
             if (boss.entering > 0) {
                 boss.entering = Math.max(0, boss.entering - dt / (def.enter || 2.5));

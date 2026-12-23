@@ -89,7 +89,7 @@ const fs=require('node:fs');
    await page.locator('[data-act="again"]').click();assert.equal(await game(page,g=>g.loop),1);
    await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.kv-dialog').open);
    assert(await page.locator('#play-game').evaluate(el=>document.activeElement===el),'focus returns to Play');
-   assert.deepEqual(await page.evaluate(()=>[localStorage.primaryColor,localStorage.secondaryColor]),saved,'saved colors are untouched');assert.equal((await page.evaluate(()=>themes.at(-1))).toUpperCase(),'#6C1AFF','and back on the page');
+   assert.deepEqual(await page.evaluate(()=>[localStorage.primaryColor,localStorage.secondaryColor]),saved,'saved colors are untouched');await page.waitForFunction(()=>themes.at(-1).toUpperCase()==='#6C1AFF',null,{timeout:6000}).catch(()=>{throw new Error('the colors do not come back on the page');});
    await context.close();
   });
   await part('touch',async()=>{

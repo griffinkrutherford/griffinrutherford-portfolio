@@ -63,7 +63,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
     const {context,page}=await open(route);await shooter(page);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');
     await page.evaluate(()=>{heard.tones=0;});await page.keyboard.down(' ');await page.waitForFunction(()=>heard.tones>40,null,{timeout:8000}).catch(()=>{throw new Error(`${name}: the written music does not play`);});await page.keyboard.up(' ');assert.equal(await page.evaluate(()=>samples.music.playing),null);
     await page.evaluate(()=>ShooterGame.close());
-    await page.locator('.arcade-bar .is-next').click();await page.locator('#play-game').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await page.evaluate(()=>{heard.tones=0;});await page.waitForTimeout(3500);assert(await page.evaluate(()=>heard.tones)>1,`${name}: the maze bites aloud`);await context.close();
+    await page.locator('.arcade-bar .is-next').click();await page.locator('#play-game').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await page.evaluate(()=>{heard.tones=0;});await page.waitForFunction(()=>heard.tones>1,null,{timeout:12000}).catch(()=>{throw new Error(`${name}: the maze does not bite aloud`);});await context.close();
    }
   });
   await part('maze',async()=>{

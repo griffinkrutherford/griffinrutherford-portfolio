@@ -17,6 +17,7 @@
 
     const {sin, cos, min, max, abs, floor, PI} = Math, DOWN = PI / 2, W = 180, SHIP_Y = 248;
     const clamp = (v, low, high) => v < low ? low : v > high ? high : v;
+    const HURRY = [6, 16, 28], SOON = [12, 25, 40];
     const FULL = 1.3, STARVE = 13, SLOT = 11, OPEN = 205, SHUT = 17, FOLD = 1.5, WAIT = 11;
     /* What it says, gently. Letters the pixel font knows. */
     const WORDS = {
@@ -92,7 +93,7 @@
                 s.key = 'frame'; s.stuck += dt; s.door = min(1, s.door + dt * .5);
                 s.ix += clamp(ship.x - s.ix, -70 * dt, 70 * dt);
                 if (s.reopen) { s.iris = min(OPEN, s.iris + dt * 160); if (s.iris >= OPEN) s.reopen = false; }
-                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; api.struck(); api.emit('squeeze', ship.x, SHIP_Y); } }
+                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.ships > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, SHIP_Y); } }
                 if (s.wordT > 3.6) say(s, 'closing', api);
                 const push = (hands.move || 0) + clamp((hands.drag || 0) * 3, -1, 1), half = (ship.ships - 1) * 8 + 11, edge = ship.x < half ? -1 : ship.x > W - half ? 1 : 0;
                 s.push = edge && push * edge > .2 && s.door > .4 && ship.dead <= 0 ? s.push + dt : max(0, s.push - dt * .5);
@@ -185,6 +186,8 @@
                 return true;
             },
             stuck: b => b.last.stuck,
+            /* Seconds until each hint. Finding out is the fun, so they come slowly; the picture never takes the last ship, so they always come in time. */
+            hintsAt: b => b.last.key === 'frame' ? HURRY : SOON,
             /* The number the page may show instead of the score. The score itself never changes. */
             shown: g => max(0, g.score - g.boss.last.loose),
             /* How the pilot plays it: the same tricks, a moment after it could have seen them. */

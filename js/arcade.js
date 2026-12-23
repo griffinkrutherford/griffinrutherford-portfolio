@@ -15,7 +15,7 @@
 (function () {
     'use strict';
     const VERSION = '10';
-    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
+    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'Eat every dot, mind the ghosts.', builtIn: true},
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}

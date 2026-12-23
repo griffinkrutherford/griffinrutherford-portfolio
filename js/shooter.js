@@ -23,7 +23,7 @@
     }
     const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toUpperCase(); // for the pixel letters
     const looks = new Map();
-    const squadLook = window.ShooterSquadLook.create(makeCanvas, SPRITES, FAMILIES);
+    const squadLook = window.ShooterSquadLook.create(makeCanvas);
     /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
     function look(name, hues) {
         const key = `${name}|${hues}`;
@@ -233,19 +233,20 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
             for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
-        /* The fighter at this place in the row; nothing if it is one of your own ships. */
-        const besides = (g, i, frame) => { const kind = g.wings[i < g.ship.ships >> 1 ? i : i - 1]; return kind && kind !== 'own' ? squadLook.picture(kind, frame) : null; };
+        /* Many shots close by: then the small middle, the part that can be hit, shows. */
+        const dense = g => { let n = 0; for (const b of g.bullets) if (b.on && Math.abs(b.x - g.ship.x) < 34 && Math.abs(b.y - g.ship.y) < 40 && ++n > 3) return true; return false; };
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
             if (s.dead > 0 || g.state === 'over') return;
-            const set = g.rules.hue ? ship.hue[s.hue] : ship.plain, frame = set.length > 2 ? s.tilt < -.4 ? 1 : s.tilt > .4 ? 2 : 0 : 0;
+            const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1, middle = s.x + (lead - (s.ships - 1) / 2) * WING;
             powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
-            ctx.globalAlpha = s.safe > 0 || s.taken > 0 ? .6 : 1;
-            const lead = s.ships >> 1, beat = squadLook.frame(time, sight.calm);
-            for (let i = 0; i < s.ships; i++) if (i !== lead) place(besides(g, i, beat) || set[frame], s.x + (i - (s.ships - 1) / 2) * WING, s.y, wrap);
-            place(set[frame], s.x + (lead - (s.ships - 1) / 2) * WING, s.y, wrap); squadLook.plates(ctx, g);
-            ctx.globalAlpha = 1;
+            for (let i = 0; i < s.ships; i++) if (i !== lead) {
+                const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - (s.ships - 1) / 2) * WING;
+                if (kind && kind !== 'own') place(squadLook.beside(g, n, time, sight.calm), x + (i < lead ? -1 : 1) * squadLook.aside(kind), s.y, wrap); else place(me, x, s.y, wrap);
+            }
+            place(me, middle, s.y, wrap); squadLook.covers(ctx, g);
+            if (!(s.safe > 0) && dense(g)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(middle) - 1, Math.round(s.y) - 1, 2, 2); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(Math.round(middle) - 2, Math.round(s.y) - 1, 1, 2); ctx.fillRect(Math.round(middle) + 1, Math.round(s.y) - 1, 1, 2); }
             const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
                 ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
@@ -359,7 +360,7 @@
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx);
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
-            squadLook.strays(ctx, g, time, sight.calm, ship.plain[0]);
+            squadLook.strays(ctx, g, time, sight.calm);
             drawShip(g, time);
             powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
@@ -912,7 +913,7 @@
         if (game.fusable && !fighters.size) ui.status.textContent = 'Press F to fuse your two fighters, or keep both.';
     }
     /* A fighter as a picture. */
-    function face(id) { const c = makeCanvas(20, 20), art = id === 'own' ? look('ship', ['#ffffff', '#ffffff']).plain[0] : squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((20 - art.width) / 2), Math.round((20 - art.height) / 2)); return c; }
+    function face(id) { const c = makeCanvas(26, 26), art = squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((26 - art.width) / 2), Math.round((26 - art.height) / 2)); return c; }
     function showBanner() {
         let title = '', small = '', text = '';
         if (game.state === 'ready') {

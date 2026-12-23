@@ -14,7 +14,7 @@
  */
 (function () {
     'use strict';
-    const VERSION = '10';
+    const VERSION = '11';
     const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'Eat every dot, mind the ghosts.', builtIn: true},

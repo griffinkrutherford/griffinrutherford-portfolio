@@ -285,9 +285,9 @@
     let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, overSince = 0, tour = 0;
     const demoView = createView(demoCanvas), pilots = new Map();
     const pilotFor = maze => { if (!pilots.has(maze)) pilots.set(maze, core.createPilot(maze)); return pilots.get(maze); };
-    /* Attract mode: the pilot starts in the classic maze and then tours the normal levels. */
+    /* Attract mode: the pilot starts in the classic maze and then tours the first three worlds. What comes later is a surprise. */
     function newDemo() {
-        const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss) : [];
+        const seed = Date.now() & 0xffffff, levels = playable && window.MazeLevels, stages = levels ? levels.STAGES.filter(stage => !stage.boss && /^[123]-/.test(stage.id)) : [];
         demoStage = stages.length && tour ? stages[(tour * 5) % stages.length] : null; // five steps at a time: a new world each time
         tour++;
         if (demoStage) {

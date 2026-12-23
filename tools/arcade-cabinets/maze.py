@@ -86,14 +86,11 @@ for side in (-1, 1):  # boards along the gable, over the art
         a, b = foot - up * reach, foot + up * length
         box('barge board', (a + b) / 2 + RIGHT * side * (OVER - 0.005) - out * 0.016, (0.011, (b - a).length, 0.036), root, wood, Matrix((RIGHT, up, out)).transposed(), 0.002)
 
-# The clasp: a brass frame over the ridge and two balls that snap past each other.
+# The clasp: a brass frame closes over the ridge.
 RIDGE = Vector((0, APEX[0], APEX[1] + 0.028))
 for side in (-1, 1):
     tube('clasp frame', [RIDGE + Vector((x, side * 0.013, 0.010 if abs(x) < OVER else -0.01)) for x in (-OVER - 0.012, -OVER, OVER, OVER + 0.012)], 0.012, root, brass)
     lathe('clasp hinge', RIDGE + Vector((side * (OVER + 0.004) - 0.010, 0, 0.004)), [(0.022, 0), (0.024, 0.004), (0.024, 0.016), (0.022, 0.020)], root, old_brass, Vector((1, 0, 0)), 32)
-    foot, way = RIDGE + Vector((side * 0.026, side * 0.013, 0.012)), Vector((-side * 0.42, 0, 1)).normalized()
-    lathe('clasp neck', foot, [(0.013, 0), (0.009, 0.008), (0.008, 0.024)], root, brass, way, 24)
-    lathe('clasp ball', foot + way * 0.042, [(0.025 * math.cos(a), 0.025 * math.sin(a)) for a in (math.radians(d) for d in range(-88, 89, 8))], root, brass, way)
 
 # A dormer with a lit window; the curtain never quite hides who is there.
 box('dormer', DORMER + Vector((0, 0.045, -0.040)), (0.125, 0.150, 0.135), root, wood, width=0.003)
@@ -110,7 +107,7 @@ for side in (-1, 1):
 sheet('dormer gable', [(-0.004, face - 0.001, DORMER.z + 0.078), (0.004, face - 0.001, DORMER.z + 0.078), (0.062, face - 0.001, DORMER.z + 0.026), (-0.062, face - 0.001, DORMER.z + 0.026)], root, wood, thick=0.05)
 tube('dormer ridge', [DORMER + Vector((0, y, 0.090)) for y in (-0.072, 0.13)], 0.008, root, brass)
 
-# A chimney at the back, out of the way of the clasp.
+# A chimney at the back, behind the ridge.
 STACK = Vector((0.205, 0.19, 1.695))
 bricks = surface('bricks', art='maze-plinth', rough=0.7, scratches=0)
 for s, (dx, dy, wide) in enumerate(((0, -0.045, 0.10), (0.05, 0, 0.09), (0, 0.045, 0.10), (-0.05, 0, 0.09))):
@@ -118,7 +115,7 @@ for s, (dx, dy, wide) in enumerate(((0, -0.045, 0.10), (0.05, 0, 0.09), (0, 0.04
     mid, r = STACK + Vector((dx, dy, 0)), turn @ Vector((1, 0, 0))
     made = sheet('stack', [mid - r * wide / 2 + Vector((0, 0, 0.10)), mid + r * wide / 2 + Vector((0, 0, 0.10)), mid + r * wide / 2 - Vector((0, 0, 0.14)), mid - r * wide / 2 - Vector((0, 0, 0.14))], root, bricks)
     for loop in made.data.uv_layers[0].data:
-        loop.uv = (loop.uv[0] * 0.24 + s * 0.24, loop.uv[1])
+        loop.uv = (loop.uv[0] * wide * 1.6 + s * 0.24, loop.uv[1] * 2.14)
 box('stack cap', STACK + Vector((0, 0, 0.106)), (0.124, 0.114, 0.016), root, stone, width=0.003)
 lathe('pot', STACK + Vector((0, 0, 0.112)), [(0.026, 0), (0.022, 0.012), (0.022, 0.034), (0.028, 0.038), (0.028, 0.046), (0.020, 0.046), (0.020, 0.020)], root, clay[0])
 

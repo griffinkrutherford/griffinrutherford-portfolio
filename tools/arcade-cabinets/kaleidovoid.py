@@ -119,6 +119,9 @@ def ball(u, v):
 
 
 eyeball = skin('eye', ball, root, surface('cut glass', art='kaleidovoid-lens', rough=0.05, coat=1, glow=0.75, scratches=0), 40, 40)
+for loop, uv in zip(eyeball.data.loops, eyeball.data.uv_layers[0].data):  # as a flat picture seen from the front, so the petals stay round
+    spot = (eyeball.data.vertices[loop.vertex_index].co - EYE) / BALL
+    uv.uv = (0.5 + spot.dot(SIDE) / 2, 0.5 + spot.dot(RISE) / 2)
 gold = surface('gold', (0.95, 0.52, 0.14), 0.2, 1, coat=1, scratches=0.3)
 lathe('cog', EYE - GAZE * 0.012, [(0.050, -0.03), (0.0655, -0.03), (0.0655, 0.016), (0.062, 0.021), (0.054, 0.021), (0.0475, 0.014)], root, gold, GAZE, 96)
 for k in range(12):
@@ -149,7 +152,9 @@ def deck(u, v):
 
 
 on = lambda x, t: BACK.lerp(EDGE, t) + RIGHT * x
-skin('deck', deck, root, surface('deck', art='kaleidovoid-deck', rough=0.16, coat=1, coat_rough=0.04, scratches=0.2), 40, 20)
+top = skin('deck', deck, root, surface('deck', art='kaleidovoid-deck', rough=0.16, coat=1, coat_rough=0.04, scratches=0.2), 40, 20)
+for loop, uv in zip(top.data.loops, top.data.uv_layers[0].data):  # laid flat and cut at the bowed edge, not pulled out to it
+    uv.uv = (uv.uv[0], 1 - (top.data.vertices[loop.vertex_index].co - BACK).dot(slope) / ((EDGE - BACK).length + 0.045))
 tube('deck edge', [deck(i / 40, 1) - rise * 0.004 for i in range(41)], 0.0095, root, chrome)
 skin('apron', lambda u, v: deck(u, 1) - rise * 0.008 + Vector((0, 0.012 + 0.105 * v ** 2 + bow(u, 0.03) * v, -0.115 * v)), root, paint, 40, 12)
 

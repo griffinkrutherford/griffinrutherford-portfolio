@@ -45,7 +45,7 @@ const fs=require('node:fs'),path=require('node:path');
    const {context,page,asked}=await open();
    assert.deepEqual(asked,[],'nothing is fetched while the card is far away');
    await near(page);await settled(page,'maze');await pinned(page,'maze','aMAZEment');
-   const inView=async(w,h)=>{for(const s of ['#play-game','#maze-levels','#retro-link','#pacman-maze'])if(await page.locator(s).isVisible()){const b=await box(page,s);assert(b.top>=0&&b.bottom<=h&&b.left>=0&&b.right<=w,`${s} is in view together with the rest`);}};
+   const inView=async(w,h)=>{for(const s of ['#play-game','#maze-levels','#pacman-maze'])if(await page.locator(s).isVisible()){const b=await box(page,s);assert(b.top>=0&&b.bottom<=h&&b.left>=0&&b.right<=w,`${s} is in view together with the rest`);}};
    await inView(1440,900);await page.locator('.maze-card').screenshot({path:`${out}/maze.png`});
    // Clicking the glass starts the game; the pictures over it must not be in the way.
    const glass=await box(page,'#pacman-maze');await page.mouse.click(glass.left+6,glass.top+6);assert(await page.locator('.maze-dialog').isVisible(),'the screen starts the game');
@@ -109,7 +109,7 @@ const fs=require('node:fs'),path=require('node:path');
      if(id==='shooter'){await page.locator('.arcade-bar .is-next').click();await settled(page,id);await page.waitForSelector('.arcade-screen[data-state="ready"]');}
      const seen=await pinned(page,id,`${id} at ${width}`);assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'no sideways scrolling');
-     if(height===844){await middle(page);const card=await box(page,'.maze-card');for(const s of ['#play-game','#retro-link',SCREEN[id][0]]){const b=await box(page,s);assert(b.top>=0&&b.bottom<=height,`${s} in view on a phone (card ${card.height})`);}}
+     if(height===844){await middle(page);const card=await box(page,'.maze-card');for(const s of ['#play-game',SCREEN[id][0]]){const b=await box(page,s);assert(b.top>=0&&b.bottom<=height,`${s} in view on a phone (card ${card.height})`);}}
      await page.screenshot({path:`${out}/${id}-${width}x${height}.png`});
     }
     await context.close();

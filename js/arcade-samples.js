@@ -4,11 +4,11 @@
  * Music is never made up: while a loop is on its way the one before it plays on, and if it cannot be had another one
  * that is there takes its place. Only when there is none at all is it quiet.
  *
- *   const samples = ArcadeSamples.create(context, {effects: node, music: node})
+ *   const samples = ArcadeSamples.create(context, {effects: node, music: node, from})   `from`: the one it replaces, if any
  *   samples.effects.load(names)                 fetches and decodes ahead, a few at a time
  *   samples.effects.play(name, {gain, rate, vary, at, back})   true if it sounds
  *   samples.music.follow(file, {beat, bpm, back, bend, loud})  call it every frame. Says which name is heard, or null.
- *        With a beat the loop stays on it; without one it runs by itself. `back` turns the tape round, `bend` changes its speed.
+ *        With a beat the loop is drawn to it, by speed and never by a jump; without one it runs by itself. `back` turns the tape round, `bend` changes its speed.
  *   samples.music.want(files)                   fetches these, most urgent first, and lets go of every other one.
  *        The promise is kept as soon as the first of them is there, or cannot be had
  *   ArcadeSamples.music(name)                   tempo, length and key of a loop, or null if there is none
@@ -22,16 +22,18 @@
 
     const folder = typeof document === 'undefined' ? '' : document.currentScript.src.replace(/js\/arcade-samples\.js.*$/, 'audio/arcade/');
     const PAD = list.pad, PATIENCE = 20000;
-    const CROSS = 0.7, FADE = 0.12, LOST = 0.045, NUDGE = 0.012, PULL = 0.05; // seconds from one loop to another that came late, seconds, seconds off the beat before it jumps, largest change of speed to catch up, and where a slow device loses time
+    const CROSS = 0.7, FADE = 0.12, NUDGE = 0.012, PULL = 0.035, TRY = 10, REST = 15; // seconds from one loop to another that came late, seconds, largest change of speed to get back on the beat, the same after a stop of the page, how many seconds it tries, and how long it then leaves it
     const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    async function fetchSound(context, path, stop = new AbortController()) {
+    /* Decoded away from the context that plays, which may be asleep or gone by then. */
+    async function fetchSound(path, rate, stop = new AbortController()) {
         const timer = setTimeout(() => stop.abort(), PATIENCE);
         try {
             const answer = await fetch(`${folder}${path}.mp3?v=${list.version}`, {signal: stop.signal});
             if (!answer.ok) throw new Error(`${answer.status} ${path}`);
             const data = await answer.arrayBuffer();
-            return await new Promise((done, fail) => { context.decodeAudioData(data, done, fail)?.catch?.(fail); });
+            const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext, desk = new Offline(1, 1, rate);
+            return await new Promise((done, fail) => { desk.decodeAudioData(data, done, fail)?.catch?.(fail); });
         } finally { clearTimeout(timer); }
     }
     /* An mp3 begins with a little silence. Some browsers take all of it off, some a part, some nothing. A file with several
@@ -55,23 +57,32 @@
         return known.get(name);
     }
 
-    /* Effects stay for both games: they are small. */
-    const kept = new Map();
+    /* A line that was down may be back soon: the next tries are further and further apart. */
+    const AGAIN = [2, 4, 8, 15, 30].map(s => s * 1000);
+
+    /* Effects stay for both games: they are small. One queue for both, the ones with several takes first. */
+    const kept = new Map(), queue = []; let busy = 0, held = false;
+    function next() {
+        while (busy < 4 && queue.length && !held) fetchEffect(queue.shift());
+    }
+    function fetchEffect(name) {
+        const sound = kept.get(name); busy++;
+        fetchSound(`fx/${name}`, sound.rate).then(buffer => { sound.buffer = buffer; const {hits} = list.effects[name]; if (delay === null && hits.length > 1) listen(buffer, hits[0]); },
+            () => { const wait = AGAIN[sound.tries++]; if (wait) setTimeout(() => { queue.push(name); next(); }, wait); }).then(() => { busy--; sound.told(); next(); });
+    }
 
     function createEffects(context, output) {
-        const last = {}, queue = [], MOST = 28; let busy = 0, sounding = 0, waiting = [], held = false;
-        function next() {
-            while (busy < 4 && queue.length && !held) {
-                const name = queue.shift(), sound = kept.get(name); busy++;
-                fetchSound(context, `fx/${name}`).then(buffer => { sound.buffer = buffer; const {hits} = list.effects[name]; if (delay === null && hits.length > 1) listen(buffer, hits[0]); }, () => kept.delete(name)).then(() => { busy--; next(); });
-            }
-            if (!busy && !queue.length) { waiting.forEach(done => done()); waiting = []; }
-        }
+        const last = {}, MOST = 28; let ends = [];
         return {
-            load(names) {
-                for (const name of names) if (list.effects[name] && !kept.has(name)) { kept.set(name, {buffer: null, back: null}); queue.push(name); }
-                queue.sort((a, b) => list.effects[b].hits.length - list.effects[a].hits.length);
-                return new Promise(done => { waiting.push(done); next(); });
+            /* Kept when each of them is there or could not be had. `first`: at once, whatever else is waiting. */
+            load(names, first = false) {
+                const all = [];
+                for (const name of names) if (list.effects[name]) {
+                    if (!kept.has(name)) { const sound = {buffer: null, back: null, tries: 0, rate: context.sampleRate}; sound.done = new Promise(told => { sound.told = told; }); kept.set(name, sound); if (first) fetchEffect(name); else queue.push(name); }
+                    all.push(kept.get(name).done);
+                }
+                queue.sort((a, b) => list.effects[b].hits.length - list.effects[a].hits.length); next();
+                return Promise.all(all);
             },
             /* On a slow line the music that should be heard now goes before everything else. */
             hold(yes) { held = yes; next(); },
@@ -79,20 +90,20 @@
             play(name, {gain = 1, rate = 1, vary = 0, at = 0, back = false} = {}) {
                 const sound = kept.get(name);
                 if (!sound?.buffer) return false;
-                if (sounding >= MOST) return true;
-                const {hits} = list.effects[name], source = context.createBufferSource(), level = context.createGain();
+                const now = context.currentTime; ends = ends.filter(end => end > now); if (ends.length >= MOST) return true; // counted by the clock: nobody has to say that a sound is over
+                const {hits} = list.effects[name], source = context.createBufferSource(), level = context.createGain(), speed = rate * (1 + (Math.random() * 2 - 1) * vary);
                 const n = hits.length > 1 ? last[name] = ((last[name] ?? -1) + 1 + (Math.random() * (hits.length - 1) | 0)) % hits.length : 0, [from, length] = hits[n];
                 if (back && !sound.back) sound.back = turned(context, sound.buffer);
-                source.buffer = back ? sound.back : sound.buffer; source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); level.gain.value = gain;
-                source.connect(level).connect(output); sounding++; source.onended = () => { sounding--; level.disconnect(); };
-                source.start(at ? context.currentTime + at : 0, back ? sound.buffer.duration - delay - from - length : delay + from, length);
+                source.buffer = back ? sound.back : sound.buffer; source.playbackRate.value = speed; level.gain.value = gain;
+                source.connect(level).connect(output); ends.push(now + at + length / speed); source.onended = () => level.disconnect();
+                source.start(at ? now + at : 0, back ? sound.buffer.duration - delay - from - length : delay + from, length);
                 return true;
             }
         };
     }
 
-    function createMusic(context, output, effects) {
-        const tracks = new Map(), level = context.createGain(); let voice = null, wanted = [], error = 0, loudness = 1, tuned = null, waiting = [];
+    function createMusic(context, output, effects, from) {
+        const tracks = from ? from.leave() : new Map(), tries = {}, level = context.createGain(); let voice = null, wanted = [], error = 0, pulls = 0, rests = 0, loudness = 1, tuned = null, waiting = [];
         level.connect(output);
         /* Where a loop begins depends on the browser; one small effect with several takes tells. It is asked for with the first music. */
         const CLUE = Object.keys(list.effects).filter(name => list.effects[name].hits.length > 1).sort((a, b) => list.effects[a].seconds - list.effects[b].seconds)[0];
@@ -102,7 +113,10 @@
         function fetchNext() {
             const file = wanted.map(base).find(f => !tracks.has(f)); if (!file || loading() && file !== base(wanted[0])) return;
             const one = {buffer: null, back: null, failed: false, stop: new AbortController()}; tracks.set(file, one);
-            Promise.all([fetchSound(context, file, one.stop), tuned]).then(([buffer]) => { one.buffer = buffer; }, () => { one.failed = true; })
+            Promise.all([fetchSound(file, context.sampleRate, one.stop), tuned]).then(([buffer]) => { one.buffer = buffer; tries[file] = 0; }, () => {
+                one.failed = true; const wait = AGAIN[(tries[file] = (tries[file] || 0) + 1) - 1];
+                if (wait) setTimeout(() => { if (tracks.get(file) === one) { tracks.delete(file); fetchNext(); } }, wait);
+            })
                 .then(() => { one.stop = null; told(); release(); fetchNext(); });
         }
         /* Tells those who wait that the first one is there, or cannot be had. */
@@ -114,7 +128,7 @@
         /* Where the tape is, in seconds of the loop as it was recorded. */
         const place = (v = voice) => mod(v.place + (context.currentTime - v.since) * v.rate * (v.back ? -1 : 1), v.seconds);
         function speed(rate) {
-            if (Math.abs(rate - voice.rate) < 0.0008) return;
+            if (Math.abs(rate - voice.rate) < 0.0008 || context.currentTime - voice.since < 0.04) return;
             voice.place = place(); voice.since = context.currentTime; voice.rate = rate; voice.source.playbackRate.setTargetAtTime(rate, context.currentTime, 0.02);
         }
         function end(seconds, sag = false) {
@@ -140,14 +154,14 @@
             source.loopStart = back ? buffer.duration - delay - PAD - seconds : delay + PAD; source.loopEnd = source.loopStart + seconds;
             gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + fade);
             source.connect(gain); const nodes = treated(gain, treat, 60 / bpm / rate); source.start(0, source.loopStart + (back ? mod(seconds - at, seconds) : at));
-            voice = {name, file, source, gain, nodes, back, seconds, rate, place: at, since: now, shift: 0, guest: false}; error = 0;
+            voice = {name, file, source, gain, nodes, back, seconds, rate, place: at, since: now, guest: false}; error = 0; pulls = rests = 0;
         }
         return {
             want(names) {
                 wanted = names.filter(music); release();
-                for (const [file, one] of tracks) if (one.failed) tracks.delete(file); // a new scene is a new chance
+                for (const [file, one] of tracks) if (one.failed) { tracks.delete(file); tries[file] = 0; } // a new scene is a new chance
                 if (!wanted.length) { effects.hold(true); return Promise.resolve(); } // the game is closed: the line is free for the other one
-                tuned = tuned || (delay === null && CLUE ? effects.load([CLUE]) : Promise.resolve());
+                tuned = tuned || (delay === null && CLUE ? effects.load([CLUE], true) : Promise.resolve());
                 fetchNext(); return new Promise(done => { waiting.push(done); if (!track(wanted[0]).buffer) effects.hold(true); told(); });
             },
             ready: name => !!track(name)?.buffer,
@@ -170,19 +184,24 @@
                 if (voice.back !== back) {
                     // It turns where it stands. Afterwards the loop is a whole number of beats away from where it would have been.
                     const here = place(), step = 60 / own.bpm, shift = onBeat ? Math.round((here - due) / step) * step : 0;
-                    end(0.03); begin(name, onBeat ? mod(due + shift, own.seconds) : here, back, pace, 0.03); voice.shift = shift; return name;
+                    end(0.03); begin(name, onBeat ? mod(due + shift, own.seconds) : here, back, pace, 0.03); return name;
                 }
                 if (!onBeat) { speed(pace); return name; }
-                const off = mod(due + voice.shift - place() + own.seconds / 2, own.seconds) - own.seconds / 2;
-                error += (off - error) * (Math.abs(off) > LOST * 2 ? 0.4 : 0.08);
-                if (Math.abs(error) > LOST) { const {shift} = voice; end(0.04); begin(name, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; } else speed(pace * (1 + (Math.abs(error) < 0.004 ? 0 : Math.abs(error) < 0.015 ? clamp(error * 0.8, -NUDGE, NUDGE) : clamp(error * 2, -PULL, PULL))));
+                /* Back on the beat by speed alone, never by a jump: starting over is heard, again and again when the page stutters. It goes to the
+                   nearest beat. A page that is always too slow cannot be followed: then the music keeps its own time for a while. */
+                const step = 60 / own.bpm, now = context.currentTime, near = v => mod(v + step / 2, step) - step / 2;
+                error = near(error + near(near(due - place()) - error) * 0.08);
+                const much = Math.abs(error); if (much < 0.015) pulls = 0; else if (!pulls) pulls = now; else if (now - pulls > TRY) { pulls = 0; rests = now + REST; }
+                speed(pace * (1 + (now < rests || much < 0.004 ? 0 : much < 0.015 ? clamp(error * 0.8, -NUDGE, NUDGE) : clamp(error * 2, -PULL, PULL))));
                 return name;
             },
+            /* Gives what is loaded to the one that takes its place. */
+            leave() { const there = new Map([...tracks].filter(([, one]) => one.buffer)); for (const one of tracks.values()) one.stop?.abort(); tracks.clear(); wanted = []; voice = null; return there; },
             stop(seconds = FADE, {sag = false} = {}) { end(seconds, sag); },
             gap(seconds) { const now = context.currentTime; level.gain.cancelScheduledValues(now); level.gain.setValueAtTime(0, now); level.gain.setValueAtTime(loudness, now + seconds); }
         };
     }
 
-    const create = (context, {effects, music}) => { const small = createEffects(context, effects); return {effects: small, music: createMusic(context, music, small), list}; };
+    const create = (context, {effects, music, from = null}) => { const small = createEffects(context, effects); return {effects: small, music: createMusic(context, music, small, from?.music), list}; };
     return {create, list, music, get delay() { return delay; }};
 });

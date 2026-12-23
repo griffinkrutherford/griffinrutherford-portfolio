@@ -29,6 +29,8 @@ window.addMazeDreamSound = function (sound) {
         room = {level, depth, parts, plan};
         sound.mood(1);
     };
+    const start = sound.ambient;
+    sound.renewed = () => { const was = playing; room = playing = null; if (was) start(was); };
     /* 0 is silence, 1 is how it always sounds. The last boss goes quiet while it listens. */
     sound.mood = loud => {
         if (!room) return;

@@ -26,21 +26,21 @@ window.addMazeRecordings = function (sound) {
     };
     /* The recording for a world, a boss or a screen: its own, or its treatment of another one (js/arcade-treatments.js). */
     const fileOf = (name, {boss = false, last = false} = {}) => last ? 'maze/last' : boss ? has(`maze/${name}-boss`) ? `maze/${name}-boss` : 'maze/boss' : `maze/${name === 'glitch' ? 'street' : name}`;
-    const made = {wake: sound.wake, play: sound.play, ambient: sound.ambient, mood: sound.mood};
-    let samples = null, bus = null, asked = false, timer = 0;
+    const made = {wake: sound.wake, play: sound.play, ambient: sound.ambient, mood: sound.mood, renewed: sound.renewed};
+    let samples = null, home = null, bus = null, asked = false, timer = 0, files = [];
     /* What should be playing, what is needed soon, and how it is played. */
     let scene = null, loud = 1, sagged = -99;
 
     function connect() {
         const {context} = sound;
-        if (samples || !context || !window.ArcadeSamples) return;
-        bus = context.createDynamicsCompressor(); bus.threshold.value = -9; bus.ratio.value = 8; bus.attack.value = 0.002; bus.connect(context.destination);
+        if (home === context || !context || !window.ArcadeSamples) return;
+        const from = samples; home = context; bus = context.createDynamicsCompressor(); bus.threshold.value = -9; bus.ratio.value = 8; bus.attack.value = 0.002; bus.connect(sound.exit);
         const music = context.createGain(), effects = context.createGain(); music.gain.value = MUSIC_LEVEL; effects.gain.value = EFFECT_LEVEL; music.connect(bus); effects.connect(bus);
-        samples = window.ArcadeSamples.create(context, {music, effects});
+        samples = window.ArcadeSamples.create(context, {music, effects, from}); if (from && scene) want(files);
     }
     /* The first music before anything else: an effect that is not there yet is made by the maze, music is not. */
-    function want(files) {
-        const first = samples.music.want(files); if (asked) return;
+    function want(soon) {
+        files = soon; const first = samples.music.want(files); if (asked) return;
         asked = true; first.then(() => samples.effects.load([...new Set([...Object.values(BITES), ...Object.values(RECORDED)].map(([file]) => file))]));
     }
     const now = () => sound.context.currentTime;
@@ -59,6 +59,9 @@ window.addMazeRecordings = function (sound) {
         if (scene.last && heard !== scene.heard) { scene.heard = heard; under(); }
     }
     Object.assign(sound, {
+        renewed() { made.renewed?.(); connect(); if (scene) { scene.heard = false; under(); roll(); } },
+        /* Whether music should be heard now: the keeper notices when it is not. */
+        heard: () => !!scene && loud > 0.05 && !!samples?.music.playing,
         wake() { made.wake.call(this); connect(); },
         /* name: a world, 'theme' for the screens between games, or null for nothing. boss and last choose their own music. */
         ambient(name, {boss = false, last = false} = {}) {
@@ -76,7 +79,7 @@ window.addMazeRecordings = function (sound) {
         /* The window has closed: nothing stays in memory but the small effects. */
         leave() { this.ambient(null); samples?.music.want([]); },
         play(type, points = 0, kind = '') {
-            if (!this.context || this.muted) return;
+            if (!this.live) return;
             if (scene?.last && samples) {
                 if (type === 'doubt' || type === 'swallowed') sagged = now();
                 if (type === 'stare') samples.music.gap(0.15);

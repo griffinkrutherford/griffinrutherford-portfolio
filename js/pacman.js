@@ -353,7 +353,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 10 : 6; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 11 : 7; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -385,18 +385,17 @@
         context: null, out: null, muted: setting('mazeMuted') === 'true',
         /* Called only from the Play button, so nothing can sound before a gesture. */
         wake() {
-            const Audio = window.AudioContext || window.webkitAudioContext;
-            if (!Audio) return;
-            if (!this.context) {
-                try { this.context = new Audio(); } catch (error) { return; }
-                this.out = this.context.createGain(); this.out.gain.value = 0.16; this.out.connect(this.context.destination);
-            }
-            this.context.resume().catch(() => {});
+            this.keeper = this.keeper || window.ArcadeAudio?.keep({
+                needed: () => gameOpen ? !paused || calling : null, muted: () => this.muted, playing: () => !!this.heard?.(),
+                build: (context, exit) => { this.context = context; this.exit = exit; this.out = context.createGain(); this.out.gain.value = 0.16; this.out.connect(exit); this.renewed?.(); }
+            });
+            this.keeper?.wake();
         },
-        /* Asked for even while the context is still waking, or music would come up under the Pause screen. */
-        rest() { this.context?.suspend().catch(() => {}); },
+        rest() { this.keeper?.rest(); },
+        renewed: null, // set by the files that add music: a new context needs all of it again
+        get live() { return !!this.keeper?.live && !this.muted; },
         note(from, to, length, type = 'triangle', gain = 1, delay = 0) {
-            if (!this.context || this.muted) return;
+            if (!this.live) return;
             const start = this.context.currentTime + delay, tone = this.context.createOscillator(), level = this.context.createGain();
             tone.type = type; tone.frequency.setValueAtTime(from, start); tone.frequency.exponentialRampToValueAtTime(Math.max(30, to), start + length);
             level.gain.setValueAtTime(0.0001, start); level.gain.linearRampToValueAtTime(gain, start + 0.008); level.gain.exponentialRampToValueAtTime(0.0001, start + length);
@@ -484,7 +483,7 @@
     const best = core.createStore(() => window.localStorage, 'mazeHighScore');
     const blocks = pixels.ARROW.flatMap((row, y) => [...row].map((on, x) => on === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('');
     const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
-    let ui = null, view, game, maze, loop, paused = false, shownBest = 0, hud = '';
+    let ui = null, view, game, maze, loop, paused = false, calling = false, shownBest = 0, hud = '';
     /* The run: one try from level 1 that counts, or practice on a chosen level that does not. */
     let again = null, owed = null, run = null, stage = null, board = null, progress = null, codes = null, screens = null, entry = null, waiting = 0, finale = null;
 
@@ -700,7 +699,7 @@
             ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();
             say(`Level ${stage.id}, ${stage.name}. ${stage.hint} ${codeLine()}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
         } else { stage = null; maze = streets[shape]; game = core.createGame({maze, seed}); sound.art = ''; sound.voice = null; }
-        paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
+        paused = calling = false; sound.wake(); waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
         ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Keep this look';
@@ -731,7 +730,7 @@
         const state = ui.dialog.dataset.state;
         if (state === 'scene') { screens.skipScene(); }
         if (!gameOpen || paused || ui.dialog.dataset.state !== 'playing') return;
-        paused = true; loop.stop(); sound.rest();
+        paused = true; calling = false; loop.stop(); sound.rest();
         ui.dialog.dataset.state = 'paused'; ui.pause.textContent = 'Resume'; ui.restart.textContent = 'Restart';
         const how = matchMedia('(pointer: coarse)').matches ? 'Swipe the maze or use the pad to move.' : 'Move with the arrow keys or W\u00a0A\u00a0S\u00a0D. Press P to carry on, Esc to close.';
         ui.resume.textContent = 'Resume';
@@ -745,7 +744,7 @@
     function callSomeone() {
         const answer = finale?.call();
         if (!answer) return;
-        sound.wake(); sound.play('ring');
+        calling = true; sound.wake(); sound.play('ring');
         ui.resume.textContent = 'Hang up';
         say(`You call ${answer.name}. ${answer.line}`);
         showOverlay(answer.name, answer.line, ['resume'], 'resume');
@@ -753,7 +752,7 @@
 
     function resume() {
         if (!paused) return;
-        paused = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing';
+        paused = calling = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing';
         sound.wake(); (finale?.naming ? ui.stage.querySelector('[data-erase]') : ui.stage).focus({preventScroll: true}); loop.start();
     }
 
@@ -896,7 +895,7 @@
 
     /* The level map, the high scores and the awards fill the whole panel. */
     function openScreen(name, details) {
-        settle(); loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.('theme');
+        settle(); loop.stop(); paused = calling = false; sound.wake(); entry = null; again = null; finale?.stop(); sound.ambient?.('theme');
         ui.overlay.hidden = true; ui.dialog.dataset.state = 'screen';
         ui.screens.hidden = false;
         screens.open(name, details);
@@ -931,7 +930,7 @@
     function onClosed() {
         loop.stop(); finale?.stop(); sound.ambient?.(null); sound.leave?.(); sound.rest(); clearInterval(padTimer); screens?.stop();
         if (game && run && !run.practice) best.set(game.score);
-        settle(); gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
+        settle(); gameOpen = false; paused = calling = false; game = null; maze = null; entry = null; again = null;
         document.documentElement.classList.remove('maze-open');
         wear(null);
         updateDemo();

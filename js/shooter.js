@@ -462,18 +462,18 @@
     const sound = {
         context: null, music: null, out: null, muted: setting('mazeMuted') === 'true',
         wake() {
-            const Audio = window.AudioContext || window.webkitAudioContext;
-            if (!Audio) return;
-            if (!this.context) {
-                try { this.context = new Audio(); } catch (error) { return; }
-                this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
-                this.music = window.ShooterMusic.create(this.context, this.out, window.ArcadeSamples);
-            }
-            this.context.resume().catch(() => {});
+            this.keeper = this.keeper || window.ArcadeAudio?.keep({
+                needed: () => state === 'closed' ? null : state !== 'paused', muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
+                build: (context, exit) => {
+                    this.context = context; this.out = context.createGain(); this.level(); this.out.connect(exit);
+                    const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from); if (from && this.last) this.music.cue(this.last);
+                }
+            });
+            this.keeper?.wake();
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { this.context?.suspend().catch(() => {}); }, // even while it is still waking
-        play(type, value, kind) { if (this.music && !this.muted) this.music.sound(type, value, kind); },
+        rest() { this.keeper?.rest(); },
+        play(type, value, kind) { if (this.music && !this.muted && this.keeper.live) this.music.sound(type, value, kind); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
 

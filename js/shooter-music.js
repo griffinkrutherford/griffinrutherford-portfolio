@@ -65,8 +65,8 @@
     };
     const MUSIC_LEVEL = 1.4, EFFECT_LEVEL = 1.6;
 
-    /* Samples is window.ArcadeSamples, or nothing: then every sound is made here. */
-    function create(context, output, Samples = null) {
+    /* Samples is window.ArcadeSamples, or nothing: then every sound is made here. `from` is the one this replaces: its loaded music moves over. */
+    function create(context, output, Samples = null, from = null) {
         const master = context.createDynamicsCompressor(), band = context.createGain(), fx = context.createGain(), hallIn = context.createGain(), echo = context.createDelay(1), again = context.createGain(), echoOut = context.createGain();
         master.threshold.value = -14; master.ratio.value = 5; master.connect(output);
         band.gain.value = 0.62; band.connect(master); fx.gain.value = 0.8; fx.connect(master);
@@ -85,7 +85,7 @@
         const tapes = context.createDynamicsCompressor(), veil = context.createBiquadFilter(), under = context.createGain(), over = context.createGain();
         tapes.threshold.value = -9; tapes.ratio.value = 8; tapes.attack.value = 0.002; tapes.connect(output); veil.type = 'lowpass'; veil.Q.value = 0.4; veil.frequency.value = 9000;
         under.gain.value = MUSIC_LEVEL; over.gain.value = EFFECT_LEVEL; veil.connect(under).connect(tapes); over.connect(tapes);
-        const samples = Samples && Samples.create(context, {effects: over, music: veil});
+        const samples = Samples && Samples.create(context, {effects: over, music: veil, from: from?.samples});
         /* While a recording plays, the few notes made on the spot are in its key. */
         let taped = null; const keys = {}, keyOf = (file, bpm) => { const own = known(file), rate = bpm ? bpm / own.bpm : own.treat.speed || 1; return {root: own.root + 12 * Math.log2(rate), scale: own.minor ? MINOR : MAJOR}; };
         const pitch = (step, octave = 0) => { const s = taped || cue || CUES.w1, n = s.scale.length; return 440 * 2 ** ((s.root + s.scale[((step % n) + n) % n] + 12 * (Math.floor(step / n) + octave) - 69) / 12); };
@@ -193,7 +193,7 @@
             const first = samples.music.want(files); if (asked) return;
             asked = true; first.then(() => samples.effects.load([...new Set(Object.values(RECORDED).map(([file]) => file))]));
         }
-        if (samples) want(soon('title'));
+        if (samples && !from) want(soon('title'));
         return {
             samples,
             cue(next) {

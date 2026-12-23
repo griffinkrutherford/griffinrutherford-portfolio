@@ -130,15 +130,17 @@ const fs=require('node:fs');
     // Mean brightness of a sprite's body, without its dark outline.
     const body=name=>{const s=ShooterArt.SPRITES[name];let sum=0,n=0;for(const row of s.frames[0])for(const k of row)if(k!=='.'){const c=s.palette[k]||'#ffffff',l=.2126*LUT[parseInt(c.slice(1,3),16)]+.7152*LUT[parseInt(c.slice(3,5),16)]+.0722*LUT[parseInt(c.slice(5,7),16)];if(l>.03){sum+=l;n++;}}return sum/n;};
     const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-    for(const world of ShooterWorlds.WORLDS)for(const final of world.id==='w7'?[false,true]:[false]){
+    for(const world of ShooterWorlds.WORLDS)for(const kind of {w6:['','lights out'],w7:['','lights out','final']}[world.id]||['']){
+     const final=kind==='final',dark=kind==='lights out',shade=dark?1-ShooterGame.GLOOM*205/255:1;
      world.prepare?.(make);
-     const view={W,H,scroll:0,beat:0,calm:false,final,stageKind:'boss',bossPhase:0,ship:90};let peak=0,all=0,flashes=0,grain=0;const seen=[];
+     const view={W,H,scroll:0,beat:0,calm:false,final,stageKind:'boss',bossPhase:0,ship:90,dark};let peak=0,all=0,flashes=0,grain=0;const seen=[];
+     // With the lights out, the shaded creatures are compared with the shaded part of the sky they hang in.
      const tiles=12,last=Array(tiles).fill(null),turns=Array.from({length:tiles},()=>[]);let ms=0;
      for(let n=0;n<400;n++){
       const t=n/20;view.scroll=t*60;view.beat=t*world.bpm/60;view.bossPhase=Math.floor(t/5);if(n%20===10)world.ripple?.(90,80,2);
       const t0=performance.now();ShooterGame.sky(ctx,world,t,1,view);ms+=performance.now()-t0;
       const d=ctx.getImageData(0,0,W,H).data,sum=new Float64Array(tiles);
-      for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const i=(y*W+x)*4,l=.2126*LUT[d[i]]+.7152*LUT[d[i+1]]+.0722*LUT[d[i+2]];if(l>peak)peak=l;all++;if(n%10===0){seen.push(l);grain+=Math.abs(l-.2126*LUT[d[i+4]]-.7152*LUT[d[i+5]]-.0722*LUT[d[i+6]]);}sum[Math.floor(y/67.5)*3+Math.floor(x/60)]+=l;}
+      for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const i=(y*W+x)*4,l=.2126*LUT[d[i]]+.7152*LUT[d[i+1]]+.0722*LUT[d[i+2]];if(l>peak)peak=l;all++;if(n%10===0&&(!dark||y<150)){seen.push(l);grain+=Math.abs(l-.2126*LUT[d[i+4]]-.7152*LUT[d[i+5]]-.0722*LUT[d[i+6]]);}sum[Math.floor(y/67.5)*3+Math.floor(x/60)]+=l;}
       for(let k=0;k<tiles;k++){const v=sum[k]/(all/(n+1)/tiles),s=last[k];if(!s){last[k]={low:v,high:v,up:0};continue;}
        // a flash: a rise and a fall of a tenth of full brightness
        s.low=Math.min(s.low,v);s.high=Math.max(s.high,v);if(s.up!==1&&v-s.low>.1){s.up=1;s.high=v;turns[k].push(t);}else if(s.up!==-1&&s.high-v>.1){s.up=-1;s.low=v;}}
@@ -146,7 +148,7 @@ const fs=require('node:fs');
      for(const list of turns)for(let i=0;i<list.length;i++)flashes=Math.max(flashes,list.filter(t=>t>=list[i]&&t<list[i]+1).length);
      seen.sort((a,b)=>a-b);const p95=seen[Math.floor(seen.length*.95)],over=l=>+((l+.05)/(p95+.05)).toFixed(1);
      const enemies=Object.values(world.looks).filter(n=>!/rock/.test(n)).map(n=>[n,body(n)]).sort((a,b)=>a[1]-b[1]);
-     rows.push({world:world.id+(final?' final':''),peak:+peak.toFixed(3),p95:+p95.toFixed(3),core:+(1.05/(peak+.05)).toFixed(1),dimmest:enemies[0][0],enemy:over(enemies[0][1]),ship:over(body('ship')),detail:+(grain/seen.length*1000).toFixed(1),flashes,drawMs:+(ms/400).toFixed(2)});
+     rows.push({world:world.id+(kind&&' '+kind),peak:+peak.toFixed(3),p95:+p95.toFixed(3),core:+(1.05/(peak+.05)).toFixed(1),dimmest:enemies[0][0],enemy:over(enemies[0][1]*shade**2.2),ship:over(body('ship')),detail:+(grain/seen.length*1000).toFixed(1),flashes,drawMs:+(ms/400).toFixed(2)});
     }
     return rows;
    });

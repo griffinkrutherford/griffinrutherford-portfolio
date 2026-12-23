@@ -11,6 +11,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  const open=async(options={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
   page.on('request',r=>{if(/lunesynth/.test(r.url()))away.push(r.url());});
+  await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);
   await page.evaluate(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');localStorage.setItem('arcadeCodes.shooter','10-F');const make=PacmanCore.createGame;PacmanCore.createGame=o=>{const g=make(o);if(!o.pilot)window.run=g;return g;};});
   await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.MazeLevels&&window.createMazeLunaLook);return {context,page};
@@ -49,6 +50,6 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    const {context,page}=await open({reducedMotion:'reduce'});await walk(page,'2-1');await page.waitForFunction(()=>run.luna.on);await page.waitForTimeout(300);await shot(page,'power-maze-calm');await context.close();
    const other=await open({reducedMotion:'reduce'});await fly(other.page,'2-1');await helmet(other.page);await other.page.waitForFunction(()=>ShooterGame.game.luna.on);await other.page.waitForTimeout(300);await shot(other.page,'power-kv-calm');await other.context.close();
   });
-  assert.deepEqual(errors,[]);assert.deepEqual(away,[],'nothing is asked of lunesynth.com');
+  assert.equal(errors.join('; '),'');assert.deepEqual(away,[],'nothing is asked of lunesynth.com');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

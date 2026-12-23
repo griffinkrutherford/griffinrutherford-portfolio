@@ -250,7 +250,7 @@ window.createMazeScreens = function (game) {
             for (let i = 0; i < 40; i++) { d.c.fillStyle = i % 3 ? '#5b5a86' : '#c9c8ff'; d.c.fillRect((i * 67) % d.w, (i * 41) % (d.y - 6), 1, 1); }
             d.c.fillStyle = '#4b4a78'; for (let x = 0; x < d.w; x++) d.c.fillRect(x, d.y + 9 + Math.round(Math.sin(x / 13) * 1.5), 1, 12);
             d.put(skin.bosses[5].normal, d.w - 34, 30);
-            const hop = k => -Math.round(Math.abs(Math.sin(k)) * 34);
+            const hop = k => -Math.round(Math.abs(Math.sin(k)) * 28);
             d.pac(-10 + t * (d.w + 60), RIGHT, hop(t * 13)); d.put(kit.figures.of('shaker').walk[RIGHT][Math.floor(d.time * 7) % 2], -44 + t * (d.w + 60), d.y + hop(t * 13 - 0.7)); d.put(kit.figures.of('shaker').walk[RIGHT][Math.floor(d.time * 7) % 2], -62 + t * (d.w + 60), d.y + hop(t * 13 - 1.2));
         }},
         {title: 'The end', text: 'Everybody goes home at closing time. The counter keeps counting.', length: 12, still: 0.8, draw(d, t) {
@@ -273,7 +273,7 @@ window.createMazeScreens = function (game) {
         }},
         {title: 'Act 8. You leave the house', text: 'You wave from the window. You do not wave back.', draw(d, t) {
             const c = d.c, left = Math.round(d.w * 0.12), top = d.y - 60, wide = Math.min(110, Math.round(d.w * 0.5));
-            c.fillStyle = '#0b1226'; c.fillRect(0, 0, d.w, d.h); c.fillStyle = '#6b7fb5'; for (let i = 0; i < 30; i++) c.fillRect(i * 73 % d.w, i * 37 % (d.y - 20), 1, 1);
+            c.fillStyle = '#0b1226'; c.fillRect(0, 0, d.w, d.h); c.save(); c.translate(0, 24); /* the house stands below its title */ c.fillStyle = '#6b7fb5'; for (let i = 0; i < 30; i++) c.fillRect(i * 73 % d.w, i * 37 % (d.y - 20), 1, 1);
             c.fillStyle = '#1a2c22'; c.fillRect(0, d.y + 8, d.w, d.h);
             c.fillStyle = '#31422a'; c.fillRect(left, top + 18, wide, d.y + 8 - top - 18); c.fillStyle = '#5b3424'; for (let k = 0; k < 18; k++) c.fillRect(left - 6 + k * (wide / 40), top + 18 - k, wide + 12 - k * (wide / 20), 1);
             const door = left + wide - 26, window = left + 14;
@@ -281,7 +281,7 @@ window.createMazeScreens = function (game) {
             const wave = Math.floor(t * 40) % 2;
             c.save(); c.beginPath(); c.rect(window, d.y - 42, 40, 34); c.clip(); d.put(skin.bosses[8].normal, window + 20, d.y - 18); c.fillStyle = '#6c6236'; c.fillRect(window + 33 + wave * 3, d.y - 36, 4, 12); c.restore();
             c.fillStyle = '#5b3424'; c.fillRect(window + 19, d.y - 42, 2, 34); c.fillRect(window, d.y - 27, 40, 2);
-            const far = Math.max(0, t - 0.12) / 0.88; d.pac(door + 8 + far * (d.w - door + 20), RIGHT);
+            const far = Math.max(0, t - 0.12) / 0.88; d.pac(door + 8 + far * (d.w - door + 20), RIGHT); c.restore();
         }},
         {title: 'Morning', text: 'Coin Street. One coin left.', length: 15, still: 0.8, draw: morning}
     ];

@@ -670,7 +670,7 @@
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
             <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');
-        if (window.Arcade) window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter');
+        if (window.Arcade) { window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter'); window.Arcade.letter?.(ui.screen.querySelector('.kv-logo'), 'shooter', 2.5); }
         ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[difficulty].line;
         if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
         loop.start(); sound.cue('title');

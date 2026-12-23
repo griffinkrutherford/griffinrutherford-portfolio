@@ -5,6 +5,7 @@ OUT/raw gets the files, OUT/ledger.md a line for each call. The key comes from E
 and is only ever sent to api.elevenlabs.io. A file that exists is not made again; `again:` in front of a name makes a second take.
 """
 import json, os, sys, time, urllib.error, urllib.request
+import songs
 from plan import ARCADE, EFFECTS, LOOP, MUSIC, NO, TAKES
 
 LIMIT = int(os.environ.get('SPEND_LIMIT', 9000))
@@ -47,6 +48,9 @@ def order(what):
     if kind == 'music':
         seconds = round(length(name) + SPARE, 1)
         return seconds, 12.5 * seconds, '/v1/music', {'prompt': f'{LOOP} {MUSIC[name][3]} {NO}', 'music_length_ms': int(seconds * 1000), 'model_id': 'music_v2_5', 'force_instrumental': True}
+    if kind == 'songs':
+        seconds = songs.seconds(name)
+        return seconds, 12.5 * seconds, '/v1/music?output_format=mp3_48000_192', {'composition_plan': songs.plan(name), 'model_id': 'music_v2_5'}
     seconds, words = EFFECTS[name.split('#')[0]]
     return seconds, 10 * seconds, '/v1/sound-generation', {'text': f'{words}. {ARCADE}', 'duration_seconds': seconds, 'prompt_influence': 0.5, 'model_id': 'eleven_text_to_sound_v3'}
 
@@ -76,7 +80,7 @@ if __name__ == '__main__':
         os.makedirs(os.path.dirname(path), exist_ok=True)
         data, cost = call(url, body)
         open(path, 'wb').write(data)
-        calls.append({'sound': name, 'take': 2 if second else 1, 'seconds': seconds, 'credits': cost or round(price), 'counter': before, 'words': body.get('prompt') or body['text']})
+        calls.append({'sound': name, 'take': 2 if second else 1, 'seconds': seconds, 'credits': cost or round(price), 'counter': before, 'words': body.get('prompt') or body.get('text') or '; '.join(f'{p[0]}, {p[1]} bars: {", ".join(p[2])}' for p in songs.SONGS[name.split("/", 1)[1]][3])})
         json.dump(calls, open(books, 'w'), indent=1)
         with open(os.path.join(out, 'ledger.md'), 'w') as page:
             page.write(f'# What was made and what it cost\n\nBooked in all: {sum(c["credits"] for c in calls)} credits. The account counter stood at {START} before the first call and runs behind.\n\n| Sound | Take | Seconds | Credits | Counter before | Words |\n| --- | --- | --- | --- | --- | --- |\n')

@@ -204,7 +204,7 @@
             swallow(v) { if (free('swallow', 0.06)) { sweep(190 + (v || 0) * 14, 70, now(), 0.14, 0.13, 'sine'); } },
             hatch() { sweep(60, 240, now(), 0.35, 0.22, 'triangle'); run([1, 0], 0.09, 'reed', 0.16, 0); },
             say(v) { if (free('say', 0.1)) tone('choir', pitch([0, 4, 1, 5, 3, 7][(v || 0) % 6], -1), now(), 0.28, 0.24, fx, 0); },
-            luna() { run([4, 9, 11, 14], 0.06, 'glass', 0.18); }, lunaCatch(v) { if (free('lunaCatch', 0.05)) run([[0, 2, 4, 7, 9][(v || 1) - 1]], 0.05, 'glass', 0.13, 1); }, moonbeam() { sweep(420, 1900, now(), 0.5, 0.16, 'sine'); run([0, 4, 7, 11], 0.05, 'glass', 0.12, 1); }, lunaBye() { run([9, 7, 4], 0.09, 'glass', 0.12); },
+            luna() { run([4, 9, 11, 14], 0.06, 'glass', 0.18); }, lunaCatch(v) { if (free('lunaCatch', 0.05)) run([[0, 2, 4, 7, 9][(v || 1) - 1]], 0.05, 'glass', 0.13, 1); }, lunaFetch() { run([7, 12], 0.05, 'glass', 0.14); }, lunaSeen() { run([1, 0], 0.4, 'organ', 0.1, -1); }, moonbeam() { sweep(420, 1900, now(), 0.5, 0.16, 'sine'); run([0, 4, 7, 11], 0.05, 'glass', 0.12, 1); }, lunaBye() { run([9, 7, 4], 0.09, 'glass', 0.12); },
             back() { sweep(300, 900, now(), 0.16, 0.12, 'triangle'); },
             choke() { if (free('choke', 0.08)) { sweep(170, 55, now(), 0.22, 0.26, 'sawtooth'); noise(now(), 0.16, 420, 0.22, 'bandpass', fx); } },
             stage() { run([0, 4, 7], 0.09, 'glass', 0.16); }, clear() { run([0, 2, 4, 7], 0.08); }, perfect() { run([0, 2, 4, 7, 9, 11, 14], 0.075); run([0, 2, 4, 7, 9, 11, 14], 0.075, 'glass', 0.12, 1); },

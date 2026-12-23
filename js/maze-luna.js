@@ -58,6 +58,8 @@
             if (best >= 0) return best;
             let t = pac.t;
             for (let k = 0; k < 2; k++) { const n = maze.next[t * 4 + pac.d]; if (n < 0) break; t = n; }
+            if (t !== pac.t) return t;
+            for (let d = 0; d < 4; d++) { const n = maze.next[t * 4 + ((pac.d + 2 + d) & 3)]; if (n >= 0) return n; } // it stands still: she sits down next to it
             return t;
         }
         function arrived() {

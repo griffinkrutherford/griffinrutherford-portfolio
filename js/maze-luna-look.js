@@ -2,8 +2,9 @@
  * Draws Luna in aMAZEment: her helmet where a power-up lies, Luna on her feet, and the coins on their way to the runner.
  * The rules are in maze-luna.js, her pictures in luna-sprites.js. Everything is painted once and then only placed.
  */
-window.createMazeLunaLook = function ({sprite, core, still, pixels}, skin) {
+window.createMazeLunaLook = function (kit, skin) {
     'use strict';
+    const {sprite, core, still, pixels} = kit;
     const {INKS, HELMET, TROT, UP, DOWN, SIT} = window.LunaSprites, {DX, DY} = core, TILE = pixels.TILE, FLIGHT = 0.28;
     const paint = frames => frames.map(rows => sprite(rows, INKS)), flip = frames => frames.map(rows => rows.map(row => [...row].reverse().join('')));
     const right = paint(TROT), left = paint(flip(TROT)), up = paint(UP), down = paint(DOWN), sit = paint(SIT), ways = [up, left, down, right];

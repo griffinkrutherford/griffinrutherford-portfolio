@@ -17,8 +17,9 @@
     let newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-    /* A colour from a list, light to dark; v 0 is the first. Neighbours are mixed with a dot pattern. */
-    const tone = (list, v, x, y) => list[clamp(floor(clamp(v) * (list.length - 1) + (BAYER[(y & 3) << 2 | x & 3] + 0.5) / 16), 0, list.length - 1)];
+    /* A colour from a list, light to dark; v 0 is the first. Neighbours meet in a narrow seam of dots: wide dotted areas
+       flicker when a boss drifts across the screen (tests/shooter-flash.browser.cjs). */
+    const SEAM = 0.3, tone = (list, v, x, y) => list[clamp(floor(clamp(v) * (list.length - 1) + 0.5 + ((BAYER[(y & 3) << 2 | x & 3] + 0.5) / 16 - 0.5) * SEAM), 0, list.length - 1)];
     /* fn(x, y) gives a colour or nothing; x and y count from the middle. A dark line is added all round. */
     function paint(w, h, fn, line = DARK) {
         const canvas = newCanvas(w + 2, h + 2), ctx = canvas.getContext('2d'), image = ctx.createImageData(w + 2, h + 2), data = image.data, full = new Uint8Array((w + 2) * (h + 2));
@@ -125,7 +126,7 @@
                 const {x, y, dying} = boss, night = boss.phase > 0, pump = calm ? 0 : sin(t * 2.6), arms = night ? NIGHT : CREAM;
                 for (let i = -4; i <= 4; i++) {
                     const long = (30 + (i & 1) * 8 - abs(i) * 2 + pump * 2) * (1 - dying * 0.6), hot = telling(boss) && boss.attack.id !== 'moonshine' ? boss.attack.p : 0;
-                    strand(ctx, x + i * 7 - 2, y + 18, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 4, DARK); strand(ctx, x + i * 7 - 1, y + 17, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 2, hot > 0.5 ? WARN : arms[i & 1 ? 2 : 3]);
+                    strand(ctx, x + i * 7 - 2, y + 18, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 4, DARK); strand(ctx, x + i * 7 - 1, y + 17, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 2, hot > 0.5 ? WARN : arms[i & 1 ? night ? 3 : 2 : night ? 4 : 3]);
                 }
                 for (let s = -1; s <= 1; s += 2) {
                     const id = s < 0 ? 'left' : 'right';
@@ -264,7 +265,7 @@
         const TURN = 5, side = t => floor(t / TURN) & 1;
         const left = hue => ({id: 'left', x: -26, y: 0, w: 38, h: 40, weak: true, hue}), right = hue => ({id: 'right', x: 26, y: 0, w: 38, h: 40, weak: true, hue});
         BOSSES.b3 = {
-            id: 'b3', name: 'The Index', line: 'It has your name in it, twice.', w: 116, h: 68, enter: 3,
+            id: 'b3', fades: .72, name: 'The Index', line: 'It has your name in it, twice.', w: 116, h: 68, enter: 3,
             move(t, phase, out) { out.x = 90 + (phase > 1 ? 34 : 24) * sin(t * 0.5); out.y = 58 + 5 * sin(t * 0.9) + (phase > 1 ? 4 * sin(t * 1.7) : 0); },
             phases: [
                 {hp: 46, parts: [left(() => 0), right(() => 1)], attacks: [lines, notes]},

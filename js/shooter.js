@@ -29,7 +29,8 @@
         const tinted = hues.map(hex => { const c = rgb(hex); return {1: mix(c, [255, 255, 255], .62), 2: hex, 3: mix(c, [10, 4, 24], .58)}; });
         const made = {
             fps, plain: frames.map(rows => bake(rows, k => palette[k] || '#fff')),
-            lit: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : '#fff')),
+            // Half way to white: a hit still shows, but a crowd being hit does not strobe (tests/shooter-flash.browser.cjs).
+            lit: frames.map(rows => bake(rows, k => palette[k] === '#07040f' ? '#07040f' : mix(rgb(palette[k] || '#ffffff'), [255, 255, 255], .5))),
             hue: tinted.map(tint => frames.map(rows => bake(rows, k => tint[k] || palette[k] || '#fff')))
         };
         looks.set(key, made);
@@ -71,7 +72,7 @@
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false}));
         const prepared = new Set();
-        let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0;
+        let world = null, roles = {}, ship, stolen, echo, items = {}, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
 
         const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
         function enter(next) {
@@ -184,6 +185,17 @@
                 ctx.drawImage(set[n], dx, y);
             }
         }
+        /* A boss arrives as a dark shape and lights up as it settles. Its fine shading would flicker while it slides in;
+           one that comes apart in bright pieces (`fades`) goes dark again for the same reason. */
+        function drawBoss(b, calm) {
+            const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : 0;
+            if (!shade) { b.def.draw(ctx, b, b.t, calm); return; }
+            if (!layer) layer = makeCanvas(W, H).getContext('2d');
+            layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, W, H);
+            b.def.draw(layer, b, b.t, calm);
+            layer.globalCompositeOperation = 'source-atop'; layer.globalAlpha = shade; layer.fillStyle = '#0a0618'; layer.fillRect(0, 0, W, H); layer.globalAlpha = 1;
+            ctx.drawImage(layer.canvas, 0, 0);
+        }
         function drawBossBar(g) {
             const b = g.boss, n = b.def.phases.length, wide = Math.floor((W - 20 - (n - 1) * 2) / n);
             for (let i = 0; i < n; i++) {
@@ -205,7 +217,7 @@
             drawWells(g, time);
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
-            if (g.boss.on) g.boss.def.draw(ctx, g.boss, g.boss.t, calm);
+            if (g.boss.on) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, 0); ctx.globalAlpha = 1; }
             drawBeams(g);
             effects.draw(ctx);
@@ -703,5 +715,5 @@
         window.Arcade?.closed();
     }
 
-    window.ShooterGame = {open, sky, GLOOM, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
+    window.ShooterGame = {open, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
 })();

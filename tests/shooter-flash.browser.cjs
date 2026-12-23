@@ -1,0 +1,154 @@
+/*
+ * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
+ *   PART=high|low|calm|page runs one part; SEED= and LEVEL= fly another journey. REPORT=1 also lists the worst moments.
+ *
+ * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
+ * A transition is a change of .1 in relative luminance with the darker side under .8, or, for saturated red
+ * (R / (R + G + B) at least .8 on one side), a change over 20 in (R - G - B) x 320. Two opposing ones are a flash.
+ * It counts when it covers a quarter of any 10 degree field (341 x 256 CSS pixels). The picture is judged at five
+ * times its size, where that field is smallest (68 x 51 game pixels); if it passes there, it passes at every size.
+ * WCAG's area is that of flashes happening concurrently. So a change counts when a quarter of some field around it
+ * has changed the same way within a tenth of a second and is still in that state: lit, or dark, all at one moment.
+ * n flashes a second means a quarter of a field had pixels that made n pairs of such changes within one second.
+ * "alone" drops the concurrency rule, so it also counts pixels that thin shots cross one after another. It is stricter
+ * than WCAG and only reported.
+ * The meter is checked first against flicker whose answer is known.
+ */
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,LIMIT=3;
+
+/* Runs in the page. cellsX x cellsY cells; a field is fw x fh cells. */
+function meterSource(){
+ const LUT=Float32Array.from({length:256},(_,v)=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4),DEEP=62;
+ window.createMeter=(W,H,cellsX,cellsY,fw,fh,fps)=>{
+  const N=W*H,C=cellsX*cellsY,cell=new Uint16Array(N),size=new Float32Array(C),span=Math.max(1,Math.round(fps/10));
+  for(let i=0;i<N;i++){cell[i]=Math.min(cellsY-1,Math.floor((i/W|0)*cellsY/H))*cellsX+Math.min(cellsX-1,Math.floor(i%W*cellsX/W));size[cell[i]]++;}
+  const ring=()=>({times:new Float32Array(N*DEEP).fill(-99),head:new Uint8Array(N)});
+  const kinds=[0,1].map(()=>({ext:new Float32Array(N).fill(-1),dir:new Int8Array(N),sat:new Uint8Array(N),alone:ring(),together:ring(),queue:[],once:0,aloneCount:0,last:null,was:new Uint8Array(N),since:new Int32Array(N).fill(-999),live:[new Float32Array(C),new Float32Array(C)]}));
+  const note=(r,i,t)=>{r.times[i*DEEP+r.head[i]]=t;r.head[i]=(r.head[i]+1)%DEEP;};
+  let frame=0;
+  const fields=[];for(let y=0;y+fh<=cellsY;y++)for(let x=0;x+fw<=cellsX;x++){const list=[];let total=0;for(let b=0;b<fh;b++)for(let a=0;a<fw;a++){const c=(y+b)*cellsX+x+a;list.push(c);total+=size[c];}fields.push({list,total});}
+  const share=(f,sums)=>{let s=0;for(const c of f.list)s+=sums[c];return s/f.total;};
+  const count=(r,now)=>{let flashes=0,area=0,once=0;for(let n=1;n<=DEEP/2-1;n++){const sums=new Float32Array(C);for(let i=0;i<N;i++)if(r.times[i*DEEP+(r.head[i]-2*n+DEEP)%DEEP]>=now-1.0001)sums[cell[i]]++;let a=0;for(const f of fields)a=Math.max(a,share(f,sums));if(n===1)once=a;if(a<.25)break;flashes=n;area=a;}return {flashes,area,once};};
+  return {
+   /* For general and for red: flashes in the last second and the share of the field they cover. */
+   add(d){
+    frame++;const now=frame/fps,turns=kinds.map(()=>({now,frame,lists:[[],[]],good:[new Uint8Array(C),new Uint8Array(C)]}));
+    for(let i=0,p=0;i<N;i++,p+=4){
+     const R=LUT[d[p]],G=LUT[d[p+1]],B=LUT[d[p+2]];
+     for(let k=0;k<2;k++){
+      const q=kinds[k];let v,step,sat=1;
+      if(k){v=Math.max(0,(R-G-B)*320);step=20.0001;sat=R>0&&R>=.8*(R+G+B)?1:0;}else{v=.2126*R+.7152*G+.0722*B;step=.1;}
+      if(q.ext[i]<0){q.ext[i]=v;q.sat[i]=sat;continue;}
+      const change=v-q.ext[i];let turn=0;
+      if(q.dir[i]>=0&&change<=-step&&(sat||q.sat[i])&&(k||v<.8))turn=-1;
+      else if(q.dir[i]<=0&&change>=step&&(sat||q.sat[i])&&(k||q.ext[i]<.8))turn=1;
+      if(turn){q.dir[i]=turn;q.ext[i]=v;q.sat[i]=sat;note(q.alone,i,now);const way=turn>0?0:1;turns[k].lists[way].push(i);if(q.since[i]>frame-span)q.live[1-way][cell[i]]--;q.live[way][cell[i]]++;q.since[i]=frame;}
+      else if((q.dir[i]>0&&change>0)||(q.dir[i]<0&&change<0)){q.ext[i]=v;q.sat[i]=sat;}
+     }
+    }
+    return kinds.map((q,k)=>{
+     q.queue.push(turns[k]);
+     for(let way=0;way<2;way++)for(const f of fields)if(share(f,q.live[way])>=.25)for(const t of q.queue)for(const c of f.list)t.good[way][c]=1;
+     if(q.queue.length>=span){
+      const t=q.queue.shift();let any=false;
+      for(let way=0;way<2;way++)for(const i of t.lists[way]){if(q.since[i]===t.frame)q.live[way][cell[i]]--;if(t.good[way][cell[i]]&&q.was[i]!==way+1){q.was[i]=way+1;note(q.together,i,t.now);any=true;}}
+      q.last=any?count(q.together,t.now):null;
+     }
+     if(frame%6===0){const a=count(q.alone,now);q.once=a.once;q.aloneCount=a.flashes;}
+     return {flashes:q.last?.flashes||0,area:q.last?.area||0,once:q.once,alone:q.aloneCount};
+    });
+   }
+  };
+ };
+ /* Flicker with known answers, n flashes a second for three seconds at 60 frames. */
+ window.checkMeter=()=>{
+  const W=180,H=270,run=(paint)=>{const m=createMeter(W,H,10,15,4,3,60),d=new Uint8ClampedArray(W*H*4);let g=0,r=0;for(let f=0;f<180;f++){for(let i=0;i<W*H;i++){const c=paint(i%W,i/W|0,f);d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];}const o=m.add(d);g=Math.max(g,o[0].flashes);r=Math.max(r,o[1].flashes);}return [g,r];};
+  const on=(f,hz)=>Math.floor(f*hz*2/60)%2,gray=v=>[v,v,v];
+  return {
+   'whole picture, 2 a second':run((x,y,f)=>gray(on(f,2)*200)),'whole picture, 5 a second':run((x,y,f)=>gray(on(f,5)*200)),
+   'small patch, 10 a second':run((x,y,f)=>gray(x<20&&y<20?on(f,10)*200:0)),'faint, 10 a second':run((x,y,f)=>gray(on(f,10)*40)),
+   'red and black, 5 a second':run((x,y,f)=>[on(f,5)*200,0,0]),'one lasting change':run((x,y,f)=>gray(f>60?200:0)),
+   'one-frame strobe, 5 a second':run((x,y,f)=>gray(f%12?0:200)),'quarter-second fades, 2 a second':run((x,y,f)=>gray(120-120*Math.cos(f/30*2*Math.PI))),
+   'broad bands sweeping by, 5 a second':run((x,y,f)=>gray((y+f*6)%72<36?200:0)),'thin shots, 8 a second':run((x,y,f)=>gray((y+f*5)%38<8&&x%30<8?200:0))
+  };
+ };
+}
+
+/* Flies the whole journey through the game's own drawing and measures every frame. */
+async function film({high,difficulty,seed}){
+ const core=ShooterCore,data={...ShooterStages,...ShooterWorlds,...ShooterBosses},W=180,H=270;
+ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
+ const box=document.createElement('div');box.append(canvas);
+ const g=core.createGame({data,difficulty,seed}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(W,H,10,15,4,3,60);
+ const stages={},events={},moments=[];let tail=0,time=0,hit='',last='',taken='',recent=[];
+ while(tail<120&&time<2400){
+  g.lives=Math.max(g.lives,4);
+  if(g.stage.next?.low)g.capsules=high?2:0;
+  // Every stage also loses a ship.
+  if(g.state==='play'&&hit!==g.stage.id&&g.stageTime>(g.stage.kind==='boss'?9:7)&&g.ship.dead<=0&&g.ship.taken<=0&&!g.boss.dying){hit=g.stage.id;g.ship.ships=1;g.ship.halo=false;g.ship.safe=0;Object.assign(g.bullets[0],{on:true,x:g.ship.x,y:246,vx:0,vy:1,size:2,t:0,near:false});}
+  for(let k=0;k<2;k++)g.step(pilot.fly(g));
+  time+=1/60;
+  for(let i=0;i<g.eventCount;i++){const e=g.events[i];view.show(e,g);const name=e.type==='playerHit'?'playerHit '+e.role:e.type;events[name]=(events[name]||0)+1;recent.push([time,name]);}
+  g.drain();view.step(1/60,g);view.draw(g,time);
+  // The banner is part of the page, so its dark band is painted here at the same place and strength.
+  if(g.state==='ready'||g.state==='clear'||g.mirrorWarn||(g.mirrored&&g.mirrorLeft>5)){ctx.fillStyle='rgba(7,4,15,.86)';ctx.fillRect(0,108,W,g.state==='ready'?70:32);}
+  if(g.state==='ending'||g.state==='over'){tail++;ctx.fillStyle='rgba(7,4,15,.84)';ctx.fillRect(0,0,W,H);}
+  const [general,red]=meter.add(ctx.getImageData(0,0,W,H).data),s=stages[g.stage.id]||(stages[g.stage.id]={flashes:0,area:0,red:0,redArea:0,alone:0,sum:0,frames:0});
+  if(general.flashes>s.flashes||(general.flashes===s.flashes&&general.flashes&&general.area>s.area)){s.flashes=general.flashes;s.area=general.area;
+   while(recent.length&&recent[0][0]<time-1)recent.shift();s.at=g.stageTime;s.state=g.state;s.attack=g.boss.on?g.boss.attack.id+' '+g.boss.attack.state+' phase '+(g.boss.phase+1)+(g.boss.dying?' dying':''):'';s.near=[...new Set(recent.map(r=>r[1]))].filter(n=>n!=='shot').join(', ');}
+  if(red.flashes>s.red||(red.flashes===s.red&&red.area>s.redArea&&red.flashes)){s.red=red.flashes;s.redArea=red.area;}
+  s.alone=Math.max(s.alone,general.alone);s.sum+=general.once;s.frames++;
+  if(Math.round(time*60)%240===0)await new Promise(r=>setTimeout(r));
+ }
+ return {stages,events,state:g.state,time};
+}
+
+(async()=>{
+ const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch({headless:true}),errors=[];
+ const open=async(options={})=>{
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
+  await page.addInitScript(meterSource);
+  if(options.clock)await page.clock.install({time:0});
+  await page.goto(new URL('index.html',root).href);return {context,page};
+ };
+ const ready=async options=>{const o=await open(options);await o.page.locator('.maze-card').scrollIntoViewIfNeeded();await o.page.locator('.maze-card .arcade-bar .is-next').click();await o.page.waitForSelector('.arcade-screen[data-state="ready"]');return o;};
+ const journey=async(name,options,plan)=>{
+  const {context,page}=await ready(options);await page.evaluate(()=>{document.querySelector('.maze-card').style.display='none';});const r=await page.evaluate(film,plan);await context.close();
+  const worlds={};
+  for(const [id,s] of Object.entries(r.stages)){const w=worlds['w'+id[0]]||(worlds['w'+id[0]]={flashes:0,area:0,stage:'',red:0,redArea:0,alone:0,sum:0,frames:0});if(s.flashes>w.flashes||(s.flashes===w.flashes&&s.area>w.area)){w.flashes=s.flashes;w.area=s.area;w.stage=id;}w.red=Math.max(w.red,s.red);w.redArea=Math.max(w.redArea,s.redArea);w.alone=Math.max(w.alone,s.alone);w.sum+=s.sum;w.frames+=s.frames;}
+  console.log(`${name}: ${Object.keys(r.stages).length} stages, ${Math.round(r.time)} s, ${r.state}`);
+  console.table(Object.fromEntries(Object.entries(worlds).map(([w,v])=>[w,{'flashes a second':v.flashes,'of the field':Math.round(v.area*100)+'%',stage:v.stage,'red a second':v.red,alone:v.alone,'mean share flashing':(v.sum/v.frames*100).toFixed(1)+'%'}])));
+  if(process.env.REPORT)for(const [id,s] of Object.entries(r.stages))if(s.flashes>1||s.red>1)console.log(id,`${s.flashes} (${Math.round(s.area*100)}%) red ${s.red} (${Math.round(s.redArea*100)}%) alone ${s.alone}`,`at ${s.at?.toFixed(1)} s`,s.state,s.attack,'|',s.near);
+  if(process.env.REPORT)console.log(JSON.stringify(r.events));
+  assert.equal(r.state,'ending',name);
+  for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red])assert(n<=LIMIT,`${id}: ${n} flashes a second`);
+  return {...r,worlds};
+ };
+ const seen=new Set(),events=new Set(),keep=r=>{Object.keys(r.stages).forEach(s=>seen.add(s));Object.keys(r.events).forEach(e=>events.add(e));};
+ try{
+  {const {context,page}=await open(),known=await page.evaluate(()=>checkMeter());await context.close();console.log('meter',JSON.stringify(known));
+   assert.deepEqual(known['thin shots, 8 a second'],[0,0]);
+   const near=(name,g,r)=>{const [a,b]=known[name];assert(a>=g&&a<=g+1&&b>=r&&b<=r+1,name);};near('whole picture, 2 a second',2,0);near('whole picture, 5 a second',5,0);near('one-frame strobe, 5 a second',5,0);near('quarter-second fades, 2 a second',2,0);near('broad bands sweeping by, 5 a second',5,0);assert(known['red and black, 5 a second'][1]>=5);
+   for(const name of ['small patch, 10 a second','faint, 10 a second','one lasting change'])assert.deepEqual(known[name],[0,0],name);}
+  if(!only||only==='high')keep(await journey('high roads, Drift',{}, {high:true,difficulty:process.env.LEVEL||'drift',seed:+process.env.SEED||5}));
+  if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9}));
+  if(!only){assert.equal(seen.size,30,'all stages were filmed');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','stage','ending'])assert(events.has(e),`${e} was filmed`);}
+  if(!only||only==='calm'){
+   const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);
+   for(const w of Object.keys(full.worlds)){const share=v=>v.sum/v.frames;assert(calm.worlds[w].flashes<=full.worlds[w].flashes,w);assert(share(calm.worlds[w])<=share(full.worlds[w])+1e-6,`${w}: Reduce Motion flashes less`);}
+  }
+  if(!only||only==='page'){
+   // The whole page while each world lends its colors, on a stepped clock: 20 pictures a second.
+   const {context,page}=await ready({clock:true}),paper=await context.newPage();await paper.addInitScript(meterSource);await paper.goto('about:blank');await paper.evaluate(meterSource);
+   await paper.evaluate(()=>{window.meter=createMeter(360,225,16,10,4,3,20);window.most=[0,0];});
+   await page.locator('#play-game').click();await page.locator('.kv-dialog [data-act="play"]').click();
+   const shoot=async()=>{const shot=(await page.screenshot({type:'png'})).toString('base64');await paper.evaluate(async b64=>{const image=new Image();image.src='data:image/png;base64,'+b64;await image.decode();const c=window.c||(window.c=Object.assign(document.createElement('canvas'),{width:360,height:225})),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(image,0,0,360,225);meter.add(x.getImageData(0,0,360,225).data).forEach((r,k)=>{most[k]=Math.max(most[k],r.flashes);});},shot);};
+   for(const id of ['1-1','2-1','3-1','4-1','5-1','6-1','7-1']){await page.evaluate(id=>ShooterGame.game.begin(id),id);for(let i=0;i<30;i++){await page.clock.runFor(50);await shoot();}}
+   const most=await paper.evaluate(()=>most);console.log(`page recolor: general ${most[0]}, red ${most[1]} flashes a second`);assert(most[0]<=LIMIT&&most[1]<=LIMIT);await context.close();
+  }
+  assert.deepEqual(errors,[]);console.log('PASS');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

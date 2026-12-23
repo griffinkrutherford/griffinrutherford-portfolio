@@ -232,8 +232,8 @@ window.ArcadeCabinets = (function () {
             // On a phone, where the machine stands closer than it fits, one steps back to see it turn.
             const near = current.window, W = stage.clientWidth, H = stage.clientHeight; let seen = near;
             if (W < 560) {
-                const t = clamp(Math.abs(((spin.yaw % 360) + 540) % 360 - 180) / 50, 0, 1), e = t * t * (3 - 2 * t), unit = Math.exp(mixed(Math.log(near.unit), Math.log(H / 2.1), e)), {crown} = current.sheet;
-                const x = mixed(near.left + W / near.unit / 2, .02, e), y = mixed(near.top + H / near.unit / 2, crown + .98, e);
+                const t = clamp(Math.abs(((spin.yaw % 360) + 540) % 360 - 180) / 50, 0, 1), e = t * t * (3 - 2 * t), unit = Math.exp(mixed(Math.log(near.unit), Math.log(Math.min(near.unit, H / 2.32)), e)), {crown} = current.sheet;
+                const x = mixed(near.left + W / near.unit / 2, .02, e), y = mixed(near.top + H / near.unit / 2, crown + 1.07, e);
                 seen = {...near, unit, left: x - W / unit / 2, top: y - H / unit / 2};
             }
             look(seen, [[current, {...front, yaw: spin.yaw}], ...(parked ? [[parked, back]] : [])]);

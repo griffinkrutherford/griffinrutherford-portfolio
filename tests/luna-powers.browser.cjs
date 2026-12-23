@@ -1,6 +1,6 @@
 /*
  * Luna as a power-up, in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/luna-powers.browser.cjs
- *   PART=shooter|maze|calm runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
+ *   PART=shooter|maze|calm|phone runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
@@ -49,6 +49,15 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('calm',async()=>{ // Reduce Motion: she comes all the same, and only her place changes
    const {context,page}=await open({reducedMotion:'reduce'});await walk(page,'2-1');await page.waitForFunction(()=>run.luna.on);await page.waitForTimeout(300);await shot(page,'power-maze-calm');await context.close();
    const other=await open({reducedMotion:'reduce'});await fly(other.page,'2-1');await helmet(other.page);await other.page.waitForFunction(()=>ShooterGame.game.luna.on);await other.page.waitForTimeout(300);await shot(other.page,'power-kv-calm');await other.context.close();
+  });
+  await part('phone',async()=>{ // upright and lying: she is there, inside the picture, and her line fits the screen
+   for(const [way,viewport] of [['upright',{width:390,height:844}],['lying',{width:844,height:390}]]){
+    const phone={viewport,hasTouch:true,isMobile:true,deviceScaleFactor:3},fits=(page,text)=>page.evaluate(([text,W,H])=>{const e=[...document.querySelectorAll('.maze-dialog *')].find(e=>!e.children.length&&e.textContent.includes(text)&&e.getClientRects().length),r=e?.getBoundingClientRect();return !!r&&r.left>=-1&&r.right<=W+1&&r.top>=-1&&r.bottom<=H+1;},[text,viewport.width,viewport.height]);
+    {const {context,page}=await open(phone);await walk(page,'1-2');await page.waitForFunction(()=>run.luna.on);await page.waitForTimeout(500);await shot(page,`power-maze-phone-${way}`,'');assert.ok(await fits(page,'Good Girl: Luna from Lune Synth'),`her line fits, ${way}`);
+     const left=await page.evaluate(()=>run.left);await page.waitForFunction(n=>run.left<n-5,left);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`nothing is wider than the phone, ${way}`);await context.close();}
+    {const {context,page}=await open(phone);await fly(page,'2-1');await helmet(page);await page.waitForFunction(()=>ShooterGame.game.luna.on);await page.waitForTimeout(700);await shot(page,`power-kv-phone-${way}`,'');
+     assert.ok(await page.evaluate(()=>{const {luna}=ShooterGame.game;return luna.x>8&&luna.x<172&&luna.y>8&&luna.y<262;}),`she is in the picture, ${way}`);await context.close();}
+   }
   });
   assert.equal(errors.join('; '),'');assert.deepEqual(away,[],'nothing is asked of lunesynth.com');
  }finally{await browser.close();}

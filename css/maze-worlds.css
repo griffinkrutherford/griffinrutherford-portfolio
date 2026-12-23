@@ -132,7 +132,7 @@
 
 /* Levels that still need their code */
 .maze-world.is-locked { --world: #3a3350; grid-template-columns: 1fr; align-content: center; justify-items: center; min-height: 96px; color: #a49cbd; font: 400 11px/1.6 var(--pixel-font); }
-.maze-world.is-locked b { color: #5d5478; font-size: 34px; font-weight: 400; }
+.maze-world.is-locked b { color: #ffd93d; font-size: 64px; font-weight: 400; line-height: 1; text-shadow: 4px 4px 0 #5a1f8f; }
 .maze-level.is-locked { background: #120d1f; color: #a49cbd; box-shadow: inset 0 0 0 2px #3a3350; cursor: default; }
 .maze-title-card [data-hud="card-code"] { color: #8ff0a2; }
 @media (max-width: 640px) { .maze-screens .arcade-code { order: -1; } }

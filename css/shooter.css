@@ -311,3 +311,4 @@
     .kv-dialog[data-full] .kv-screen.is-title { padding-top: calc(var(--u) * 6); } .kv-dialog[data-full] .is-title .kv-cabinet { width: calc(100% - var(--u) * 240); } /* beside the sound and Close, not under them */
 }
 .kv-logo.is-sign > [aria-hidden] { display: none; } /* the drawn sign stands for them */
+.kv-dialog[data-full][data-slim] .kv-panel:has(.kv-power:not([hidden])) .kv-hint { top: calc(var(--below, 60px) + var(--u) * 50); }

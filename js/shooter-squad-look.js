@@ -59,12 +59,13 @@
         book: ['5555555555555|6777777777776|6666666666666', '6|7|6'], 'star+book': ['..111111111..|1122222222211|33.........33', '1|2|3'], 'crab+book': ['5.5.5.5.5.5.5|6666666666666|W.W.W.W.W.W.W', '5|6|W'],
         'book+moth': ['......1......|..111122222..|1112222333333', '.|1|3'], 'book+bell': ['1111111111111|2.2.2.2.2.2.2|3.3...3...3.3', '1|2|3'], 'book+ring': ['1111115111111|2222256522222|3333336333333', '1|2|3'], 'book+book': ['5111111111115|6222266622226|7333333333337', '5|6|7']
     };
-    /* The orb: every pixel that its circle touches is bright, so that what is seen is what can be hit. Then a dark ring, and soft light
-       outside it. Nothing else in the game has this green (tests/shooter-squad.test.cjs). */
-    const ORB = [], GLOW = [], GREEN = '#00ff66', FAR = 8;
+    /* The orb: every pixel that its circle touches is bright, so that what is seen is what can be hit. Then a dark ring and one pixel of
+       light. The rest of the light (LIGHT) lies under the ships, so that no hull is dyed. Nothing else in the game has this green. */
+    const ORB = [], RIM = [], LIGHT = [], GREEN = '#00ff66', FAR = 17;
     for (let y = -FAR; y < FAR; y++) for (let x = -FAR; x < FAR; x++) {
         const far = Math.hypot(x < 0 ? x + 1 : x, y < 0 ? y + 1 : y), out = Math.hypot(x + .5, y + .5);
-        if (far < Squad.ORB) ORB.push([x, y, out < 1 ? '#ffffff' : GREEN]); else if (out < Squad.ORB + 1.2) ORB.push([x, y, DARK]); else if (out < FAR - .5) GLOW.push([x, y, .5 * (1 - (out - 3.2) / 5) ** 1.5]);
+        if (far < Squad.ORB) ORB.push([x, y, out < 1 ? '#ffffff' : GREEN]); else if (out < Squad.ORB + 1.2) ORB.push([x, y, DARK]); else if (out < Squad.ORB + 2.2) RIM.push([x, y, .6]);
+        if (out < FAR - .5) LIGHT.push([x, y, .62 * (1 - out / FAR)]);
     }
     function create(makeCanvas) {
         const kept = new Map();
@@ -84,13 +85,15 @@
             return kept.get(key) || cut(key, WIDE, hull(id, {thrust, fire: !!fire, lean, loose, fade, hue, tucked}));
         }
         const dots = (ctx, x, y, r, n, turn, colour) => { ctx.fillStyle = colour; for (let k = 0; k < n; k++) ctx.fillRect(round(x + cos(k / n * 6.2832 + turn) * r), round(y + sin(k / n * 6.2832 + turn) * r), 1, 1); };
-        const orbs = [];
-        function shining(light) {
+        const lights = [], orbs = [];
+        /* `light` pixels in green, the brighter the higher the level, then `solid` ones. */
+        function shining(level, light, solid) {
             const c = makeCanvas(FAR * 2, FAR * 2), ctx = c.getContext('2d');
-            ctx.fillStyle = GREEN; for (const [x, y, a] of GLOW) { ctx.globalAlpha = a * light; ctx.fillRect(x + FAR, y + FAR, 1, 1); }
-            ctx.globalAlpha = 1; for (const [x, y, ink] of ORB) { ctx.fillStyle = ink; ctx.fillRect(x + FAR, y + FAR, 1, 1); }
+            ctx.fillStyle = GREEN; for (const [x, y, a] of light) { ctx.globalAlpha = a * (.55 + level * .15); ctx.fillRect(x + FAR, y + FAR, 1, 1); }
+            ctx.globalAlpha = 1; for (const [x, y, ink] of solid) { ctx.fillStyle = ink; ctx.fillRect(x + FAR, y + FAR, 1, 1); }
             return c;
         }
+        const pulse = (time, calm) => calm ? 2 : round(1.5 + 1.5 * sin(time * 3)); // two seconds from bright to bright
         const covers = new Map();
         function cover(id, whole) {
             const key = whole ? id : `${id}-`; let c = covers.get(key); if (c) return c;
@@ -118,10 +121,9 @@
                 const birth = i === 0 && age < BIRTH ? floor(age / BIRTH * 3) : 3, sand = g.power.t > 0 ? min(6, Math.ceil(g.power.t / g.power.full * 6)) : 0;
                 return side(id, f, g.time - g.firedAt < .09 ? 1 : 0, act < .28 ? 1 : 0, rest, id === 'bell+ring' ? sand : 3, s.tilt < -.4 ? -1 : s.tilt > .4 ? 1 : 0, birth, 4, g.time - g.passed[i] < PASSING ? 2 : 0); // it shimmers while something goes through it
             },
-            orb(ctx, x, y, time, calm) {
-                const level = calm ? 2 : round(1.5 + 1.5 * sin(time * 3)); // two seconds from bright to bright
-                ctx.drawImage(orbs[level] ||= shining(.55 + level * .15), round(x) - FAR, round(y) - FAR);
-            },
+            /* First the light, then all the ships, and the orb after everything else. */
+            light(ctx, x, y, time, calm) { const k = pulse(time, calm); ctx.drawImage(lights[k] ||= shining(k, LIGHT, []), round(x) - FAR, round(y) - FAR); },
+            orb(ctx, x, y, time, calm) { const k = pulse(time, calm); ctx.drawImage(orbs[k] ||= shining(k, RIM, ORB), round(x) - FAR, round(y) - FAR); },
             /* How far a fighter's picture stands outside its place in the row, which is narrower than its wings. */
             aside: id => SHIPS[id] ? 5 : 2,
             covers(ctx, g) {
@@ -144,5 +146,5 @@
             }
         };
     }
-    return {create, fighter, hull, ORB, GREEN, WIDE, TALL};
+    return {create, fighter, hull, ORB, RIM, LIGHT, GREEN, WIDE, TALL};
 });

@@ -243,12 +243,17 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
             for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
+        /* A part of the orb, at both edges where they are joined. */
+        function shine(part, g, time) {
+            const {x, y} = g.ship, wrap = g.rules.wrap; squadLook[part](ctx, x, y, time, sight.calm);
+            if (wrap && (x < 17 || x > W - 17)) squadLook[part](ctx, x < 17 ? x + W : x - W, y, time, sight.calm);
+        }
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
             if (g.state === 'over') return;
             const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1;
-            if (s.dead <= 0) { ctx.globalAlpha = quiet; powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place); ctx.globalAlpha = 1; }
+            if (s.dead <= 0) { shine('light', g, time); ctx.globalAlpha = quiet; powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place); ctx.globalAlpha = 1; }
             for (let i = 0; i < s.ships; i++) if (i !== lead) {
                 const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - lead) * WING;
                 if (kind && kind !== 'own') place(squadLook.beside(g, n, time, sight.calm), x + (i < lead ? -1 : 1) * squadLook.aside(kind), s.y, wrap); else place(me, x, s.y, wrap);
@@ -332,6 +337,7 @@
             const {ship: s2} = g;
             for (const shot of g.shots) if (shot.on) to.drawImage(shotLooks[0][0], Math.round(shot.x - 1), Math.round(shot.y - up - 4));
             if (s2.dead > 0) return;
+            squadLook.light(to, s2.x, s2.y - up, time, stillMotion.matches);
             const lead = s2.ships >> 1, me = squadLook.plain('', 1, 0, s2.tilt < -.4 ? -1 : s2.tilt > .4 ? 1 : 0, 0, s2.safe > 0 ? 1 : 0, '', s2.ships > 1 ? 1 : 0);
             for (let i = 0; i < s2.ships; i++) {
                 const n = i < lead ? i : i - 1, kind = i !== lead && g.wings[n], crew = kind && kind !== 'own', c = crew ? squadLook.beside(g, n, time, stillMotion.matches) : me;
@@ -409,9 +415,8 @@
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying && !(whole && g.boss.last.off)) drawBossBar(g);
-            const {x, y, dead} = g.ship; if (dead > 0 || g.state === 'over' || g.state === 'clear' && g.outcome) return;
-            squadLook.orb(ctx, x, y, time, calm); // over everything: the one place that can be hit
-            if (g.rules.wrap && (x < 12 || x > W - 12)) squadLook.orb(ctx, x < 12 ? x + W : x - W, y, time, calm);
+            if (g.ship.dead > 0 || g.state === 'over' || g.state === 'clear' && g.outcome) return;
+            shine('orb', g, time); // over everything: the one place that can be hit
         }
 
         return {

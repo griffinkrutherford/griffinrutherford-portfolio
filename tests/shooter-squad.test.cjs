@@ -84,6 +84,11 @@ test('the orb that is drawn is what can be hit, pixel for pixel, on every ship a
     for (const id of [...POWERS, ...MIXTURES]) { const g = room([]); g.ship.x = 90; id.split('+').forEach(k => g.take(k)); assert.equal(g.power.id, id); g.ship.halo = false; check(g, id); }
 });
 
+test('the light of the orb leaves the hulls their colors: one pixel of it at most lies on a ship', () => {
+    const solid = new Set(Look.ORB.map(([x, y]) => `${x},${y}`)), beside = (x, y) => [-1, 0, 1].some(i => [-1, 0, 1].some(j => solid.has(`${x + i},${y + j}`)));
+    assert(Look.RIM.length > 8); for (const [x, y] of Look.RIM) assert(!solid.has(`${x},${y}`) && beside(x, y), `${x},${y}`);
+});
+
 test('whatever comes at the others passes through them, shot, body or beam, and they shimmer; nothing takes them away', () => {
     for (const id of ['own', ...ALL]) {
         const g = room([id, 'star']); g.ship.x = 90;

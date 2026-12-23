@@ -681,10 +681,10 @@
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
         for (const name of ['resume', 'next', 'restart', 'map', 'scoresButton', 'keep']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
-        ui.restart.classList.toggle('glass-btn-primary', first === 'restart');
+        ui.restart.classList.toggle('glass-btn-primary', first === 'restart' && !entry);
         ui.entry.hidden = !entry;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
-        ui[first].focus({preventScroll: true});
+        if (entry) entry.focus(); else ui[first].focus({preventScroll: true});
     }
 
     function pause() {

@@ -49,7 +49,7 @@ window.createMazeScreens = function (game) {
         const node = el('button', 'maze-level'), done = progress.isCleared(stage.index), best = progress.best(stage.index), time = progress.time(stage.index);
         node.type = 'button'; node.dataset.level = stage.id;
         node.classList.add(done ? 'is-cleared' : 'is-open');
-        node.append(el('b', '', stage.id), el('span', 'maze-level-state', done ? `Cleared${time ? ` ${clock(time)}` : ''}` : stage.boss ? 'Boss' : 'Open'));
+        node.append(el('b', '', stage.id), el('span', 'maze-level-state', done ? time ? clock(time) : 'Cleared' : stage.boss ? 'Boss' : 'Open'));
         node.setAttribute('aria-label', `${stage.id}, ${stage.name}${stage.boss ? ', boss' : ''}${done ? `, cleared${time ? ` in ${clock(time)}` : ''}` : ''}${best ? `, practice best ${points(best)}` : ''}`);
         node.addEventListener('focus', () => pick(stage));
         node.addEventListener('click', () => { pick(stage); if (matchMedia('(pointer: coarse)').matches) return; practise(); });
@@ -232,7 +232,7 @@ window.createMazeScreens = function (game) {
             for (let i = 0; i < 7; i++) d.boss(i, walk + 70 + i * 28, i % 2 ? -Math.round(Math.abs(Math.sin(t * 60)) * 3) : -Math.round(Math.abs(Math.cos(t * 60)) * 3));
             for (let i = 0; i < 4; i++) d.ghost(i, walk - 12 + i * 17, 0, LEFT);
             d.pac(walk - 36, LEFT);
-            if (t > 0.86) { d.put(art.pac[RIGHT][1], d.w / 2, d.y); }
+            if (t > 0.88) d.pac(-10 + (t - 0.88) / 0.12 * (d.w / 2 + 10), RIGHT); // somebody forgot the lights
         }}
     ];
 
@@ -250,7 +250,7 @@ window.createMazeScreens = function (game) {
             ghost(look, x, dy, dir) { put(art.ghosts[look][Math.floor(d.time * 7) % 2], x, y + dy); put(art.eyes[dir], x, y + dy - 1); },
             boss: (look, x, dy = 0, blue = false) => put(skin.bosses[look][blue ? 'blue' : 'normal'], x, y - 4 + dy)};
         const paint = now => {
-            d.time = (now - begun) / 1000;
+            d.time = Math.max(0, (now - begun) / 1000); // the first frame can carry a time from before the scene began
             c.fillStyle = '#07040f'; c.fillRect(0, 0, w, h);
             show.draw(d, still.matches ? 0.62 : Math.min(1, d.time / length));
             if (d.time >= length) finishScene(); else frame = requestAnimationFrame(paint);

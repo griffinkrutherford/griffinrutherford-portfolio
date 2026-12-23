@@ -91,7 +91,12 @@
     .maze-dialog .maze-mode { flex: 1 1 40%; }
     .maze-detail { position: sticky; bottom: -14px; z-index: 1; gap: 8px 12px; margin: 4px; padding: 10px 12px; font: 400 10px/1.6 var(--pixel-font); }
     .maze-detail .maze-cast { gap: 8px; max-width: 150px; }
-    .maze-cast li span { display: none; }
+    .maze-cast li span, .maze-detail-best { display: none; }
     .maze-screens[data-screen="scores"] .arcade-board { font-size: 11px; }
 }
 @media (prefers-reduced-motion: no-preference) { .maze-toast { animation: maze-note .2s steps(4); } @keyframes maze-note { from { transform: translate(-50%, 16px); } } }
+@media (min-width: 769px) and (min-height: 700px) {
+    .maze-screens .arcade-board { font-size: 16px; }
+    .maze-screens .arcade-board th, .maze-screens .arcade-board td { padding: 8px 14px; }
+}
+.maze-screens .arcade-board td:nth-child(4), .maze-screens .arcade-board th:nth-child(4) { padding-left: 14px; }

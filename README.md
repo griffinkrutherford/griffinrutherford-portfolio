@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-22: The maze has six worlds with 18 levels, seven new ghosts, six bosses, four difficulties, power-ups, awards, short scenes, and a level 256 that is broken on purpose. Every level is open for practice; only a game from level 1 counts for the top ten, which stays in the browser. Each level lends the page its colors, and "Keep this look" saves them.
 - 2026-12-22: The game card is now a small arcade: arrows, swipes, and arrow keys switch between the maze and Kaleidovoid, an original space shooter with seven worlds, 30 stages, eight bosses, four difficulties, a practice map, and a top ten kept in the browser. Its files load only when it is picked, and each world lends the page its colors until the game closes.
 - 2026-12-22: The homepage glass now comes from the Liquid Glass library (MIT, vendored in `vendor/liquid-glass`), the same one as on the Coherascent Labs site. Its WebGL shader refracts in Chrome, Safari, Firefox, and on phones. The maze game is redrawn as pixel art with hand-made sprites, a pixel font, flying pixels, and faint scanlines.
 - 2026-12-22: Rebuilt the homepage glass (edge refraction in Chromium, a painted fallback elsewhere, pointer highlights, a slow contour-line backdrop, and theme colors that stay readable). The maze is now a playable game with its own Play game button, four distinct ghosts, and a self-playing demo that plans ahead. Retro Mode has its own button beside it.
@@ -47,6 +48,8 @@ To run this portfolio locally:
    ```bash
    git clone https://github.com/griffinkrutherford/griffinrutherford-portfolio.git
    ```
+
+The maze's worlds are plain data on top of those rules: `js/maze-layouts.js` (the mazes, one character per tile), `js/maze-ghosts.js`, `js/maze-bosses.js`, and `js/maze-levels.js` (worlds, levels, difficulties). `js/maze-art.js` and `js/maze-skin.js` draw them, `js/maze-screens.js` holds the map, scores, awards, and scenes, and `js/maze-progress.js` and `js/arcade-scores.js` save to the browser only. All of it loads when the card comes near. `node --test tests/maze-levels.test.cjs` proves every tile can be reached and every level and boss beaten; `node tests/maze-sim.cjs 16 normal wide` prints how hard each level is for the pilot.
 
 The game selector is `js/arcade.js` (its header explains how to add a third game). The shooter's rules (`js/shooter-core.js`), journey (`js/shooter-stages.js`), and pilot (`js/shooter-pilot.js`) run without a page: `node --test tests/shooter-core.test.cjs tests/shooter-content.test.cjs` checks them and proves every stage can be beaten, and `node tests/shooter-sim.cjs 3 drift` prints what each stage costs the pilot. `node tests/shooter.browser.cjs` checks the page and how well bullets and enemies stand out from each sky (`PART=eyes` for that alone). `tests/shooter-gallery.html` shows all the art.
 

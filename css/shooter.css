@@ -121,7 +121,7 @@
     .kv-dialog .kv-tools .glass-btn { padding: .6rem .2rem .5rem; font-size: calc(var(--u) * 8); }
     /* Menus use all the room under the score, not just the picture. */
     .kv-dialog:not([data-state="playing"]) .kv-stage { position: static; }
-    .kv-dialog:not([data-state="playing"]) .kv-stage::after { display: none; }
+    .kv-dialog:not([data-full], [data-state="playing"]) .kv-stage::before, .kv-dialog:not([data-full], [data-state="playing"]) .kv-stage::after { display: none; }
     .kv-dialog:not([data-state="playing"]) .kv-pad { height: 0; min-height: 0; overflow: hidden; }
     .kv-screen { gap: calc(var(--u) * 9); padding: calc(var(--u) * 8); inset: var(--below, calc(var(--u) * 87)) calc(var(--u) * 7) max(calc(var(--u) * 7), env(safe-area-inset-bottom)); }
     .kv-screen h3 { font-size: calc(var(--u) * 16); }
@@ -222,7 +222,7 @@
 /* A small picture in a wide window: its menus take the room beside it as well. */
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-panel { grid-template-columns: auto minmax(calc(var(--u) * 260), auto); }
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-stage { position: static; justify-self: center; }
-.kv-dialog[data-spread]:not([data-state="playing"]) .kv-stage::after { display: none; }
+.kv-dialog[data-spread]:not([data-full], [data-state="playing"]) .kv-stage::before, .kv-dialog[data-spread]:not([data-full], [data-state="playing"]) .kv-stage::after { display: none; }
 .kv-dialog[data-spread] .kv-screen { left: var(--beside, 0); }
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-pad { visibility: hidden; }
 .kv-dialog[data-slim] .kv-logo { margin-inline: calc(var(--u) * -4); font-size: calc(var(--u) * 24); } .kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
@@ -261,7 +261,6 @@
 .kv-dialog[data-full] .kv-panel { display: block; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .kv-dialog[data-full] .kv-panel::after { display: none; }
 .kv-dialog[data-full] .kv-panel .kv-stage { position: absolute; inset: 0; background: none; }
-.kv-dialog[data-full] .kv-stage::after { display: block; }
 .kv-dialog[data-full] .kv-stage > canvas:first-child { position: absolute; left: 0; top: 0; }
 .kv-dialog[data-full] .kv-side { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); width: auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0; pointer-events: none; }
 .kv-dialog[data-full] .kv-side > :not(.kv-stats, .kv-tools, .kv-power, .kv-squad) { display: none; }

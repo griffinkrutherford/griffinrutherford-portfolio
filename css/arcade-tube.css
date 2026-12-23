@@ -1,49 +1,47 @@
 /*
  * The glass of an old picture tube, the same over both arcade games: menus, play, and the demo pictures on the card.
- * One still layer over each screen; it never moves or repaints, so reduced motion keeps it. The switch in the pause
- * menus sets data-tube="off" on the page (js/arcade.js, Arcade.tube).
+ * One layer over each screen: dark lines, a color grille, a curved dark edge. It never moves, so reduced motion keeps it.
+ * It is laid on as "overlay": what the lit rows gain the dark rows lose, black stays black and white stays white.
+ * Bright things glow through a small soft copy of the picture (.arcade-glow). The switch in the pause menus sets
+ * data-tube="off" on the page (js/arcade.js, Arcade.tube).
  *
  * The games say where their pixels are, always in whole device pixels:
  *   --pixel     one game pixel        --lit-rows  the bright part of its row; a dark line fills the rest
+ *   --lit, --dark                     the gray of both; together they average to half, which changes nothing
  *   --third     a third of a pixel, for the red, green and blue grille; --grille 0 leaves the grille out
  *   --line-top, --line-left           where the first whole game pixel begins, if not in the corner
  */
 .maze-screen, .maze-stage, .kv-stage, .kv-tube {
-    --tube-line: 3, 0, 10; --tube-shade: 4, 1, 12; --tube-shine: 255, 255, 255; --tube-corner: calc(var(--pixel, 3px) * 5) / calc(var(--pixel, 3px) * 4);
+    --tube-rows:
+        repeating-linear-gradient(90deg, rgba(255, 64, 64, calc(.12 * var(--grille, 0))) 0 var(--third, 1px), rgba(64, 255, 64, calc(.12 * var(--grille, 0))) var(--third, 1px) calc(var(--third, 1px) * 2), rgba(64, 64, 255, calc(.12 * var(--grille, 0))) calc(var(--third, 1px) * 2) calc(var(--third, 1px) * 3), transparent calc(var(--third, 1px) * 3) var(--pixel, 3px)) var(--line-left, 0px) 0,
+        repeating-linear-gradient(var(--lit, #808080) 0 var(--lit-rows, 2px), var(--dark, #808080) var(--lit-rows, 2px) var(--pixel, 3px)) 0 var(--line-top, 0px);
 }
-.maze-screen, .maze-stage { --tube-line: 14, 3, 4; --tube-shade: 15, 5, 5; --tube-shine: 255, 240, 214; } /* brick and lamplight */
-.kv-stage, .kv-tube, .maze-stage { border-radius: var(--tube-corner); }
+.kv-stage, .kv-tube, .maze-stage { border-radius: calc(var(--pixel, 3px) * 5) / calc(var(--pixel, 3px) * 4); }
 .maze-screen::after, .maze-stage::after, .kv-stage::after, .kv-tube::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; mix-blend-mode: overlay;
     background:
-        radial-gradient(ellipse 60% 34% at 24% 7%, rgba(var(--tube-shine), .1), transparent 72%),
-        radial-gradient(ellipse 78% 74% at 50% 50%, transparent 58%, rgba(var(--tube-shade), .34) 88%, rgba(var(--tube-shade), .72)),
-        repeating-linear-gradient(90deg, rgba(255, 40, 70, calc(.07 * var(--grille, 1))) 0 var(--third, 1px), rgba(60, 255, 120, calc(.05 * var(--grille, 1))) var(--third, 1px) calc(var(--third, 1px) * 2), rgba(60, 110, 255, calc(.08 * var(--grille, 1))) calc(var(--third, 1px) * 2) var(--pixel, 3px)) var(--line-left, 0px) 0,
-        repeating-linear-gradient(transparent 0 var(--lit-rows, 2px), rgba(var(--tube-line), var(--lines, .3)) var(--lit-rows, 2px) var(--pixel, 3px)) 0 var(--line-top, 0px);
-    box-shadow: inset 0 0 calc(var(--pixel, 3px) * 3) rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .08);
+        radial-gradient(ellipse farthest-corner at 50% 50%, transparent 76%, rgba(0, 0, 0, .6)),
+        var(--tube-rows);
 }
-/* Gives back the light the lines take. */
-.maze-screen canvas, .maze-stage canvas, .maze-around, .kv-stage canvas, .kv-tube canvas, .kv-around { filter: brightness(1.13) saturate(1.08); }
-/* A game that fills a phone: the phone's own corners are the tube's, and the shade stays clear of the picture's middle. */
+/* The bowed edge of the glass, in plain black. */
+.maze-screen::before, .maze-stage::before, .kv-stage::before, .kv-tube::before {
+    content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none; border-radius: inherit;
+    background: radial-gradient(ellipse 190% 50.1% at 50% 50%, transparent 99.7%, #000 99.9%), radial-gradient(ellipse 50.1% 190% at 50% 50%, transparent 99.7%, #000 99.9%);
+}
+/* The light around bright things. */
+.arcade-glow { position: relative; display: block; pointer-events: none; mix-blend-mode: screen; opacity: .5; image-rendering: auto !important; }
+/* A game that fills a phone has the phone's own corners. */
 :is(.maze-dialog, .kv-dialog)[data-full] :is(.maze-stage, .kv-stage) { border-radius: 0; }
-:is(.maze-dialog, .kv-dialog)[data-full] :is(.maze-stage, .kv-stage)::after { box-shadow: none; }
-/* In a cabinet the machine has a glass of its own, with its own reflection and shade. */
+/* In a cabinet the machine has a glass of its own, with its own edge. */
 .arcade-plate :is(.maze-screen, .kv-tube) { border-radius: 0; }
-.arcade-plate :is(.maze-screen, .kv-tube)::after {
-    box-shadow: none;
-    background:
-        repeating-linear-gradient(90deg, rgba(255, 40, 70, calc(.07 * var(--grille, 1))) 0 var(--third, 1px), rgba(60, 255, 120, calc(.05 * var(--grille, 1))) var(--third, 1px) calc(var(--third, 1px) * 2), rgba(60, 110, 255, calc(.08 * var(--grille, 1))) calc(var(--third, 1px) * 2) var(--pixel, 3px)) var(--line-left, 0px) 0,
-        repeating-linear-gradient(transparent 0 var(--lit-rows, 2px), rgba(var(--tube-line), var(--lines, .3)) var(--lit-rows, 2px) var(--pixel, 3px)) 0 var(--line-top, 0px);
-}
+.arcade-plate :is(.maze-screen, .kv-tube)::after { z-index: 3; background: var(--tube-rows); } /* over the picture, which the machine lifts */
+.arcade-plate .arcade-glow { z-index: 2; }
+.arcade-plate :is(.maze-screen, .kv-tube)::before { display: none; }
 
 /* Kaleidovoid's last boss switches the set off. */
-.kv-stage::after { transition: opacity .8s; }
-.kv-dialog[data-off] .kv-stage::after { opacity: .3; }
+.kv-stage::before, .kv-stage::after { transition: opacity .8s; }
+.kv-dialog[data-off] .kv-stage::before, .kv-dialog[data-off] .kv-stage::after { opacity: .3; }
 
 /* Switched off by the player, or by a system that asks for more contrast. */
-[data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after { display: none; }
-[data-tube="off"] :is(.maze-screen canvas, .maze-stage canvas, .maze-around, .kv-stage canvas, .kv-tube canvas, .kv-around) { filter: none; }
-@media (prefers-contrast: more), (forced-colors: active) {
-    :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after { display: none !important; }
-    :is(.maze-screen canvas, .maze-stage canvas, .maze-around, .kv-stage canvas, .kv-tube canvas, .kv-around) { filter: none !important; }
-}
+[data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, [data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, [data-tube="off"] .arcade-glow { display: none; }
+@media (prefers-contrast: more), (forced-colors: active) { :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, .arcade-glow { display: none !important; } }

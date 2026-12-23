@@ -278,7 +278,7 @@
         }
 
         return {
-            fit, surround, settle, draw, remember,
+            fit, surround, settle, remember, draw(...now) { draw(...now); window.Arcade?.tube.glow(canvas); },
             /* Shows what happened in the rules: rising points and flying pixels. */
             show(event, game, time) {
                 if (event.points) popups.push({points: event.points, t: event.t, time});

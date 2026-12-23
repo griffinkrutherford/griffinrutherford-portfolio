@@ -409,7 +409,7 @@
         }
 
         return {
-            draw, drawOutside, surround, prepare: enter,
+            draw(...now) { draw(...now); window.Arcade?.tube.glow(canvas); }, drawOutside, surround, prepare: enter,
             fit(width, height) {
                 const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
                 if (canvas.width !== W) { canvas.width = W; canvas.height = H; }

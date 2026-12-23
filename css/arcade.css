@@ -5,7 +5,8 @@
 .arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--pixel-font); color: #fff; }
 .arcade-name strong { font: 400 20px/1.1 var(--pixel-font); text-transform: uppercase; }
 [data-game="maze"] .arcade-name strong { text-transform: none; } /* aMAZEment is written the way it is meant */
-.arcade-name span { font-size: 12px; line-height: 1.4; color: #e2dcf2; }
+.arcade-name strong.is-sign { width: calc(var(--dot) * 166); height: calc(var(--dot) * 44); max-width: 100%; overflow: hidden; color: transparent; background: center / calc(var(--dot) * 166) calc(var(--dot) * 44) no-repeat; image-rendering: pixelated; }
+.arcade-name span { font-size: calc(var(--ui-pixel, 1.5px) * 8); line-height: 1.4; color: #e2dcf2; }
 .arcade-name i { display: flex; gap: 6px; }
 .arcade-name b { width: 6px; height: 6px; background: rgba(255, 255, 255, .34); }
 .arcade-name b.is-on { background: #ffd93d; }
@@ -20,7 +21,7 @@
 .maze-screen.from-right, .arcade-screen.from-right { animation: arcade-in .28s steps(7) both; --from: 36px; }
 .maze-screen.from-left, .arcade-screen.from-left { animation: arcade-in .28s steps(7) both; --from: -36px; }
 @keyframes arcade-in { from { opacity: .2; transform: translateX(var(--from)); } }
-@media (max-width: 640px) { .arcade-name strong { font-size: 16px; } .arcade-name span { font-size: 11px; } }
+@media (max-width: 640px) { .arcade-name strong { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .maze-screen, .arcade-screen { animation: none !important; } }
 /* As wide as it can be, whichever game stands in it. */
 .maze-card { width: min(100%, 584px); box-sizing: border-box; }
@@ -103,3 +104,4 @@
 /* The sound switch in both games: a pixel speaker, with waves or crossed out */
 .arcade-sound { display: block; width: 24px; height: 24px; margin: -3px auto; background: currentColor; -webkit-mask: var(--speaker) center / contain no-repeat; mask: var(--speaker) center / contain no-repeat; --speaker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM7 5h1v2H7zM8 3h1v1H8zM9 4h1v4H9zM8 8h1v1H8zM10 2h1v1h-1zM11 3h1v6h-1zM10 9h1v1h-1z'/%3E%3C/svg%3E"); }
 [aria-pressed="true"] > .arcade-sound { --speaker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM7 4h1v1H7zM8 5h1v2H8zM9 5h1v2H9zM10 4h1v1h-1zM7 7h1v1H7zM10 7h1v1h-1z'/%3E%3C/svg%3E"); }
+@media (max-width: 350px) { .maze-card { padding-inline: 5px; } .arcade-bar { gap: 2px; } .arcade-bar .arcade-arrow { min-width: 44px; min-height: 44px; } }

@@ -204,7 +204,7 @@
     const bosses = {
         awake: {
             key: 'awake', name: 'Wide Awake', nick: 'Wide Awake', look: 7, boss: true, hp: 6, speed: 0.84, restless: true,
-            note: 'Eat a bright pellet, then bite it. A wall that spits you at it knocks it out for a while.',
+            note: 'Take a token, then snap. A wall that spits you at it knocks it out for a while.',
             think(game, g, dt) {
                 g.boost = 1 + 0.07 * anger(game);
                 for (const maze of game.maze.variants) maze.mouth = game.swallowed ? mouth(game, g.t) : -1; // it waits where you will come out
@@ -215,7 +215,7 @@
         },
         stayed: {
             key: 'stayed', name: 'The One Who Stayed', nick: 'The One Who Stayed', look: 8, boss: true, hp: 6, speed: 0.82, base: 0, restless: true,
-            note: 'Eat a bright pellet, then bite it. Meeting your past stops it cold.',
+            note: 'Take a token, then snap. Meeting your past stops it cold.',
             think(game, g) { g.boost = 1 + 0.06 * anger(game); },
             fight: {
                 tick(game) {
@@ -240,17 +240,17 @@
     const WORLDS = [
         {name: 'Soft Hours', art: 'flesh', rule: 'soft', hint: 'The walls breathe. Let one swallow you: you come out fast, and nobody can stop you.', fruit: 'milk'},
         {name: 'Wrong Way Home', art: 'house', rule: 'selves', hint: 'Somebody is walking in your footsteps. Do not bump into yourself.', fruit: 'teacup'},
-        {name: 'The Hum', art: 'hum', rule: 'hum', hint: 'Sound is light. Where the dots are gone, nobody hears you.', fruit: 'fork'}
+        {name: 'The Hum', art: 'hum', rule: 'hum', hint: 'Sound is light. Where the coins are gone, nobody hears you.', fruit: 'fork'}
     ];
     /* world, name, layout, cast, page colours, power-ups, how hard (0 to 1), hooks */
     const {sheep, faller, molar, auntie, knock, almost, wasCinder, wasViolet, wasMinty, wasCustard, choir} = ghosts;
     const LIST = [
         [6, 'Soft Hours', 'softhours', [chaser, sheep, faller, shy], ['#a8557f', '#ffe9c9'], ['shield', 'magnet'], 0.72, soft],
         [6, 'Deep Sleep', 'deepsleep', [chaser, sheep, molar, faller], ['#6a4bab', '#ffd0d8'], ['shield', 'freeze', 'double'], 0.85, soft],
-        [6, 'Wide Awake', 'softhours', [bosses.awake, sheep, molar], ['#3b5ba5', '#ffd9a0'], null, 0.9, soft],
+        [6, 'Wide Awake', 'wideawake', [bosses.awake, sheep, molar], ['#3b5ba5', '#ffd9a0'], null, 0.9, soft],
         [7, 'Wrong Way Home', 'wronghome', [chaser, auntie, knock, shy], ['#5f7f35', '#ffcf8a'], ['shield', 'magnet'], 0.7, footsteps([8])],
         [7, 'Nobody\u2019s Kitchen', 'nobodyskitchen', [almost, auntie, knock, flanker], ['#2a7f7c', '#ffb3a0'], ['shield', 'freeze', 'double'], 0.8, footsteps([7, 15])],
-        [7, 'Welcome Back', 'wronghome', [bosses.stayed, auntie], ['#96622a', '#9fe0ff'], null, 0.85, footsteps([5, 11])],
+        [7, 'Welcome Back', 'welcomeback', [bosses.stayed, auntie], ['#96622a', '#9fe0ff'], null, 0.85, footsteps([5, 11])],
         [8, 'The Hum', 'hum', [wasCinder, wasViolet, wasCustard, choir], ['#4b4b66', '#f0f0ff'], ['shield', 'magnet'], 0.8, hum],
         [8, 'All of It at Once', 'allatonce', [wasCinder, wasMinty, choir, wasViolet, wasCustard], ['#5c2f86', '#7fffd0'], ['shield', 'freeze', 'double'], 0.9, hum],
         [8, 'Everything You Ate', 'hollow', [bosses.everything], ['#7a1222', '#ffc2b0'], null, 1, {art: 'hollow'}]

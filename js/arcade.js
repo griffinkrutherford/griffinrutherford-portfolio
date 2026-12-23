@@ -14,14 +14,44 @@
  * Start screens show the same arrows with Arcade.selector(host, id).
  * Arcade.theme.set(primary, secondary) lends the page a game's colours, Arcade.theme.restore() gives the visitor's back.
  * The visitor's saved colours are never written.
+ *
+ * Arcade.pixels keeps every pixel whole, whatever the screen's ratio of device pixels is:
+ *   --ui-pixel (on the page, a CSS length) is one pixel of the panels: letters are 8 of them high, titles 16 or 24, borders 1, 2 or 3.
+ *   pixels.ui             the same number
+ *   pixels.scale(room)    CSS size of one game pixel, for room CSS pixels per game pixel: the largest whole number of device pixels that fits
+ *   pixels.snap(element)  moves an element by less than a device pixel, so that its corner sits on one. Call it when the layout rests.
+ *   pixels.onChange(run)  hears when the window moves to a screen with another ratio, or the page is zoomed
  */
 (function () {
     'use strict';
-    const VERSION = '11';
+    const pixels = (() => {
+        const MIN = 1.3, heard = new Set(); // letters of 8 * 1.3 = 10.4 CSS pixels are the smallest that read well
+        const ratio = () => window.devicePixelRatio || 1;
+        const size = () => Math.ceil(MIN * ratio() - 0.01) / ratio();
+        const apply = () => document.documentElement.style.setProperty('--ui-pixel', `${size()}px`);
+        let query = null;
+        const watch = () => {
+            query = matchMedia(`(resolution: ${ratio()}dppx)`);
+            query.addEventListener('change', () => { apply(); watch(); heard.forEach(run => run()); }, {once: true});
+        };
+        apply(); watch();
+        return {
+            get ui() { return size(); },
+            scale: room => { const whole = Math.floor(room * ratio() + 0.001); return (whole < 1 ? room * ratio() : whole) / ratio(); },
+            snap(element) {
+                element.style.translate = 'none';
+                const box = element.getBoundingClientRect(), off = v => (Math.round(v * ratio()) - v * ratio()) / ratio(), x = off(box.left), y = off(box.top);
+                if (Math.abs(x) > 0.001 || Math.abs(y) > 0.001) element.style.translate = `${x}px ${y}px`;
+            },
+            onChange(run) { heard.add(run); return () => heard.delete(run); }
+        };
+    })();
+    window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
+    const VERSION = '12';
     const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'aMAZEment', line: 'Eat every dot, mind the ghosts.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], biggest: ratio => Math.ceil(350 / 270 * ratio), styles: ['css/arcade-scores.css', 'css/shooter.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}
+        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbours.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], biggest: ratio => Math.ceil(350 / 270 * ratio), styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}
     ];
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
@@ -78,6 +108,14 @@
     mazeScreen.before(bar); card.append(note);
 
     const ARROW = '<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h1v8h-1zM4 1h1v6h-1zM3 2h1v4h-1zM2 3h1v2h-1z" fill="currentColor"/></svg>';
+    /* aMAZEment has lettering of its own, drawn in maze-street.js. The name stays in the page as text. */
+    let lettering = '';
+    function wordmark() {
+        if (lettering || !window.MazeStreet) return lettering;
+        const {WORD, wordmark: draw} = window.MazeStreet, c = document.createElement('canvas'), x = c.getContext('2d');
+        c.width = WORD.W; c.height = WORD.H; draw((px, py, w, h, colour) => { x.fillStyle = colour; x.fillRect(px, py, w, h); }, 0, 0);
+        return (lettering = c.toDataURL());
+    }
     /* Arrows, the name between them and a dot per game. onPick(id) hears about every change. */
     function selector(host, id, onPick) {
         const inside = host !== bar; // a start screen: a small machine stands next to the name
@@ -91,7 +129,10 @@
             host.dataset.game = id = now;
             const mini = host.querySelector('.arcade-mini');
             if (mini) { mini.onerror = () => mini.remove(); mini.src = `${base}${FOLDER}${now}/mini.webp`; }
-            host.querySelector('strong').textContent = game.name; host.querySelector('span').textContent = game.line;
+            const title = host.querySelector('strong'), sign = game.id === 'maze' && wordmark();
+            title.textContent = game.name; title.classList.toggle('is-sign', !!sign);
+            if (sign) { title.style.backgroundImage = `url(${sign})`; title.style.setProperty('--dot', `${pixels.scale(1)}px`); } else title.style.backgroundImage = '';
+            host.querySelector('span').textContent = game.line;
             host.querySelectorAll('b').forEach((dot, i) => dot.classList.toggle('is-on', GAMES[i] === game));
             host.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-label', `${button.dataset.step < 0 ? 'Previous' : 'Next'} game: ${step(now, Number(button.dataset.step)).name}`));
         };
@@ -210,7 +251,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {
+    window.Arcade = {pixels,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

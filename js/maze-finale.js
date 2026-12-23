@@ -13,7 +13,7 @@
     const STILL = [4.5, 5.5, 7], NAME = 'YOU', INK = 3, HINTS = [20, 40, 60];
     /* Who comes when you call, what they say, and how much it hurts. look: a ghost, or a boss from 10 up. */
     const CALLS = [
-        {who: [0], name: 'Cinder', line: '\u201cYou again. You bit me on the very first street.\u201d A long breath. \u201cWhere are you?\u201d', hurt: 5},
+        {who: [0], name: 'Cinder', line: '\u201cYou again. You snapped at me on the very first street.\u201d A long breath. \u201cWhere are you?\u201d', hurt: 5},
         {who: [1], name: 'Violet', line: '\u201cI was four tiles ahead of you. I always am. I already have my coat on.\u201d', hurt: 8},
         {who: [2, 3], name: 'Minty and Custard', line: '\u201cIs it scary?\u201d Custard asks. You say yes. \u201cAll right,\u201d says Custard. \u201cHold the line.\u201d', hurt: 12},
         {who: [10], name: 'The Landlord', line: '\u201cYour deposit. Yes. I still have it. I was always going to give it back.\u201d A door closes. \u201cI will bring it.\u201d', hurt: 17},
@@ -21,12 +21,12 @@
         {who: [14, 15, 16, 17], name: 'everybody else', line: 'Nobody says hello. You can hear shoes, and a clock, and somebody waking up. \u201cWe are outside,\u201d they say. \u201cAll of us. Open the door.\u201d', hurt: 34}
     ];
     const WORDS = {
-        hello: 'hello. you have fed me so well.', move: ['please keep moving. i like to watch you.', 'do not stop. i would lose my place.'],
+        hello: 'hello. you have saved up so much of me.', move: ['please keep moving. i like to watch you.', 'do not stop. i would lose my place.'],
         lean: ['where', 'is somebody there?', 'i can hear you being quiet.'], bluff: ['', 'there you are.', 'i see you. i do. say something.'],
-        doubt: ['i thought i saw somebody.', 'was i alone the whole time?', 'then who has been eating?'],
-        caught: ['oh. there you are.', 'you taste the same every time.', 'again, please.', 'you can not be used up. isn\u2019t that nice?'],
+        doubt: ['i thought i saw somebody.', 'was i alone the whole time?', 'then who has been collecting?'],
+        caught: ['oh. there you are.', 'you are worth the same every time.', 'again, please.', 'you can not be spent. isn\u2019t that nice?'],
         wake: 'i remember you now. all of you.', alone: ['nobody is coming. i asked them.', 'please do not pause. i would have to be alone.', 'there is no one to call. do not look.'],
-        help: ['who is that? i did not eat that.', 'they are outside. tell them you are not home.', 'that is not fair. there were always only you.', 'why do they stand in front of you?', 'please. it is loud.', 'i was going to be everybody.'],
+        help: ['who is that? i did not pocket that.', 'they are outside. tell them you are not home.', 'that is not fair. there were always only you.', 'why do they stand in front of you?', 'please. it is loud.', 'i was going to be everybody.'],
         blocked: ['move, please.', 'you are in the way.', 'they will leave too.'],
         name: 'it is my game now. i will just sign.', save: ['thank you for playing.', 'i did very well.'], forgot: ['there was one more. was there one more?', 'it was short. i know it was short.', 'who'], none: ''
     };

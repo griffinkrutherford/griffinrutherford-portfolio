@@ -97,7 +97,7 @@
                 else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.ships > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, ship.y); } }
                 if (s.wordT > 3.6) say(s, 'closing', api);
                 const push = (hands.move || 0) + clamp((hands.drag || 0) * 3, -1, 1), half = (ship.ships - 1) * 8 + 11, edge = ship.x < half ? -1 : ship.x > W - half ? 1 : 0;
-                s.push = edge && push * edge > .2 && s.door > .4 && ship.dead <= 0 ? s.push + dt : max(0, s.push - dt * .5);
+                s.push = edge && push * edge > .2 && s.door > .4 && ship.dead <= 0 ? s.push + max(dt, abs(hands.drag || 0) / 288) : max(0, s.push - dt * .5);
                 if (s.push > .12) { api.clear(); g.out = true; ship.x = edge < 0 ? g.outside.w - 12 : 12; ship.safe = max(ship.safe, 1.2); s.stuck = 0; s.hop = 1.6; s.at = slots(g) >> 1; s.wordT = 9; api.emit('exit', ship.x, ship.y, edge); }
             },
             voice(api, s, dt) {

@@ -495,7 +495,7 @@
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
     let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
-    const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
+    const input = {move: 0, climb: 0, drag: 0, lift: 0, reach: 24, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
     const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
@@ -554,28 +554,34 @@
         window.addEventListener('blur', pause); window.addEventListener('pagehide', pause);
     }
 
-    /* Fingers and mouse: drag anywhere on the panel, one to one. A new touch fires at once, so tapping can hit the beat. */
+    /* Fingers and mouse: drag anywhere on the screen, one to one. The first finger flies, the others tap and change color.
+       A new touch fires at once, so tapping can hit the beat. */
+    const fingersDown = new Map(), flying = event => state === 'playing' && !event.target.closest('button');
+    let flown = setting('shooterFlown') === 'true', travelled = 0;
     function hold() {
-        const fingersDown = new Map();
-        ui.panel.addEventListener('pointerdown', event => {
-            if (state !== 'playing' || event.target.closest('button')) return;
+        ui.dialog.addEventListener('pointerdown', event => {
+            if (!flying(event)) return;
+            if (event.isPrimary) fingersDown.clear();
             fingersDown.set(event.pointerId, {x: event.clientX, y: event.clientY});
-            ui.panel.setPointerCapture?.(event.pointerId);
             pressed.tap = true; held.touch = true;
+            try { ui.panel.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ }
         });
-        ui.panel.addEventListener('pointermove', event => {
+        ui.dialog.addEventListener('pointermove', event => {
             const from = fingersDown.get(event.pointerId);
             if (from === undefined) return;
-            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2);
-            drag += (event.clientX - from.x) * scale; lift += (from.y - event.clientY) * scale;
+            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2), dx = event.clientX - from.x, dy = from.y - event.clientY;
             from.x = event.clientX; from.y = event.clientY;
+            if (fingersDown.keys().next().value !== event.pointerId) return;
+            drag += dx * scale; lift += dy * scale;
+            if (!flown && (travelled += Math.hypot(dx, dy)) > 30) { flown = true; setting('shooterFlown', 'true'); }
         });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.dialog.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
         ui.fuses[1].addEventListener('pointerdown', event => { event.preventDefault(); pressed.fuse = true; });
         ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
         ui.stage.addEventListener('contextmenu', event => event.preventDefault());
         ui.dialog.addEventListener('touchmove', event => { if (state === 'playing') event.preventDefault(); }, {passive: false});
+        ui.dialog.addEventListener('touchstart', event => { if (flying(event)) event.preventDefault(); }, {passive: false}); // or Safari takes it for its back gesture or a zoom
     }
     function watch() {
         window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
@@ -635,7 +641,7 @@
         const key = event.key.toLowerCase();
         if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (UPS.has(key)) held.up = false; if (DOWNS.has(key)) held.down = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
     }
-    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; };
+    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; fingersDown.clear(); };
 
     /* ---------- Screens ---------- */
 
@@ -1005,6 +1011,7 @@
     /* Said until it has been done once on this device. */
     function lesson() {
         if (game.state !== 'play' || game.stage.kind === 'boss') return '';
+        if (!flown && fingers.matches) return 'Drag anywhere to fly.';
         if (!fighters.size && game.enemies.some(e => e.state !== STATES.OFF && e.cargo && e.y > 20)) return 'A captor holds a fighter. Shoot the captor down, and the fighter is yours.';
         if (game.fusable && !fused()) return fingers.matches ? 'Fuse makes your two fighters one of another kind. Or keep both.' : 'F fuses your two fighters into one of another kind. Or keep both.';
         return '';
@@ -1014,7 +1021,7 @@
     function dress() {
         const {world, stage} = game;
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
-        const tip = game.rules.beat ? 'Drag anywhere to fly. Tap on the beat for double.' : 'Drag anywhere to fly.';
+        const tip = game.rules.beat ? 'Tap on the beat for double.' : '';
         if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
         ui.shift.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
@@ -1032,7 +1039,7 @@
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id;
         for (let i = 0; i < steps; i++) {
-            const far = Math.hypot(drag, lift), share = far > 2.4 ? 2.4 / far : 1, part = drag * share; // as fast as the ship may follow a finger
+            const share = Math.min(1 / (steps - i), input.reach / (Math.hypot(drag, lift) || 1)), part = drag * share; // all of it within this frame
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
             drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; input.fuse = pressed.fuse; pressed.tap = pressed.shift = pressed.fuse = false;

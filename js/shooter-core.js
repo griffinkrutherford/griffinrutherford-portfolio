@@ -546,7 +546,9 @@
             ship.cool = cool; g.firedAt = g.time;
             emit('shot', ship.x, ship.y - 8, 0, '', ship.hue, beat);
         }
+        let sweptX = 0, sweptY = 0; // how far a finger threw the ship in this step, 0 when no faster than it always could
         function movePlayer(input, dt) {
+            sweptX = sweptY = 0;
             if (ship.safe > 0) ship.safe -= dt;
             if (ship.cool > 0) ship.cool -= dt;
             if (ship.taken > 0) { ship.taken -= dt; ship.takenY = Math.max(156, ship.takenY - dt * 80); if (ship.taken <= 0) { ship.safe = 2.2; } }
@@ -558,7 +560,7 @@
             }
             const flip = g.mirrored ? -1 : 1, x0 = ship.x, y0 = ship.y, half = (ship.ships - 1) / 2 * WING;
             // Slanting is no faster than straight, for keys, sticks and fingers alike.
-            const mx = input.move || 0, my = input.climb || 0, dx = input.drag || 0, dy = input.lift || 0, most = SHIP_SPEED * 2.4 * dt;
+            const mx = input.move || 0, my = input.climb || 0, dx = input.drag || 0, dy = input.lift || 0, most = input.reach || SHIP_SPEED * 2.4 * dt;
             const keys = SHIP_SPEED * dt / Math.max(1, Math.hypot(mx, my)), finger = Math.min(1, most / (Math.hypot(dx, dy) || 1));
             const go = (mx * keys + dx * finger) * flip;
             let rise = my * keys + dy * finger;
@@ -569,6 +571,7 @@
             let low = LEFT, high = g.out ? g.outside.w - LEFT : RIGHT;
             if (g.rules.throat) { dream.throat(ship.y); low = Math.max(low, g.wallL + 8); high = Math.min(high, g.wallR - 8); }
             ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + half, high - half);
+            if (Math.hypot(ship.x - x0, ship.y - y0) > SHIP_SPEED * 2.4 * dt + 1e-6) { sweptX = g.rules.wrap ? go : ship.x - x0; sweptY = ship.y - y0; }
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14); ship.climb += (clamp((y0 - ship.y) / (dt * SHIP_SPEED), -1, 1) - ship.climb) * Math.min(1, dt * 14);
             powers.follow(dt, x0, y0); flank.tick(dt);
@@ -589,11 +592,25 @@
         }
         /* Is anything at x,y (with half size r) inside one of the ships? The body is kind: smaller than it looks. */
         function touches(x, y, rx, ry) {
+            if (sweptX || sweptY) return crossed(x, y, 2.6 + rx, 4 + ry);
             if (Math.abs(y - ship.y) > 4 + ry) return false;
             for (let i = 0; i < ship.ships; i++) {
                 let dx = Math.abs(x - ship.x - (i - (ship.ships - 1) / 2) * WING);
                 if (g.rules.wrap && dx > W / 2) dx = W - dx;
                 if (dx < 2.6 + rx) return true;
+            }
+            return false;
+        }
+
+        /* A fast finger jumps over nothing: the whole way of this step counts, not only its end. */
+        function crossed(x, y, rx, ry) {
+            for (let i = 0; i < ship.ships; i++) {
+                let dx = x - ship.x - (i - (ship.ships - 1) / 2) * WING, from = 0, to = 1;
+                if (g.rules.wrap) dx -= Math.round(dx / W) * W;
+                const dy = y - ship.y;
+                if (sweptX) { const a = (-rx - dx) / sweptX, b = (rx - dx) / sweptX; from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b)); } else if (Math.abs(dx) >= rx) continue;
+                if (sweptY) { const a = (-ry - dy) / sweptY, b = (ry - dy) / sweptY; from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b)); } else if (Math.abs(dy) > ry) continue;
+                if (from <= to) return true;
             }
             return false;
         }
@@ -667,7 +684,7 @@
                 b.x += b.vx * dt; b.y += b.vy * dt;
                 if (g.rules.wrap && b.x >= -1 && b.x <= W + 1) b.x = wrapX(b.x);
                 if (b.t < 0 || b.y > floor || b.y < -30 || b.x < -12 || b.x > W + 12 || b.t > 9) { b.on = false; continue; }
-                if (Math.abs(b.y - ship.y) > 16 + near || ship.dead > 0) continue;
+                if (Math.abs(b.y - ship.y) > 16 + near + Math.abs(sweptY) || ship.dead > 0) continue;
                 if (touches(b.x, b.y, b.size, b.size)) { if (ship.safe <= 0 && ship.taken <= 0) b.on = false; struck(); }
                 else if (!b.near && ship.safe <= 0 && touches(b.x, b.y, b.size + 5 + near, b.size + 2 + near)) { b.near = true; powers.grazed(); flank.grazed(); gain(10 * pay * g.multiplier * (1 + height())); emit('bulletNear', b.x, b.y); }
             }
@@ -754,7 +771,7 @@
                 moveEnemy(e, dt);
                 if (e.state === OFF || e.state === BACK || e.dancer || ship.dead > 0) continue;
                 const r = ROLES[e.role];
-                if (Math.abs(e.y - ship.y) < 20 && !(e.home && (e.state === PATH || e.state === JOIN)) && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
+                if (Math.abs(e.y - ship.y) < 20 + Math.abs(sweptY) && !(e.home && (e.state === PATH || e.state === JOIN)) && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
             }
             moveShots(dt);
             if (boss.on) runBoss(dt);

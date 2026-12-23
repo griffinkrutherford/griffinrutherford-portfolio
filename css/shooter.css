@@ -1,7 +1,7 @@
 /* Kaleidovoid's dialog and its cabinet on the homepage (js/shooter.js). --pixel is one game pixel. */
 .kv-dialog {
     position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
-    background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; font: 400 12px/1.6 var(--pixel-font); -webkit-user-select: none; user-select: none;
+    background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none; font: 400 12px/1.6 var(--pixel-font); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .kv-dialog:not([open]) { display: none; }
 .kv-dialog[open] { display: grid; place-items: center; }

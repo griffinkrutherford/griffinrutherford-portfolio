@@ -214,6 +214,10 @@ const fs=require('node:fs');
     assert(box.height>=44&&box.x>=0&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,`the Fuse button fits ${viewport.width}`);assert.equal(await p.page.locator('.kv-squad canvas:visible').count(),2);
     await p.page.screenshot({path:`${out}/squad-${viewport.width}.png`});await b.tap();await p.page.waitForFunction(()=>ShooterGame.game.wings[0]==='crab+moth');await p.context.close();
    }
+   for(const height of [600,720,800]){ // everything in the side panel stays on the screen
+    const p=await open({viewport:{width:1280,height}});await title(p.page);await play(p.page);await p.page.waitForFunction(()=>ShooterGame.game.state==='play');await give(p.page,'crab','moth');await game(p.page,g=>{g.take('lantern');g.take('comet');g.ship.halo=true;});
+    await p.page.waitForFunction(()=>!document.querySelector('.kv-squad [data-act="fuse"]').hidden);const box=await p.page.locator('.kv-tools [data-act="close"]').boundingBox();assert(box.y+box.height<=height,`Close is at ${box.y+box.height} of ${height}`);await p.context.close();
+   }
    // Practice in a later world starts with the squadron a journey would have by then.
    const late=await open({},()=>{localStorage.shooterCleared='1-1';});await title(late.page);await late.page.locator('[data-act="map"]').click();
    const stop=late.page.locator('.kv-stop[data-value="3-1"]:not([disabled])');assert.equal(await stop.count(),1);await stop.click();const go=late.page.locator('.kv-screen [data-act="practice"]');if(await go.count())await go.click();

@@ -225,3 +225,9 @@
 @media (max-width: 699px) { .kv-panel:has(.kv-screen:not([hidden])) :is(.kv-power, .kv-squad) { display: none; } .kv-hint { top: 40px; } }
 @media (max-width: 359px) { .kv-power b { font-size: 9px; max-width: 150px; } .is-mixtures .kv-pick { font-size: 10px; } }
 @media (min-width: 700px) and (max-height: 560px) { .kv-crew { padding: 0; } .kv-crew canvas { width: 20px; height: 20px; } .kv-crew b { font-size: 9px; } .kv-crew span { font-size: 8px; } .kv-crew li { column-gap: 6px; } .kv-screen.is-paused h3 { font-size: 16px; } }
+/* A low window: the list of keys makes way for the fighters. */
+@media (min-width: 700px) and (max-height: 820px) { .kv-side:has(.kv-squad:not([hidden])) .kv-keys { display: none; } }
+@media (min-width: 700px) and (max-height: 660px) {
+    .kv-side { gap: 8px; } .kv-stats { gap: 2px 10px; padding: 8px 12px 4px; } .kv-wide { grid-column: auto; } .kv-wide dd, .kv-stats dd { font-size: 12px; } .kv-tools { gap: 10px; }
+    .kv-power { gap: 2px 6px; padding: 4px 12px; } .kv-squad { gap: 6px; } .kv-squad ul { display: flex; padding: 2px 12px; } .kv-squad b { display: none; }
+}

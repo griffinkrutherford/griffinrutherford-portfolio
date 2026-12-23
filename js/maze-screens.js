@@ -65,6 +65,10 @@ window.createMazeScreens = function (game) {
         return node;
     }
 
+    /* Every small picture starts on a whole device pixel, like the game. The panel grows as it opens, so once more when it stands still. */
+    function align() { const snap = window.Arcade?.pixels?.snap; if (snap && !ui.screens.hidden) for (const small of ui.screens.querySelectorAll('canvas')) snap(small); }
+    ui.screens.parentElement.addEventListener('animationend', align); addEventListener('resize', align); window.Arcade?.pixels?.onChange(align);
+
     let detail = null;
     function pick(stage) {
         picked = stage;
@@ -76,7 +80,7 @@ window.createMazeScreens = function (game) {
             const who = el('li'), face = picture(skin.face(kind));
             who.append(face, el('span', '', kind.nick)); who.title = kind.note || ''; return who;
         }));
-        detail.box.style.setProperty('--world', stage.theme.primary);
+        detail.box.style.setProperty('--world', stage.theme.primary); align();
     }
     const practise = () => { if (picked && isOpen(picked)) play({practice: true, index: picked.index, difficulty: progress.difficulty}); };
 
@@ -178,7 +182,7 @@ window.createMazeScreens = function (game) {
         stop(); shown = name; setState('screen'); wear(null);
         ui.screens.hidden = false; ui.screens.replaceChildren(); ui.screens.dataset.screen = name; ui.screens.scrollTop = 0;
         ({map, scores, awards})[name](details);
-        const snap = window.Arcade?.pixels?.snap; if (snap) for (const small of ui.screens.querySelectorAll('canvas')) snap(small); // whole device pixels, like the game
+        align();
     }
 
     function key(event) {

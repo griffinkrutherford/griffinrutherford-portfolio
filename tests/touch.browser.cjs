@@ -22,6 +22,7 @@ const fs=require('node:fs');
    if(cdp)return cdp.send('Input.dispatchTouchEvent',{type:{down:'touchStart',move:'touchMove',up:down.size?'touchMove':'touchEnd',cancel:'touchCancel'}[type],touchPoints:type==='cancel'?[]:[...down.values()]});
    await page.evaluate(([type,id,x,y,first])=>{const held=window.__held=window.__held||{},at=type==='down'?held[id]={el:document.elementFromPoint(x,y),x,y}:held[id];if(x!==undefined){at.x=x;at.y=y;}
     const init={pointerId:id,pointerType:'touch',isPrimary:first,clientX:at.x,clientY:at.y,bubbles:true,cancelable:true};
+    if(type==='up')at.el.dispatchEvent(new Event('touchend',{bubbles:true,cancelable:true}));
     if(type==='down')at.free=at.el.dispatchEvent(new Event('touchstart',{bubbles:true,cancelable:true}));
     at.el.dispatchEvent(new PointerEvent('pointer'+type,init));},[type,id,x,y,type==='down'&&down.size===1]);
   };
@@ -36,7 +37,8 @@ const fs=require('node:fs');
    {
     const {context,page,touch,line}=await open(w,h);
     await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();
-    await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play',null,{timeout:45000});
+    await page.waitForSelector('.kv-dialog[data-state="title"]');assert.equal(await page.locator('.kv-line').textContent(),'Drag one finger anywhere to fly. The ship fires by itself.');await page.screenshot({path:`${out}/kaleidovoid-title-${name}-${tag}.png`});
+    await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play',null,{timeout:45000});
     const still=await quiet(page);await page.waitForSelector('.kv-hint:not([hidden])');assert.equal(await page.locator('.kv-hint').textContent(),'Drag anywhere to fly.');await page.screenshot({path:`${out}/kaleidovoid-${name}-${tag}.png`});
     const calm=()=>page.evaluate(()=>{const g=ShooterGame.game;g.ship.safe=1e9;g.ship.x=90;g.ship.y=200;});
     // Far from the picture: the lowest strip of the screen upright, the right edge on its side.
@@ -51,6 +53,11 @@ const fs=require('node:fs');
     await page.evaluate(()=>{ShooterGame.game.begin('3-1');ShooterGame.game.timer=.05;});await page.waitForFunction(()=>ShooterGame.game.state==='play',null,{timeout:45000});await page.waitForSelector('.kv-pad [data-act="shift"]:visible');await calm();a=await ship(page);
     const now=[base[0]-40,base[1]-30];await touch('down',2,...await middle(page,'.kv-pad [data-act="shift"]'));await page.waitForFunction(hue=>ShooterGame.game.ship.hue!==hue,a.hue,{timeout:3000}); // second finger, other color
     await line(1,now,[now[0]+30,now[1]],5);await touch('up',2);await wait(60);b=await ship(page);assert(Math.abs(b.x-a.x-30*step)<1,'and the first still flies');
+    // Sound, Fuse, Hold fire and the last boss's Pause: each under a second thumb, and the drag goes on.
+    const thumb=async(css,done)=>{await touch('down',2,...await middle(page,css));await wait(40);await touch('up',2);await page.waitForFunction(done,null,{timeout:3000});};
+    const loud=await page.evaluate(()=>document.querySelector('.kv-tools [data-act="mute"]').getAttribute('aria-pressed'));await thumb('.kv-tools [data-act="mute"]',()=>true);await wait(150);
+    assert.notEqual(await page.evaluate(()=>document.querySelector('.kv-tools [data-act="mute"]').getAttribute('aria-pressed')),loud,'sound, once');assert.equal(await page.locator('.kv-dialog').getAttribute('data-state'),'playing');
+    await line(1,[now[0]+30,now[1]],[now[0],now[1]],4);b=await ship(page);assert(Math.abs(b.x-a.x)<1,'still flying after it');
     await touch('down',3,w/2,h/2);await line(3,[w/2,h/2],[w/2+60,h/2],4);await wait(40);assert(Math.abs((await ship(page)).x-b.x)<.01,'only one finger flies');
     await touch('up',3);await touch('cancel',1);
     await wait(40);b=await ship(page);

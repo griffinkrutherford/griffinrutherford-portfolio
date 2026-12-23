@@ -576,6 +576,8 @@
             if (!flown && (travelled += Math.hypot(dx, dy)) > 30) { flown = true; setting('shooterFlown', 'true'); }
         });
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.dialog.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        // Browsers make no click of a second finger, so Pause, sound and Fuse are pressed here while the first one flies.
+        ui.side.addEventListener('touchend', event => { const button = event.target.closest('button'); if (button && state === 'playing' && fingersDown.size) { event.preventDefault(); button.click(); } }, {passive: false});
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
         ui.fuses[1].addEventListener('pointerdown', event => { event.preventDefault(); pressed.fuse = true; });
         ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
@@ -664,7 +666,7 @@
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">${LOGO}</p>
-            <p class="kv-line">One small ship, and more sky than there should be.</p>
+            <p class="kv-line">${fingers.matches ? autoFire ? 'Drag one finger anywhere to fly. The ship fires by itself.' : 'Drag one finger anywhere to fly.' : 'One small ship, and more sky than there should be.'}</p>
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
             <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');

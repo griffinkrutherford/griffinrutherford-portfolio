@@ -231,7 +231,7 @@
             const flow = Math.floor(t * 11);
             for (let k = 0; k < 192; k++) pal[k] = run[(k + 1920000 - flow) % 192];
             ix.set(petal);
-            const tx = live.ship * w, ty = 246;
+            const tx = live.ship * w, ty = live.view?.shipY ?? 246;
             for (let k = 0; k < eyes.length; k++) {
                 const e = eyes[k], ey = Math.floor((e.y + live.s * 0.4) % 322 - 26), ex = Math.floor(e.x + 4 * wave(t * 0.05 + e.p)), rx = e.r;
                 const want = clamp(0.9 * wave(t * 0.06 + e.p) + 0.1 + live.open * 0.7 + live.beat * 0.3, 0, 1), ry = rx * 0.64 * want;

@@ -179,6 +179,10 @@
             kill() { if (!free('kill', 0.03)) return; const s = chord + [0, 2, 4, 7, 9, 7, 4, 2][kills++ % 8]; tone('drop', pitch(s, 1), now(), 0.1, 0.2, fx, 0); noise(now(), 0.09, 900, 0.12, 'bandpass', fx); },
             combo(v) { run([0, 2, 4, 7].slice(0, 2 + Math.min(2, v || 0)), 0.05, 'box', 0.13); },
             capture() { sweep(900, 120, now(), 0.9, 0.2, 'thin'); }, beam() { if (free('beam', 0.4)) sweep(180, 420, now(), 0.7, 0.1, 'thin'); },
+            /* Captured fighters: a lock and relief; two that grow into one; one that comes off the wing. And a mixture that has run out. */
+            captured() { tone('deep', pitch(0), now(), 0.12, 0.25, fx, 0); run([4, 7, 11], 0.08, 'box', 0.18); },
+            fuse() { sweep(90, 700, now(), 0.6, 0.16, 'triangle'); run([0, 1, 4, 5, 7], 0.09, 'glass', 0.14); [0, 7, 11].forEach(s => tone('box', pitch(s), now() + 0.55, 0.8, 0.2, fx, 0)); },
+            loose() { run([4, 1], 0.12, 'drop', 0.18); }, ebb() { sweep(620, 300, now(), 0.4, 0.07, 'triangle'); },
             rescue() { run([0, 2, 4, 7, 9, 11], 0.07); }, extraLife() { run([0, 4, 7, 11, 14], 0.08); },
             lost() { sweep(400, 90, now(), 0.6, 0.2, 'triangle'); },
             item(v, kind) { const n = noteOf(kind); [0, 5, 9].forEach((s, i) => tone('box', pitch(4) * 2 ** ((n + s) / 12), now() + i * 0.05, 0.1, 0.22, fx, 0)); },

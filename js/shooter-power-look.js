@@ -1,0 +1,85 @@
+/*
+ * How power-ups and their mixtures look: the shots, the petals, the echoes and what circles the ship. The rules are in
+ * shooter-powers.js, and each entry there names a shape from SHAPES and its inks: light, middle, dark.
+ * On two-color stages a shot wears its own color instead, whatever it is made of. Shapes are cut once per color.
+ */
+(function (root, make) {
+    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterPowerLook = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const W = 180, {sin, cos, round, hypot, floor, PI} = Math, TAU = PI * 2, DARK = '#07040f';
+    const SHAPES = {
+        wisp: '.222.|21112|21112|21112|.222.', firefly: '..2..|.212.|21112|.212.|..2..', comet: '.111.|11111|11111|21112|.222.', bud: '...1...|..111..|.12121.|1212121|.32223.|..323..|...3...',
+        drop: '...1...|...1...|..111..|..112..|.11222.|1112223|1122233|.22333.', pane: '...1...|..111..|.11122.|1112223|.22233.|..233..|...3...', gem: '...1...|..121..|.12221.|1223221|.12221.|..121..|...1...', glow: '..111..|.11111.|1111111|2222222|.33333.',
+        ray: '111|111|222|222|222|222|222|222', needle: '.1.|.1.|111|.1.|.2.|.2.|.2.|.2.', moon: '.111.|11...|11...|21...|.222.', crest: '...111...|.1111111.|112222211|22.....22',
+        ice: '.......111.......|.....1111122.....|...11111222222...|..1111112222222..|..1112222222332..|.111222211222333.|.112222111122333.|11222221111223333|11222222112223333|.122222222233333.|.122223322233333.|..2222333233333..|..2223333333333..|...22333333333...|.....3333333.....|.......333.......',
+        petal: '.112|1122|1223|.23.', leaf: '...11|.1122|11222|12223|.233.', seed: '1..1|.22.|.22.|1..1', frost: '..1..1..|.1.11.1.|1.2112.1|.112211.|.112211.|1.2112.1|.1.11.1.|..1..1..', moth: '11...11|1211121|.22322.|.12321.|11...11'
+    };
+    const PLAIN_EDGE = new Set(['frost', 'seed', 'petal', 'leaf']); // too small for a dark line
+    const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), shade = (hex, k) => `rgb(${rgb(hex).map(v => round(v * k)).join()})`;
+
+    function create(makeCanvas) {
+        const cut = new Map();
+        function shape(name, inks) {
+            const key = `${name}|${inks}`; let made = cut.get(key);
+            if (made) return made;
+            const rows = SHAPES[name].split('|'), w = Math.max(...rows.map(r => r.length)), ink = (x, y) => rows[y]?.[x] > '0' ? inks[rows[y][x] - 1] : '';
+            made = makeCanvas(w + 2, rows.length + 2); const ctx = made.getContext('2d');
+            for (let y = -1; y <= rows.length; y++) for (let x = -1; x <= w; x++) {
+                const colour = ink(x, y) || (!PLAIN_EDGE.has(name) && (ink(x - 1, y) || ink(x + 1, y) || ink(x, y - 1) || ink(x, y + 1)) ? DARK : '');
+                if (colour) { ctx.fillStyle = colour; ctx.fillRect(x + 1, y + 1, 1, 1); }
+            }
+            cut.set(key, made);
+            return made;
+        }
+        /* The inks for this shot: its own, or those of its color. */
+        const sets = new Map();
+        function inksOf(s, hues) {
+            if (s.hue >= 0) { let set = sets.get(hues[s.hue]); if (!set) sets.set(hues[s.hue], set = ['#ffffff', hues[s.hue], shade(hues[s.hue], .5)]); return set; }
+            if (s.p.look !== 'ray') return s.p.inks;
+            const key = `ray${s.ink % 5}`; let set = sets.get(key); if (!set) sets.set(key, set = ['#ffffff', s.p.inks[1 + s.ink % 5], s.p.inks[1 + s.ink % 5]]);
+            return set;
+        }
+        const stamp = (ctx, picture, x, y) => ctx.drawImage(picture, round(x - picture.width / 2), round(y - picture.height / 2));
+        /* The tails go under every head. */
+        function tail(ctx, s, hues) {
+            const {tail: long} = s.p; if (!long) return;
+            const inks = inksOf(s, hues), v = hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v, thin = s.p.look === 'needle';
+            for (let k = 2; k < long; k++) {
+                const part = k / long, wide = thin || part > .66 ? 1 : part > .33 ? 2 : 3, sway = thin ? 1.6 * sin(k * .45 + s.life * 20) * part : 0;
+                if (!thin && part > .5 && k & 1) continue;
+                ctx.fillStyle = part < .35 ? inks[1] : inks[2]; ctx.fillRect(round(s.x - ux * k * 1.4 - uy * sway - wide / 2), round(s.y - uy * k * 1.4 + ux * sway), wide, 2);
+            }
+        }
+        function head(ctx, s, hues) {
+            stamp(ctx, shape(s.p.look, inksOf(s, hues)), s.x, s.y);
+            if (s.beat) { ctx.fillStyle = '#ffffff'; ctx.fillRect(round(s.x) - 4, round(s.y), 2, 1); ctx.fillRect(round(s.x) + 3, round(s.y), 2, 1); }
+        }
+        function ringOfDots(ctx, x, y, rx, ry, n, turn, colour) { ctx.fillStyle = colour; for (let k = 0; k < n; k++) { const a = k / n * TAU + turn; ctx.fillRect(round(x + cos(a) * rx), round(y + sin(a) * ry), 1, 1); } }
+
+        return {
+            shape,
+            shots(ctx, g, hues) {
+                for (const s of g.shots) if (s.on && s.p.look) tail(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look) head(ctx, s, hues);
+            },
+            /* What is beside the ship. `ghost` is the echo's picture. */
+            around(ctx, g, time, calm, ghost, place) {
+                const {ship, power, echoes, guards} = g, p = power.spec, t = calm ? 0 : time;
+                if (ship.dead > 0 || !power.a) return;
+                if (p.aura) for (let k = 0; k < 3; k++) ringOfDots(ctx, ship.x, ship.y, 46 - k * 13, 46 - k * 13, 44 - k * 12, t * (k & 1 ? -.3 : .3), p.inks[k]);
+                if (p.near && !p.charge) ringOfDots(ctx, ship.x, ship.y, 19, 19, 16, t * .6, p.inks[1]);
+                if (p.charge) for (let k = 0; k < p.charge; k++) { const a = k / p.charge * TAU - PI / 2, x = round(ship.x + cos(a) * 20), y = round(ship.y + sin(a) * 20), lit = k < power.charge || ship.halo; ctx.fillStyle = DARK; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = lit ? p.inks[1] : p.inks[2]; ctx.fillRect(x - 1, y - 1, 3, 3); }
+                if (p.echo) for (const e of echoes) if (e.on) { ctx.globalAlpha = .62; place(ghost, e.x, e.y, g.rules.wrap); ctx.globalAlpha = 1; if (p.echo.kind !== 'trail') ringOfDots(ctx, e.x, e.y, 10, 10, 8, t * 2, p.inks[1]); }
+                if (p.ring && p.ring.kind !== 'echo') for (let i = 0; i < p.ring.n; i++) {
+                    const o = guards[i]; if (o.rest > 0) { ctx.fillStyle = p.inks[2]; ctx.fillRect(round(o.x), round(o.y), 1, 1); continue; }
+                    if (p.ring.kind === 'comet') for (let k = 7; k > 0; k--) { const a = Math.atan2((o.y - ship.y) / .8, o.x - ship.x) - k * .13, r = 27 + (ship.ships - 1) * 7; ctx.fillStyle = k > 4 ? p.inks[2] : p.inks[1]; ctx.fillRect(round(ship.x + cos(a) * r) - 1, round(ship.y + sin(a) * 27 * .8) - 1, k > 4 ? 2 : 3, k > 4 ? 2 : 3); }
+                    stamp(ctx, shape(p.ring.kind === 'pane' ? 'pane' : 'firefly', p.inks), o.x, o.y);
+                }
+                if (p.turn) ringOfDots(ctx, ship.x, ship.y, 15 + (calm ? 0 : floor(time * 6) % 3), 15, 12, t, p.inks[1]);
+            }
+        };
+    }
+    return {create, SHAPES};
+});

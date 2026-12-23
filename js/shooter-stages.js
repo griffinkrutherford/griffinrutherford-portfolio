@@ -54,7 +54,7 @@
         hue: ['Two colors', 'A shot only hurts its own color. Press Shift, or the color button, to change yours.', 'Match the colors.'],
         wells: ['Bent space', 'Every shot curves near a well. Yours too.', 'Shots bend near wells.'],
         wrap: ['No edges', 'Leave on the left, come back on the right.', 'The edges join.'],
-        mirror: ['Mirror stretches', 'When the arrows glow, left is right. You get two seconds of warning.', 'Glowing arrows: left is right.'],
+        mirror: ['Mirror stretches', 'When the arrows glow, left is right. Forward stays forward.', 'Glowing arrows: left is right.'],
         dark: ['Lights out', 'You see what is near you. Shots always glow.', 'Lights are out.']
     };
 

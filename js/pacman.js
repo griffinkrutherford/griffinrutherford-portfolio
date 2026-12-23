@@ -609,6 +609,7 @@
         if (finale?.naming && !paused && state === 'playing' && finale.key(event)) return;
         if (state === 'screen') { screens.key(event); return; }
         if (state === 'scene') { event.preventDefault(); if (!event.repeat) screens.skipScene(); return; }
+        if (key === 'm' && !entry) { event.preventDefault(); if (!event.repeat) ui.mute.click(); return; }
         if (entry && key !== 'enter' && key !== ' ' && (key.length === 1 || key.startsWith('arrow'))) { // typing a name works from any button
             event.preventDefault(); entry.focus();
             document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: event.key, bubbles: true}));
@@ -710,7 +711,7 @@
         sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null, {boss: !!stage?.boss && !game.finale, last: !!game.finale});
         view.clear(); fitGame(); view.remember(game); showHud(); showMute();
         ui.stage.focus({preventScroll: true});
-        loop.start();
+        loop.start(); tellAward();
     }
 
     /* A counted run earns the code of every later level it reaches. */
@@ -795,7 +796,7 @@
         ui.dialog.dataset.state = 'over'; ui.pause.disabled = true; ui.restart.textContent = 'Play again';
         say(`${title}. ${text}`);
         ui.next.textContent = again ? 'One more?' : 'Next level';
-        showOverlay(title, text, [...(again ? ['next'] : []), 'restart', 'map', 'scoresButton', 'keep'], 'restart');
+        showOverlay(title, text, [...(again ? ['next'] : []), 'restart', 'map', 'scoresButton', 'keep'], 'restart'); tellAward();
     }
 
     /* A level is done: on to the next one, with a short scene when a new world begins. */
@@ -814,7 +815,7 @@
             say(`Level cleared. ${text}`);
             ui.next.textContent = 'Next level';
             showOverlay('Level clear', text, [...(more ? ['next'] : []), 'restart', 'map', 'keep'], more ? 'next' : 'restart');
-            return;
+            tellAward(); return;
         }
         if (last) award('end');
         if (home) award('home');
@@ -832,10 +833,17 @@
         begin({practice: true, index: window.MazeLevels.after(stage).index, difficulty: run.difficulty});
     }
 
+    /* An award counts at once and is told between levels: the latest first, one at a time, none in the first minute of play.
+       The very first level is ticked on the list without a word. */
+    const prizes = [];
+    let played = 0;
     function award(key) {
         const prize = progress?.earn(key);
-        if (!prize) return;
-        sound.play('award'); screens.toast(prize);
+        if (prize && key !== 'first') prizes.push(prize);
+    }
+    function tellAward() {
+        if (played < 60 || !prizes.length) return;
+        sound.play('award'); screens.toast(prizes.pop());
     }
 
     function showHud() {
@@ -885,6 +893,7 @@
 
     function tick(steps, blend, time) {
         for (let i = 0; i < steps; i++) { view.remember(game); game.step(); }
+        played += steps * STEP;
         const events = game.events.splice(0);
         for (const event of events) { sound.play(event.type, event.points, event.kind || event.name); view.show(event, game, time); hear(event); }
         if (game.finale) finale.frame(steps);

@@ -483,7 +483,7 @@
                     <div class="kv-hold"><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                     <div class="kv-tools">
                         <button type="button" class="glass-btn" data-act="pause">Pause</button>
-                        <button type="button" class="glass-btn" data-act="mute" aria-pressed="false">Sound on</button>
+                        <button type="button" class="glass-btn" data-act="mute" aria-pressed="false" aria-label="Sound on" title="Sound on (M)"><i class="arcade-sound" aria-hidden="true"></i></button>
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
@@ -790,7 +790,7 @@
         else if (['map', 'scores', 'help'].includes(state)) toTitle();
         else ui.dialog.close();
     }
-    const showMute = () => { ui.mute.textContent = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
+    const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
     const showBest = () => { ui.best.textContent = board.best().toLocaleString('en-US'); };
 
     function showHud() {

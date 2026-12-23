@@ -91,12 +91,13 @@
         const ratio = window.devicePixelRatio || 1, host = card.parentElement;
         const scale = by => card.style.setProperty('--luna-pixel', `${Math.max(1, Math.round(by * ratio)) / ratio}px`);
         scale(1);
-        const room = host.clientWidth;
+        const room = host.clientWidth, over = () => card.scrollWidth > card.clientWidth + 1; // the letters are 1.3 to 2 pixels a dot, by the screen
         card.classList.toggle('is-narrow', room < 450); card.classList.toggle('is-slim', room < 270);
+        for (const name of ['is-narrow', 'is-slim']) if (over()) card.classList.add(name);
         if (!card.classList.contains('may-grow') || room < 500) return;
         scale(2);
         const link = card.lastElementChild;
-        if (host.scrollHeight > host.clientHeight + 1 || link.scrollWidth > link.clientWidth) scale(1);
+        if (host.scrollHeight > host.clientHeight + 1 || link.scrollWidth > link.clientWidth || over()) scale(1);
     }
     if (here) addEventListener('resize', size);
 

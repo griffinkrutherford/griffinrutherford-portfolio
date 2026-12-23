@@ -253,5 +253,5 @@
 
     const ARROW = ['...##...', '..####..', '.######.', '########', '..####..', '..####..', '..####..', '........'];
 
-    return {TILE, PAC, DEATH, GHOSTS, EYES, SCARED_FACE, FRUIT, PALETTE, EYE_COLOURS, BODIES, SCARED, ENDING, DIGITS, ARROW};
+    return {TILE, PAC, DEATH, FEET, GHOSTS, EYES, SCARED_FACE, FRUIT, PALETTE, EYE_COLOURS, BODIES, SCARED, ENDING, DIGITS, ARROW};
 });

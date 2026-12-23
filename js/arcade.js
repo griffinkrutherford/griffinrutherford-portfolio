@@ -164,7 +164,7 @@
     /* Play opens the game in the card. The maze listens to the button itself, so its own click passes through. */
     async function open(id, options) {
         const game = GAMES[at(id)];
-        if (game.builtIn) { playButton.click(); return; }
+        if (game.builtIn) { if (options && window.MazeGame) window.MazeGame.levels(options); else playButton.click(); return; } // from another start screen to this one
         try {
             const api = await load(game);
             dialogOpen = true; runDemos();

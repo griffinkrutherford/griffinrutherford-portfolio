@@ -32,8 +32,8 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-dialog::backdrop { background: rgba(5, 2, 12, .34); }
 .maze-panel {
     position: relative; isolation: isolate;
-    display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 16px;
-    width: min(1240px, calc(100vw - 48px), calc((100dvh - 184px) * 27 / 16 + 52px)); padding: 26px;
+    display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 12px;
+    width: min(1240px, calc(100vw - 24px), calc((100dvh - 150px) * 27 / 16 + 36px)); padding: 18px; /* js/pacman.js then fits it to the maze */
     border-radius: 32px;
     background: linear-gradient(155deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 32%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .09)), rgba(var(--glass-base), .9);
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, .4), inset 0 0 26px -2px rgba(255, 255, 255, .34), 0 40px 90px -20px rgba(0, 0, 0, .9);
@@ -66,7 +66,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-tools [data-act="pause"] { min-width: 108px; }
 .maze-tools [data-act="mute"] { min-width: 142px; }
 
-.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 14px; background: #07040f; outline: none; touch-action: none; }
+.maze-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 4px; background: #07040f; outline: none; touch-action: none; }
 @media (min-width: 769px) and (min-height: 561px) { .maze-stage { aspect-ratio: 27 / 16; } }
 .maze-stage canvas { position: absolute; inset: 0; margin: auto; }
 .maze-stage:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
@@ -107,6 +107,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 @media (max-width: 768px), (max-height: 560px) {
     .maze-panel {
         width: 100%; height: 100%; gap: 10px; border-radius: 0;
+        animation-timing-function: ease-out; /* no overshoot past the edges of the screen */
         padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
         background: linear-gradient(155deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 40%), rgba(var(--glass-base), .94);
     }
@@ -133,3 +134,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
     .maze-panel { background: rgb(var(--glass-base)); }
     .maze-dialog::backdrop { background: #07040f; }
 }
+.maze-caption { margin: 12px 0 0; font: 400 11px/1.6 var(--pixel-font); color: #e8e3f7; }
+.maze-boss, .maze-title-card, .maze-entry, .maze-screens { display: none; } /* until css/maze-worlds.css arrives */
+@media (max-width: 640px) { .maze-actions #play-game { flex: 1 1 100%; } }
+.maze-screen[hidden] ~ .maze-caption, .maze-screen[hidden] ~ .maze-actions #maze-levels { display: none; } /* another game is up */

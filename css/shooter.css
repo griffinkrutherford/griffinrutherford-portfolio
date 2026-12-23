@@ -82,7 +82,9 @@
 .kv-cabinet { width: 100%; padding: calc(var(--u) * 3); }
 .kv-cabinet .arcade-name span { display: none; }
 .kv-cabinet .arcade-name strong { font-size: calc(var(--u) * 8); }
+.kv-cabinet .arcade-name { column-gap: 0; } .kv-cabinet .arcade-mini { margin-right: calc(var(--u) * 8); } .kv-cabinet .arcade-name :is(strong, i) { grid-column: 2; } /* the name stands in the middle, with or without the small machine */
 .kv-logo { flex: none; font-size: calc(var(--u) * 24); text-transform: uppercase; } /* drawn by js/arcade-lettering.js, over its text */
+.kv-screen .kv-logo { max-width: none; margin-inline: calc(var(--u) * -6); } /* snug() has measured it: it may reach into the margin, but is never cut */
 .kv-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 8); width: min(100%, calc(var(--u) * 307)); padding: 0 calc(var(--u) * 3); }
 .kv-dialog .kv-modes .glass-btn { padding-inline: calc(var(--u) * 1); }
 .kv-dialog .glass-btn[data-act="mode"][aria-pressed="true"] { background: #ffd93d; color: #120a24; }

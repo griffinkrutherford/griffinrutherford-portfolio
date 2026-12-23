@@ -518,7 +518,7 @@
                     <div class="kv-squad" data-hud="squad" hidden><ul></ul><button type="button" class="glass-btn" data-act="fuse" hidden>Fuse (F)</button></div>
                     <dl class="kv-keys">
                         <div><dt>Fly</dt><dd>Arrows or WASD</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
-                        <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
+                        <div class="kv-color-key" hidden><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
                     </dl>
                     <div class="kv-hold"><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                     <div class="kv-tools">
@@ -542,6 +542,7 @@
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
+        ui.colorKey = find('.kv-color-key');
         view = createView(find('.kv-stage canvas')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
         dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
@@ -1016,7 +1017,7 @@
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
         const tip = game.rules.beat ? 'Drag anywhere to fly. Tap on the beat for double.' : 'Drag anywhere to fly.';
         if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
-        ui.shift.hidden = !game.rules.hue;
+        ui.shift.hidden = ui.colorKey.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
         sound.cue(game.boss.last && stage.boss === 'last' ? game.boss.last.off ? 'off' : 'last' : game.reversed ? `${world.music}back` : stage.kind === 'boss' ? stage.final ? 'final' : world.bossMusic : world.music);
         sound.music?.intensity?.(stage.intensity);

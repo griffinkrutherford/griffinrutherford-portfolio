@@ -6,7 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
-- 2026-12-23: Choosing a game is now a visit to two arcade machines, modelled and rendered in Blender for this site: aMAZEment is a small street house with a tiled roof, a front door and a purse's clasp, Kaleidovoid a showpiece that ripples. Each game plays itself behind its machine's glass. Drag a machine to turn it all the way round, press its buttons, or drop a coin to play. The maze game's new name is aMAZEment.
+- 2026-12-23: Choosing a game is now a visit to two arcade machines, modelled and rendered in Blender for this site: aMAZEment is a small street house with a tiled roof, a lit window and a front door, Kaleidovoid a showpiece that ripples. Each game plays itself behind its machine's glass. Drag a machine to turn it all the way round, press its buttons, or drop a coin to play. The maze game's new name is aMAZEment.
 - 2026-12-23: Kaleidovoid's last boss is fair now: while the picture closes, the squeeze never takes the last ship, so the hints about the way out always come in time, the last one with arrows.
 - 2026-12-23: Maze bosses are all beaten the same way now: eat a bright pellet, then bite the boss while it is blue. Bright pellets grow back during a boss fight, so no fight can get stuck. Icicles, presses, gates, and the rest leave a boss dazed, which makes the bite easier.
 - 2026-12-23: Both games now have recorded music and effects, made with ElevenLabs: a loop for every world, one for bosses, one for each last boss, and a theme. They load only after Play, stay on the beat in Kaleidovoid, and the sounds the games made themselves still play when a file is missing.

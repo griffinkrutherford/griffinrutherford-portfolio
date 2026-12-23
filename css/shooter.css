@@ -86,7 +86,7 @@
 .kv-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 8); width: min(100%, calc(var(--u) * 307)); padding: 0 calc(var(--u) * 3); }
 .kv-dialog .kv-modes .glass-btn { padding-inline: calc(var(--u) * 1); }
 .kv-dialog .glass-btn[data-act="mode"][aria-pressed="true"] { background: #ffd93d; color: #120a24; }
-.kv-mode-line { min-height: 3.4em; }
+.kv-mode-line { flex: none; min-height: 3.4em; }
 .kv-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 11); padding: calc(var(--u) * 3); }
 .is-title .kv-actions { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, calc(var(--u) * 267)); }
 .kv-note { color: #ded8ee; }
@@ -109,8 +109,9 @@
 .kv-stop.is-high i { translate: 0 calc(var(--u) * -5); }
 .kv-stop.is-cleared i { background-image: linear-gradient(#07040f, #07040f); background-size: calc(var(--u) * 4) calc(var(--u) * 4); background-position: center; background-repeat: no-repeat; }
 .kv-stop[data-chosen] i { box-shadow: 0 0 0 calc(var(--u) * 2) #07040f, 0 0 0 calc(var(--u) * 4) #ffd93d; }
-.kv-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(var(--u) * 7); }
-.kv-legend span { transform-origin: center; margin-left: calc(var(--u) * 5); }
+.kv-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(var(--u) * 4) calc(var(--u) * 5); }
+.kv-legend b { display: inline-flex; align-items: center; gap: calc(var(--u) * 4); font-weight: 400; }
+.kv-legend span { transform-origin: center; margin-left: calc(var(--u) * 2); }
 .kv-legend .is-boss, .kv-legend .is-formation { width: calc(var(--u) * 9); height: calc(var(--u) * 9); } .kv-legend .is-boss { width: calc(var(--u) * 12); height: calc(var(--u) * 12); } .kv-legend .is-scroll { height: calc(var(--u) * 11); }
 .kv-pick { color: #ffd93d; min-height: 1.7em; }
 .kv-pad { display: none; }
@@ -184,7 +185,7 @@
 .kv-map li.is-locked .kv-road { display: none; }
 .kv-map li.is-locked b { color: #ffd93d; font: 400 calc(var(--u) * 32)/1 var(--pixel-font); text-shadow: calc(var(--u) * 3) calc(var(--u) * 3) 0 #5a1f8f; }
 .kv-screen.is-map { gap: calc(var(--u) * 7); } .is-map .kv-actions { position: sticky; bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
-@media (max-width: 350px) { .kv-map li { grid-template-columns: calc(var(--u) * 49) 1fr; gap: 0 calc(var(--u) * 3); padding: calc(var(--u) * 1) calc(var(--u) * 3); } .kv-stop { width: 36px; }}
+@media (max-width: 350px) { .kv-map li { grid-template-columns: 1fr; padding: calc(var(--u) * 3) calc(var(--u) * 3) 0; } }
 
 /* Mixtures: 28 squares, dark until they are found */
 .kv-screen.is-mixtures { gap: calc(var(--u) * 8); }
@@ -237,7 +238,7 @@
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-stage::after { display: none; }
 .kv-dialog[data-spread] .kv-screen { left: var(--beside, 0); }
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-pad { visibility: hidden; }
-@media (max-width: 359px) { .kv-logo { font-size: calc(var(--u) * 24); } }
+@media (max-width: 359px) { .kv-logo { font-size: calc(var(--u) * 24); } .kv-modes { grid-template-columns: 1fr 1fr !important; } }
 /* The boards and codes both games share, in the same unit. */
 .kv-dialog :is(.arcade-board, .arcade-code, .arcade-note, .arcade-hint) { font-size: calc(var(--u) * 8); line-height: 1.5; }
 .kv-dialog .arcade-letter { font-size: calc(var(--u) * 16); border-bottom-width: calc(var(--u) * 2); }
@@ -256,5 +257,14 @@
 @media (min-width: 481px) { .kv-dialog .arcade-code label { width: min-content; line-height: 1.25; text-align: left; } }
 /* Beside a small picture the menus use the whole height of the window. */
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-panel { min-height: calc(100vh - var(--u) * 8); min-height: calc(100dvh - var(--u) * 8); }
-@media (min-width: 700px) and (max-height: 840px) { .kv-screen.is-title { gap: calc(var(--u) * 6); padding-block: calc(var(--u) * 6); } .is-title > .kv-line:first-of-type { display: none; } .is-title .kv-actions { gap: calc(var(--u) * 7) calc(var(--u) * 11); } }
+/* Menus that need it draw closer together (js/shooter.js, snug). */
+.is-title:not([data-snug="0"]) { gap: calc(var(--u) * 6); padding-block: calc(var(--u) * 5); } .is-title:not([data-snug="0"]) .kv-actions { gap: calc(var(--u) * 7) calc(var(--u) * 9); } .is-title:not([data-snug="0"]) .kv-modes { gap: calc(var(--u) * 4); padding-inline: 0; }
+.is-title:is([data-snug="2"], [data-snug="3"]) .kv-mode-line { min-height: 0; } .is-title[data-snug="3"] > .kv-line:first-of-type { display: none; }
+.is-map:not([data-snug="0"]) .kv-map li:not(.is-locked) { grid-template-columns: calc(var(--u) * 69) 1fr; gap: 0 calc(var(--u) * 5); padding-inline: calc(var(--u) * 2); }
+.is-scores:not([data-snug="0"]) :is(th, td) { padding-inline: calc(var(--u) * 2); } .is-scores:is([data-snug="2"], [data-snug="3"]) :is(th, td):nth-child(6) { display: none; } .is-scores[data-snug="3"] :is(th, td):nth-child(5) { display: none; }
 @media (max-width: 699px) { .is-map .kv-actions { gap: calc(var(--u) * 6); padding-inline: calc(var(--u) * 2); } }
+@media (max-width: 359px) { /* no room for the best score as well; it is in the list */
+    .kv-stats { grid-template-columns: 2.2fr 1.3fr 1.3fr 1.3fr; } .kv-stats div:nth-child(2) { display: none; }
+    .kv-squad { top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 36)); }
+}
+@media (min-width: 700px) and (max-height: 560px) { .kv-power { padding-inline: calc(var(--u) * 3); } }

@@ -30,7 +30,8 @@
 
 /* The title screen: one quiet line, and only her helmet. */
 .luna-card.is-title { display: flex; justify-content: center; align-items: center; gap: 10px; width: auto; padding: 0; background: none; box-shadow: none; }
-.is-title .luna-face { flex: none; clip-path: inset(calc(var(--luna-pixel) * 14) calc(var(--luna-pixel) * 24) calc(var(--luna-pixel) * 40)); margin: calc(var(--luna-pixel) * -14) calc(var(--luna-pixel) * -24) calc(var(--luna-pixel) * -40); }
+.is-title .luna-face { flex: none; width: calc(var(--luna-pixel) * 66); height: calc(var(--luna-pixel) * 60); background-position: calc(var(--luna-pixel) * -24) calc(var(--luna-pixel) * -14); }
+.is-title .luna-face[data-frame="1"] { background-position-x: calc(var(--luna-pixel) * -138); } .is-title .luna-face[data-frame="2"] { background-position-x: calc(var(--luna-pixel) * -252); } .is-title .luna-face[data-frame="3"] { background-position-x: calc(var(--luna-pixel) * -366); }
 .luna-card.is-title .luna-link { flex-direction: column; flex-wrap: nowrap; align-items: start; justify-content: center; padding: 4px; background: none; box-shadow: none; }
 
 .maze-panel .luna-card { --luna-font: calc(var(--ui-pixel, 1.5px) * 8); } /* its panels stand on whole device pixels, js/arcade.js */
@@ -50,3 +51,4 @@
 .is-narrow .luna-says { align-self: center; }
 .is-narrow .luna-link { justify-self: stretch; justify-content: center; }
 .luna-card.is-slim { grid-template: 'face' 'says' 'about' 'link' / minmax(0, 1fr); justify-items: center; text-align: center; }
+@media (max-width: 359px) { .luna-card.is-title.is-narrow { gap: 4px; padding: 0; } }

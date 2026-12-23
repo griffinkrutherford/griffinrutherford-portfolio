@@ -660,7 +660,7 @@
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
-        fit();
+        fit(); queueMicrotask(snug); // some screens add their table or list right after this
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
@@ -688,7 +688,7 @@
             <h3>Level select</h3>
             <p class="kv-note">Practice only: not scored, not saved.</p>
             <ol class="kv-map">${rows}</ol>
-            <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
+            <p class="kv-legend"><b><span class="is-formation"></span>Fight</b> <b><span class="is-scroll"></span>Flight</b> <b><span class="is-dance"></span>Dance</b> <b><span class="is-boss"></span>Boss</b></p>
             <p class="kv-pick" role="status"></p>
             <div class="kv-actions">${button('practice', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
         const form = window.ArcadeCodes.form(unlock);
@@ -1079,6 +1079,12 @@
     }
 
     const canvasElement = () => ui.stage.querySelector('canvas');
+    /* A menu that is wider than its place, or a title that is taller, draws closer together, step by step (css/shooter.css, data-snug). */
+    function snug() {
+        const {screen} = ui, over = () => screen.scrollWidth > screen.clientWidth + 1 || state === 'title' && innerWidth >= 700 && screen.scrollHeight > screen.clientHeight + 1;
+        screen.dataset.snug = '0'; if (screen.hidden) return;
+        for (let n = 1; n < 4 && over(); n++) screen.dataset.snug = String(n);
+    }
     /* The panel beside the picture never grows out of the window: first the list of keys goes, then what each fighter does, then the space between. */
     function trim() {
         ui.side.dataset.trim = '0';
@@ -1096,6 +1102,7 @@
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
         window.Arcade?.pixels.snap(ui.panel); // a moved stage would hold the menus that lie beside it
         const free = (spread || !wide) && state !== 'playing'; (free ? ui.stage : picture).style.translate = 'none'; window.Arcade?.pixels.snap(free ? picture : ui.stage);
+        snug();
         if (borrowed.out) placeOutside();
         if (!loop.running) view.draw(game || demo.game, 5);
     }

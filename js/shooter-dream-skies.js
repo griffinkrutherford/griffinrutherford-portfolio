@@ -4,11 +4,12 @@
  * live.view is what the engine shows: here also which wall looks and which way the room leans.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterDreamSkies = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-letters.js')); else root.ShooterDreamSkies = make(root.ShooterLetters);
+})(typeof self !== 'undefined' ? self : this, function (letters) {
     'use strict';
 
     return function skies({w, h, SIZE, CAP, ramp, clamp, wave, BAYER, random}) {
+        const TAU = Math.PI * 2;
 
         /* 8. A room at night. The wallpaper swims toward the wall that is down, and that wall has an eye in it. */
         const TW = 36, TH = 48, AWAKE = [1, 0, 0, 0];
@@ -19,7 +20,7 @@
             /* The same paper where the moon falls on it. */
             ramp(pal, 64, 16, ['#101c3a', '#18305a', '#24487a']); ramp(pal, 80, 16, ['#1a3a5c', '#2a5f84', '#4a86a0'], 0.08);
             ramp(pal, 96, 16, ['#2c3050', '#6a6a78', '#b0a890'], 0.09); ramp(pal, 112, 16, ['#0c0818', '#241838', '#543a5c']);
-            ramp(pal, 128, 32, ['#12060c', '#4a1c2c', '#9a7a72', '#e8d8c0'], CAP); ramp(pal, 160, 16, ['#14060a', '#8a2a1c', '#ffb040'], CAP); ramp(pal, 176, 8, ['#1a0a14', '#5a2438', '#8a4050']);
+            ramp(pal, 128, 32, ['#12060c', '#4a1c2c', '#9a7a72', '#e8d8c0'], 0.078); ramp(pal, 160, 16, ['#14060a', '#8a2a1c', '#ffb040'], CAP); ramp(pal, 176, 8, ['#1a0a14', '#5a2438', '#8a4050']);
             /* One bouquet of the paper: a stem, leaves, and a flower that is nearly a face. */
             for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
                 const u = Math.abs(x - 17.5), v = y - 15, r = Math.hypot(u / 1.05, v), petals = 9.5 + 2.6 * Math.cos(Math.atan2(v, u) * 6);
@@ -82,8 +83,49 @@
             }};
         }
 
+        /* 9. Down a throat. Its rings are gums and teeth, and all that was ever said to it is still going round. */
+        const SAID = ['STAY A LITTLE LONGER ', 'WHAT DID YOU SAY OUT L', 'YOU LEFT THIS HERE IT ', 'OPEN WIDE OPEN WIDE OP'];
+        function swallow(seed) {
+            const pal = new Uint32Array(256), next = random(seed), W = w + 40, H = h + 40, deep = new Uint8Array(W * H), round = new Uint8Array(W * H), shade = new Uint8Array(W * H), art = new Uint8Array(65536);
+            const banks = [['#1c0616', '#3c0e2c', '#7a2048', '#c04a68'], ['#1c1208', '#4a3828', '#94805c', '#e0d0a0'], ['#04101c', '#0a3440', '#1c7a78', '#6fe0c8'], ['#140410', '#280a24', '#4a1440', '#6a2050']];
+            /* Eight depths of shade for each bank of eight colours. */
+            for (let s = 0; s < 8; s++) for (let b = 0; b < 4; b++) ramp(pal, s * 32 + b * 8, 8, banks[b].map(c => { const f = (s / 7) ** 1.5; return '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (0.1 + 0.9 * f)).toString(16).padStart(2, '0')).join(''); }), b === 1 ? 0.077 : 0.07);
+            for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+                const v = y & 63, ringNo = y >> 6, ridge = 0.5 + 0.5 * Math.sin((v + 3 * Math.sin(x / 256 * TAU * 5 + ringNo)) / 64 * TAU * 6);
+                let c = v < 36 ? 1 + Math.floor(ridge * 4.6) : 24 + Math.floor(ridge * 5);
+                if (v > 8 && v < 30) { /* a ring of teeth, each a little out of line */
+                    const n = Math.floor(x / 16), u = (x & 15) - 7.5, long = 9 + (n * 7 + ringNo * 3) % 5, e = Math.hypot(u / 7.2, Math.max(0, Math.abs(v - 18) - long + 5) / 5);
+                    if (e < 1) c = 8 + clamp(Math.floor(6.4 - e * 4 - (v > 20 ? 1 : 0)), 1, 7); else if (e < 1.25) c = 0;
+                }
+                if (v > 41 && v < 52) { const n = Math.floor(x / 11.64), u = Math.floor((x - n * 11.64) / 2), j = Math.floor((v - 42) / 2), bits = letters.BITS[SAID[ringNo][n]]; if (bits && u < 5 && bits[j * 5 + u]) c = 21; }
+                art[y << 8 | x] = c;
+            }
+            for (let k = 0; k < 7; k++) { /* and here and there it looks up */
+                const cx = Math.floor(next() * 256), cy = (k % 4) * 64 + 57 + (k > 3 ? 6 : 0);
+                for (let dy = -6; dy <= 6; dy++) for (let dx = -11; dx <= 11; dx++) { const lid = (1 - (dx / 11) ** 2) * 6; if (Math.abs(dy) > lid) continue; const r = Math.hypot(dx * 0.8, dy); art[(cy + dy & 255) << 8 | cx + dx & 255] = r < 1.8 ? 0 : r < 4 ? 20 : 13; }
+            }
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                const dx = x - W / 2 + 0.5, dy = (y - 20 - h * 0.38) * 0.84, r = Math.hypot(dx, dy), i = y * W + x;
+                deep[i] = Math.floor(Math.log(r + 7) * 92) & 255; round[i] = Math.floor(Math.atan2(dy, dx) / TAU * 256 + 7 * Math.sin(r / 21)) & 255; shade[i] = clamp((r - 9) / 88, 0, 1) * 7 * 16;
+            }
+            const push = new Int8Array(256);
+            return {pal, paint(ix, t, live) {
+                const ox = Math.floor(20 + 13 * wave(t * 0.043) + clamp((0.5 - live.ship) * 10, -5, 5)), oy = Math.floor(20 + 14 * wave(t * 0.031 + 0.3)), go = 25600000 - Math.floor(live.s * 0.9), roll = Math.floor(12 * wave(t * 0.05) + t * 2.2);
+                /* It is always swallowing. */
+                for (let k = 0; k < 256; k++) push[k] = Math.floor((4 + 8 * live.open) * wave(k / 160 + t * 0.4)) + Math.floor(live.beat * 2);
+                for (let y = 0, i = 0; y < h; y++) {
+                    let m = (y + oy) * W + ox; const row = (y & 3) << 2;
+                    for (let x = 0; x < w; x++, i++, m++) {
+                        const d = deep[m], s = shade[m] + BAYER[row | x & 3] >> 4;
+                        ix[i] = (s > 7 ? 7 : s) << 5 | art[(d + push[d] + go & 255) << 8 | round[m] + roll & 255];
+                    }
+                }
+            }};
+        }
+
         return [
-            [room, {name: 'Room Tone', line: 'The sound a house makes when it thinks you have left.', bpm: 96, veil: 'rgba(6, 6, 16, .3)', palette: {primary: '#2f6a50', secondary: '#7a4a1c', hues: ['#a8ffd8', '#ffc46a'], bullet: '#ff6a4a', dark: '#070d14'}}]
+            [room, {name: 'Room Tone', line: 'The sound a house makes when it thinks you have left.', bpm: 96, veil: 'rgba(6, 6, 16, .3)', palette: {primary: '#2f6a50', secondary: '#7a4a1c', hues: ['#a8ffd8', '#ffc46a'], bullet: '#ff6a4a', dark: '#070d14'}}],
+            [swallow, {name: 'The Swallow', line: 'It has not been fed by hand before.', bpm: 88, veil: 'rgba(14, 3, 16, .3)', palette: {primary: '#8a2450', secondary: '#1c6a6a', hues: ['#8ff0ff', '#ffe08a'], bullet: '#ff5a86', dark: '#14040f'}}]
         ];
     };
 });

@@ -5,6 +5,7 @@
  * Besides the usual parts and attacks these use three hooks of the engine:
  *   start(api, phase)              a phase begins
  *   steer(api, phase, out, dt)     every step: may change where the boss goes, open and shut its parts
+ *   fed(api, letter)               a letter it has said was shot, and has come back
  *   hit(api, part, shot)           a shot arrives; returns 'deflect' or 'taken' to deal with it here
  * `hints` are shown one by one while the player makes no progress (HINTS_AT in shooter-core.js). The last one says what to do.
  */
@@ -146,6 +147,82 @@
                     else if (abs(a) % 6 === 0) dot(lid, 4, '#f0b4b0');
                 }
             }
+        }
+
+        /* ---------- 9. The Last Word: a mouth. What it says can be sent back to it ---------- */
+        {
+            const LIP = ['#e8dcf4', '#b494c4', '#7e5a96', '#523468', '#2a143c'], TOOTH = ['#fffbe8', '#efe0b0', '#c0a470', '#745a48'], WORDS = [['STAY', 'MORE', 'CLOSER', 'OPEN'], ['LISTEN', 'SWALLOW', 'AGAIN', 'HUNGRY']], HURT = 6, FRAMES = 6;
+            const inner = open => 2 + open * 27, art = once(() => Array.from({length: FRAMES}, (_, n) => {
+                const open = n / (FRAMES - 1), gapY = inner(open), high = 17 + open * 23;
+                return paint(122, 88, (x, y) => {
+                    const u = x / 59, w = 1 - u * u; if (w <= 0) return null;
+                    const bow = y < 0 ? 5 * Math.exp(-((abs(x) - 13) ** 2) / 90) - 4 * Math.exp(-x * x / 40) : 0, out = high * Math.sqrt(w) * (.55 + .45 * w) + bow + 3, iu = x / 49, iw = 1 - iu * iu, inn = iw > 0 ? gapY * Math.sqrt(iw) : -1, ay = abs(y);
+                    if (ay > out) return null;
+                    if (ay > inn || inn < 1.5) { /* lips: creased, and wet along the middle */
+                        const v = inn > 0 ? (ay - inn) / max(1, out - inn) : ay / out;
+                        if (inn < 1.5 && ay < 1.2) return LIP[4];
+                        const crease = sin(x * .55 + sin(y * .3) * 1.2) * .1, shine = y > 0 && abs(v - .42) < .13 && abs(x + 14) < 13 || y < 0 && abs(v - .5) < .1 && abs(x - 16) < 8;
+                        return shine ? LIP[0] : tone(LIP, .28 + v * .44 + crease + (y > 0 ? .02 : .12), x + 90, y + 90);
+                    }
+                    const slot = floor((x + 70) / 10), c = (slot + .5) * 10 - 70, long = min(gapY * .52, (y < 0 ? 11 : 9) + (slot * 5 % 4)) * (abs(c) < 40 ? 1 : .6), top = gapY * Math.sqrt(max(0, 1 - (c / 49) ** 2)), d = top - ay, half = 4.4 - max(0, d - long + 3) * .7;
+                    if (gapY > 5 && d < long && abs(x - c) < half) return tone(TOOTH, d / long * .5 + abs(x - c) / 9, x + 90, y + 90);
+                    return d < long + 2 ? '#3a0c24' : '#14040f';
+                });
+            }));
+            /* It talks: one letter every so often, side by side, so that a word can be read as it falls. */
+            const say = {id: 'say', tell: 1, length: 5.4, rest: .7, step(t, dt, api) {
+                const s = api.boss.speech, gap = .46;
+                if (t <= dt * 1.5) {
+                    const list = WORDS[min(1, api.boss.phase)], word = list[s.next++ % list.length];
+                    s.text = word + word[word.length - 1].repeat(s.longer); s.longer = 0; s.said = 0; s.back = 0;
+                }
+                if (s.said < s.text.length && t >= s.said * gap) {
+                    const n = s.text.length, step = min(24, 148 / max(1, n - 1));
+                    api.say(s.text[s.said], 90 + (s.said - (n - 1) / 2) * step, api.boss.y + 12, 30 + api.level * 3);
+                    s.open = 1; s.said++; api.emit('say', api.boss.x, api.boss.y, s.said);
+                }
+            }};
+            const spit = {id: 'spit', tell: .8, length: 2.6, rest: .8, step(t, dt, api) {
+                if (api.every(t, dt, .62 - api.level * .05)) { const n = 1 + (api.level > 1), a = api.aim(0, 14); for (let i = -n; i <= n; i++) api.shoot(0, 14, a + i * .34, 66, i ? undefined : BIG); api.boss.speech.open = .7; }
+            }};
+            const chew = {id: 'chew', tell: .9, length: 3.4, rest: .8, step(t, dt, api) {
+                /* A row of teeth with one missing. */
+                if (api.every(t, dt, 1.35 - api.level * .1)) { const gap = 1 + floor(api.random() * 6); for (let i = 0; i < 8; i++) if (i !== gap && i !== gap + 1) api.shoot((i - 3.5) * 20 - (api.boss.x - 90), 16, DOWN, 58); api.boss.speech.open = 1; }
+            }};
+            const mouth = {id: 'mouth', x: 0, y: 2, w: 100, h: 34, weak: true};
+            BOSSES.b9 = {
+                id: 'b9', name: 'The Last Word', line: 'It always gets it.', w: 122, h: 78, enter: 3, trick: true, restraint: true, picky: true,
+                hints: ['It eats your shots, and its next word only gets longer.', 'Its words are made of letters. Letters can be sent back.', 'Hold fire at the mouth. Shoot the falling letters, and it chokes on them.'],
+                move(t, phase, out) { out.x = 90 + (phase ? 16 : 9) * sin(t * .55); out.y = 58 + 3 * sin(t * 1.1); },
+                phases: [{hp: 58, parts: [mouth], attacks: [say, spit]}, {hp: 72, parts: [mouth], attacks: [say, chew, say, spit]}],
+                start(api, phase) { const b = api.boss; if (!b.phase) b.speech = {text: '', said: 0, back: 0, longer: 0, next: 0, open: 0, choke: 0, stuck: 0, eaten: 0}; b.speech.stuck = 0; },
+                steer(api, phase, out, dt) {
+                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
+                },
+                hit(api, part, shot) {
+                    const s = api.boss.speech; s.open = max(s.open, .5);
+                    if (shot.volley !== s.eaten) { s.eaten = shot.volley; s.longer = min(3, s.longer + 1); api.emit('swallow', shot.x, shot.y, 0); }
+                    return 'taken';
+                },
+                fed(api, letter) {
+                    const b = api.boss, s = b.speech; s.open = 1; s.choke = 1; s.stuck = 0; b.hurt = 1; b.hp -= HURT; s.back++;
+                    api.emit('choke', letter.x, letter.y, api.gain(200), 'boss');
+                    if (s.text && s.back === s.text.length) { b.hp -= HURT * 2; api.emit('bossPart', b.x, b.y, api.gain(2000), 'word'); } // the whole word, taken back
+                    if (b.hp <= 0) api.endPhase();
+                },
+                stuck: boss => boss.speech.stuck, lure: () => 0,
+                draw(ctx, boss, t, calm) {
+                    const s = boss.speech || {open: 0, choke: 0}, {dying} = boss, tell = telling(boss) ? boss.attack.p * .35 : 0, breath = calm ? .34 : .34 + .08 * sin(t * 2);
+                    const open = dying ? clamp(.6 + dying) * (1 - dying) : clamp(max(s.open, tell, breath, s.choke * (calm ? .8 : .55 + .45 * sin(t * 19)))), n = round(open * (FRAMES - 1)), picture = art()[n];
+                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 30) * 2 * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
+                    if (dying) { waver(ctx, picture, x, y, dying * 26, t, dying); return; }
+                    put(ctx, picture, x, y);
+                    /* Down there is somebody who would rather not hear it. */
+                    if (n > 2) eye(ctx, x, y + 1, 11, round(inner(open) * .36), clamp(1.1 - s.choke), look, .5, '#fff2d0', '#3cbcae', '#0c0410', '#523468');
+                    for (const [ex, ey, r] of [[-46, -25, 6], [47, -24, 5], [-30, 31, 4], [33, 32, 5], [0, -34, 5]]) eye(ctx, x + ex * (1 - open * .06), y + ey * (.75 + open * .3), r, r - 1, s.choke > .3 ? 0 : (calm ? 1 : clamp(4 * abs(sin(t * .8 + ex)))), look, .6, '#fff2d0', '#3cbcae', '#0c0410', '#7e5a96');
+                    if (telling(boss)) gather(ctx, x, y, boss.attack.p, t, '#8ff0ff', 30);
+                }
+            };
         }
 
         return BOSSES;

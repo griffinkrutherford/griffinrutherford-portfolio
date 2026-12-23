@@ -140,6 +140,7 @@
         }
         function drawEnemy(e, g, time) {
             const set = roles[e.role], wrap = g.rules.wrap, frames = e.hurt > 0 ? set.lit : e.hue >= 0 ? set.hue[e.hue] : set.plain, picture = frames[frameOf(set, time, e.n * .37)];
+            if (e.role === 'word') { stamp(picture, e.x, e.y); stamp(window.ShooterLetters.letter(e.glyph, '#ffffff', 2, ''), e.x, e.y); return; }
             place(g.rules.room ? turned(picture, g.fall < .5 ? g.wallFrom : g.wall) : picture, e.x, e.y, wrap);
             if (e.hue >= 0) { // a mark under it says the colour in shape: a bar or two dots
                 ctx.fillStyle = '#fff';
@@ -164,6 +165,24 @@
                     ctx.fillStyle = '#fff'; ctx.fillRect(x - (w >> 1) + 2, top, w - 4, tall);
                 }
             }
+        }
+        /* Soft walls: gums with a wet edge, and a tooth here and there. */
+        function drawThroat(g) {
+            const {primary, dark} = world.palette, skin = '#d8405c';
+            for (let y = 0; y < H; y += 2) {
+                g.throat(y);
+                const l = Math.round(g.wallL), r = Math.round(g.wallR), fold = (y + Math.floor(g.scroll * .75)) % 14 < 4;
+                ctx.fillStyle = dark; ctx.fillRect(0, y, l, 2); ctx.fillRect(r, y, W - r, 2);
+                ctx.fillStyle = primary; ctx.fillRect(Math.max(0, l - (fold ? 14 : 9)), y, fold ? 12 : 7, 2); ctx.fillRect(r + 2, y, fold ? 12 : 7, 2);
+                ctx.fillStyle = skin; ctx.fillRect(l - 3, y, 2, 2); ctx.fillRect(r + 1, y, 2, 2);
+                ctx.fillStyle = '#07040f'; ctx.fillRect(l - 1, y, 1, 2); ctx.fillRect(r, y, 1, 2);
+            }
+        }
+        /* How much it has eaten: a row of teeth that come in. Full, something is on its way back. */
+        function drawTeeth(g) {
+            const n = g.teeth, left = Math.round(90 - n * 3.5);
+            ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
+            for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
@@ -228,6 +247,7 @@
             sight.eyes = g.eyes; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.held = !!g.rules.room?.held;
             sky(ctx, world, time, intensity, sight);
             world.under?.(ctx, g, time, STATES.SLOT, calm);
+            if (g.rules.throat) drawThroat(g);
             drawWells(g, time);
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
@@ -241,6 +261,7 @@
             for (const s of g.shots) if (s.on) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
+            if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.boss.on && !g.boss.dying) drawBossBar(g);
         }
 
@@ -289,7 +310,7 @@
 
     /* ---------- The game playing itself ---------- */
 
-    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1', '8-1', '8-B'];
+    const REEL = ['1-2', '3-1', '4-B', '5-1', '2-2', '6-B', '4-2', '5-3', '1-B', '7-1', '3-B', '1-3', '5-2+', '2-B', '6-1', '8-1', '9-2', '8-B', '9-1'];
     function createDemo(view) {
         const pilot = window.ShooterPilot.create();
         let game, at = Math.floor(Math.random() * REEL.length);
@@ -351,8 +372,8 @@
     const worldOf = stage => WORLDS.find(w => w.id === stage.world);
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
-    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false];
-    const input = {move: 0, drag: 0, fire: false, tap: false, shift: false}, held = {left: false, right: false, fire: false, touch: false}, pressed = {tap: false, shift: false};
+    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false], holding = false, holdKey = '';
+    const input = {move: 0, drag: 0, fire: false, tap: false, shift: false}, held = {left: false, right: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false};
 
     const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
@@ -374,9 +395,10 @@
                     <p class="kv-power" data-hud="power"></p>
                     <dl class="kv-keys">
                         <div><dt>Move</dt><dd>Left, Right or A, D</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
-                        <div><dt>Color</dt><dd>Shift or X</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
+                        <div><dt>Color</dt><dd>Shift or X</dd></div><div><dt>Hold fire</dt><dd>C or Down</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
                     </dl>
                     <div class="kv-tools">
+                        <button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button>
                         <button type="button" class="glass-btn" data-act="pause">Pause</button>
                         <button type="button" class="glass-btn" data-act="mute" aria-pressed="false">Sound on</button>
                         <button type="button" class="glass-btn" data-act="close">Close</button>
@@ -388,13 +410,13 @@
                     <p class="kv-hint" hidden></p>
                     <div class="kv-screen" hidden></div>
                 </div>
-                <div class="kv-pad"><p></p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button></div>
+                <div class="kv-pad"><p></p><button type="button" class="glass-btn" data-act="shift" hidden>Change color</button><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                 <p class="visually-hidden" role="status" data-hud="status"></p>
             </div>`;
         document.body.append(dialog);
         window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
-        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), tip: find('.kv-pad p'), practice: find('.kv-practice'),
+        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), status: part('status')};
         view = createView(find('canvas')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
@@ -425,6 +447,7 @@
         });
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
+        ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
         ui.stage.addEventListener('contextmenu', event => event.preventDefault());
         ui.dialog.addEventListener('touchmove', event => { if (state === 'playing') event.preventDefault(); }, {passive: false});
     }
@@ -438,16 +461,16 @@
         if (!padSeen) return 0;
         const pad = navigator.getGamepads?.().find?.(Boolean);
         if (!pad) return 0;
-        const on = i => !!pad.buttons[i]?.pressed, fire = on(0) || on(7), shift = on(1) || on(2), start = on(9);
+        const on = i => !!pad.buttons[i]?.pressed, fire = on(0) || on(7), shift = on(1) || on(2), start = on(9), still = on(3);
         if (fire && !padNow[0]) pressed.tap = true;
         if (shift && !padNow[1]) pressed.shift = true;
         if (start && !padNow[2]) state === 'paused' ? resume() : pause();
-        padNow[0] = fire; padNow[1] = shift; padNow[2] = start;
+        padNow[0] = fire; padNow[1] = shift; padNow[2] = start; padNow[3] = still;
         const x = Math.abs(pad.axes[0]) > .25 ? pad.axes[0] : (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
         return x;
     }
 
-    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), FIRES = new Set([' ', 'z', 'j', 'arrowup', 'w']), SHIFTS = new Set(['shift', 'x', 'k']);
+    const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), FIRES = new Set([' ', 'z', 'j', 'arrowup', 'w']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c', 'arrowdown', 's']);
     function onKey(event) {
         const key = event.key.toLowerCase();
         event.stopPropagation(); // the page has its own key sequences
@@ -465,7 +488,8 @@
             if (LEFTS.has(key)) held.left = true; else if (RIGHTS.has(key)) held.right = true;
             else if (FIRES.has(key)) { held.fire = true; if (!event.repeat) pressed.tap = true; }
             else if (SHIFTS.has(key)) { if (!event.repeat) pressed.shift = true; }
-            else if (!['pageup', 'pagedown', 'home', 'end', 'arrowdown'].includes(key)) return;
+            else if (STILLS.has(key)) held.still = true;
+            else if (!['pageup', 'pagedown', 'home', 'end'].includes(key)) return;
             event.preventDefault();
         } else if (state === 'title' && (key === 'arrowleft' || key === 'arrowright') && window.Arcade) {
             event.preventDefault(); const by = key === 'arrowleft' ? -1 : 1;
@@ -475,9 +499,9 @@
     }
     function onKeyUp(event) {
         const key = event.key.toLowerCase();
-        if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (FIRES.has(key)) held.fire = false;
+        if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
     }
-    const letGo = () => { held.left = held.right = held.fire = held.touch = false; pressed.tap = pressed.shift = false; drag = 0; };
+    const letGo = () => { held.left = held.right = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = false; drag = 0; };
 
     /* ---------- Screens ---------- */
 
@@ -562,7 +586,7 @@
     function begin(id = null) {
         practice = !!id;
         game = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice});
-        startBest = board.best(); hudKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = '';
+        startBest = board.best(); hudKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
         ui.practice.hidden = !practice;
         play(); sound.play('start');
     }
@@ -622,6 +646,7 @@
         if (name === 'restart') begin(practice ? chosen : null);
         if (name === 'auto') { autoFire = !autoFire; setting('shooterAutofire', String(autoFire)); showAuto(); }
         if (name === 'shift' && state === 'playing') { if (fromKeyboard()) pressed.shift = true; ui.stage.focus({preventScroll: true}); }
+        if (name === 'hold' && state === 'playing') { if (document.activeElement !== target || target.matches(':focus-visible') || !ui.pad.contains(target)) holdFire(!holding); ui.stage.focus({preventScroll: true}); }
         if (name === 'again') { game.again(); sound.last = ''; play(); }
         if (name === 'finish') finish();
     }
@@ -666,6 +691,17 @@
         strong.textContent = title; span.textContent = small; p.textContent = text; p.hidden = !text;
         if (game.state === 'ready') ui.status.textContent = `${small}: ${title}. ${text}`;
     }
+    /* Where a wasted shot is worse than none, a ship that fires by itself needs a way to stop. */
+    const restraint = () => !!game && (!!game.rules.swallow || game.boss.on && !!game.boss.def.restraint);
+    function holdFire(on) { holding = on; holdKey = ''; showHold(); }
+    function showHold() {
+        const needed = restraint(), shown = needed && (autoFire || fingers.matches), key = `${shown}${holding}`;
+        if (!needed) holding = false;
+        if (key === holdKey) return;
+        holdKey = key;
+        for (const b of ui.holds) { b.hidden = !shown; b.textContent = holding ? 'Fire again' : 'Hold fire'; b.setAttribute('aria-pressed', String(holding)); }
+        ui.pad.classList.toggle('has-hold', shown);
+    }
     /* A boss with a trick gives itself away, a little more each time. */
     let hintKey = '';
     function showHint() {
@@ -691,11 +727,12 @@
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
-        input.fire = held.fire || autoFire || (held.touch && !autoFire) || padNow[0];
+        const quiet = held.still || holding || padNow[3];
+        input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id;
         for (let i = 0; i < steps; i++) {
             const part = Math.max(-2.4, Math.min(2.4, drag));
-            drag -= part; input.drag = part; input.tap = pressed.tap; input.shift = pressed.shift; pressed.tap = pressed.shift = false;
+            drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; pressed.tap = pressed.shift = false;
             game.step(input);
         }
         for (let i = 0; i < game.eventCount; i++) {
@@ -708,7 +745,7 @@
             if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
         }
         game.drain();
-        dress(); showHud(); showBanner(); showHint();
+        dress(); showHud(); showBanner(); showHint(); showHold();
         sound.music?.sync(game.beat, game.bpm, !sound.muted);
         view.step(steps * STEP, game); view.draw(game, time);
         if (game.state === 'over' || game.state === 'done') finish();

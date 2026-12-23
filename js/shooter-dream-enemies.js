@@ -15,7 +15,15 @@
         doors: {L: '#c0d8ff', B: '#6f8fe0', D: '#3a4c9a', K: '#0e1230', W: '#ffffff', A: '#ffd257', C: '#ff7a8c', E: '#fff6b0'},
         teacup: {L: '#ffffff', B: '#e6eaf6', D: '#93a0c8', K: '#1c2040', W: '#ffffff', A: '#d86a5a', C: '#a8b8d8', E: '#ffffff'},
         spoon: {L: '#ffffff', B: '#cfd8ee', D: '#7f8cb8', K: '#1c2040', W: '#ffffff', A: '#d86a5a', C: '#a8b8d8', E: '#ffffff'},
-        armchair: {L: '#b07ac0', B: '#7a4a94', D: '#482a62', K: '#160a22', W: '#ffffff', A: '#d0a850', C: '#c08048', E: '#ffffff'}
+        armchair: {L: '#b07ac0', B: '#7a4a94', D: '#482a62', K: '#160a22', W: '#ffffff', A: '#d0a850', C: '#c08048', E: '#ffffff'},
+        molar: {L: '#fffbe8', B: '#f0e2b8', D: '#b09468', K: '#200a18', W: '#ffffff', A: '#e0405c', C: '#ff9fb0', E: '#ffffff'},
+        lipmoth: {L: '#ffc0c4', B: '#ff6078', D: '#a8284c', K: '#2a0818', W: '#fff6dc', A: '#ffd257', C: '#ff9fb0', E: '#ffffff'},
+        gumjaw: {L: '#ffb8d0', B: '#d8588c', D: '#7a2858', K: '#1c0616', W: '#fff6dc', A: '#ff7a6a', C: '#ffb09a', E: '#ffffff'},
+        uvula: {L: '#ffd8c0', B: '#ff9068', D: '#b04838', K: '#2c0c14', W: '#ffffff', A: '#ffc0a0', C: '#5fd8c8', E: '#ffffff'},
+        lozenge: {L: '#d8fff0', B: '#5fe0c0', D: '#28907c', K: '#08281f', W: '#ffffff', A: '#ffffff', C: '#ff6078', E: '#ffffff'},
+        wisdom: {L: '#ffffff', B: '#dfe6c0', D: '#8f9860', K: '#1a1c10', W: '#ffffff', A: '#4a3428', C: '#ff9fb0', E: '#ffffff'},
+        mouthful: {L: '#ffb8c4', B: '#ff6078', D: '#a8284c', K: '#1c0616', W: '#ffffff', A: '#ff6078', C: '#8ff0ff', E: '#ffffff'},
+        gumstone: {L: '#c86088', B: '#8a3462', D: '#54183f', K: '#180512', W: '#f0e2b8', A: '#5fc8b8', C: '#c8b080', E: '#ffffff'}
     };
 
     const SPRITES = {
@@ -51,14 +59,48 @@
         spoon: [['..LL', '.LBB', '.BWK', '.DBB', '..DB', '...B', '...B', '...L'], {2: '.BKW'}],
         armchair: [[
             '...LLLLLLL', '..LBBBBBBB', '..LBABBBAB', '..LBBBBBBB', '..LBBABBBA', '.LLBBBBBBB', 'LBBLBABBAB', 'LBBLBBBBBB', 'LBBDDDDDDD', 'LBBLLLLLLL', 'LBBLBBBBBB', 'LBBLBBBBBB', 'LBBDDDDDDD', 'LBBBBBBBBB', 'DBBBBABBBA', 'DDDDDDDDDD', '.CC.......', '.CC.......'
+        ]],
+
+        /* ---------- 9. The Swallow: teeth, lips, and what has been said ---------- */
+        molar: [[
+            '...LL..L', '..LBBLLB', '.LBBBBBB', '.LBBWWWW', '.LBWWWAA', '.LBWWAAK', '.LBWWAAK', '.LBWWWAA',
+            '.LBBWWWW', '.DBBBBBB', '..DBBDBB', '..LBD.DB', '..LBD..D', '..LBD...', '..DB....', '...D....'
+        ], {4: '.LBBBBBB', 5: '.LBWWAAK', 6: '.LBWWWAA', 7: '.LBBWWWW', 8: '.LBBBBBB', 11: '.LBD..DB', 12: '.LBD...D', 13: '.DB.....', 14: '..D.....', 15: '........'},
+        {11: '..LBD.DB', 12: '...LBD.D', 13: '...LBD..', 14: '...DB...', 15: '....D...'}],
+        lipmoth: [[
+            '........', '.LL.....', 'LBBLL...', 'LBBBBL..', 'DBBBBBLL', '.WWDBBBB', '.W.WWWBB', '.....WKB',
+            '.....WKB', '.W.WWWBB', '.WWDBBBB', 'DBBBBBDD', 'DBBBDD..', '.DDD....', '........', '........'
+        ].map((row, i) => i > 5 && i < 10 ? row.replace('..', '.D').replace(/\.(?=W)/, 'K') : row), {1: '........', 2: '........', 3: '.LLL....', 4: 'LBBBLLLL', 5: 'DBBBBBBB', 6: '.WWWDDBB', 7: '.KWKWWKB', 8: '.WKWKWKB', 9: 'DBBBWWBB', 10: '.DDBBBBB', 11: '...DDDDD', 12: '........', 13: '........'},
+        {0: '..LL....', 1: '.LBBL...', 2: '.BBBBL..', 3: '.DBBBBL.', 4: '..DBBBBL', 5: '.W.WDBBB', 10: '.W.WDBBB', 11: '..DBBBBD', 12: '.DBBBBD.', 13: '.BBBBD..', 14: '.DBBD...', 15: '..DD....'}],
+        gumjaw: [[
+            '..LLLLLL', '.LBBBBBB', 'LBBBBBBB', 'LBWWDWWD', 'LDWWKWWK', 'DKKWKKWK', 'DKKKKKAA', 'DKKKKAAC',
+            'DKKKAACC', 'DKWKKAAC', 'LDWWKWWK', 'LBWWDWWD', 'LBBBBBBB', '.LBBBBBB', '..DDDDDD', '........'
+        ], {0: '........', 1: '..LLLLLL', 2: '.LBBBBBB', 3: 'LBBBBBBB', 4: 'LBWWDWWD', 5: 'LDWWKWWK', 6: 'DKWWKWWK', 7: 'DWKKWKKW', 8: 'DWWKWWKW', 9: 'LWWDWWDW', 10: 'LBBBBBBB', 11: '.LBBBBBB', 12: '..DDDDDD', 13: '........', 14: '........'}],
+        uvula: [[
+            '......DB', '......LB', '......LB', '.....LBB', '....LBBB', '...LBBBB', '..LBBWWW', '..LBWWCK',
+            '..LBWWCK', '..DBBWWW', '..DBBBBB', '...DBBBB', '.A..DDBB', '.A...A.D', 'A...A..A', '....A..A'
+        ], {7: '..LBWWCC', 8: '..LBWWCK', 12: 'A...DDBB', 13: 'A...A..D', 14: '.A..A..A', 15: '.A...A..'},
+        {12: '..A.DDBB', 13: '..A..A.D', 14: '.A..A...', 15: '.A..A..A'}],
+        lozenge: [[
+            '........', '........', 'L.......', 'LL...LLL', 'LBL.LBBB', '.LBLBCCB', '..LBBBCC', '..LBWBBC',
+            '..LBBBBC', '..LBBBCC', '.LBDBCCB', 'LBD.DBBB', 'LD...DDD', 'D.......', '........', '........'
+        ], {2: '........', 3: 'LL...LLL', 5: '.LBLBBCC', 6: '..LBWBBC', 7: '..LBBCBB', 8: '..LBBCCB', 9: '..LBBBCC', 10: '.LBDBBBC', 12: 'DD...DDD', 13: '........'}],
+        wisdom: [[
+            '..LL....', '.LBBL...', 'LBBBBL..', 'LBBBBBLL', 'LBWWBBBB', 'LBWKBBAA', 'LBBBBBAD', 'DBBBBBAD',
+            '.DBBBBAA', '.LBDBBBB', '.LBD.DBD', '.LBD..D.', '.DB.....', '..D.....', '........', '........'
+        ], {0: '........', 1: '..LLL...', 4: 'LBBBBBBB', 5: 'LBKKBBAA', 9: 'LBDDBBBB', 10: 'LBD..DBD', 11: 'LBD..DD.', 12: 'DB......', 13: '.D......'}],
+        mouthful: [['...C', '..CW', '..CW', '.LWK', '.LWW', 'LBBB', 'LWKW', '.LBB'], {5: 'LBBB', 6: 'LKWK', 7: 'LBBB'}],
+        gumstone: [[
+            '...LLL..LL', '..LBBBLLBB', '.LBBBBBBBB', '.LBWWBBBWW', 'LBBWWBBBWW', 'LBBDWDBBDW', 'LBBBBBBBBB', 'LBBBAABBBB', 'DBBAKKABBB', 'DBBBAABBBB', '.DBBBBBWWB', '.LBWWBBWWB', 'LBBWWBBDWD', 'LBBDWDBBBB', 'DBBBBBBBBB', '.DBBBBBBBD', '..DDBBBDD.', '....DDD...'
         ]]
     };
 
     /* Who does which job, world by world from the eighth on; see CAST in shooter-art.js. */
     const CAST = [
-        {grunt: 'chair', wing: 'lampmoth', heavy: 'dresser', captor: 'chandelier', courier: 'doors', splitter: 'teacup', mote: 'spoon', dancer: 'chair party', drifter: 'lampmoth dusk', rock: 'armchair'}
+        {grunt: 'chair', wing: 'lampmoth', heavy: 'dresser', captor: 'chandelier', courier: 'doors', splitter: 'teacup', mote: 'spoon', dancer: 'chair party', drifter: 'lampmoth dusk', rock: 'armchair'},
+        {grunt: 'molar', wing: 'lipmoth', heavy: 'gumjaw', captor: 'uvula', courier: 'lozenge', splitter: 'wisdom', mote: 'mouthful', dancer: 'molar party', drifter: 'lipmoth dusk', rock: 'gumstone'}
     ];
-    const FPS = {chair: 7, lampmoth: 8, dresser: 2, chandelier: 3, doors: 2, teacup: 3};
+    const FPS = {chair: 7, lampmoth: 8, dresser: 2, chandelier: 3, doors: 2, teacup: 3, molar: 3, lipmoth: 9, gumjaw: 3, uvula: 3, lozenge: 2, wisdom: 2, mouthful: 6};
 
     return {PALETTES, SPRITES, CAST, FPS};
 });

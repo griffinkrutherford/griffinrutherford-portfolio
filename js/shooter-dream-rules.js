@@ -1,6 +1,8 @@
 /*
  * The rules that bend after the end, played by shooter-core.js. Pure logic, no allocation while a stage runs.
- *   room  the wall that looks is down: formations fall across the room, shots lean, dances turn with it
+ *   room     the wall that looks is down: formations fall across the room, shots lean, dances turn with it
+ *   swallow  shots that hit nothing are counted, and come back as creatures (in a dance: as more dancers)
+ *   throat   soft walls that move; they push the ship and swallow shots
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterDreamRules = make();
@@ -10,16 +12,16 @@
     const {sin, min, max, abs, floor, hypot, PI} = Math, DOWN = PI / 2;
     const clamp = (v, low, high) => v < low ? low : v > high ? high : v;
     /* Ceiling, right, floor, left: where things are pulled, in pixels a second each second. Shots of the player lean harder, they are faster. */
-    const PULL = [{x: 0, y: -7}, {x: 20, y: 0}, {x: 0, y: 34}, {x: -20, y: 0}], LEAN = 2.6, WARN = 2;
+    const PULL = [{x: 0, y: -7}, {x: 20, y: 0}, {x: 0, y: 34}, {x: -20, y: 0}], LEAN = 2.6, WARN = 2, TEETH = [12, 10, 9, 8];
 
-    return function create(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit}) {
+    return function create(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring}) {
         const ship = g.ship, slot = {x: 0, y: 0};
-        let clock = 0;
-        Object.assign(g, {wall: 0, wallFrom: 0, wallNext: 0, wallWarn: 0, fall: 1, pullX: 0, pullY: 0, flowX: 0, flowY: 0, eyes: new Float32Array(4)});
+        let clock = 0, eaten = -1;
+        Object.assign(g, {wall: 0, wallFrom: 0, wallNext: 0, wallWarn: 0, fall: 1, pullX: 0, pullY: 0, flowX: 0, flowY: 0, eyes: new Float32Array(4), belly: 0, teeth: TEETH[g.mode.level], returned: 0, wallL: 0, wallR: W, throat});
 
         function begin() {
             clock = 0;
-            g.wall = g.wallFrom = g.wallNext = 0; g.wallWarn = 0; g.fall = 1; g.pullX = g.pullY = g.flowX = g.flowY = 0; g.eyes.fill(0);
+            g.wall = g.wallFrom = g.wallNext = 0; g.wallWarn = 0; g.fall = 1; g.pullX = g.pullY = g.flowX = g.flowY = 0; g.eyes.fill(0); g.belly = g.returned = 0; eaten = -1; g.wallL = 0; g.wallR = W;
         }
 
         /* ---------- The room ---------- */
@@ -81,8 +83,25 @@
             return Math.atan2(dy - .5 * g.pullY * t * t, dx - .5 * g.pullX * t * t);
         }
 
+        /* ---------- The swallow ---------- */
+
+        /* One volley counts once, however many ships fired it. */
+        function swallow(s) {
+            if (s.volley === eaten) return;
+            eaten = s.volley; g.belly++;
+            emit('swallow', clamp(s.x, 4, W - 4), max(4, s.y), g.belly);
+            if (g.belly < g.teeth) return;
+            g.belly = 0; g.returned++;
+            bring(clamp(s.x, 16, W - 16));
+        }
+        /* How far the soft walls reach in at height y. A gulp goes down them every few seconds. */
+        function throat(y) {
+            const s = g.scroll, gulp = (g.time * 105) % 760 - 60, d = (y - gulp) / 40, squeeze = 24 * Math.exp(-d * d);
+            g.wallL = 8 + 11 * (1 + sin((y - s) / 47)) + squeeze; g.wallR = W - 8 - 11 * (1 + sin((y - s) / 58 + 2)) - squeeze;
+        }
+
         return {
-            begin, place, turnPath, aim, turnRoom, warn,
+            begin, swallow, throat, place, turnPath, aim, turnRoom, warn,
             idle(dt) { if (g.rules.room && !g.rules.room.held) g.eyes[0] = min(1, g.eyes[0] + dt * .6); },
             step(dt) { if (g.rules.room) room(dt); },
             pullShot(s, dt) { s.vx += g.pullX * LEAN * dt; },

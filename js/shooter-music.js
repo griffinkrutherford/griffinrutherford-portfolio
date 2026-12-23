@@ -39,6 +39,9 @@
         /* A lullaby on a music box that has started to run down, over the hum of a refrigerator. */
         w8: {root: 57, scale: HARMONIC, chords: [0, 5, 3, 4], bass: '0.......0.......', arp: '4.7.4.2.', lead: [['4---7-6-', '4-2-....', '3---5-4-', '1---....'], ['7---9-8-', '7-4-....', '6-.5-.4-', '....2---']], voices: ['box', 'glass', 'deep'], kick: HEART, snare: '................', hat: '....x.......x...', pad: 0.7, hall: 0.5},
         b8: {root: 53, scale: HARMONIC, chords: [0, 0, 5, 4], bass: '0..0..0.4..4..2.', arp: '0.4.7.4.', lead: [['7-7-6-4-', '....4-3-', '5-5-4-2-', '....1---'], ['7-8-7---', '4-.4-.2-', '3-4-5-6-', '7---....']], voices: ['reed', 'box', 'tuba'], kick: 'x.....x.x.....x.', snare: '....x.......x..x', hat: TICK, pad: 0.4, hall: 0.3},
+        /* A slow jazz bass that gulps, and a choir that never quite closes its mouth. */
+        w9: {root: 50, scale: PHRYGIAN, chords: [0, 1, 0, 4, 0, 1, 5, 4], bass: '0..0....4..3.1..', arp: '7.1.4.1.', lead: [['4--.5-4-', '1---....', '4--.7-5-', '8---7---'], ['....4-5-', '4-1-0---', '7-5-4-1-', '0---....']], voices: ['slide', 'pluck', 'tuba'], kick: HALF, snare: '....x.....x.x...', hat: '..x..x..x..x..x.', pad: 0.8, hall: 0.35},
+        b9: {root: 48, scale: PHRYGIAN, chords: [0, 1, 0, 1, 4, 5, 1, 0], bass: '0.0.1.0.0.0.4.1.', arp: '0.1.0.4.', lead: [['7.7.8.7.', '5---4---', '7.7.8.a.', '8---7---'], ['4-5-4-1-', '4-5-7-8-', 'b---8---', '7---....']], voices: ['choir', 'stab', 'saw'], kick: FOUR, snare: BACK, hat: FAST, pad: 0.7, hall: 0.3},
         title: {root: 63, scale: LYDIAN, chords: [0, 2, 4, 0], bass: '0...............', arp: '0.4.7.4.', lead: [TIDE, ['........', '........', '........', '........']], voices: ['glass', 'drop', 'round'], kick: '................', snare: '................', hat: '................', pad: 0.7, hall: 0.4, whole: true},
         ending: {root: 63, scale: MAJOR, chords: [0, 2, 4, 0, 0, 5, 3, 0], bass: '0.......4.......', arp: '02474747', lead: [[...TIDE, ...TIDE2]], voices: ['box', 'harp', 'round'], kick: SOFT, snare: LATE, hat: HATS, pad: 0.9, hall: 0.4, whole: true}
     };
@@ -141,6 +144,11 @@
             mirror(v) { run(v ? [0, 7, 1, 8] : [8, 1, 7, 0], 0.08, 'glass', 0.18); },
             wall(v) { if (free('wall', 0.4)) { sweep(110, 52, now(), 0.9, 0.22, 'sawtooth'); noise(now(), 0.5, 260, 0.12, 'bandpass', fx); run(v === 2 ? [2, 0] : [0, 1], 0.2, 'deep', 0.25, 0); } },
             crash() { for (let i = 0; i < 4; i++) noise(now() + i * 0.07, 0.3, 240 + i * 420, 0.3, 'bandpass', fx); sweep(120, 30, now(), 0.5, 0.42, 'triangle'); run([9, 4, 6, 1], 0.05, 'box', 0.12); },
+            swallow(v) { if (free('swallow', 0.06)) { sweep(190 + (v || 0) * 14, 70, now(), 0.14, 0.13, 'sine'); } },
+            hatch() { sweep(60, 240, now(), 0.35, 0.22, 'triangle'); run([1, 0], 0.09, 'reed', 0.16, 0); },
+            say(v) { if (free('say', 0.1)) tone('choir', pitch([0, 4, 1, 5, 3, 7][(v || 0) % 6], -1), now(), 0.28, 0.24, fx, 0); },
+            back() { sweep(300, 900, now(), 0.16, 0.12, 'triangle'); },
+            choke() { if (free('choke', 0.08)) { sweep(170, 55, now(), 0.22, 0.26, 'sawtooth'); noise(now(), 0.16, 420, 0.22, 'bandpass', fx); } },
             stage() { run([0, 4, 7], 0.09, 'glass', 0.16); }, clear() { run([0, 2, 4, 7], 0.08); }, perfect() { run([0, 2, 4, 7, 9, 11, 14], 0.075); run([0, 2, 4, 7, 9, 11, 14], 0.075, 'glass', 0.12, 1); },
             boss() { sweep(70, 38, now(), 1.6, 0.4, 'sawtooth'); run([0, 1, 0], 0.32, 'deep', 0.4, -1); }, bossPart() { sweep(300, 60, now(), 0.4, 0.24, 'thin'); noise(now(), 0.3, 700, 0.24, 'bandpass', fx); },
             bossPhase() { run([7, 4, 1, 0], 0.09, 'organ', 0.12, -1); noise(now(), 0.45, 400, 0.24, 'bandpass', fx); },

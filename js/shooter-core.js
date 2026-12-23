@@ -27,11 +27,11 @@
         grunt: {hp: 1, points: 50, w: 6, h: 6, reload: 1.1}, wing: {hp: 1, points: 80, w: 6, h: 6, reload: .8}, heavy: {hp: 3, points: 200, w: 7, h: 7, reload: .7},
         captor: {hp: 2, points: 300, w: 8, h: 7, reload: 1}, courier: {hp: 1, points: 150, w: 7, h: 6, reload: 9}, splitter: {hp: 1, points: 80, w: 6, h: 6, reload: 1.2},
         mote: {hp: 1, points: 40, w: 4, h: 4, reload: 9}, dancer: {hp: 1, points: 100, w: 7, h: 7, reload: 1e9}, drifter: {hp: 1, points: 70, w: 6, h: 6, reload: 1.5},
-        rock: {hp: 4, points: 60, w: 9, h: 8, reload: 1e9}
+        rock: {hp: 4, points: 60, w: 9, h: 8, reload: 1e9}, word: {hp: 1, points: 60, w: 7, h: 7, reload: 1e9} // a letter that a boss has said
     };
     const LETTERS = {g: 'grunt', w: 'wing', h: 'heavy', k: 'captor', c: 'courier', s: 'splitter'};
     const ITEMS = ['prism', 'halo', 'echo', 'slow'], ITEM_EVERY = 24;
-    const OFF = 0, WAIT = 1, PATH = 2, JOIN = 3, SLOT = 4, DIVE = 5, SNARE = 6, FALL = 7;
+    const OFF = 0, WAIT = 1, PATH = 2, JOIN = 3, SLOT = 4, DIVE = 5, SNARE = 6, FALL = 7, BACK = 8; // BACK: a letter on its way home
     const NONE = Object.freeze({}), HINTS_AT = [20, 40, 60]; // seconds without progress on a boss with a trick
 
     /* ---------- Flight paths: smooth curves cut into 2-pixel steps ---------- */
@@ -79,7 +79,7 @@
             chain: 0, chainTime: 0, bestChain: 0, multiplier: 1,
             slow: 0, kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0, rules: NONE, newRules: [],
             ship: {x: 90, tilt: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, prism: 0, echo: 0, echoX: 90, cool: 0},
-            enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, snare: 0, home: false, dancer: false, n: 0, wall: 0})),
+            enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
             shots: pool(64, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0})),
             bullets: pool(120, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, a: 0, speed: 0, accel: 0, turn: 0, wobble: 0, size: 1, hue: -1, t: 0, near: false})),
             items: pool(8, () => ({on: false, kind: '', x: 0, y: 0, t: 0})),
@@ -99,7 +99,7 @@
             const e = g.events[g.eventCount++];
             e.type = type; e.x = x; e.y = y; e.value = value; e.role = role; e.hue = hue; e.beat = beat;
         }
-        const dream = makeDream(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit});
+        const dream = makeDream(g, {W, H, SHIP_Y, PITCH, ROW, TOP, random, emit, bring});
         const free = list => { for (let i = 0; i < list.length; i++) if (!list[i].on) return list[i]; return null; };
 
         /* ---------- Scoring ---------- */
@@ -179,6 +179,14 @@
             return null;
         }
 
+        /* What was swallowed comes back: as one more dancer, or as a creature that hunts. */
+        function bring(x) {
+            const dance = g.stage.kind === 'dance', e = spawn(dance ? 'dancer' : 'mote', -1);
+            if (!e) return;
+            emit('hatch', x, 6);
+            if (dance) { g.dancers++; follow(e, x < 90 ? 'drop' : '~drop', 118); return; }
+            e.state = DIVE; e.x = x; e.y = -6; e.t = 1; e.a = DOWN; e.speed = 74 * (.8 + .2 * mode.speed); e.turn = 1;
+        }
         function follow(e, name, speed) { e.state = PATH; e.path = paths[name]; e.speed = speed; e.d = 0; e.x = e.path.x[0]; e.y = e.path.y[0]; if (e.wall) dream.turnPath(e); }
 
         function launchFormation(dt) {
@@ -341,7 +349,13 @@
                 } else if (ship.taken <= 0) e.state = JOIN;
             } else if (e.state === FALL) {
                 e.y += e.vy * dt;
+                if (e.role === 'word') e.x = e.ox + 5 * Math.sin(e.t * 1.7 + e.n);
                 if (e.y > H + 14) { e.state = OFF; return; }
+            } else if (e.state === BACK) {
+                const dx = boss.x - e.x, dy = boss.y + 6 - e.y, d = Math.hypot(dx, dy), go = 210 * dt;
+                if (!boss.on || boss.dying > 0) { e.state = OFF; return; }
+                if (d <= go + 4) { e.state = OFF; boss.def.fed?.(api, e); return; }
+                e.x += dx / d * go; e.y += dy / d * go;
             }
             if (g.rules.wrap && e.state !== PATH) e.x = wrapX(e.x);
             e.vx = (e.x - x0) / dt; e.vy = (e.y - y0) / dt;
@@ -388,6 +402,11 @@
                 const x = boss.x + dx, y = boss.y + dy;
                 if (paths[name]) { follow(e, name, 88); e.ox = x - e.x; e.oy = y - e.y; } else { startDive(e); e.t = .75; e.a = DOWN; }
                 e.x = x; e.y = y;
+            },
+            /* One letter, said at x, y. It sinks; shot, it goes back where it came from. */
+            say(glyph, x, y, speed) {
+                const e = spawn('word', -1);
+                if (e) { e.state = FALL; e.glyph = glyph; e.x = e.ox = x; e.y = y; e.vy = speed * mode.speed; }
             },
             beam(dx, width, tell, hold) { const b = free(g.beams); if (!b) return; b.on = true; b.dx = dx; b.x = boss.x + dx; b.y = boss.y; b.width = width; b.tell = tell; b.hold = hold; b.t = 0; },
             well(x, y, pull, seconds) { const w = free(g.wells); if (!w) return; w.on = true; w.x = w.x0 = x; w.y = y; w.pull = pull; w.sway = 0; w.rate = 0; w.t = 0; w.left = seconds; },
@@ -521,7 +540,9 @@
             const flip = g.mirrored ? -1 : 1, x0 = ship.x, half = (ship.ships - 1) / 2 * WING;
             let go = clamp(input.move || 0, -1, 1) * SHIP_SPEED * dt + clamp(input.drag || 0, -SHIP_SPEED * 2.4 * dt, SHIP_SPEED * 2.4 * dt);
             go *= flip;
-            ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, LEFT + half, RIGHT - half);
+            let low = LEFT, high = RIGHT;
+            if (g.rules.throat) { dream.throat(SHIP_Y); low = Math.max(low, g.wallL + 8); high = Math.min(high, g.wallR - 8); }
+            ship.x = g.rules.wrap ? wrapX(ship.x + go) : clamp(ship.x + go, low + half, high - half);
             const lean = go / dt / SHIP_SPEED;
             ship.tilt += (clamp(lean, -1, 1) - ship.tilt) * Math.min(1, dt * 14);
             trail[trailAt] = x0; trailAt = (trailAt + 1) % trail.length; ship.echoX = trail[trailAt];
@@ -567,16 +588,22 @@
                 if (g.rules.room) dream.pullShot(s, dt);
                 s.x += s.vx * dt; s.y += s.vy * dt; s.life += dt;
                 if (g.rules.wrap) s.x = wrapX(s.x);
+                if (g.rules.swallow) {
+                    let gone = s.y < -6;
+                    if (g.rules.throat) { dream.throat(s.y); gone = gone || s.x < g.wallL || s.x > g.wallR; }
+                    if (gone) { s.on = false; if (g.state === 'play') dream.swallow(s); continue; }
+                }
                 if (s.y < -6 || s.y > H || s.x < -4 || s.x > W + 4 || s.life > 2.2) { s.on = false; continue; }
                 if (boss.on && boss.dying <= 0 && hitBoss(s)) { s.on = false; continue; }
                 for (const e of g.enemies) {
-                    if (e.state === OFF) continue;
+                    if (e.state === OFF || e.state === BACK) continue;
                     const r = ROLES[e.role];
                     if (Math.abs(e.y - s.y) > r.h + 3) continue;
                     let dx = Math.abs(e.x - s.x);
                     if (g.rules.wrap && dx > W / 2) dx = W - dx;
                     if (dx > r.w + 1) continue;
                     s.on = false;
+                    if (e.role === 'word') { e.state = BACK; link(); emit('back', e.x, e.y, gain(100 * g.multiplier), 'word'); break; }
                     let damage = 1;
                     if (e.hue >= 0 && s.hue >= 0 && e.hue !== s.hue) damage = mode.wrong;
                     if (!damage) { emit('deflect', s.x, s.y, 0, e.role, e.hue); break; }
@@ -634,7 +661,10 @@
                 const perfect = g.danced === g.dancers;
                 g.bonus = gain(perfect ? 10000 : g.danced * 100);
                 emit(perfect ? 'perfect' : 'clear', 90, 120, g.bonus);
-            } else emit('clear', 90, 120, 0);
+            } else {
+                if (g.rules.swallow && !g.returned) g.bonus = gain(5000); // nothing came back
+                emit('clear', 90, 120, g.bonus);
+            }
         }
         function advance() {
             const {next} = g.stage;
@@ -680,7 +710,7 @@
             for (const e of g.enemies) {
                 if (e.state === OFF) continue;
                 moveEnemy(e, dt);
-                if (e.state === OFF || e.dancer || ship.dead > 0) continue;
+                if (e.state === OFF || e.state === BACK || e.dancer || ship.dead > 0) continue;
                 const r = ROLES[e.role];
                 if (e.y > SHIP_Y - 20 && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
             }
@@ -722,5 +752,5 @@
         return g;
     }
 
-    return {W, H, STEP, SHIP_Y, SHIP_SPEED, SHOT_SPEED, WING, PITCH, CAPSULES, HINTS_AT, DIFFICULTIES, ROLES, ITEMS, STATES: {OFF, WAIT, PATH, JOIN, SLOT, DIVE, SNARE, FALL}, samplePath, compilePaths, createGame};
+    return {W, H, STEP, SHIP_Y, SHIP_SPEED, SHOT_SPEED, WING, PITCH, CAPSULES, HINTS_AT, DIFFICULTIES, ROLES, ITEMS, STATES: {OFF, WAIT, PATH, JOIN, SLOT, DIVE, SNARE, FALL, BACK}, samplePath, compilePaths, createGame};
 });

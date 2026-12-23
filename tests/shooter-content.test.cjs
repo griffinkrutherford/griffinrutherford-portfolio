@@ -61,7 +61,7 @@ test('with less motion the skies only drift', () => {
 });
 
 test('bosses are complete and every attack is announced', () => {
-    assert.deepEqual(Object.keys(BOSSES), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'final', 'b8']);
+    assert.deepEqual(Object.keys(BOSSES), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'final', 'b8', 'b9']);
     for (const [id, boss] of Object.entries(BOSSES)) {
         assert.equal(boss.id, id); assert.ok(boss.name && boss.line && boss.enter > 0 && boss.w <= 135 && boss.h <= 100, id);
         assert.ok(boss.phases.length >= 2 && boss.phases.length <= 4, id);

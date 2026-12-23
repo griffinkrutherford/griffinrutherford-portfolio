@@ -60,6 +60,8 @@
         'item-slow': make([['VVVVV', '.VLLL', '.VWYY', '..VYY', '...VY', '...VY', '..VL.', '.VLLY', '.VYYY', 'VVVVV'], ['VVVVV', '.VLLL', '.VLLL', '..VYY', '...VY', '...VY', '..VLY', '.VYYY', '.VYYY', 'VVVVV']], 2),
         'item-echo': {frames: [['..W..G....', '..W..G....', '.WLW.G.G..', '.WLWG...G.', 'WLLLWG..G.', 'WLLLWG..G.', 'WLSLWG..GG', 'WS.SWGG.GG', 'W...WG...G', '..........']], palette: P, fps: 1}
     };
+    /* What a boss has said: a soft tile, and the letter is put on it while the game runs. */
+    SPRITES.word = {frames: [['..LLLLL', '.LBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', 'LBBBBBB', '.DBBBBB', '..DDDDD']].map(half => outlined(both(half))), palette: {L: '#ff9fb8', B: '#a82850', D: '#5a1236', K: '#07040f'}, fps: 1};
     CAST.forEach((roles, i) => { for (const [role, entry] of Object.entries(roles)) SPRITES[`w${i + 1}-${role}`] = creature(entry); });
 
     return {SPRITES, CAST, creature};

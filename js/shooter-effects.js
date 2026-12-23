@@ -17,7 +17,8 @@
         w5: {kind: SQUARE, ring: 0, drag: 1.8, fall: 0, inks: ['#ffffff', '#93aaff', '#ffb35a', '#f0567a']},
         w6: {kind: THREAD, ring: 1, drag: 2.2, fall: 0, inks: ['#ffffff', '#7dffd6', '#ff9ad0', '#c9a6f5']},
         w7: {kind: STAR, ring: 1, drag: 0.6, fall: 0, inks: ['#ffffff', '#c4ccff', '#ffe7a3', '#8f86ff']},
-        w8: {kind: SQUARE, ring: 1, drag: 1, fall: 70, inks: ['#ffffff', '#a8ffd8', '#ffc46a', '#e8788c']}
+        w8: {kind: SQUARE, ring: 1, drag: 1, fall: 70, inks: ['#ffffff', '#a8ffd8', '#ffc46a', '#e8788c']},
+        w9: {kind: SQUARE, ring: 1, drag: 2.6, fall: 120, inks: ['#fff2d0', '#ff7a8c', '#8ff0ff', '#d8405c']}
     };
     const SHIP = {kind: SQUARE, ring: 2, drag: 1.2, fall: 10, inks: ['#ffffff', '#5ff2ff', '#ff5fa2', '#b48cff']}, GIFT = {kind: STAR, ring: 1, drag: 2.4, fall: -30, inks: ['#ffffff', '#7dffb0', '#ffe066', '#5ff2ff']};
     /* Points of a circle, so a ring costs a fixed number of small squares. */
@@ -61,6 +62,10 @@
                     case 'combo': ring(e.x, e.y + 12, 16, '#ffe066'); break;
                     case 'shift': ring(e.x, e.y, 13, e.hue === 1 ? '#ffb03a' : '#4df3ff'); break;
                     case 'bossPart': burst(e.x, e.y, 24, 100, style, true); break;
+                    case 'swallow': burst(e.x, e.y, 4, 26, style, false); break;
+                    case 'hatch': ring(e.x, e.y, 20, style.inks[1]); burst(e.x, e.y, 10, 60, style, false); break;
+                    case 'back': ring(e.x, e.y, 12, style.inks[2]); break;
+                    case 'choke': burst(e.x, e.y, 14, 100, style, false); break;
                     case 'crash': ring(e.x, e.y, 60, style.inks[1]); burst(e.x, e.y, 26, 130, style, false); break;
                     case 'bossPhase': ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 24, 120, style, true); break;
                     case 'bossDown':

@@ -14,7 +14,7 @@
     function create({every = 5} = {}) {
         const input = {move: 0, drag: 0, fire: true, tap: false, shift: false};
         const cost = new Float32Array(COURSES);
-        let hold = false, wait = 0, goal = 90, shiftWait = 0;
+        let hold = false, wait = 0, goal = 90, shiftWait = 0, sure = false; // sure: a shot from here will hit something
 
         const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; return d; };
 
@@ -38,9 +38,12 @@
                 consider(e.x, e.y, e.vx, (e.state === SLOT ? 40 : e.y > 60 ? 60 : 30) + (e.carry ? 60 : 0) + (e.role === 'captor' && wants && !e.carry ? -70 : 0) + (e.role === 'rock' ? -45 : 0) + (e.role === 'courier' ? 20 : 0), e.hue);
             }
             if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && g.boss.def.lure) { const worth = g.boss.def.lure(g.boss, p); if (worth) consider(g.boss.x + p.x, g.boss.y + p.y, 0, worth, -1); } else if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
+            const at = target, sureOf = worth;
             for (const item of g.items) if (item.on && item.y > 90) { const v = 85 - gap(g, item.x, ship.x) * .3; if (v > worth) { worth = v; target = item.x; } }
             if (hue >= 0 && hue !== ship.hue && shiftWait <= 0) { input.shift = true; shiftWait = .25; }
 
+            const near = Math.abs(at - ship.x);
+            sure = sureOf > -1e8 && (near < 7 || ship.ships === 2 && Math.abs(near - WING / 2) < 6 || ship.ships === 3 && Math.abs(near - WING) < 6);
             for (let c = 0; c < COURSES; c++) {
                 const x = low + span * c / (COURSES - 1);
                 cost[c] = gap(g, x, target) * .5 + Math.abs(x - 90) * .04;
@@ -83,8 +86,10 @@
                 input.move = Math.abs(d) < 1.2 ? 0 : Math.max(-1, Math.min(1, d / 2)) * (g.mirrored ? -1 : 1);
                 // Taps on the beat like a careful player; holds the trigger otherwise.
                 const part = g.beat % 1;
-                input.fire = !hold;
-                input.tap = !hold && !!g.rules.beat && part < .06;
+                // Where a wasted shot comes back, it only fires at what it will hit.
+                const quiet = hold || (g.rules.swallow || g.boss.on && g.boss.def.picky) && !sure;
+                input.fire = !quiet;
+                input.tap = !quiet && !!g.rules.beat && part < .06;
                 return input;
             }
         };

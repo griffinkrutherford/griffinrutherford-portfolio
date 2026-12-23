@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {core, data, playStage, playRun} = require('./shooter-sim.cjs');
 const {W, H, STEP, SHIP_Y, DIFFICULTIES, STATES} = core, {STAGES, WORLDS, BOSSES, PATHS, RULES} = data;
-const TOTAL = 34, still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
+const TOTAL = 38, still = {move: 0, drag: 0, fire: false, tap: false, shift: false};
 const start = (id, more) => { const g = core.createGame({data, seed: 7, start: id, practice: true, ...more}); g.timer = 0; g.step(still); return g; };
 const run = (g, seconds, input = still, watch) => { for (let i = 0; i < seconds / STEP; i++) { g.step(input); watch?.(g); for (let k = 0; k < g.eventCount; k++) seen(g).push({...g.events[k]}); g.drain(); } };
 const log = new WeakMap(), seen = g => { if (!log.has(g)) log.set(g, []); return log.get(g); };
@@ -131,6 +131,26 @@ test('The Good Room is hurt by falling: wake an eye, and it goes there', () => {
     for (let i = 0; i < 4; i++) { shot(g, 171, 130); run(g, .2); }
     assert.equal(g.wall, 1); run(g, 1.2); assert(types(g).includes('crash')); assert(boss.hp < hp); assert(boss.x > 120);
     const open = boss.hp; shot(g, boss.x, 150); run(g, .3); assert(boss.hp < open, 'and it lies open');
+});
+
+test('the swallow: a shot that hits nothing comes back, a shot that hits is free', () => {
+    const g = start('9-1'); g.ship.safe = 1e9; run(g, .1);
+    for (const e of g.enemies) e.state = STATES.OFF;
+    const lose = n => { for (let i = 0; i < n; i++) { shot(g, 10, 2).volley = 1000 + i + g.belly; run(g, .05); } };
+    lose(g.teeth - 1); assert.equal(g.belly, g.teeth - 1); assert.equal(g.returned, 0);
+    lose(1); assert.equal(g.belly, 0); assert.equal(g.returned, 1); assert(types(g).includes('hatch')); assert(g.enemies.some(e => e.state === STATES.DIVE && e.role === 'mote'));
+    const free = start('8-1'); free.ship.safe = 1e9; run(free, .1); shot(free, 10, 2); run(free, .05); assert.equal(free.belly, 0, 'only in its own world');
+});
+
+test('the throat pushes the ship and never crushes it', () => {
+    const g = start('9-2'); let least = 180; run(g, 30, {...still, move: 1}, () => { g.ship.safe = 1; g.throat(core.SHIP_Y); least = Math.min(least, g.wallR - g.wallL); if (g.ship.dead <= 0) assert(g.ship.x > g.wallL && g.ship.x < g.wallR); }); assert(least > 60, `${least} wide`);
+});
+
+test('The Last Word is hurt by its own letters only, and most by a whole word', () => {
+    const g = start('9-B'), {boss} = g; g.ship.safe = 1e9; run(g, 3.4); assert(!boss.entering);
+    const hp = boss.hp; shot(g, 90, 120); run(g, .5); assert.equal(boss.hp, hp); assert.equal(boss.speech.longer, 1, 'its next word is longer');
+    run(g, 6, still, () => { for (const e of g.enemies) if (e.state === STATES.FALL && e.y > 100) shot(g, e.x, e.y + 6); }); assert(types(g).includes('bossPart'), 'the whole word came back');
+    assert(boss.hp < hp - 20 || boss.phase > 0, `${hp} to ${boss.hp}`);
 });
 
 test('a boss with a trick gives three hints, the last one plain, and only to a player who is stuck', () => {

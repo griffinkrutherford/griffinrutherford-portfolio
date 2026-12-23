@@ -73,8 +73,23 @@
             }
         };
     })();
-    window.Arcade = {pixels, full}; // the rest is added below, on pages with the arcade card
-    const VERSION = '16';
+    /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. */
+    const tube = {
+        get on() { return document.documentElement.dataset.tube !== 'off'; },
+        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
+        /* Lays the glass over a box whose game pixels are `scale` CSS pixels wide, all on whole device pixels. Pixels too small for lines
+           or for three colors go without: they would only turn dark, or shimmer. */
+        lay(box, scale) {
+            const ratio = window.devicePixelRatio || 1, dots = Math.round(scale * ratio), whole = Math.abs(dots - scale * ratio) < 0.01, dark = whole && dots > 1 ? Math.max(1, Math.round(dots / 3)) : 0;
+            box.style.setProperty('--lit-rows', `${(dots - dark) / ratio}px`); box.style.setProperty('--lines', dark ? 0.3 : 0);
+            box.style.setProperty('--third', `${Math.max(1, Math.floor(dots / 3)) / ratio}px`); box.style.setProperty('--grille', whole && dots > 2 ? 1 : 0);
+        },
+        /* Makes a button the switch. */
+        button(el) { const show = () => { el.textContent = `Tube glass ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); el.onclick = () => { tube.on = !tube.on; show(); }; }
+    };
+    try { if (localStorage.getItem('arcadeTube') === 'off') document.documentElement.dataset.tube = 'off'; } catch (error) { /* storage is blocked */ }
+    window.Arcade = {pixels, full, tube}; // the rest is added below, on pages with the arcade card
+    const VERSION = '17';
     const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
@@ -285,7 +300,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {pixels, full,
+    window.Arcade = {pixels, full, tube,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

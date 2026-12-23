@@ -105,7 +105,7 @@
             if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
             canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
             canvas.style.imageRendering = 'pixelated';
-            box.style.setProperty('--pixel', scale + 'px'); box.style.setProperty('--line', Math.max(1, Math.round(scale * ratio * 0.3)) / ratio + 'px');
+            box.style.setProperty('--pixel', scale + 'px'); window.Arcade?.tube.lay(box, scale);
             settle();
             if (!same) paint();
         }
@@ -137,7 +137,8 @@
         function settle() {
             const box = canvas.parentElement;
             window.Arcade?.pixels?.snap(canvas);
-            box.style.setProperty('--line-top', (canvas.getBoundingClientRect().top - box.getBoundingClientRect().top) % (parseFloat(box.style.getPropertyValue('--pixel')) || 1) + 'px');
+            const at = canvas.getBoundingClientRect(), from = box.getBoundingClientRect(), ratio = window.devicePixelRatio || 1, pixel = parseFloat(box.style.getPropertyValue('--pixel')) || 1;
+            for (const [name, far] of [['--line-top', at.top - from.top], ['--line-left', at.left - from.left]]) box.style.setProperty(name, Math.round(far * ratio) / ratio % pixel + 'px');
         }
 
         function remember(game) {
@@ -551,6 +552,7 @@
                             <button type="button" class="glass-btn" data-act="scores">Scores</button>
                             <button type="button" class="glass-btn" data-act="keep">Keep this look</button>
                             <button type="button" class="glass-btn" data-act="pad">Hide pad</button>
+                            <button type="button" class="glass-btn" data-act="tube"></button>
                         </div>
                     </div>
                 </div>
@@ -570,7 +572,7 @@
         ui = {
             dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('.maze-stage canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
-            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'),
+            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), tube: act('tube'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
         };
@@ -594,6 +596,7 @@
             pad() { const was = howTo(); padHidden = !padHidden; setting('mazePad', padHidden ? 'hidden' : 'shown'); showPad(); ui.text.textContent = ui.text.textContent.replace(was, howTo()); },
             keep() { keepLook(stage.theme); ui.keep.textContent = 'Look kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.restart : ui.resume).focus(); }
         };
+        window.Arcade?.tube.button(ui.tube);
         dialog.addEventListener('click', event => { const name = event.target.closest('[data-act]')?.dataset.act; if (actions[name]) { actions[name](); event.stopPropagation(); } });
         dialog.querySelectorAll('[data-dir]').forEach(button => {
             const go = () => steer(Number(button.dataset.dir));
@@ -786,7 +789,7 @@
     const lunaPlace = title => { const state = ui.dialog.dataset.state; return state === 'over' ? {'Game over': 'lost', 'The end': 'ending'}[title] || 'boss' : state === 'cleared' && game.boss ? 'boss' : ''; };
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'next', 'call', 'restart', 'map', 'scoresButton', 'keep', 'padSwitch']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
+        for (const name of ['resume', 'next', 'call', 'restart', 'map', 'scoresButton', 'keep', 'padSwitch', 'tube']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (['keep', 'tube'].includes(name) && !window.Arcade);
         ui.restart.classList.toggle('glass-btn-primary', first === 'restart');
         ui.entry.hidden = !entry;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
@@ -807,7 +810,7 @@
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : run.practice ? `Practice: this does not count for the high scores. ${how}` : how;
         const kept = full ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
-        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : [])], 'resume');
+        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'tube'], 'resume');
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */

@@ -1,0 +1,42 @@
+/*
+ * The tube glass over both arcade games: on by default, one still layer on whole device pixels, a switch that is remembered.
+ *   SITE_URL=http://127.0.0.1:8000/ node tests/arcade-tube.browser.cjs
+ */
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
+(async()=>{
+ const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
+ const open=async(options={},setup)=>{
+  const context=await browser.newContext({viewport:{width:1280,height:800},...options});if(setup)await context.addInitScript(setup);
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(site,{waitUntil:'domcontentloaded'});await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.getElementById('pacman-maze')?.width>1&&window.Arcade?.change);
+  return {context,page,errors};
+ };
+ const glass=(page,selector)=>page.evaluate(s=>{
+  const box=document.querySelector(s),style=getComputedStyle(box),layer=getComputedStyle(box,'::after'),device=n=>parseFloat(style.getPropertyValue(n)||0)*devicePixelRatio;
+  return {shown:layer.display!=='none'&&layer.backgroundImage!=='none',still:layer.animationName==='none',sizes:['--pixel','--lit-rows','--third','--line-top','--line-left'].map(device),lines:Number(style.getPropertyValue('--lines')),filter:getComputedStyle(box.querySelector('canvas')).filter};
+ },selector);
+ const whole=({sizes},where)=>{for(const n of sizes)assert(Math.abs(n-Math.round(n))<.02,`${where}: whole device pixels, not ${sizes}`);};
+ const maze=async page=>{await page.locator('#play-game').click();await page.waitForSelector('.maze-dialog[data-state="playing"]');};
+ const shooter=async page=>{await page.evaluate(()=>window.Arcade.pick('shooter'));await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');};
+ try{
+  for(const deviceScaleFactor of [1,1.25,1.5,2,3])for(const [name,start,box] of [['aMAZEment',maze,'.maze-stage'],['Kaleidovoid',shooter,'.kv-stage']]){
+   const {context,page,errors}=await open({deviceScaleFactor});await start(page);
+   const seen=await glass(page,box),where=`${name} at ${deviceScaleFactor}`;assert(seen.shown&&seen.still,`${where}: on by default and still`);whole(seen,where);assert(seen.sizes[0]<2||seen.lines>0&&seen.sizes[1]<seen.sizes[0],`${where}: a dark line in every row`);
+   assert.deepEqual(errors,[]);await context.close();
+  }
+  // The switch, in both games, for both games.
+  let {context,page}=await open();await maze(page);await page.keyboard.press('p');
+  const button=page.locator('.maze-dialog [data-act="tube"]');assert.equal(await button.textContent(),'Tube glass on');await button.click();assert.equal(await button.textContent(),'Tube glass off');
+  let seen=await glass(page,'.maze-stage');assert(!seen.shown);assert.equal(seen.filter,'none','no extra light without the glass');
+  await page.reload({waitUntil:'domcontentloaded'});await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.Arcade?.change);assert(!(await glass(page,'.maze-screen')).shown,'remembered');
+  await shooter(page);assert(!(await glass(page,'.kv-stage')).shown,'one switch for both games');await page.keyboard.press('p');await page.locator('.kv-screen [data-act="tube"]').click();assert((await glass(page,'.kv-stage')).shown);await context.close();
+  // It stands still, so reduced motion keeps it. More contrast does not.
+  ({context,page}=await open({reducedMotion:'reduce'}));await maze(page);assert((await glass(page,'.maze-stage')).shown,'reduced motion keeps it');await context.close();
+  ({context,page}=await open({contrast:'more'}));await maze(page);assert(!(await glass(page,'.maze-stage')).shown,'more contrast switches it off');await context.close();
+  ({context,page}=await open({forcedColors:'active'}));await shooter(page);assert(!(await glass(page,'.kv-stage')).shown);await context.close();
+  // Storage that refuses.
+  ({context,page}=await open({},()=>{Storage.prototype.setItem=()=>{throw new DOMException('blocked','SecurityError');};}));await maze(page);await page.keyboard.press('p');await page.locator('.maze-dialog [data-act="tube"]').click();assert(!(await glass(page,'.maze-stage')).shown);await context.close();
+  console.log('PASS');
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exit(1);});

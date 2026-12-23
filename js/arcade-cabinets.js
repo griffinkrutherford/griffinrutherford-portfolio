@@ -70,25 +70,30 @@ window.ArcadeCabinets = (function () {
         let current = null, parked = null, view = null, turning = 0, finish = null, sheets = null, near = false, dead = false, ratio = 1, painter;
 
         for (const game of games) {
-            const layer = document.createElement('div'), plate = document.createElement('div'), front = new Image(), light = document.createElement('i'), touch = document.createElement('div');
+            const layer = document.createElement('div'), plate = document.createElement('div'), front = new Image(), light = document.createElement('i'), touch = document.createElement('div'), copy = document.createElement('canvas');
             layer.className = 'arcade-machine'; layer.dataset.machine = game.id; plate.className = 'arcade-plate'; front.className = 'arcade-front'; light.className = 'arcade-light'; touch.className = 'arcade-touch';
             touch.setAttribute('role', 'group'); touch.setAttribute('aria-label', 'Parts of the machine');
             front.alt = ''; front.draggable = false; for (const el of [front, light]) el.setAttribute('aria-hidden', 'true');
+            copy.className = 'arcade-copy'; copy.hidden = true; copy.setAttribute('aria-hidden', 'true'); plate.append(copy);
             layer.append(plate, front, light, touch); canvas.before(layer);
-            machines.set(game.id, {game, layer, plate, front, light, touch, sheet: null, solid: null, files: new Map(), parts: {}});
+            machines.set(game.id, {game, layer, plate, copy, front, light, touch, sheet: null, solid: null, files: new Map(), parts: {}});
         }
+        const liveOf = machine => machine.plate.querySelector('canvas:not(.arcade-copy)');
         const adopt = machine => { const host = hostFor(machine.game.id); if (host && host.parentElement !== machine.plate) machine.plate.append(host); };
 
         /* ---------- How much of the machine fits ---------- */
 
-        /* The whole machine shows, from the roof to the feet, at a whole number of the display's pixels per game pixel. A large window
-           takes the size nearest to SIZE pixels per metre; on a phone or a tablet it is the largest that the window's height holds. */
+        /* The whole machine shows, from the roof to the feet. A large window takes the whole number of the display's pixels per game pixel
+           nearest to SIZE pixels per metre. In the hand the machine and its buttons share one screen: a whole number there too, but where that
+           would leave much of the height empty, a size in between (see copies). The game itself, once it is played, always has whole pixels. */
         const TALL = 2.2, FEET = 2, SIZE = 520, METRE = 500; // METRE: game pixels in a metre, the same for every machine
-        const page = document.documentElement, inHand = matchMedia('(max-width: 900px), (pointer: coarse)'), under = matchMedia('(max-width: 699px)'), BELOW = 150; // BELOW: the name and the buttons under the machine
-        const most = () => { // clientHeight stays the same while a phone's address bar comes and goes
+        const inHand = matchMedia('(max-width: 900px), (pointer: coarse)'), under = matchMedia('(max-width: 699px)');
+        const ruler = document.createElement('i'); ruler.className = 'arcade-ruler'; stage.append(ruler); // as high as the window with all its bars showing
+        const most = () => {
             const step = METRE / (devicePixelRatio || 1); if (!inHand.matches) return Math.max(1, Math.floor(SIZE / step));
-            const fits = high => Math.max(1, Math.floor(Math.min(high / FEET, stage.clientWidth / .98 || Infinity) / step)), alone = fits(page.clientHeight + 6), together = under.matches ? fits(page.clientHeight - BELOW) : alone;
-            return together > alone * .6 ? together : alone; // with the buttons on the same screen, unless that makes it tiny
+            const high = (ruler.offsetHeight || document.documentElement.clientHeight) - (under.matches ? 152 : 22); // what the card needs besides the machine
+            const fits = Math.min(high / FEET, stage.clientWidth / .98 || Infinity) / step, whole = Math.floor(fits + .03);
+            return whole >= fits * .8 ? whole : Math.max(.5, fits);
         };
         const setHeight = () => { stage.style.setProperty('--tall', `${Math.round((inHand.matches ? FEET : TALL) * most() * METRE / (devicePixelRatio || 1))}px`); };
         setHeight();
@@ -105,15 +110,29 @@ window.ArcadeCabinets = (function () {
             for (const machine of machines.values()) {
                 if (!machine.sheet) continue;
                 machine.window = windowFor(machine); adopt(machine);
-                const [w, h] = machine.game.screen, size = machine.window.k / ratio, {unit} = machine.window;
+                const [w, h] = machine.game.screen, whole = Math.ceil(machine.window.k - .001), size = whole / ratio, {unit} = machine.window; // laid out at the next whole size, then made smaller
                 stage.classList.toggle('is-small', unit < 220); // its buttons are too close together for a finger
                 machine.plate.style.width = `${w * size}px`; machine.plate.style.height = `${h * size}px`;
+                machine.shrink = machine.window.k / whole; machine.plate.style.setProperty('--shrink', machine.shrink); machine.plate.classList.toggle('is-between', machine.shrink < 1);
+                machine.copy.hidden = true; machine.copy.width = w * whole; machine.copy.height = h * whole;
                 // Half a pixel to spare, so that rounding never costs the game a whole size.
                 machine.plate.style.setProperty('--wide', `${w * size + .5}px`); machine.layer.style.setProperty('--metre', `${unit}px`);
                 machine.sheet.rest.box.forEach((v, i) => { machine.front.style[['left', 'top', 'width', 'height'][i]] = `${v * unit}px`; });
             }
+            copies();
             const sharp = Math.min(ratio, 2);
             canvas.width = Math.round(stage.clientWidth * sharp); canvas.height = Math.round(stage.clientHeight * sharp);
+        }
+
+        /* At a size in between, the glass shows a copy of the game: enlarged by a whole number first and then smoothly made a little smaller,
+           so that every line keeps the same weight. */
+        let copying = 0;
+        function copies() {
+            cancelAnimationFrame(copying);
+            if (!near || !current?.sheet || current.shrink >= 1) return;
+            copying = requestAnimationFrame(copies);
+            const {copy} = current, source = liveOf(current); if (turning || !source?.width || source.dataset.running === undefined) return;
+            const g = copy.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(source, 0, 0, copy.width, copy.height); copy.hidden = false;
         }
 
         /* ---------- Putting machines in the room ---------- */
@@ -122,7 +141,7 @@ window.ArcadeCabinets = (function () {
         room.style.width = `${ROOM[2] * ROOM_DOTS}px`; room.style.height = `${ROOM[3] * ROOM_DOTS}px`;
         /* Hands the machine's screen to the renderer: every frame while the game runs, once when it rests. */
         function screenOf(machine) {
-            const live = machine.plate.querySelector('canvas'), source = live?.width && live.dataset.running !== undefined ? live : machine.still;
+            const live = liveOf(machine), source = live?.width && live.dataset.running !== undefined ? live : machine.still;
             if (!source || source === machine.shown && live?.dataset.running !== 'true') return;
             machine.shown = source; painter.show(machine.solid, source);
         }
@@ -141,7 +160,7 @@ window.ArcadeCabinets = (function () {
                 if (!pose || !sheet) continue;
                 if (still) {
                     layer.style.zIndex = 120; layer.style.transform = `translate(${-left * unit}px, ${-top * unit}px)`;
-                    const [w, h] = sheet.screen; plate.style.transform = `translate(${-w / 2 * unit}px, ${-h / 2 * unit}px)`; plate.style.visibility = '';
+                    const [w, h] = sheet.screen; plate.style.transform = `translate(${-w / 2 * unit}px, ${-h / 2 * unit}px)${machine.shrink < 1 ? ` scale(${machine.shrink})` : ''}`; plate.style.visibility = '';
                     continue;
                 }
                 if (!solid) continue;
@@ -158,7 +177,7 @@ window.ArcadeCabinets = (function () {
             window.Arcade?.pixels?.snap(stage); // the glass counts from here
             parked = follower(current); spin.yaw = spin.speed = 0; spin.mode = '';
             look(current.window, [[current, front], ...(parked ? [[parked, back]] : [])], current);
-            stage.classList.remove('is-turned');
+            stage.classList.remove('is-turned'); copies();
         }
 
         /* ---------- Changing places ---------- */
@@ -394,7 +413,7 @@ window.ArcadeCabinets = (function () {
         const watchers = [
             // The machine itself comes well before the card does, its other sides once it is on screen.
             new IntersectionObserver(entries => { if (!asked && entries.at(-1).isIntersecting) { asked = true; loadSheets().catch(give); } }, {rootMargin: '1400px 0px'}),
-            new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } }),
+            new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; copies(); if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } }),
             new ResizeObserver(() => { setHeight(); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); })
         ];
         for (const watcher of watchers) watcher.observe(stage);
@@ -402,7 +421,7 @@ window.ArcadeCabinets = (function () {
         /* Once a second the buttons and the deck take on the colour of what the game shows. */
         const sip = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); sip.canvas.width = sip.canvas.height = 4;
         const shining = setInterval(() => {
-            const source = near && !turning && !document.hidden && current?.sheet && current.plate.querySelector('canvas');
+            const source = near && !turning && !document.hidden && current?.sheet && liveOf(current);
             if (!source?.width) return;
             sip.drawImage(source, 0, 0, 4, 4);
             const d = sip.getImageData(0, 0, 4, 4).data, sum = [0, 0, 0];

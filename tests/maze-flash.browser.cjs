@@ -23,7 +23,7 @@ async function film({name,seconds,speed,luna}){
  else
  for(let f=0;f<seconds*60&&game.state!=='over'&&document.querySelector('.maze-dialog').dataset.state==='playing';f++){
   if(way==='swallowed'&&f%90===0)game.turn([0,1,2,3][f/90%4]);
-  game.lives=Math.max(game.lives,3);if(luna&&game.luna&&!game.luna.on&&!game.item)game.item={t:game.pac.t,left:9,name:'luna'};
+  game.lives=Math.max(game.lives,3);if(luna&&game.luna&&!game.luna.on&&game.item?.name!=='luna'){const t=game.maze.next[game.pac.t*4+game.pac.d];if(t>=0)game.item={t,left:2,name:'luna'};}
   nextFrame();if(game.luna?.on)worst.luna=true;
   const [general,red]=m.add(c.getImageData(0,0,W,H).data);
   if(general.flashes>worst.general){worst.general=general.flashes;worst.at=game.time;}if(red.flashes>worst.red){worst.red=red.flashes;worst.redAt=game.time;}

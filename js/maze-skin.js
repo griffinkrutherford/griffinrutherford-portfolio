@@ -130,6 +130,15 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
             const grow = Math.min(4, Math.floor((0.7 - game.press) * 8));
             c.fillStyle = '#ff4a2e'; c.fillRect((t % maze.W) * TILE + 5 - grow, ((t / maze.W) | 0) * TILE + 5 - grow, grow * 2, grow * 2);
         }
+        // An eaten bright pellet grows back: a ring that closes around a seed.
+        for (const {t, left, time: whole} of game.regrow) {
+            const x = (t % maze.W) * TILE + 5, y = ((t / maze.W) | 0) * TILE + 5, grown = 1 - left / whole, size = 2 * Math.ceil(grown * 2.5);
+            for (let k = 0; k < 12; k++) {
+                const a = (k / 12 - 0.25) * Math.PI * 2;
+                c.fillStyle = k < grown * 12 ? colours.dot : colours.dotDark; c.fillRect(Math.round(x + Math.cos(a) * 4 - 0.5), Math.round(y + Math.sin(a) * 4 - 0.5), 1, 1);
+            }
+            c.fillStyle = colours.dot; c.fillRect(x - size / 2, y - size / 2, size, size);
+        }
         for (const brick of game.bricks) {
             const x = (brick.t % maze.W) * TILE, y = ((brick.t / maze.W) | 0) * TILE, weak = brick.left < 1.5;
             c.fillStyle = '#5e2716'; c.fillRect(x, y, TILE, TILE);
@@ -148,12 +157,13 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
         if (own.dream?.ghost(place, g, game, at, time, faces)) return true;
         const {kind} = g, moving = !still.matches;
         if (g.boss) {
-            const look = bosses[kind.look], dizzy = g.stun > 0 && !g.half, late = game.fright < 2 && Math.floor(game.fright * 4) % 2;
+            const look = bosses[kind.look], dizzy = g.daze > 0 || (g.stun > 0 && g.flee <= 0), late = game.fright < 2 && Math.floor(game.fright * 4) % 2;
             const shake = moving && g.hold > 0 && g.run ? Math.round(Math.sin(time * 40)) : 0, bob = moving ? Math.round(Math.sin(time * 4 + g.i)) : 0;
-            let picture = g.scared ? late ? look.pale : look.blue : g.half ? look.blue : dizzy && Math.floor(g.stun * 4) % 2 ? look.pale : look.normal;
+            let picture = g.scared ? late ? look.pale : look.blue : (dizzy || g.flee > 0) && Math.floor((g.daze + g.stun) * 4) % 2 ? look.pale : look.normal;
             if (kind.key === 'avalanche' && g.run && g.hold <= 0) picture = look.turns[moving ? Math.floor(time * 12) % 4 : 0];
-            place(picture, at, shake, g.half ? 0 : bob);
-            if (dizzy || g.half) for (let k = 0; k < 3; k++) { const a = (moving ? time * 5 : 0) + k * 2.1; place(kit.dot(k ? '#ffd93d' : '#ffffff', 2), at, Math.round(Math.cos(a) * 11), -12 + Math.round(Math.sin(a) * 2)); }
+            place(picture, at, shake, dizzy ? 0 : bob);
+            if (g.scared) place(late ? faces.ending : faces.scared, at, 0, dizzy ? 1 : bob + 1);
+            if (dizzy) for (let k = 0; k < 3; k++) { const a = (moving ? time * 5 : 0) + k * 2.1; place(kit.dot(k ? '#ffd93d' : '#ffffff', 2), at, Math.round(Math.cos(a) * 11), -12 + Math.round(Math.sin(a) * 2)); }
             if (g.run && g.hold > 0) alarm(place, at, -17);
             if (kind.key === 'mothership' && g.scared) place(marks.lampon, at, 0, -16);
             return true;
@@ -197,6 +207,7 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
         const cut = (at, radius) => { const h = hole(radius); n.drawImage(h, Math.round((at.x + 0.5) * TILE - h.width / 2), Math.round((at.y + 0.5) * TILE - h.height / 2)); };
         cut(pac, Math.round(game.light * TILE + (still.matches ? 0 : Math.sin(time * 6))));
         for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 2) cut({x: t % maze.W, y: (t / maze.W) | 0}, 7);
+        for (const {t} of game.regrow) cut({x: t % maze.W, y: (t / maze.W) | 0}, 7);
         for (const mark of game.marks) cut({x: mark.t % maze.W, y: (mark.t / maze.W) | 0}, mark.on ? 26 : 9);
         c.drawImage(night, 0, 0);
         for (const spot of spots) spot();

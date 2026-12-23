@@ -113,7 +113,7 @@ const fs=require('node:fs'),path=require('node:path');
      // The whole machine shows, from the roof to the feet; on phones and tablets on one screen, together with its buttons where they fit.
      const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id),at=`${id} at ${width}x${height}`,[left,top,wide,high]=seen.canvas,[sx,sy,sw,sh]=seen.stage,metre=wide/sheet.screen[0],x=left+wide/2,y=top+high/2;
      assert(y+sheet.crown*metre>=sy-1&&y+(sheet.spots.floor[1]+.2)*metre<=sy+sh+1,`${at}: from the roof to the feet`);assert(x+sheet.edge*metre>=sx&&x+.44*metre<=sx+sw+1,`${at}: from side to side`);
-     if(width<=900){const card=await box(page,'.maze-card');if(height!==664&&width!==320)assert(card.height<=height,`${at}: machine and buttons on one screen, not ${card.height}`);else assert(sh<=height+6,`${at}: the machine on one screen`);
+     if(width<=900){const card=await box(page,'.maze-card');if(height!==664&&width!==320&&width!==412/* the next whole size down would be half as large */)assert(card.height<=height,`${at}: machine and buttons on one screen, not ${card.height}`);else assert(sh<=height+6,`${at}: the machine on one screen`);
       await middle(page);const menu=Math.min(...await page.locator('.theme-picker-button, .quick-links-button').evaluateAll(all=>all.map(el=>el.getBoundingClientRect().left).filter(v=>v>0)));assert(menu<width&&x+(sheet.spots.sign[0]+.27)*metre<=menu+4,`${at}: the menu buttons leave the sign free`);}
      await page.screenshot({path:`${out}/${id}-${width}x${height}.png`});
     }

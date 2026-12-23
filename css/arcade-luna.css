@@ -1,6 +1,6 @@
-/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel is set there; the letters take the panels' own, --ui-pixel. */
+/* Luna's card on the games' own screens (js/arcade-luna.js). Her pixel is set there; the letters are as high as the panels'. */
 .luna-card {
-    --luna-pixel: 1px; --luna-font: calc(var(--ui-pixel, 1.5px) * 8);
+    --luna-pixel: 1px; --luna-font: 12px;
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'face says' 'face about' 'face link'; align-content: center; gap: 8px 16px;
     box-sizing: border-box; flex: none; width: 100%; margin: 0; padding: 10px 12px;
     background: #0d0a1e; box-shadow: 0 0 0 2px #3d4a72; color: #fff; text-align: left;
@@ -31,6 +31,7 @@
 .is-title .luna-face { flex: none; clip-path: inset(calc(var(--luna-pixel) * 14) calc(var(--luna-pixel) * 24) calc(var(--luna-pixel) * 40)); margin: calc(var(--luna-pixel) * -14) calc(var(--luna-pixel) * -24) calc(var(--luna-pixel) * -40); }
 .luna-card.is-title .luna-link { flex-direction: column; flex-wrap: nowrap; align-items: start; justify-content: center; padding: 4px; background: none; box-shadow: none; }
 
+.maze-panel .luna-card { --luna-font: calc(var(--ui-pixel, 1.5px) * 8); } /* its panels stand on whole device pixels, js/arcade.js */
 /* aMAZEment: beside the question mark on the map, and at the foot of the box after a game. */
 .maze-worlds > .luna-card { grid-column: span var(--luna-span, 1); }
 @media (max-width: 980px) { .maze-worlds > .luna-card { grid-column: 1 / -1; } }

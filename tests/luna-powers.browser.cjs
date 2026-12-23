@@ -22,7 +22,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await page.evaluate(()=>{const g=ShooterGame.game;g.lives=9;g.ship.safe=1e9;});
  };
  const helmet=page=>page.evaluate(()=>{const g=ShooterGame.game;Object.assign(g.items[0],{on:true,kind:'luna',x:g.ship.x,y:g.ship.y-60,t:0,high:false});});
- const walk=async(page,id)=>{await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).click();await page.waitForFunction(()=>window.run?.state==='play');await page.evaluate(()=>{run.lives=9;for(const g of run.ghosts)if(!g.boss)g.state='gone';const d=[1,3,0,2].find(k=>run.maze.next[run.pac.t*4+k]>=0);run.turn(d);run.item={t:run.maze.next[run.pac.t*4+d],left:9,name:'luna'};});};
+ const walk=async(page,id)=>{await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).click();if(await page.evaluate(()=>document.querySelector('.maze-dialog').dataset.state==='screen'))await page.getByRole('button',{name:'Practice level'}).click();await page.waitForFunction(()=>window.run?.state==='play');await page.evaluate(()=>{run.lives=9;for(const g of run.ghosts)if(!g.boss)g.state='gone';const d=[1,3,0,2].find(k=>run.maze.next[run.pac.t*4+k]>=0);run.turn(d);run.item={t:run.maze.next[run.pac.t*4+d],left:9,name:'luna'};});};
  const part=async(name,play)=>{if(!only||only===name){await play();console.log('ok',name);}};
  try{
   await part('shooter',async()=>{

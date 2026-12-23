@@ -106,7 +106,7 @@ const fs=require('node:fs');
   await page.waitForFunction(n=>Number(document.querySelector('.maze-dialog').dataset.score)>=n+20,before);
   await page.screenshot({path:`${out}/game-phone.png`});
   await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);
-  for(const box of await page.locator('.maze-pad button, .maze-tools button:visible, .maze-stage canvas:not(.maze-around)').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=845&&box.top>=0&&box.bottom<=391,'fits a phone on its side');
+  for(const box of await page.locator('.maze-pad button, .maze-tools button:visible, .maze-stage canvas').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.left>=0&&box.right<=845&&box.top>=0&&box.bottom<=391,'fits a phone on its side');
   await page.screenshot({path:`${out}/game-phone-landscape.png`});await context.close();
 
   // Blocked storage never stops the page or the game.

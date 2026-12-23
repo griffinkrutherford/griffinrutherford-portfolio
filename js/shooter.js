@@ -370,7 +370,7 @@
                 const turnX = i & 1 ? -1 : 1, turnY = j & 1 ? -1 : 1;
                 edge.setTransform(turnX, 0, 0, turnY, left + (i + (turnX < 0 ? 1 : 0)) * W, top + (j + (turnY < 0 ? 1 : 0)) * H); edge.drawImage(canvas, 0, 0);
             }
-            edge.setTransform(1, 0, 0, 1, 0, 0); edge.drawImage(shade, 0, 0); edge.clearRect(left, top, W, H);
+            edge.setTransform(1, 0, 0, 1, 0, 0); edge.drawImage(shade, 0, 0);
         }
 
         function draw(g, time, credits) {
@@ -562,8 +562,9 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
+                <canvas class="kv-around" aria-hidden="true" hidden></canvas>
                 <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys or W, A, S, D fly in every direction, Space fires, Shift changes color, F fuses two fighters, P pauses.">
-                    <canvas aria-hidden="true"></canvas><canvas class="kv-around" aria-hidden="true" hidden></canvas>
+                    <canvas aria-hidden="true"></canvas>
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
                     <p class="kv-hint" hidden></p>
                     <div class="kv-screen" hidden></div>
@@ -1140,7 +1141,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         const line = Math.ceil((ui.side.offsetTop + ui.side.offsetHeight) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.max(line, Math.round(spare * .3)))) : spare >> 1, picture = canvasElement();
         view.surround(cols, rows, left, top);
         picture.style.left = `${left * scale}px`; picture.style.top = `${top * scale}px`; picture.style.translate = '';
-        const rim = ui.stage.querySelector('.kv-around'); rim.style.width = `${cols * scale}px`; rim.style.height = `${rows * scale}px`;
+        const rim = ui.panel.querySelector('.kv-around'); rim.style.width = `${cols * scale}px`; rim.style.height = `${rows * scale}px`;
     }
     function fit() {
         if (!ui || state === 'closed') return;

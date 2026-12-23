@@ -128,7 +128,9 @@
             street.floor(board.put, board.w, board.h, street.FLOORS[name] ? name : 'street');
             if (!deep?.ownWalls) street.walls(board.put, solid, tw, th, name, {tint: stage ? stage.theme.primary : colours.wall});
             town.width = board.w; town.height = board.h;
-            const c = town.getContext('2d'); c.drawImage(picture(board), 0, 0); c.fillStyle = 'rgba(7, 4, 15, .64)'; c.fillRect(0, 0, board.w, board.h);
+            const c = town.getContext('2d'); c.drawImage(picture(board), 0, 0);
+            if (deep?.ownWalls) { c.globalAlpha = .16; c.fillStyle = stage.theme.primary; c.fillRect(0, 0, board.w, board.h); c.globalAlpha = 1; } // those worlds have no town: only their color
+            c.fillStyle = `rgba(7, 4, 15, ${stage?.rule === 'dark' ? .88 : .64})`; c.fillRect(0, 0, board.w, board.h);
         }
 
         /* The maze's corner sits on a whole device pixel, and the lines of the screen on its rows. */
@@ -529,8 +531,9 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
+                <canvas class="maze-around" aria-hidden="true"></canvas>
                 <div class="maze-stage" tabindex="0" role="application" aria-label="aMAZEment. Use the arrow keys or W, A, S and D to move, and P to pause.">
-                    <canvas aria-hidden="true"></canvas><canvas class="maze-around" aria-hidden="true"></canvas>
+                    <canvas aria-hidden="true"></canvas>
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
                     <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>
                     <p class="maze-ready" hidden>Mind the step.</p>
@@ -565,7 +568,7 @@
         window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`), act = n => find(`[data-act="${n}"]`);
         ui = {
-            dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
+            dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('.maze-stage canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
             pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),

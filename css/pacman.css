@@ -156,11 +156,11 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
    lives and a small Pause; the sound, Close and the arrow pad wait in the pause menu. */
 .maze-around { display: none; }
 .maze-dialog[data-full] { height: 100dvh; background: #07040f; }
-.maze-dialog[data-full] .maze-panel { display: block; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.maze-dialog[data-full] .maze-panel { display: block; overflow: hidden; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .maze-dialog[data-full] .maze-panel::after { display: none; }
-.maze-dialog[data-full] .maze-stage { position: absolute; inset: 0; isolation: isolate; width: auto; height: auto; overflow: hidden; }
-.maze-dialog[data-full] .maze-stage > canvas { inset: auto; margin: 0; z-index: 0; }
-.maze-dialog[data-full] .maze-stage > .maze-around { display: block; z-index: -1; image-rendering: pixelated; }
+.maze-dialog[data-full] .maze-stage { position: absolute; inset: 0; background: none; width: auto; height: auto; overflow: hidden; }
+.maze-dialog[data-full] .maze-stage > canvas { inset: auto; margin: 0; }
+.maze-dialog[data-full] .maze-around { display: block; position: absolute; pointer-events: none; image-rendering: pixelated; }
 .maze-dialog[data-full] .maze-hud { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(10px, env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); display: flex; flex-direction: row; align-items: center; gap: 0; pointer-events: none; }
 .maze-dialog[data-full] .maze-stats { display: flex; flex-wrap: nowrap; align-items: center; justify-content: start; gap: 16px; padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
 .maze-dialog[data-full] .maze-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -181,5 +181,6 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-dialog[data-full] .maze-voice { left: var(--maze-x, 50%); top: calc(var(--maze-y, 50%) + var(--pixel, 4px) * var(--voice-y, 0)); }
 .maze-dialog[data-full] .maze-overlay { max-height: calc(100% - 132px); }
 .maze-dialog[data-full] .maze-pad { position: absolute; z-index: 1; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: max-content; }
+.maze-dialog[data-full][data-state="screen"] .maze-around { visibility: hidden; }
 .maze-dialog[data-full]:not([data-state="playing"]) .maze-pad { visibility: hidden; }
 @media (orientation: landscape) { .maze-dialog[data-full] .maze-pad { left: auto; right: max(10px, env(safe-area-inset-right, 0px)); } .maze-dialog[data-full] .maze-stats { flex-direction: column; align-items: start; gap: 10px; } .maze-dialog[data-full] .maze-overlay { max-height: calc(100% - 16px); } .maze-dialog[data-full] .maze-hud { align-items: start; } .maze-dialog[data-full] .maze-stats { padding-top: 14px; } }

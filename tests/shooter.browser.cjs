@@ -97,7 +97,7 @@ const fs=require('node:fs');
   await part('touch',async()=>{
    const {context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3});
    await title(page);await page.screenshot({path:`${out}/phone-title.png`});await play(page);
-   const inside=async(w,h)=>{for(const b of await page.locator('.kv-tools button:visible, .kv-stage canvas:not(.kv-around), .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
+   const inside=async(w,h)=>{for(const b of await page.locator('.kv-tools button:visible, .kv-stage canvas, .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
    await inside(390,844);
    const x=await game(page,g=>g.ship.x);
    await page.locator('.kv-panel').evaluate(async el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:780,bubbles:true}));el.setPointerCapture=()=>{};go('pointerdown',200);for(let i=1;i<=10;i++){go('pointermove',200+i*8);await new Promise(r=>setTimeout(r,16));}go('pointerup',280);});

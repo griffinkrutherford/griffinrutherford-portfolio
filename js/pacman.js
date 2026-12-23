@@ -504,6 +504,7 @@
                     <div class="maze-boss" hidden><span data-hud="boss-name"></span><span class="maze-boss-bar" role="img" data-hud="boss"></span></div>
                     <div class="maze-title-card" hidden><p data-hud="card-name"></p><p data-hud="card-hint"></p><p data-hud="card-code" hidden></p></div>
                     <p class="maze-ready" hidden>Ready!</p>
+                    <p class="maze-swipe" hidden>Swipe anywhere to turn</p>
                     <div class="maze-overlay maze-scroll" hidden>
                         <p class="maze-overlay-title"></p>
                         <p class="maze-overlay-text"></p>
@@ -516,6 +517,7 @@
                             <button type="button" class="glass-btn" data-act="map">Levels</button>
                             <button type="button" class="glass-btn" data-act="scores">Scores</button>
                             <button type="button" class="glass-btn" data-act="keep">Keep this look</button>
+                            <button type="button" class="glass-btn" data-act="pad">Hide pad</button>
                         </div>
                     </div>
                 </div>
@@ -533,9 +535,9 @@
         window.HomeGlass?.add(dialog.querySelector('.maze-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`), act = n => find(`[data-act="${n}"]`);
         ui = {
-            dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('canvas'), ready: find('.maze-ready'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
+            dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('canvas'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
-            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'),
+            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
         };
@@ -554,6 +556,7 @@
             restart() { if (saveEntry()) begin(run); },
             map() { if (saveEntry()) openScreen('map'); },
             scores() { if (saveEntry()) openScreen('scores'); },
+            pad() { const was = howTo(); padHidden = !padHidden; setting('mazePad', padHidden ? 'hidden' : 'shown'); showPad(); ui.text.textContent = ui.text.textContent.replace(was, howTo()); },
             keep() { keepLook(stage.theme); ui.keep.textContent = 'Look kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.restart : ui.resume).focus(); }
         };
         dialog.addEventListener('click', event => { const name = event.target.closest('[data-act]')?.dataset.act; if (actions[name]) { actions[name](); event.stopPropagation(); } });
@@ -564,21 +567,45 @@
             button.addEventListener('click', event => { if (event.detail === 0) go(); }); // keyboard and assistive technology
             button.addEventListener('contextmenu', event => event.preventDefault());
         });
-        // Swipes: every 18 px of travel can set a new turn, without lifting the finger.
-        let from = null;
-        ui.stage.addEventListener('pointerdown', event => { if (dialog.dataset.state === 'scene') { screens.skipScene(); return; } if (!event.target.closest('button, .maze-overlay')) from = {x: event.clientX, y: event.clientY, id: event.pointerId}; });
-        ui.stage.addEventListener('pointermove', event => {
-            if (!from || from.id !== event.pointerId) return;
-            const dx = event.clientX - from.x, dy = event.clientY - from.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
-            steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
-            from.x = event.clientX; from.y = event.clientY;
-        });
-        for (const type of ['pointerup', 'pointercancel', 'pointerleave']) ui.stage.addEventListener(type, () => { from = null; });
-        dialog.addEventListener('touchmove', event => { if (!event.target.closest('.maze-scroll')) event.preventDefault(); }, {passive: false});
+        swipes(dialog); showPad();
         document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
         window.addEventListener('blur', () => { if (gameOpen) pause(); });
         window.addEventListener('pagehide', () => { if (gameOpen) pause(); });
+    }
+
+    /* Swipes, anywhere on the screen but on a button. Every REACH px set a turn, so one finger can take corner after corner;
+       a quick flick needs only FLICK px. Less than that is a tap and turns nothing. */
+    const REACH = 14, FLICK = 9, FLICK_MS = 250;
+    let padHidden = setting('mazePad') === 'hidden', swiped = setting('mazeSwiped') === 'true';
+    function swipes(dialog) {
+        const steering = event => dialog.dataset.state === 'playing' && !event.target.closest('button');
+        let from = null;
+        const turn = (event, least) => {
+            const dx = event.clientX - from.x, dy = event.clientY - from.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < least) return;
+            steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
+            from.x = event.clientX; from.y = event.clientY; from.turned = true;
+            if (!swiped) { swiped = true; setting('mazeSwiped', 'true'); showSwipe(); }
+        };
+        dialog.addEventListener('pointerdown', event => {
+            if (dialog.dataset.state === 'scene') { if (event.target.closest('.maze-stage')) screens.skipScene(); return; }
+            if (!steering(event)) return;
+            from = {x: event.clientX, y: event.clientY, id: event.pointerId, at: event.timeStamp, turned: false};
+            try { dialog.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ }
+        });
+        dialog.addEventListener('pointermove', event => { if (from?.id === event.pointerId) turn(event, REACH); });
+        dialog.addEventListener('pointerup', event => {
+            if (from?.id !== event.pointerId) return;
+            if (!from.turned && event.timeStamp - from.at < FLICK_MS) turn(event, FLICK);
+            from = null;
+        });
+        for (const type of ['pointercancel', 'lostpointercapture']) dialog.addEventListener(type, event => { if (from?.id === event.pointerId) from = null; });
+        dialog.addEventListener('touchmove', event => { if (!event.target.closest('.maze-scroll')) event.preventDefault(); }, {passive: false});
+        dialog.addEventListener('touchstart', event => { if (steering(event)) event.preventDefault(); }, {passive: false}); // or Safari takes it for its back gesture or a zoom
+    }
+    const showSwipe = () => { ui.swipe.hidden = swiped || !matchMedia('(pointer: coarse)').matches; };
+    function showPad() {
+        ui.pad.classList.toggle('is-away', padHidden); ui.padSwitch.textContent = padHidden ? 'Show pad' : 'Hide pad'; sizeStage();
     }
 
     const KEYS = {arrowup: UP, w: UP, arrowleft: LEFT, a: LEFT, arrowdown: DOWN, s: DOWN, arrowright: RIGHT, d: RIGHT};
@@ -695,7 +722,7 @@
         if (game.finale) (finale = finale || skin.finale.controls({ui, say, note: text => screens.note(text), sound})).start(game); else finale?.stop();
         sound.ambient?.(stage && !stage.boss?.partner ? stage.art : stage ? 'hollow' : null, {boss: !!stage?.boss && !game.finale, last: !!game.finale});
         ui.stage.style.setProperty('--ready-row', ((maze.door / maze.W | 0) + 4 - maze.H / 2 - 0.5) * TILE);
-        view.clear(); fitGame(); view.remember(game); showHud(); showMute();
+        view.clear(); fitGame(); view.remember(game); showHud(); showMute(); showSwipe();
         ui.stage.focus({preventScroll: true});
         loop.start();
     }
@@ -706,7 +733,7 @@
     const lunaPlace = title => { const state = ui.dialog.dataset.state; return state === 'over' ? {'Game over': 'lost', 'The end': 'ending'}[title] || 'boss' : state === 'cleared' && game.boss ? 'boss' : ''; };
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'next', 'call', 'restart', 'map', 'scoresButton', 'keep']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
+        for (const name of ['resume', 'next', 'call', 'restart', 'map', 'scoresButton', 'keep', 'padSwitch']) ui[name].hidden = !buttons.includes(name) || (!skin && ['map', 'scoresButton', 'keep'].includes(name)) || (name === 'keep' && !window.Arcade);
         ui.restart.classList.toggle('glass-btn-primary', first === 'restart');
         ui.entry.hidden = !entry;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
@@ -714,18 +741,19 @@
         window.ArcadeLuna?.visit(ui.overlay, 'amazement', lunaPlace(title));
     }
 
+    const howTo = () => matchMedia('(pointer: coarse)').matches ? padHidden ? 'Swipe anywhere to turn.' : 'Swipe anywhere or use the pad.' : 'Move with the arrow keys or W\u00a0A\u00a0S\u00a0D. Press P to carry on, Esc to close.';
     function pause() {
         const state = ui.dialog.dataset.state;
         if (state === 'scene') { screens.skipScene(); }
         if (!gameOpen || paused || ui.dialog.dataset.state !== 'playing') return;
         paused = true; loop.stop(); sound.rest();
         ui.dialog.dataset.state = 'paused'; ui.pause.textContent = 'Resume'; ui.restart.textContent = 'Restart';
-        const how = matchMedia('(pointer: coarse)').matches ? 'Swipe the maze or use the pad to move.' : 'Move with the arrow keys or W\u00a0A\u00a0S\u00a0D. Press P to carry on, Esc to close.';
+        const how = howTo();
         ui.resume.textContent = 'Resume';
         const someone = finale?.caller();
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : run.practice ? `Practice: this does not count for the high scores. ${how}` : how;
-        showOverlay('Paused', codeLine() ? `${codeLine()}. ${text}` : text, ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep'])], 'resume');
+        showOverlay('Paused', codeLine() ? `${codeLine()}. ${text}` : text, ['resume', ...(someone ? ['call'] : []), 'restart', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : [])], 'resume');
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */

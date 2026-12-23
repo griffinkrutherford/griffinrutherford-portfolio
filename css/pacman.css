@@ -25,7 +25,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 
 .maze-dialog {
     position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
-    border: 0; background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none;
+    border: 0; background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none; -webkit-touch-callout: none;
     font-family: Arial, sans-serif; -webkit-user-select: none; user-select: none;
 }
 .maze-dialog:not([open]) { display: none; }
@@ -78,7 +78,8 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-stage:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
 /* Letters on the maze's own pixel grid, in the empty corridor under the ghosts' room. */
 .maze-ready { position: absolute; z-index: 1; margin: 0; top: calc(50% + var(--pixel, 4px) * var(--ready-row, 25)); color: #ffd93d; font: 400 calc(var(--pixel, 4px) * 8)/1 var(--pixel-font); transform: translateY(-50%); text-transform: uppercase; }
-.maze-ready[hidden], .maze-overlay[hidden], .maze-overlay [hidden] { display: none; }
+.maze-swipe { position: absolute; z-index: 1; left: 50%; bottom: 5%; width: max-content; max-width: 92%; margin: 0; padding: 8px 12px; transform: translateX(-50%); background: rgba(7, 4, 15, .86); color: #ffe7a3; font: 400 12px/1.6 var(--pixel-font); text-align: center; pointer-events: none; }
+.maze-swipe[hidden], .maze-ready[hidden], .maze-overlay[hidden], .maze-overlay [hidden] { display: none; }
 .maze-overlay {
     position: absolute; z-index: 1; display: grid; justify-items: center; gap: 14px;
     width: min(460px, calc(100% - 28px)); padding: 28px 22px; text-align: center;
@@ -94,10 +95,11 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-pad { display: none; }
 @media (pointer: coarse) {
     .maze-pad {
-        display: grid; justify-content: center; gap: 12px;
-        grid-template: 'up up' 58px 'left right' 58px 'down down' 58px / 92px 92px; justify-items: center;
+        display: grid; justify-content: center; gap: 8px;
+        grid-template: '. up .' 46px 'left down right' 46px / 72px 72px 72px;
     }
-    .maze-pad .glass-btn { width: 92px; height: 58px; min-height: 0; padding: 0; touch-action: none; }
+    .maze-pad.is-away { display: none; }
+    .maze-pad .glass-btn { width: 100%; height: 46px; min-height: 0; padding: 0; touch-action: none; }
     .maze-pad [data-dir="0"] { grid-area: up; }
     .maze-pad [data-dir="1"] { grid-area: left; }
     .maze-pad [data-dir="3"] { grid-area: right; }
@@ -106,8 +108,9 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
     @media (max-height: 560px) and (orientation: landscape) {
         .maze-panel { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
         .maze-hud { grid-column: 1 / -1; }
-        .maze-pad { align-content: center; }
+        .maze-pad { align-content: center; grid-template-columns: repeat(3, 54px); }
         .maze-stats { gap: 18px; }
+        .maze-overlay { width: min(600px, calc(100% - 28px)); }
     }
 }
 @media (max-width: 768px), (max-height: 560px) {

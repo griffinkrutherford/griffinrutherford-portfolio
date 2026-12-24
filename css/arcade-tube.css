@@ -45,7 +45,7 @@
 /* Switched off by the player, or by a system that asks for more contrast. */
 [data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, [data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, [data-tube="off"] .arcade-glow { display: none; }
 @media (prefers-contrast: more), (forced-colors: active) { :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, .arcade-glow { display: none !important; } }
-/* The calmer picture (js/arcade-warning.js), chosen for one game or asked for by the device, leaves it out. */
+/* The calmer picture (js/arcade-warning.js), chosen for one game, leaves it out. So does a device that asks for less motion, until the player switches the glass on. */
 :root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::before, :root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::after, :root[data-calm~="maze"] :is(.maze-screen, .maze-stage) .arcade-glow,
 :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube)::before, :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube)::after, :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube) .arcade-glow { display: none; }
-@media (prefers-reduced-motion: reduce) { :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, .arcade-glow { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-tube="on"]) :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :root:not([data-tube="on"]) :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, :root:not([data-tube="on"]) .arcade-glow { display: none; } }

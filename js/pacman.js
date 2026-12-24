@@ -390,7 +390,7 @@
             document.head.append(el);
         });
         return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-luna.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'luna-sprites.js', 'maze-luna-look.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
+            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'luna-sprites.js', 'maze-luna-look.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-treatments.js', 'arcade-samples.js', 'maze-recordings.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
@@ -411,37 +411,36 @@
         context: null, out: null, muted: setting('mazeMuted') === 'true',
         /* Called only from the Play button, so nothing can sound before a gesture. */
         wake() {
-            const Audio = window.AudioContext || window.webkitAudioContext;
-            if (!Audio) return;
-            if (!this.context) {
-                try { this.context = new Audio(); } catch (error) { return; }
-                this.out = this.context.createGain(); this.out.gain.value = 0.16; this.out.connect(this.context.destination);
-            }
-            this.context.resume().catch(() => {});
+            this.keeper = this.keeper || window.ArcadeAudio?.keep({
+                needed: () => gameOpen ? !paused || calling : null, muted: () => this.muted, playing: () => !!this.heard?.(),
+                build: (context, exit) => { this.context = context; this.exit = exit; this.out = context.createGain(); this.out.gain.value = 0.16; this.out.connect(exit); this.renewed?.(); }
+            });
+            this.keeper?.wake();
         },
-        /* Asked for even while the context is still waking, or music would come up under the Pause screen. */
-        rest() { this.context?.suspend().catch(() => {}); },
+        rest() { this.keeper?.rest(); },
+        renewed: null, // set by the files that add music: a new context needs all of it again
+        get live() { return !!this.keeper?.live && !this.muted; },
         note(from, to, length, type = 'triangle', gain = 1, delay = 0) {
-            if (!this.context || this.muted) return;
+            if (!this.live) return;
             const start = this.context.currentTime + delay, tone = this.context.createOscillator(), level = this.context.createGain();
             tone.type = type; tone.frequency.setValueAtTime(from, start); tone.frequency.exponentialRampToValueAtTime(Math.max(30, to), start + length);
             level.gain.setValueAtTime(0.0001, start); level.gain.linearRampToValueAtTime(gain, start + 0.008); level.gain.exponentialRampToValueAtTime(0.0001, start + length);
             tone.connect(level).connect(this.out); tone.start(start); tone.stop(start + length + 0.02);
         },
-        /* Each world has its own tune, waveform and clink of a coin, always the same one, never two in turn. */
+        /* Each world has its own waveform and clink of a coin, always the same one, never two in turn. */
         voices: {
-            classic: {wave: 'triangle', coin: 330, tune: [294, 370, 440, 587, 440, 587], power: [180, 620]},
-            ice: {wave: 'sine', coin: 784, tune: [659, 784, 988, 1319, 988, 1568], power: [500, 1500]},
-            cellar: {wave: 'triangle', coin: 196, tune: [220, 262, 247, 208, 220, 165], power: [110, 440]},
-            factory: {wave: 'square', coin: 165, tune: [196, 196, 262, 196, 294, 262], power: [90, 360], soft: 0.35},
-            moon: {wave: 'sine', coin: 440, tune: [440, 554, 659, 831, 1109, 1661], power: [220, 1760]},
-            clock: {wave: 'triangle', coin: 523, tune: [659, 523, 587, 392, 392, 587], power: [262, 784]},
-            glitch: {wave: 'square', coin: 330, tune: [294, 370, 440, 1175, 110, 587], power: [620, 90], soft: 0.3}
+            classic: {wave: 'triangle', coin: 330, power: [180, 620]},
+            ice: {wave: 'sine', coin: 784, power: [500, 1500]},
+            cellar: {wave: 'triangle', coin: 196, power: [110, 440]},
+            factory: {wave: 'square', coin: 165, power: [90, 360], soft: 0.35},
+            moon: {wave: 'sine', coin: 440, power: [220, 1760]},
+            clock: {wave: 'triangle', coin: 523, power: [262, 784]},
+            glitch: {wave: 'square', coin: 330, power: [620, 90], soft: 0.3}
         },
         voice: null,
         play(type, points = 0) {
             const run = (notes, gap, length, wave, gain) => notes.forEach((n, i) => this.note(n, n * 1.01, length, wave, gain, i * gap));
-            const {wave, coin, tune, power, soft = 1} = this.voice || this.voices.classic;
+            const {wave, coin, power, soft = 1} = this.voice || this.voices.classic;
             if (type === 'pellet') { this.note(coin * 4, coin * 4.04, 0.045, 'triangle', 0.26 * soft); this.note(coin * 6.3, coin * 6.3, 0.07, 'sine', 0.13 * soft, 0.012); } // a coin on the others
             if (type === 'power') { this.note(1900, 1500, 0.03, 'square', 0.2); this.note(power[0], power[1], 0.32, wave, 0.55 * soft, 0.04); run([1319, 1661, 1976, 1760, 2093], 0.045, 0.05, 'triangle', 0.14); } // the lock clicks, the foil crackles
             if (type === 'ghost') { const f = 520 + Math.log2(points / 100) * 110; this.note(1500, 700, 0.035, 'square', 0.32); this.note(f, f * 1.01, 0.16, 'triangle', 0.7, 0.05); this.note(f * 1.5, f * 1.5, 0.22, 'triangle', 0.55, 0.13); } // snap, and the coins ring
@@ -449,7 +448,7 @@
             if (type === 'life') run([523, 659, 784, 1047, 1319], 0.08, 0.2, 'triangle', 0.8);
             if (type === 'death') { this.note(170, 60, 0.16, 'triangle', 1); [1976, 1568, 1760, 1319, 1480, 1175, 988].forEach((n, i) => this.note(n, n * 0.98, 0.09, 'triangle', 0.42 - i * 0.04, 0.12 + i * (0.07 + i * 0.012))); } // the purse falls over and the change rolls away
             if (type === 'clear') run([392, 494, 587, 784, 988], 0.1, 0.24, 'triangle', 0.8);
-            if (type === 'start') run(tune, 0.13, 0.16, wave, 0.7 * soft);
+            if (type === 'start') this.note(power[0], power[1], 0.3, wave, 0.5 * soft); // one slide, not a tune
             if (type === 'chain') run([880, 1175], 0.05, 0.1, 'triangle', 0.5);
             if (type === 'luna-bark') run([880, 1320], 0.06, 0.07, 'triangle', 0.4);
             if (type === 'luna-bye') run([784, 988, 1175], 0.09, 0.12, 'triangle', 0.3);
@@ -512,7 +511,7 @@
     const best = core.createStore(() => window.localStorage, 'mazeHighScore');
     const blocks = pixels.ARROW.flatMap((row, y) => [...row].map((on, x) => on === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('');
     const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
-    let ui = null, view, game, maze, loop, paused = false, shownBest = 0, hud = '';
+    let ui = null, view, game, maze, loop, paused = false, calling = false, shownBest = 0, hud = '';
     /* The run: one try from level 1 that counts, or practice on a chosen level that does not. */
     let again = null, owed = null, run = null, stage = null, board = null, progress = null, codes = null, screens = null, entry = null, waiting = 0, finale = null;
 
@@ -774,7 +773,7 @@
             ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();
             say(`Level ${stage.id}, ${stage.name}. ${stage.hint} ${codeLine()}${run.practice ? ' Practice: this does not count for the high scores.' : ''}`);
         } else { stage = null; maze = streets[shape]; game = core.createGame({maze, seed}); sound.art = ''; sound.voice = null; }
-        paused = false; waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
+        paused = calling = false; sound.wake(); waiting = 0; hud = ''; shownBest = run.practice ? progress.best(run.index) : Math.max(best.get(), board?.best() || 0);
         ui.bestName.textContent = run.practice ? 'Practice best' : 'Best';
         ui.dialog.dataset.state = 'playing'; ui.dialog.dataset.level = stage ? stage.id : '';
         ui.overlay.hidden = true; ui.pause.disabled = false; ui.pause.textContent = 'Pause'; ui.keep.disabled = false; ui.keep.textContent = 'Keep this look';
@@ -806,7 +805,7 @@
         const state = ui.dialog.dataset.state;
         if (state === 'scene') { screens.skipScene(); }
         if (!gameOpen || paused || ui.dialog.dataset.state !== 'playing') return;
-        paused = true; loop.stop(); sound.rest();
+        paused = true; calling = false; loop.stop(); sound.rest();
         ui.dialog.dataset.state = 'paused'; ui.pause.textContent = 'Resume'; ui.restart.textContent = 'Restart';
         const how = howTo();
         ui.resume.textContent = 'Resume';
@@ -821,7 +820,7 @@
     function callSomeone() {
         const answer = finale?.call();
         if (!answer) return;
-        sound.wake(); sound.play('ring');
+        calling = true; sound.wake(); sound.play('ring');
         ui.resume.textContent = 'Hang up';
         say(`You call ${answer.name}. ${answer.line}`);
         showOverlay(answer.name, answer.line, ['resume'], 'resume');
@@ -829,7 +828,7 @@
 
     function resume() {
         if (!paused) return;
-        paused = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; window.Arcade?.full?.ask();
+        paused = calling = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; window.Arcade?.full?.ask();
         sound.wake(); (finale?.naming ? ui.stage.querySelector('[data-erase]') : ui.stage).focus({preventScroll: true}); loop.start();
     }
 
@@ -972,7 +971,7 @@
 
     /* The level map, the high scores and the awards fill the whole panel. */
     function openScreen(name, details) {
-        settle(); loop.stop(); paused = false; entry = null; again = null; finale?.stop(); sound.ambient?.('theme');
+        settle(); loop.stop(); paused = calling = false; sound.wake(); entry = null; again = null; finale?.stop(); sound.ambient?.('theme');
         ui.overlay.hidden = true; ui.dialog.dataset.state = 'screen';
         ui.screens.hidden = false;
         screens.open(name, details);
@@ -1012,7 +1011,7 @@
     function onClosed() {
         loop.stop(); finale?.stop(); sound.ambient?.(null); sound.leave?.(); sound.rest(); clearInterval(padTimer); screens?.stop();
         if (game && run && !run.practice) best.set(game.score);
-        settle(); gameOpen = false; paused = false; game = null; maze = null; entry = null; again = null;
+        settle(); gameOpen = false; paused = calling = false; game = null; maze = null; entry = null; again = null;
         document.documentElement.classList.remove('maze-open'); window.Arcade?.full?.leave();
         wear(null);
         updateDemo();

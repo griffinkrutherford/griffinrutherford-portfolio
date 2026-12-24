@@ -59,7 +59,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
     await page.locator('#maze-levels').tap();await fits();await shot(page,`maze-phone-${width}`);
     await page.locator('.arcade-code input').fill(await word(page,'maze','9-3'));await page.locator('.arcade-code button').tap();assert.equal((await usable(page,'.maze-level','level')).length,27);
     await page.getByRole('button',{name:'Practice level'}).tap();assert.equal(await page.locator('[data-hud="level"]').textContent(),'9-3');
-    await page.locator('.maze-dialog [data-act="close"]').tap();await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
+    await page.locator('.maze-dialog [data-act="pause"]').tap();assert(await page.locator('.maze-dialog [data-act="close"]').isVisible(),'Close is on the pause screen');await page.locator('.maze-dialog [data-act="close"]').tap();await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
     await page.locator('.arcade-bar .is-next').first().tap();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').tap();await page.locator('[data-act="map"]').last().tap();await page.waitForSelector('.kv-map');await fits();assert(await page.locator('.kv-screen').evaluate(el=>el.scrollWidth<=el.clientWidth+1),`the map fits ${width}`);await shot(page,`kv-phone-${width}`);
     await page.locator('.arcade-code input').fill(await word(page,'shooter','8-2'));await page.locator('.arcade-code button').tap();assert.equal((await usable(page,'.kv-stop','value')).at(-1),'8-2');await context.close();
    }

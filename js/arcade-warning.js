@@ -42,7 +42,7 @@
 
     /* ---------- The page with the warning ---------- */
 
-    let page = null, answer = null, since = 0;
+    let page = null, answer = null, since = 0, release = null;
     function build() {
         page = document.createElement('dialog'); page.className = 'arcade-warning';
         page.setAttribute('aria-labelledby', 'arcade-warning-title'); page.setAttribute('aria-describedby', 'arcade-warning-text');
@@ -66,13 +66,13 @@
             else if (by) { event.preventDefault(); const at = buttons.indexOf(document.activeElement); (at < 0 ? page.querySelector('.is-suggested') || buttons[0] : buttons[(at + by + 2) % 2]).focus(); }
         });
     }
-    function close(choice) { const done = answer; if (!done) return; answer = null; page.close(); done(choice); }
+    function close(choice) { const done = answer; if (!done) return; answer = null; page.close(); release?.(); done(choice); }
     function show(game, done) {
         if (!page) build();
         const {has, calm} = GAMES[game], part = name => page.querySelector(`[data-part="${name}"]`), suggest = motion(game).matches;
         part('has').textContent = `${has} ${RISK}`; part('calm').textContent = `${LESS} ${calm}`; part('device').hidden = !device.matches; page.dataset.game = game;
         page.querySelector('[data-warning="calm"]').classList.toggle('is-suggested', suggest);
-        answer = done; since = performance.now(); page.showModal(); page.querySelector('h2').focus({preventScroll: true});
+        answer = done; since = performance.now(); release = window.Arcade?.full?.hold(() => close(null)); page.showModal(); page.querySelector('h2').focus({preventScroll: true});
     }
     const choose = (game, choice) => { if (choice) setCalm(game, choice === 'calm'); };
 

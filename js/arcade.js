@@ -61,15 +61,22 @@
             if (back && !ours) back();
             if (back) mark();
         });
-        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause(); });
+        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause?.(); });
+        const drop = () => { timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); }; // not when a game opens at once
         return {
+            /* For a page in front of a game, or over one: back runs onBack until the returned function gives it back. */
+            hold(onBack) {
+                if (!touch.matches) return () => {};
+                clearTimeout(timer); const under = back; back = onBack; mark();
+                return () => { back = under; if (!under) drop(); };
+            },
             take(onBack, onLeave) { if (!touch.matches) return; clearTimeout(timer); back = onBack; pause = onLeave; if (meta) meta.content = `${plain}, viewport-fit=cover`; mark(); ask(); },
             ask,
             leave() {
                 if (!back) return;
                 back = null; if (meta) meta.content = plain;
                 if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-                timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); // not when the other game opens at once
+                drop();
             }
         };
     })();
@@ -92,7 +99,7 @@
         return () => { observer.disconnect(); cancelAnimationFrame(frame); };
     }
     window.Arcade = {pixels, full, watchSize}; // the rest is added below, on pages with the arcade card
-    const VERSION = '28';
+    const VERSION = '32';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},

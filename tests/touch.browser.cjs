@@ -9,9 +9,9 @@ const fs=require('node:fs');
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/touch-review',tag=safari?'webkit':'chromium';fs.mkdirSync(out,{recursive:true});
  const errors=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
  // A new browser for every game: Playwright's WebKit drops to a few frames a second after some pages with film in them.
- const open=async(w,h)=>{
+ const open=async(w,h,asked=false)=>{
   await browser?.close();browser=await engine.launch({headless:true});
-  const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();await throughWarning(page);
+  const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();if(!asked)await throughWarning(page);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);
@@ -110,6 +110,18 @@ const fs=require('node:fs');
     await page.reload();await page.locator('#play-game').scrollIntoViewIfNeeded();await page.locator('#play-game').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await wait(100);assert(await page.locator('.maze-pad').isVisible(),'remembered');assert(await page.locator('.maze-swipe').isHidden());
     await context.close();
    }
+  }
+  // The back gesture closes the seizure warning: before a game it leads back to the page, over a game it leads back to the game.
+  for(const game of ['maze','shooter']){
+   const {context,page}=await open(390,664,true),up=yes=>page.waitForFunction(yes=>!!document.querySelector('.arcade-warning[open]')===yes,yes),back=()=>page.evaluate(()=>history.back()),mark=()=>page.evaluate(()=>!!history.state?.arcade),box={maze:'.maze-dialog',shooter:'.kv-dialog'}[game],here=page.url();
+   await page.locator('.maze-card').scrollIntoViewIfNeeded();if(game==='shooter'){await page.locator('.arcade-bar .is-next').tap();await page.waitForSelector('.arcade-screen[data-state="ready"]');}
+   for(let i=0;i<2;i++){await page.locator('#play-game').tap();await up(true);await back();await up(false);await wait(200);assert.equal(page.url(),here);assert.equal(await page.locator(`${box}[open]`).count(),0,'no game behind it');assert.equal(await mark(),false,'nothing stays in the history');}
+   await page.locator('#play-game').tap();await up(true);await wait(450);await page.locator('[data-warning="go"]').tap();await page.waitForSelector(`${box}[open]`);await wait(200);assert.equal(await mark(),true,'the game has the gesture now');
+   if(game==='shooter'){
+    await page.locator('.kv-screen [data-act="help"]').tap();await page.locator('.kv-screen [data-act="warning"]').tap();await up(true);await back();await up(false);await page.waitForSelector('.kv-dialog[open][data-state="help"]');await wait(100);assert.equal(await mark(),true);
+    await back();await page.waitForSelector('.kv-dialog[open][data-state="title"]');
+   }else{await back();await page.waitForSelector('.maze-dialog[data-state="paused"]');}
+   await back();await page.waitForFunction(box=>!document.querySelector(box).open,box);await wait(200);assert.equal(page.url(),here);assert.equal(await mark(),false);await context.close();
   }
   assert.deepEqual(errors,[]);console.log(`PASS (${tag})`);
  }finally{await browser?.close();}

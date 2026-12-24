@@ -52,9 +52,16 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
   });
   await part('sizes',async()=>{
    for(const game of ['maze','shooter'])for(const [width,height,touch] of [[1440,900],[1024,768],[390,844,true],[390,664,true],[320,568,true],[568,320,true],[844,390,true]])for(const reducedMotion of ['no-preference','reduce']){
-    const {context,page}=await open(game,{viewport:{width,height},reducedMotion,...(touch&&{hasTouch:true,isMobile:true})}),at=`${game} ${width}x${height} ${reducedMotion}`;
-    await page.locator('#play-game')[touch?'tap':'click']();await shown(page);
-    if(touch){await page.touchscreen.tap(width/2,height-60);assert.equal(await up(page),true,at);}
+    const at=`${game} ${width}x${height} ${reducedMotion}`;let context,page,late=0;
+    for(let k=0;k<12;k++){
+     ({context,page}=await open(game,{viewport:{width,height},reducedMotion,...(touch&&{hasTouch:true,isMobile:true})}));
+     // When the warning came up and when a tap reached it: a tap in the first 400 ms chooses nothing. A slow computer may deliver it later; then the attempt is repeated.
+     await page.evaluate(()=>{new MutationObserver(()=>{if(!window.cameUp&&document.querySelector('.arcade-warning[open]'))window.cameUp=performance.now();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});addEventListener('click',()=>{if(window.cameUp)window.tapped=performance.now()-window.cameUp;},true);});
+     await page.locator('#play-game')[touch?'tap':'click']();await shown(page);if(!touch)break;
+     await page.touchscreen.tap(width/2,height-60);await page.waitForFunction(()=>window.tapped>=0);late=await page.evaluate(()=>window.tapped);if(late<395){assert.equal(await up(page),true,`${at}: a tap after ${Math.round(late)} ms chooses nothing`);break;}
+     await context.close();
+    }
+    assert(late<395,`${at}: no tap arrived in time, the computer is too slow for this test`);
     const r=await page.evaluate(()=>{const d=document.querySelector('.arcade-warning'),box=e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom,b.width,b.height];};return {scroll:d.scrollHeight>d.clientHeight||d.scrollWidth>d.clientWidth,all:[...d.querySelectorAll('h2,p,span:not([hidden]),button')].map(e=>({font:parseFloat(getComputedStyle(e).fontSize),box:box(e)})),buttons:[...d.querySelectorAll('button')].map(box),suggested:d.querySelector('.is-suggested')?.dataset.warning||''};});
     assert.equal(r.scroll,false,`${at}: nothing to scroll`);for(const e of r.all){assert(e.font>=16,`${at}: ${e.font} px`);assert(e.box[0]>=0&&e.box[1]>=0&&e.box[2]<=width&&e.box[3]<=height,`${at}: ${e.box}`);}
     assert.deepEqual(r.buttons[0].slice(4).map(Math.round),r.buttons[1].slice(4).map(Math.round),`${at}: buttons of one size`);assert(r.buttons.every(b=>b[5]>=44));assert.equal(r.suggested,reducedMotion==='reduce'?'calm':'',at);

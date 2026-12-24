@@ -522,7 +522,7 @@
                 needed: () => state === 'closed' ? null : state !== 'paused', muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
                 build: (context, exit) => {
                     this.context = context; this.out = context.createGain(); this.level(); this.out.connect(exit);
-                    const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from); if (from && this.last) this.music.cue(this.last);
+                    const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from, window.ShooterEars); if (from && this.last) this.music.cue(this.last);
                 }
             });
             this.keeper?.wake();
@@ -530,6 +530,7 @@
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
         rest() { this.keeper?.rest(); },
         play(type, value, kind) { if (this.music && !this.muted && this.keeper.live) this.music.sound(type, value, kind); },
+        hear(game) { if (this.music && !this.muted && this.keeper.live) this.music.hear(game); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
 
@@ -888,7 +889,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function rollCredits(steps, time) {
         if (credits.run(steps * STEP, game.shots)) sound.play('kill');
         view.step(steps * STEP, game); view.draw(game, time, credits);
-        sound.cue(credits.wrong > .5 ? 'last' : 'ending'); sound.music?.sync(game.beat, game.bpm, !sound.muted);
+        sound.cue(credits.wrong > .5 ? 'last' : 'ending'); sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
         if (credits.wrong && ui.hint.hidden) { ui.hint.hidden = false; ui.hint.textContent = 'It is still on.'; }
         if (credits.done || skipCredits) { credits = null; game.state = 'ending'; toFalseEnd(); }
     }
@@ -1100,7 +1101,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
 
     function tick(steps, time) {
-        if (state !== 'playing') { demo.run(steps, time); if (THEMED.has(state) && state !== 'ending') sound.cue('title'); sound.music?.sync(demo.game.beat, demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
+        if (state !== 'playing') { sound.hear(null); demo.run(steps, time); if (THEMED.has(state) && state !== 'ending') sound.cue('title'); sound.music?.sync(demo.game.beat, demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -1133,7 +1134,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         game.drain();
         if (game.state === 'credits') { rollCredits(steps, time); return; }
         dress(); if (game.boss.last || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
-        sound.music?.sync(game.beat, game.bpm, !sound.muted);
+        sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
         view.step(steps * STEP, game); view.draw(game, time);
         if (game.state === 'over' || game.state === 'done') finish();
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }

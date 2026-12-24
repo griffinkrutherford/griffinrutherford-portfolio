@@ -2,6 +2,7 @@
  * Music and sounds of the homepage shooter. All music is recorded and comes from js/arcade-samples.js; while a loop is on
  * its way the one before it plays on. Effects are recorded too, with a sound made here behind each of them.
  * Loops follow the game's own beat, so firing on the beat can be heard.
+ * The ship's shots and the attacks of the enemies come from js/shooter-ears.js; the recorded shot is played until those are made.
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-samples.js').music, () => require('./shooter-worlds.js').WORLDS); else root.ShooterMusic = make(name => root.ArcadeSamples?.music(name), () => root.ShooterWorlds?.WORLDS || []);
@@ -66,7 +67,7 @@
     const MUSIC_LEVEL = 1.4, EFFECT_LEVEL = 1.6;
 
     /* Samples is window.ArcadeSamples, or nothing: then every sound is made here. `from` is the one this replaces: its loaded music moves over. */
-    function create(context, output, Samples = null, from = null) {
+    function create(context, output, Samples = null, from = null, Ears = null) {
         const master = context.createDynamicsCompressor(), band = context.createGain(), fx = context.createGain(), hallIn = context.createGain(), echo = context.createDelay(1), again = context.createGain(), echoOut = context.createGain();
         master.threshold.value = -14; master.ratio.value = 5; master.connect(output);
         band.gain.value = 0.62; band.connect(master); fx.gain.value = 0.8; fx.connect(master);
@@ -195,8 +196,12 @@
             asked = true; first.then(() => samples.effects.load([...new Set(Object.values(RECORDED).map(([file]) => file))]));
         }
         if (samples && !from) want(soon('title'));
+        /* The shots and the attacks are made by js/shooter-ears.js, in the key of whatever is heard, with a way out of their own: they never press the music down. */
+        let ears = Ears && Ears.create(context, output, {key: () => (taped || cue || CUES.w1).root, from: from?.ears});
         return {
-            samples,
+            samples, get ears() { return ears; },
+            /* Every frame of a game that is played, or null when it is not. */
+            hear(game) { try { ears?.hear(game); } catch (error) { ears = null; console.error('The shots are silent from here:', error); } }, // a sound must never stop the game
             cue(next) {
                 if (next === name) return;
                 name = next; cue = CUES[next] || null; started = -1; hallIn.gain.setTargetAtTime(cue && cue.hall || 0.12, now(), 0.3);
@@ -210,8 +215,8 @@
                 if (!samples) return;
                 if (name && name !== 'off' && playing) roll(beat, bpm); else { tapeOn = false; if (name !== 'off') samples.music.stop(0.15); }
             },
-            sound(type, value, kind) { if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
-            stop() { cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
+            sound(type, value, kind) { if (ears?.takes(type)) return; if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
+            stop() { ears?.hear(null); cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
         };
     }
     return {create, CUES, VOICES, loopOf, RECORDED, POWERS, noteOf, soon};

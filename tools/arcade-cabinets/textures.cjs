@@ -198,18 +198,11 @@ async function paint() {
         cast('w1-wing', 610, 1600, 25); cast('w2-grunt', 340, 1960, 15); cast('w3-wing', 800, 2010, 17);
         shipAt(g, 300, 1235, 14, .55); shipAt(g, 850, 1180, 11, -.35); shipAt(g, 760, 240, 10, .2); save('kaleidovoid-side', g);
     }
-    {   // The O is the kaleidoscope itself.
-        const g = make(1800, 342); g.fillStyle = '#0b0420'; g.fillRect(0, 0, 1800, 342);
-        kaleidoscope(g, sky(1, 9, 2.8), 900, 171, 1000, 16, 0, .8);
-        const shade = g.createLinearGradient(0, 0, 0, 342); shade.addColorStop(0, 'rgba(20,4,60,.1)'); shade.addColorStop(.5, 'rgba(9,2,30,.78)'); shade.addColorStop(1, 'rgba(60,4,60,.1)'); g.fillStyle = shade; g.fillRect(0, 0, 1800, 342);
-        g.font = `150px ${FONT}`; const word = 'KALEIDOVOID', wide = g.measureText(word).width, size = 150 * 1500 / wide, each = 1500 / word.length;
-        [...word].forEach((letter, i) => {
-            const x = 150 + each * (i + .5); if (i === 6) return;
-            const y = 177 + Math.sin(i * .9) * 7;
-            for (const [dx, dy, colour] of [[0, 11, '#05020c'], [-9, 0, HUES[1]], [9, 0, HUES[0]], [0, 0, '#ffffff']]) text(g, letter, x + dx, y + dy, size, colour);
-        });
-        lens(g, 150 + each * 6.5, 171, 50, HUES);
-        shipAt(g, 78, 169, 6, .5); shipAt(g, 1722, 169, 6, -.5); save('kaleidovoid-marquee', g);
+    {   // The game's own lettering, dot by dot, over a dimmed kaleidoscope: the A is the ship, one O the kaleidoscope, the other the void.
+        const g = make(1800, 342), DOT = 9, {W, H, draw} = window.ArcadeLettering, top = Math.round(171 - 21.5 * DOT), left = (1800 - W * DOT) / 2 + DOT; g.fillStyle = '#0b0420'; g.fillRect(0, 0, 1800, 342);
+        kaleidoscope(g, sky(1, 9, 2.8), 900, 171, 1000, 16, 0, .8); g.fillStyle = 'rgba(9,2,30,.62)'; g.fillRect(0, 0, 1800, 342);
+        const shade = g.createLinearGradient(0, 0, 0, 342); shade.addColorStop(0, 'rgba(9,2,30,0)'); shade.addColorStop(.3, 'rgba(9,2,30,.55)'); shade.addColorStop(.7, 'rgba(9,2,30,.55)'); shade.addColorStop(1, 'rgba(9,2,30,0)'); g.fillStyle = shade; g.fillRect(0, 0, 1800, 342);
+        const put = putter(g, left, top, DOT); draw((x, y, w, h, colour) => { if (y < H - 5) put(x, y, w, h, colour); }); save('kaleidovoid-marquee', g); // without the row of stars, for which the sign is too low
     }
     {   // The glass ball on top.
         const g = make(512, 512); g.fillStyle = '#1b0a4a'; g.fillRect(0, 0, 512, 512); g.translate(256, 256); petals(g, 250, HUES, 6); g.setTransform(1, 0, 0, 1, 0, 0); save('kaleidovoid-lens', g);
@@ -247,6 +240,7 @@ async function paint() {
         const page = await browser.newPage();
         page.on('pageerror', error => { throw error; });
         await page.goto(root, {waitUntil: 'domcontentloaded'});
+        await page.addScriptTag({url: `${root}js/arcade-lettering.js`});
         for (const name of ['maze-cast', 'maze-street']) await page.addScriptTag({path: path.join(process.env.MAZE_ART || path.join(__dirname, '../../js'), `${name}.js`)});
         for (const name of ['enemies', 'art', 'dream-skies', 'worlds']) {
             if (name === 'enemies') await page.addScriptTag({url: `${root}js/shooter-dream-enemies.js`});

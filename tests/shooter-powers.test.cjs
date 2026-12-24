@@ -105,3 +105,11 @@ test('a heap of shots landing at once makes no more sparks than a steady stream,
     assert(crumbs > 9, `${crumbs}`); for (const s of g.shots) if (s.loose) s.on = false;
     assert.equal(count(ctx => look.crumbs(ctx, g, hues)), 0); assert(count(ctx => look.shots(ctx, g, hues)) > 0);
 });
+
+test('of a fan fired by three ships only the middle one has the full shots, the side ships fire chips', () => {
+    const widths = [], look = require('../js/shooter-power-look.js').create((w, h) => ({width: w, height: h, getContext: () => ({fillRect() {}})}));
+    const g = start('1-B'); while (g.state !== 'play') step(g, STEP, still);
+    g.ship.ships = 3; g.take('prism'); g.take('bloom'); for (let i = 0; i < 60 && !g.shots.some(s => s.on && s.weight < 1); i++) step(g, STEP, fire);
+    look.shots({fillRect() {}, drawImage(picture) { widths.push(picture.width); }}, g, ['#8fd0ff', '#ff9a6a']);
+    assert.deepEqual(widths.sort(), [5, 5, 5, 5, 5, 5, 9, 9, 9]);
+});

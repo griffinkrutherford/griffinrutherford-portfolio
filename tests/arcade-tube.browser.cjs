@@ -52,7 +52,7 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
    await calm.click();assert((await glass(page,box)).shown,'back again');assert.equal(await crt.textContent(),'CRT on');assert(await crt.isEnabled());await context.close();
    ({context,page}=await open({reducedMotion:'reduce'}));await start(page);await none(page,box);
    // Less motion asked for by the device: off, the switch says why, and whoever wants it can have it, also next time.
-   await page.keyboard.press('p');const own=page.locator(dialog+' [data-act="tube"]');assert.equal(await own.textContent(),'CRT off: less motion');assert(await own.isEnabled());await own.click();assert.equal(await own.textContent(),'CRT on');assert((await glass(page,box)).shown);
+   await page.keyboard.press('p');const own=page.locator(dialog+' [data-act="tube"]');assert.equal(await own.textContent(),'CRT off by device');assert(await own.isEnabled());await own.click();assert.equal(await own.textContent(),'CRT on');assert((await glass(page,box)).shown);
    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.Arcade?.change);assert.equal(await page.evaluate(()=>Arcade.tube.on),true,'remembered');await context.close();
   }
   ({context,page}=await open({contrast:'more'}));await maze(page);assert(!(await glass(page,'.maze-stage')).shown,'more contrast switches it off');await context.close();

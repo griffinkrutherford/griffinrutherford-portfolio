@@ -136,7 +136,7 @@
         /* Makes a button the switch, which says why the glass is off if nobody switched it off. The calmer picture chosen for a game has none,
            whatever is chosen here: then the switch rests. */
         button(el, game) {
-            const show = () => { const calm = !!window.ArcadeWarning?.chosen(game), on = tube.on && !calm; el.textContent = on ? 'CRT on' : calm ? 'CRT off: calmer' : quiet.matches && !document.documentElement.dataset.tube ? 'CRT off: less motion' : 'CRT off'; el.setAttribute('aria-pressed', String(on)); el.disabled = calm; };
+            const show = () => { const calm = !!window.ArcadeWarning?.chosen(game), on = tube.on && !calm; el.textContent = on ? 'CRT on' : calm ? 'CRT off: calmer' : quiet.matches && !document.documentElement.dataset.tube ? 'CRT off by device' : 'CRT off'; el.setAttribute('aria-pressed', String(on)); el.disabled = calm; };
             show.el = el; show(); shown.add(show); el.onclick = () => { tube.on = !tube.on; };
         }
     };

@@ -59,6 +59,6 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
      assert.ok(await page.evaluate(()=>{const {luna}=ShooterGame.game;return luna.x>8&&luna.x<172&&luna.y>8&&luna.y<262;}),`she is in the picture, ${way}`);await context.close();}
    }
   });
-  assert.equal(errors.join('; '),'');assert.deepEqual(away,[],'nothing is asked of lunesynth.com');
+  assert.equal(errors.join('; '),'');assert.deepEqual(away,[],'nothing is asked of lunesynth.com');console.log('PASS');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- Every shot and every enemy attack of Kaleidovoid, to hear one by one, together with the music, or in a real fight. Not linked from the site.
+     Open it from a local server, or make one file of it with: node tools/game-sound/board.cjs OUT.html   It makes no sound before the first tap. -->
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Kaleidovoid sound board</title>
+<style>
+    :root { --dark: #0b0818; --card: #18123a; --line: #4d4390; --text: #f1eeff; --soft: #bdb4e4; --gold: #ffd257; --sea: #7ff0df; }
+    * { box-sizing: border-box; } body { margin: 0; background: var(--dark); color: var(--text); font: 16px/1.45 Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+    main, header { max-width: 1120px; margin: 0 auto; padding: 0 16px; } h1 { margin: 20px 0 4px; font-size: 26px; line-height: 1.15; } h2 { margin: 34px 0 2px; font-size: 20px; } h3 { margin: 18px 0 0; font-size: 16px; } p { margin: 0 0 12px; color: var(--soft); max-width: 68ch; }
+    button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: #231a52; color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation; }
+    button:hover { background: #2f2470; } button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; } button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1a1030; }
+    .bar { position: sticky; top: 0; z-index: 2; background: var(--dark); border-bottom: 1px solid var(--line); } .bar > div { max-width: 1120px; margin: 0 auto; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; } .bar label { display: flex; align-items: center; gap: 8px; } .bar input { width: 130px; accent-color: var(--gold); min-height: 32px; } #now { flex: 1 1 180px; min-width: 0; color: var(--sea); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; margin: 10px 0; }
+    .sound { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; gap: 8px; } .sound.on { border-color: var(--gold); } .sound b { font-size: 17px; } .sound span { color: var(--soft); font-size: 14px; } .sound > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .vote { min-width: 48px; padding: 8px; display: inline-grid; place-items: center; } .vote svg { width: 22px; height: 22px; fill: currentColor; display: block; } .vote.down svg { transform: rotate(180deg); }
+    #fight { display: none; position: fixed; right: 12px; bottom: 12px; z-index: 3; width: 200px; padding: 8px; border: 1px solid var(--gold); border-radius: 8px; background: var(--dark); } #fight.on { display: block; } #fight canvas { display: block; width: 100%; image-rendering: pixelated; } #fight button { width: 100%; margin-top: 6px; }
+    textarea { width: 100%; min-height: 110px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: 14px/1.4 monospace; padding: 8px; }
+</style>
+<header><h1>Kaleidovoid sound board</h1><p>Tap a sound to hear it alone. “In a fight” plays a real fight on Abyss with the music and everything else. The thumbs stay on this device; at the bottom you can copy them.</p></header>
+<div class="bar"><div><button id="stop">Stop</button><label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="0.5"></label><button id="music" aria-pressed="false">Music underneath</button><span id="now" role="status"></span></div></div>
+<main></main>
+<aside id="fight" aria-label="The fight you hear"><canvas width="180" height="270"></canvas><button id="leave">Stop the fight</button></aside>
+<!-- scripts --><script>
+    for (const name of ['arcade-sound-list', 'arcade-treatments', 'arcade-samples', 'arcade-synth', 'luna-sprites', ...'dream-rules powers squad luna core dream-stages stages dream-enemies enemies art letters power-look fleet-art hull-art squad-look luna-look dream-skies worlds dream-bosses last-look last bosses effects credits pews attack-sounds ears music pilot'.split(' ').map(n => `shooter-${n}`)]) document.write(`<script src="../js/${name}.js"><\/script>`);
+</script><!-- /scripts -->
+<script>
+    const W = 180, H = 270, find = s => document.querySelector(s), main = find('main'), data = {...ShooterStages, ...ShooterWorlds, ...ShooterBosses}, {POWERS, MIXTURES, KINDS, ORDER} = ShooterPowers, {FIGHTERS} = ShooterSquad, Attacks = ShooterAttackSounds;
+    const KEY = 'kaleidovoidSounds', votes = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (error) { return {}; } })(), names = {};
+    const THUMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h4v11H2zM8 21h9.2a3 3 0 0 0 2.9-2.2l1.8-6.6A2.6 2.6 0 0 0 19.4 9H14l.9-4.6A2.1 2.1 0 0 0 11.200 2.600L8 9.500z"/></svg>';
+
+    /* ---------- Sound: nothing exists before the first tap ---------- */
+    let context = null, out = null, music = null, bed = false, job = 0, fight = null, played = 0;
+    const volume = find('#volume'), say = text => { find('#now').textContent = text; }, rest = s => new Promise(done => setTimeout(done, s * 1000));
+    function wake() {
+        if (!context) {
+            context = new (window.AudioContext || window.webkitAudioContext)(); out = context.createGain(); out.connect(context.destination); loud();
+            music = ShooterMusic.create(context, out, ArcadeSamples, null, ShooterEars); music.cue('b1');
+        }
+        return context.resume();
+    }
+    const loud = () => { if (out) out.gain.setTargetAtTime(volume.value ** 2 * 0.8, context.currentTime, 0.02); };
+    volume.oninput = loud;
+    function stop(keep = false) { job++; fight = null; find('#fight').classList.remove('on'); document.querySelectorAll('.sound.on').forEach(s => s.classList.remove('on')); music?.ears?.hear(null); if (!keep) { bed = false; find('#music').setAttribute('aria-pressed', false); say(''); } }
+    find('#stop').onclick = () => { stop(); context?.suspend(); }; find('#leave').onclick = () => stop();
+    find('#music').onclick = async () => { await wake(); bed = !bed; find('#music').setAttribute('aria-pressed', bed); if (bed) music.cue('b1'); };
+    /* Makes what is asked for, then plays it. */
+    async function ready(wanted) { const {ears} = music; for (const [name, spec] of wanted) ears.want(name, spec, true); while (!ears.idle) { ears.work(8); await rest(0); } return ears; }
+
+    /* ---------- One sound alone ---------- */
+    async function shot(id, mine) {
+        const ears = await ready([[`shot:${id}`, MIXTURES[id] || POWERS[id] || null]]);
+        for (let i = 0; i < 9 && mine === job; i++) { ears.play(`shot:${id}`, 'own', i === 0 || i === 1 ? {among: [0, 5]} : {among: [5, 10], gain: Math.max(0.56, 0.78 - 0.055 * i)}); await rest(i === 0 ? 0.7 : i === 1 ? 0.5 : MIXTURES[id]?.cool || 0.165); }
+    }
+    async function fighter(id, mine) { const ears = await ready([[`wing:${id}`], [`act:${id}`]]); for (let i = 0; i < 4 && mine === job; i++) { ears.play(`wing:${id}`, 'own'); await rest(i ? 0.33 : 0.6); } await rest(0.4); if (mine === job) ears.play(`act:${id}`, 'own', {gain: 1.2}); }
+    async function attack(boss, a, mine) {
+        const spec = Attacks.find(boss, a.id, null, a.sound), length = Math.round(a.tell * 20) / 20, ears = await ready([[`warn:${boss}:${a.id}:${length}`, spec], [`hit:${boss}:${a.id}`, spec], [`whine:${spec.material}:1.2`], [`beam:${spec.material}:2.4`]]);
+        ears.play(`warn:${boss}:${a.id}:${length}`, 'warn', {cents: 0}); await rest(length); if (mine !== job) return;
+        if (spec.family === 'laser') { ears.play(`whine:${spec.material}:1.2`, 'beam', {cents: 0, gain: 0.8, end: 0.9}); await rest(0.9); if (mine === job) ears.play(`beam:${spec.material}:2.4`, 'beam', {cents: 0, until: 1.1}); return; }
+        for (let i = 0; i < 4 && mine === job; i++) { ears.play(`hit:${boss}:${a.id}`, 'big'); await rest(Math.max(0.24, ShooterEars.GAPS[spec.family] * 2)); }
+    }
+    async function common(what, world, mine) {
+        const m = Attacks.WORLDS[world]; if (what === 'small') { const ears = await ready([[`small:${m}`]]); for (let i = 0; i < 5 && mine === job; i++) { ears.play(`small:${m}`, 'big'); await rest(0.4); } return; }
+        if (what === 'pull') { const ears = await ready([[`call:${m}:0.5`], [`pull:${m}:2.6`]]); ears.play(`call:${m}:0.5`, 'big', {cents: 0}); await rest(0.5); if (mine === job) ears.play(`pull:${m}:2.6`, 'beam', {cents: 0}); return; }
+        const spec = {material: m, family: 'dash', step: 0}, ears = await ready([[`warn:dive:${m}:0.7`, spec], [`hit:dive:${m}`, spec]]); ears.play(`warn:dive:${m}:0.7`, 'big', {cents: 0}); await rest(0.75); if (mine === job) ears.play(`hit:dive:${m}`, 'big');
+    }
+    async function oldShot(mine) { for (let i = 0; i < 100 && !music.samples.effects.ready('shot'); i++) await rest(0.05); for (let i = 0; i < 9 && mine === job; i++) { music.samples.effects.play('shot', {gain: 0.2, vary: 0.05}); await rest(i ? 0.165 : 0.6); } }
+
+    /* ---------- In a fight: the real game, flown by the pilot ---------- */
+    const TICK = 1 / 120;
+    function begin(stage, {kind = null, wings = [], until = null, from = 9, seconds = 12} = {}) {
+        for (let seed = 5; seed < 60; seed += 6) {
+            const game = ShooterCore.createGame({data, difficulty: 'abyss', seed, start: stage, practice: true, wings}), pilot = ShooterPilot.create({fuses: false}); game.lives = 99;
+            const give = () => { if (kind && game.power.id !== kind) for (const k of kind.split('+')) game.take(k); else if (kind) game.power.t = game.power.full; }, step = () => { game.step(pilot.fly(game)); give(); };
+            let found = false; for (let i = 0; i < 160 / TICK && game.state !== 'done' && game.state !== 'over'; i++) { step(); game.drain(); if (until ? until(game) : game.time > from && game.state === 'play') { found = true; break; } }
+            if (found) { game.lives = 99; return {game, step, left: seconds, stage: game.stage}; }
+        }
+        return null;
+    }
+    const cueOf = game => { const world = data.WORLDS.find(w => w.id === game.stage.world); return game.boss.last ? 'last' : game.stage.kind === 'boss' ? game.stage.final ? 'final' : world.bossMusic : world.music; };
+    async function enter(made, mine) {
+        if (!made) { say('This one could not be found in a fight. Hear it alone.'); return; }
+        const cue = cueOf(made.game), file = ShooterMusic.loopOf(cue)?.file; music.cue(cue); for (let i = 0; i < 80 && !music.samples.music.ready(file); i++) await rest(0.05); if (mine !== job) return;
+        music.ears.hear(made.game); while (!music.ears.idle) { music.ears.work(8); await rest(0); } if (mine !== job) return; fight = {...made, owed: 0, at: performance.now()}; find('#fight').classList.add('on');
+    }
+
+    const canvas = find('#fight canvas'), pen = canvas.getContext('2d'), make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, cut = {};
+    const sprite = (name, frame) => cut[name + frame] ||= (() => { const s = ShooterArt.SPRITES[name], rows = s.frames[frame], c = make(rows[0].length, rows.length), x = c.getContext('2d'); rows.forEach((row, y) => [...row].forEach((ink, i) => { const color = s.palette?.[ink]; if (color) { x.fillStyle = color; x.fillRect(i, y, 1, 1); } })); return c; })();
+    const stamp = (name, t, x, y) => { const s = ShooterArt.SPRITES[name]; if (!s) return; const c = sprite(name, Math.floor(t * (s.fps || 1)) % s.frames.length); pen.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); };
+    function picture(game) {
+        const t = game.time, world = game.world, dot = (x, y, r, color) => { pen.fillStyle = '#07040f'; pen.fillRect(Math.round(x) - r - 1, Math.round(y) - r - 1, 2 * r + 2, 2 * r + 2); pen.fillStyle = color; pen.fillRect(Math.round(x) - r, Math.round(y) - r, 2 * r, 2 * r); };
+        pen.imageSmoothingEnabled = false; pen.fillStyle = '#120c2c'; pen.fillRect(0, 0, W, H);
+        try { world.prepare?.(make); world.draw(pen, t, 0.3, {W, H, scroll: game.scroll, beat: game.beat, calm: true, final: !!game.stage.final, ship: game.ship.x, bossPhase: game.boss.phase}); } catch (error) { /* a sky that needs more than there is here: the dark will do */ }
+        for (const b of game.beams) if (b.on) { pen.fillStyle = b.t > b.tell ? '#ffe9a8' : '#a04870'; const w = b.t > b.tell ? b.width : 2; pen.fillRect(Math.round(b.x - w / 2), Math.round(b.y), w, H); }
+        if (game.boss.on) try { game.boss.def.draw(pen, game.boss, t, true); } catch (error) { dot(game.boss.x, game.boss.y, 20, '#ff7f9e'); }
+        for (const e of game.enemies) if (e.state !== 0) stamp(world.looks[e.role], t, e.x, e.y);
+        for (const s of game.shots) if (s.on) dot(s.x, s.y, 1, s.p.inks[1] || '#5ff2ff'); for (const b of game.bullets) if (b.on) dot(b.x, b.y, 1 + b.size, '#ffb0c0');
+        for (let i = 0; i < game.ship.ships; i++) stamp('ship', 0, game.ship.x + (i - (game.ship.ships >> 1)) * ShooterCore.WING, game.ship.y);
+    }
+    requestAnimationFrame(function loop(now) {
+        requestAnimationFrame(loop); if (!music) return;
+        if (!fight) { music.sync(context.currentTime * 112 / 60, 112, bed); return; }
+        const {game, step} = fight; fight.owed = Math.min(0.1, fight.owed + (now - fight.at) / 1000); fight.at = now; for (; fight.owed > TICK; fight.owed -= TICK) { step(); fight.left -= TICK; }
+        for (let i = 0; i < game.eventCount; i++) { const e = game.events[i]; music.sound(e.type, e.value, e.role); } game.drain(); music.intensity(game.stage.intensity); music.sync(game.beat, game.bpm, true); music.hear(game); picture(game);
+        const a = game.boss.attack; if (game.boss.on && !(game.boss.entering > 0)) say(`${game.boss.def.name}: ${a.id}${a.state === 'tell' ? ' is coming' : a.state === 'fire' ? '' : ' is over'}`);
+        if (fight.left <= 0 || game.state === 'done' || game.state === 'over') { stop(true); say('The fight is over.'); }
+    });
+
+    /* ---------- The page ---------- */
+    async function go(card, name, what) { stop(true); const mine = ++job; card.classList.add('on'); say(name); await wake(); played++; await what(mine); if (mine === job && !fight) card.classList.remove('on'); }
+    function button(text, act, label) { const b = document.createElement('button'); b.textContent = text; b.onclick = act; if (label) b.setAttribute('aria-label', `${text}: ${label}`); return b; }
+    function section(title, line, level = 'h2') { const h = document.createElement(level), p = document.createElement('p'), grid = document.createElement('div'); h.textContent = title; p.textContent = line; grid.className = 'grid'; main.append(h, p, grid); return grid; }
+    function card(grid, id, name, line, alone, inFight) {
+        const box = document.createElement('div'), title = document.createElement('b'), text = document.createElement('span'), row = document.createElement('div'); box.className = 'sound'; title.textContent = name; text.textContent = line; names[id] = name;
+        if (alone) row.append(button('Alone', () => go(box, name, alone), name)); if (inFight) row.append(button('In a fight', () => go(box, name, mine => enter(inFight(), mine)), name));
+        const thumbs = [1, -1].map(v => { const b = button('', () => { if (votes[id] === v) delete votes[id]; else votes[id] = v; try { localStorage.setItem(KEY, JSON.stringify(votes)); } catch (error) { say('Your thumbs cannot be kept on this device.'); } show(); }); b.className = `vote ${v > 0 ? 'up' : 'down'}`; b.innerHTML = THUMB; b.setAttribute('aria-label', `${name}: ${v > 0 ? 'good' : 'not good'}`); return b; });
+        const show = () => { thumbs.forEach((b, i) => b.setAttribute('aria-pressed', votes[id] === (i ? -1 : 1))); tell(); }; row.append(...thumbs); box.append(title, text, row); grid.append(box); show();
+    }
+    function tell() { const field = find('textarea'); if (!field) return; const of = v => Object.keys(votes).filter(id => votes[id] === v).map(id => `${names[id] || id} (${id})`); field.value = `Good: ${of(1).join(', ') || 'none yet'}\n\nNot good: ${of(-1).join(', ') || 'none yet'}`; }
+
+    let grid = section('Whole fights', 'Forty seconds on Abyss with two fused ships and changing mixtures: the most that ever sounds at once.');
+    const full = stage => () => { let next = 0, n = 0; const made = begin(stage, {wings: ['star+crab', 'moth+bell'], from: 4, seconds: 40}), {step, game} = made; made.step = () => { step(); if (game.time > next) { next = game.time + 6; game.take(KINDS[n++ % 8]); } }; return made; };
+    for (const [stage, name] of [['6-B', 'The Choir'], ['7-F', 'The Backdrop'], ['10-F', 'Somebody Left It On'], ['5-2', 'A stage without a boss']]) card(grid, `fight:${stage}`, name, `Stage ${stage}`, null, full(stage));
+    grid = section('Shots', 'The first shot is clear, the ones after it are softer.');
+    card(grid, 'old', 'The shot until now', 'One recording for every ship and power-up.', oldShot);
+    card(grid, 'shot:plain', 'Plain shot', 'What every ship starts with.', mine => shot('plain', mine), () => begin('2-B'));
+    for (const id of KINDS) card(grid, `shot:${id}`, POWERS[id].name, POWERS[id].line, mine => shot(id, mine), () => begin('2-B', {kind: id}));
+    grid = section('Mixtures', 'Two power-ups together: both of them can be heard in it.');
+    for (const id of ORDER) card(grid, `shot:${id}`, MIXTURES[id].name, `${id.split('+').map(k => POWERS[k].name).join(' and ')}. ${MIXTURES[id].line}`, mine => shot(id, mine), () => begin('2-B', {kind: id}));
+    grid = section('Ships at your side', 'In a fight they are quieter than your own ship and a little to their side. Last you hear what each one does by itself.');
+    for (const [id, f] of Object.entries(FIGHTERS)) card(grid, `wing:${id}`, id === 'own' ? 'A second ship' : f.name, id.includes('+') ? `${id.split('+').map(k => FIGHTERS[k].name).join(' and ')}, fused.` : f.line, mine => fighter(id, mine), () => begin('2-B', {wings: [id]}));
+
+    const attacks = [...new Map(data.STAGES.filter(s => s.kind === 'boss').flatMap(s => data.BOSSES[s.boss].phases.flatMap(p => p.attacks.map(a => [`${s.boss} ${a.id}`, {stage: s.id, boss: s.boss, a}])))).values()], familyOf = o => Attacks.find(o.boss, o.a.id, null, o.a.sound).family;
+    const inFight = ({stage, boss, a}) => () => begin(stage, {wings: ['star+crab'], seconds: a.tell + a.length + 1, until: g => g.boss.on && !(g.boss.entering > 0) && !(g.boss.dying > 0) && !(g.boss.ease > 0) && (() => { const list = g.boss.def.phases[g.boss.phase].attacks, now = g.boss.attack; if (list.some(p => p.id === a.id)) g.boss.hp = g.boss.maxHp; /* it stays until it has shown this one */ const i = g.boss.fresh === g.boss.phase ? (now.index + 1) % list.length : now.index; return now.state === 'rest' && list[i].id === a.id && list[now.index].rest - now.t < 0.4; })()});
+    const says = {laser: 'A thin rising whine, a breath of silence, a deep buzz', curtain: 'Beads that rustle and fall', ring: 'A bell that opens outward', aimed: 'Nervous ticking, two knocks', spiral: 'A whirr that turns faster', bomb: 'A falling whistle, a soft thump', dash: 'Air drawn in, and let go', summon: 'Chatter turned round', voice: 'A breath and two notes', row: 'Three beats counted in', collide: 'A warm golden chime'};
+    grid = section('Lasers', 'The warning, then the attack, as long as they are in the game.'); for (const o of attacks.filter(o => familyOf(o) === 'laser')) card(grid, `attack:${o.boss}:${o.a.id}`, `${data.BOSSES[o.boss].name}: ${o.a.id}`, says.laser, mine => attack(o.boss, o.a, mine), inFight(o));
+    const rest2 = section('Boss attacks', 'Each boss is made of something: brass, paper, porcelain. What an attack does sounds alike in all of them.');
+    for (const o of attacks.filter(o => familyOf(o) !== 'laser')) card(rest2, `attack:${o.boss}:${o.a.id}`, `${data.BOSSES[o.boss].name}: ${o.a.id}`, says[familyOf(o)], mine => attack(o.boss, o.a, mine), inFight(o));
+    grid = section('Ordinary enemies', 'Their small shots share one quiet sound in each world. Here they are louder than in the game.');
+    for (const world of data.WORLDS) { card(grid, `small:${world.id}`, `${world.name}: small shots`, 'One for the whole world.', mine => common('small', world.id, mine)); card(grid, `dive:${world.id}`, `${world.name}: diving`, 'Air drawn in, then past you.', mine => common('dive', world.id, mine)); card(grid, `pull:${world.id}`, `${world.name}: captor`, 'It calls, then it pulls.', mine => common('pull', world.id, mine)); }
+    grid = section('For what comes next', 'The COLLIDE things: the opposite of danger.'); card(grid, 'collide', 'Fly into me', says.collide, async mine => { const spec = {material: 'water', family: 'collide', step: 0}, ears = await ready([['warn:x:collide:0.8', spec], ['hit:x:collide', spec]]); ears.play('warn:x:collide:0.8', 'warn', {cents: 0}); await rest(1); if (mine === job) ears.play('hit:x:collide', 'big'); });
+    { const h = document.createElement('h2'), field = document.createElement('textarea'), copy = button('Copy', async () => { field.select(); try { await navigator.clipboard.writeText(field.value); copy.textContent = 'Copied'; } catch (error) { copy.textContent = 'Press copy now'; } setTimeout(() => { copy.textContent = 'Copy'; }, 1500); }); h.textContent = 'Your thumbs'; field.readOnly = true; field.setAttribute('aria-label', 'Your thumbs as text'); main.append(h, field, copy); copy.style.margin = '8px 0 220px'; tell(); }
+    window.board = {begin, enter, get played() { return played; }, get music() { return music; }, get fight() { return fight; }, get context() { return context; }}; document.body.dataset.ready = 'true';
+</script>
+</html>

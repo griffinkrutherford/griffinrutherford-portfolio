@@ -1,5 +1,5 @@
 /*
- * Luna from Lune Synth in the size of the games, drawn by hand after her pictures in the app: orange poodle, round helmet, white suit.
+ * Luna from Lune Synth in the size of the games, after her pictures in the app: orange poodle, round helmet, white suit.
  * One character is one pixel. All her small pictures are here, for both games; whoever gives a game a new look only changes this file.
  *   HELMET  the pick-up        ROCKET  Kaleidovoid, seen from the front     WAVE  the same, saying goodbye (two frames)
  *   TROT    aMAZEment, to the right (two frames)     UP, DOWN   away and toward us (two frames each)     SIT  waving (two frames)

@@ -1,6 +1,6 @@
 /*
  * The homepage maze: a self-playing demo in #pacman-maze and a playable game in a dialog.
- * Rules and AI live in pacman-core.js, the hand-drawn sprites in pacman-art.js. Sounds are synthesised here;
+ * Rules and AI live in pacman-core.js, the sprites in pacman-art.js. Sounds are synthesised here;
  * js/maze-recordings.js plays recorded ones over them.
  * The nine worlds, their art and the level map (maze-*.js) are loaded when the card comes near the screen.
  *
@@ -380,7 +380,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 17 : 11; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 18 : 12; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');

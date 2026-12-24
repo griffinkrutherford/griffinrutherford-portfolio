@@ -29,7 +29,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
    await page.keyboard.press('Escape');await page.waitForTimeout(400);
    for(const id of ['1-1','3-3','7-2','8-1','9-3']){
     await page.evaluate(()=>{if(!document.querySelector('.maze-dialog').open)document.querySelector('#maze-levels').click();});await page.waitForSelector(`[data-level="${id}"]`,{state:'attached'});
-    await page.evaluate(id=>{document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click();},id);
+    await page.evaluate(id=>{document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Start').click();},id);
     await page.waitForTimeout(2600);await rest();assert(await check(id,'.maze-dialog')>0);
     await page.evaluate(()=>document.querySelector('.maze-dialog [data-act="close"]').click());await page.waitForTimeout(400);
    }

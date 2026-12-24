@@ -75,16 +75,17 @@ const fs=require('node:fs');
    await page.waitForSelector('.arcade-board .is-new');assert.match(await page.locator('.arcade-board .is-new').textContent(),/KVD.*12,3\d0.*Fever/);
    assert.match(await page.locator('.arcade-note').textContent(),/this device only/);await page.screenshot({path:`${out}/board.png`});
 
-   // Practice: counts for nothing, says so, and leaves no trace.
-   await page.locator('[data-act="title"]').click();await page.locator('[data-act="map"]').click();
-   assert.equal(await page.locator('.kv-stop').count(),13,'only the open skies are shown');assert.match(await page.locator('.kv-note').textContent(),/Practice only/);
+   // A run from the map: it starts at zero, goes on by itself, marks what it clears, and counts.
+   await page.locator('[data-act="end"]').click();await page.locator('[data-act="map"]').click();
+   assert.equal(await page.locator('.kv-stop').count(),13,'only the open skies are shown');assert.match(await page.locator('.kv-note').textContent(),/may start anywhere that is open\. Its score starts at zero/);
    await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);
    await page.screenshot({path:`${out}/map.png`});
    const board=await page.evaluate(()=>localStorage['arcadeScores.shooter']);
-   await page.locator('[data-value="1-3"]').click();await page.locator('[data-act="practice"]').click();assert(await page.locator('.kv-practice').isVisible());
-   await game(page,g=>{g.score=999990;g.state='clear';g.timer=0;});await page.waitForSelector('.kv-dialog[data-state="over"]');
-   assert.match(await page.locator('.kv-screen').innerText(),/not scored/i);assert.equal(await page.locator('.arcade-entry').count(),0);
-   assert.equal(await page.evaluate(()=>localStorage['arcadeScores.shooter']),board,'practice is not scored');assert.equal(await page.evaluate(()=>localStorage.shooterCleared||''),'','and marks nothing');
+   await page.locator('[data-value="1-3"]').click();await page.locator('[data-act="from"]').click();assert.equal(await game(page,g=>g.score),0);
+   await game(page,g=>{g.score=999990;g.state='clear';g.timer=0;});await page.waitForFunction(()=>ShooterGame.game.stage.id!=='1-3');
+   assert.equal(await page.locator('.kv-dialog').getAttribute('data-state'),'playing');assert.equal(await page.evaluate(()=>localStorage['arcadeScores.shooter']),board,'nothing is saved before the end');
+   await game(page,g=>{g.state='over';});await page.waitForSelector('.arcade-entry');assert.match(await page.locator('.kv-note').textContent(),/^999,990 points/);await page.locator('[data-act="end"]').click();
+   assert.match(await page.locator('.kv-again').textContent(),/^Continue from \S+\. Your score starts again at zero\.$/);assert.equal(await page.evaluate(()=>localStorage['arcadeScores.shooter']),board,'skipped initials leave no row');
 
    // The ending, and round two.
    await page.locator('[data-act="map"]').click();await page.keyboard.press('Escape');await play(page);await game(page,g=>{g.state='ending';});await page.waitForSelector('.kv-dialog[data-state="ending"]');await page.screenshot({path:`${out}/ending.png`});
@@ -218,9 +219,9 @@ const fs=require('node:fs');
     const p=await open({viewport:{width:1280,height}});await title(p.page);await play(p.page);await p.page.waitForFunction(()=>ShooterGame.game.state==='play');await give(p.page,'crab','moth');await game(p.page,g=>{g.take('lantern');g.take('comet');g.ship.halo=true;});
     await p.page.waitForFunction(()=>!document.querySelector('.kv-squad [data-act="fuse"]').hidden);const box=await p.page.locator('.kv-tools [data-act="close"]').boundingBox();assert(box.y+box.height<=height,`Close is at ${box.y+box.height} of ${height}`);await p.context.close();
    }
-   // Practice in a later world starts with the squadron a journey would have by then.
+   // A run from a later world starts with the squadron a journey would have by then.
    const late=await open({},()=>{localStorage.shooterCleared='1-1';});await title(late.page);await late.page.locator('[data-act="map"]').click();
-   const stop=late.page.locator('.kv-stop[data-value="3-1"]:not([disabled])');assert.equal(await stop.count(),1);await stop.click();const go=late.page.locator('.kv-screen [data-act="practice"]');if(await go.count())await go.click();
+   const stop=late.page.locator('.kv-stop[data-value="3-1"]:not([disabled])');assert.equal(await stop.count(),1);await stop.click();const go=late.page.locator('.kv-screen [data-act="from"]');if(await go.count())await go.click();
    await late.page.waitForFunction(()=>ShooterGame.game?.stage.id==='3-1');assert.deepEqual(await game(late.page,g=>[...g.wings]),['star','crab']);await late.context.close();
    const b=await open({},blocked);await title(b.page);await play(b.page);await b.page.waitForFunction(()=>ShooterGame.game.state==='play');await give(b.page,'star','star');await b.page.waitForFunction(()=>ShooterGame.game.fusable);await b.page.keyboard.press('f');await b.page.waitForFunction(()=>ShooterGame.game.wings[0]==='star+star');await b.context.close();
   });

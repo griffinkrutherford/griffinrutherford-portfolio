@@ -16,14 +16,14 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
  const stage=(page,id)=>page.locator(`.kv-screen [data-act="stop"][data-value="${id}"]`);
  const middle=async at=>{const b=await at.boundingBox();return[b.x+b.width/2,b.y+b.height/2];};
  try{
-  // A finger: the first tap on a stage only chooses it, so that Practice and Home sky can be reached. The second one starts it.
+  // A finger: the first tap on a stage only chooses it, so that Start and Home sky can be reached. The second one starts it.
   let {context,page,errors}=await open({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});
   const tap=async at=>{await page.touchscreen.tap(...await middle(at));await page.waitForTimeout(250);};
   await tap(page.locator('.kv-screen [data-act="map"]'));assert.equal(await state(page),'map');
   await tap(stage(page,'1-2'));assert.equal(await state(page),'map','the first tap does not start the stage');
   const sky=page.locator('.kv-screen [data-act="hang"]');assert.equal(await sky.getAttribute('aria-pressed'),'false','1-2 is chosen, and 1-1 is the home sky');
   await tap(sky);assert.equal(await sky.getAttribute('aria-pressed'),'true');assert.equal(await page.evaluate(()=>localStorage.shooterHome),'1-2');
-  await tap(stage(page,'1-1'));assert.equal(await state(page),'map');await tap(page.locator('.kv-screen [data-act="practice"]'));
+  await tap(stage(page,'1-1'));assert.equal(await state(page),'map');await tap(page.locator('.kv-screen [data-act="from"]'));
   assert.equal(await state(page),'playing');assert.equal(await page.evaluate(()=>ShooterGame.game.stage.id),'1-1');assert.deepEqual(errors,[]);await context.close();
   ({context,page,errors}=await open({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true}));
   await page.touchscreen.tap(...await middle(page.locator('.kv-screen [data-act="map"]')));await page.waitForSelector('.kv-dialog[data-state="map"]');

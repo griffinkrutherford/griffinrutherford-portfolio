@@ -86,7 +86,7 @@ const fs=require('node:fs');
   // Left alone, the game ends, offers another go and keeps the best score.
   await begin(page);await settle(page);await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:90000});
-  assert.match(await page.locator('.maze-overlay').innerText(),/Game over[\s\S]*Play again/i);
+  assert.match(await page.locator('.maze-overlay').innerText(),/Game over[\s\S]*Continue[\s\S]*New game/i);
   assert(Number(await page.evaluate(()=>localStorage.getItem('mazeHighScore')))>0);
   await page.screenshot({path:`${out}/game-over.png`});
   await page.keyboard.press('Enter');assert.equal(await state(page),'playing','Enter plays again');
@@ -161,31 +161,31 @@ const fs=require('node:fs');
   await page.evaluate(()=>{localStorage.setItem('primaryColor','#123456');localStorage.setItem('secondaryColor','#abcdef');});await page.reload();
   const ink=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--tint-primary')),mine=await ink();
 
-  // Level map: with the last code every level is open for practice, arrows move between them.
+  // Level map: with the last code every level is open to start from, arrows move between them.
   await page.evaluate(()=>localStorage.setItem('arcadeCodes.maze','9-3'));
   await page.locator('#maze-levels').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='screen');
   assert.equal(await page.locator('.maze-level').count(),27);assert.equal(await page.locator('[data-level="256"]').count(),0,'the last level is a secret');
   const focused=()=>page.evaluate(()=>document.activeElement.dataset.level);
   assert.equal(await focused(),'1-1');await page.keyboard.press('ArrowRight');assert.equal(await focused(),'1-2');
-  await page.locator('[data-level="6-3"]').focus();await page.keyboard.press('Enter');assert.equal(await state(page),'playing','any open level can be practised');assert.equal(await page.locator('[data-hud="level"]').textContent(),'6-3');
+  await page.locator('[data-level="6-3"]').focus();await page.keyboard.press('Enter');assert.equal(await state(page),'playing','a run can start at any open level');assert.equal(await page.locator('[data-hud="level"]').textContent(),'6-3');
   await page.keyboard.press('Escape');await page.locator('.maze-overlay [data-act="map"]').click();
   for(let i=0;i<30;i++){await page.keyboard.press('Tab');assert(await page.locator('.maze-dialog').evaluate(el=>el.contains(document.activeElement)),'focus stays in the map');}
-  assert.match(await page.locator('.maze-detail').innerText(),/Practice on any level does not count/i);
+  assert.match(await page.locator('.maze-detail').innerText(),/may start on any open level\. Its score starts at zero/i);
 
-  // The secret number opens level 256, for practice.
+  // The secret number opens level 256.
   for(const key of ['2','5','6'])await page.keyboard.press(key);
   await page.locator('[data-level="256"]').waitFor();assert.equal(await focused(),'256');
   await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing');
   assert.equal(await page.locator('[data-hud="level"]').textContent(),'255');await settle(page);assert.equal(await page.locator('[data-hud="level"]').textContent(),'00','the counter overflows');
-  assert.equal(await page.locator('[data-hud="best-name"]').textContent(),'Practice best');
+  assert.equal(await page.locator('[data-hud="best-name"]').textContent(),'Best');
   // The page wears the level's colours; the visitor's own stay saved, and come back.
   await page.waitForFunction(old=>document.documentElement.style.getPropertyValue('--tint-primary')!==old,mine);
   assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('primaryColor'),localStorage.getItem('secondaryColor')]),['#123456','#abcdef']);
   await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>Number(document.querySelector('.maze-dialog').dataset.score)>0);
   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:120000});
-  assert.match(await page.locator('.maze-overlay-text').innerText(),/practice[\s\S]*does not count/i);assert.equal(await page.locator('.arcade-entry').count(),0,'no initials for practice');
-  assert.deepEqual(await page.evaluate(()=>[Number(localStorage.getItem('mazeHighScore')),JSON.parse(localStorage.getItem('arcadeScores.maze')||'{"rows":[]}').rows.length,JSON.parse(localStorage.getItem('mazeProgress')).open]),[0,0,0],'practice leaves no trace on the board');
-  assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('mazeProgress')).practice[18]>0),'but keeps its own best');
+  assert.match(await page.locator('.maze-overlay-text').innerText(),/You made the top ten\. Continue from 256\. Your score starts again at zero/i);assert.equal(await page.locator('.arcade-entry').count(),1,'this run counts');
+  const lastScore=await score(page);assert(lastScore>0);
+  assert.deepEqual(await page.evaluate(()=>[Number(localStorage.getItem('mazeHighScore')),JSON.parse(localStorage.getItem('arcadeScores.maze')||'{"rows":[]}').rows.length,JSON.parse(localStorage.getItem('mazeProgress')).open]),[lastScore,0,0],'the board waits for the initials, and starting there opens nothing for good');
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
   await page.waitForFunction(old=>document.documentElement.style.getPropertyValue('--tint-primary')===old,mine);
 
@@ -223,7 +223,7 @@ const fs=require('node:fs');
   await page.locator('#play-game').tap();await page.locator('.maze-screens [data-act="play"]').waitFor();await whole('the start street',5);
   await page.locator('.maze-screens [data-act="modes"]').tap();await whole('the difficulty',5);await page.locator('.maze-screens [data-act="title"]').tap();
   await page.locator('.maze-screens [data-act="map"]').tap();await page.locator('.maze-worlds').waitFor();await whole('the map',12);assert.equal(await page.locator('.maze-level.is-laid').count(),9,'three worlds in sight');
-  await page.locator('[data-level="1-2"]').tap();assert.equal(await state(page),'screen','the first tap only chooses');await page.getByRole('button',{name:'Practice level'}).tap();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing');assert.equal(await page.locator('[data-hud="level"]').textContent(),'1-2');
+  await page.locator('[data-level="1-2"]').tap();assert.equal(await state(page),'screen','the first tap only chooses');await page.getByRole('button',{name:'Start',exact:true}).tap();await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='playing');assert.equal(await page.locator('[data-hud="level"]').textContent(),'1-2');
   await page.screenshot({path:`${out}/practice-phone.png`});await context.close();
 
   // A whole counted run, with every level ended early: all scenes play, times and marks are kept, and the run ends in level 256.
@@ -250,6 +250,6 @@ const fs=require('node:fs');
   await page.locator('#pacman-maze').click({position:{x:8,y:8}});await page.waitForURL(/\/90s\.html$/);await context.close();
 
   assert.deepEqual(errors,[]);
-  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, whole-number pixel scale, refracting glass, 320-1440px layouts, glass budget, reduced motion, level map, level 256, practice apart from the board, initials, top ten, page colours, a whole run with its scenes, archived page.');
+  console.log('PASS: self-playing demo, Play dialog, arrows/WASD, pause by P/Escape/hidden tab, focus trap and return, still page, mute, best score, game over and replay, Retro Mode link, touch pad and swipe, landscape phone, blocked storage, whole-number pixel scale, refracting glass, 320-1440px layouts, glass budget, reduced motion, level map, level 256, runs from any level, initials, top ten, page colours, a whole run with its scenes, archived page.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

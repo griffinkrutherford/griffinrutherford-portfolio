@@ -18,7 +18,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   return {context,page};
  };
  const shot=(page,name)=>shots?page.screenshot({path:`${shots}/${name}.png`}):null;
- const practise=async(page,id)=>{await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).focus();await page.getByRole('button',{name:'Practice level'}).click();await page.waitForFunction(()=>window.run?.state==='play');};
+ const practise=async(page,id)=>{await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).focus();await page.getByRole('button',{name:'Start',exact:true}).click();await page.waitForFunction(()=>window.run?.state==='play');};
  const phase=(page,n)=>page.waitForFunction(n=>window.run.finale.phase===n,n,{timeout:40000});
  const boards=page=>page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>/maze.*(score|board|best|initial)/i.test(k)).sort()));
  const part=async(name,run)=>{if(only&&only!==name)return;await run();console.log('PASS',name);};

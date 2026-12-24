@@ -2,13 +2,13 @@
  * The tube glass over both arcade games: on by default, one still layer on whole device pixels, a switch that is remembered.
  *   SITE_URL=http://127.0.0.1:8000/ node tests/arcade-tube.browser.cjs
  */
-const assert=require('node:assert/strict'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),{chromium}=require('playwright'),throughWarning=require('./through-warning.cjs');
 const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
 (async()=>{
  const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
  const open=async(options={},setup)=>{
   const context=await browser.newContext({viewport:{width:1280,height:800},...options});if(setup)await context.addInitScript(setup);
-  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await context.newPage(),errors=[];await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(site,{waitUntil:'domcontentloaded'});await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.getElementById('pacman-maze')?.width>1&&window.Arcade?.change);
   return {context,page,errors};
  };
@@ -43,8 +43,15 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
    ({context,page}=await open({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true}));await start(page);assert((await glass(page,box)).shown);await page.evaluate(()=>{Arcade.tube.on=false;});
    const off=await glass(page,box);assert(!off.shown&&!off.edge&&!off.glow,`${box} on a phone: off`);await context.close();
   }
-  // It stands still, so reduced motion keeps it. More contrast does not.
-  ({context,page}=await open({reducedMotion:'reduce'}));await maze(page);assert((await glass(page,'.maze-stage')).shown,'reduced motion keeps it');await context.close();
+  // The calmer picture has none, as the seizure warning says: chosen for one game it leaves the other alone, and the choice of the glass itself stays.
+  const none=async(page,box)=>{const g=await glass(page,box);assert(!g.shown&&!g.edge&&!g.glow,`${box}: no glass`);};
+  for(const [game,start,box,dialog] of [['maze',maze,'.maze-stage','.maze-dialog'],['shooter',shooter,'.kv-stage','.kv-dialog']]){
+   ({context,page}=await open());await start(page);await page.keyboard.press('p');const calm=page.locator(dialog+' [data-act="calm"]'),crt=page.locator(dialog+' [data-act="tube"]');
+   await calm.click();await none(page,box);assert.equal(await crt.textContent(),'CRT off');assert(await crt.isDisabled(),'the switch rests');assert.equal(await page.evaluate(()=>localStorage.getItem('arcadeTube')),null,'nothing was chosen for it');
+   assert.equal(await page.evaluate(g=>ArcadeWarning.motion(g).matches,game==='maze'?'shooter':'maze'),false);
+   await calm.click();assert((await glass(page,box)).shown,'back again');assert.equal(await crt.textContent(),'CRT on');assert(await crt.isEnabled());await context.close();
+   ({context,page}=await open({reducedMotion:'reduce'}));await start(page);await none(page,box);await context.close();
+  }
   ({context,page}=await open({contrast:'more'}));await maze(page);assert(!(await glass(page,'.maze-stage')).shown,'more contrast switches it off');await context.close();
   ({context,page}=await open({forcedColors:'active'}));await shooter(page);assert(!(await glass(page,'.kv-stage')).shown);await context.close();
   // Storage that refuses.

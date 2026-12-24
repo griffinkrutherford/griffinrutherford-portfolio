@@ -99,10 +99,10 @@
         return () => { observer.disconnect(); cancelAnimationFrame(frame); };
     }
     /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. */
-    const glows = new WeakMap(), shown = new Set();
+    const glows = new WeakMap(), shown = new Set(), tell = () => { for (const show of shown) if (show.el.isConnected) show(); else shown.delete(show); };
     const tube = {
         get on() { return document.documentElement.dataset.tube !== 'off'; },
-        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; for (const show of shown) if (show.el.isConnected) show(); else shown.delete(show); try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
+        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; tell(); try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
         /* Lays the glass over a box whose game pixels are `scale` CSS pixels wide, all on whole device pixels. Pixels too small for lines
            or for three colors go without: they would only turn dark, or shimmer. */
         lay(box, scale) {
@@ -131,16 +131,20 @@
             half.ctx.drawImage(soft.c, 0, 0, w, h); soft.ctx.globalCompositeOperation = 'multiply';
             for (let i = 0; i < 2; i++) soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
         },
-        /* Makes a button the switch. */
-        button(el) { const show = () => { el.textContent = `CRT ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); show.el = el; shown.add(show); el.onclick = () => { tube.on = !tube.on; }; }
+        /* Makes a button the switch. The calmer picture of a game has no glass, whatever is chosen here: then the switch rests. */
+        button(el, game) {
+            const show = () => { const calm = !!window.ArcadeWarning?.motion(game).matches, on = tube.on && !calm; el.textContent = `CRT ${on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(on)); el.disabled = calm; };
+            show.el = el; show(); shown.add(show); el.onclick = () => { tube.on = !tube.on; };
+        }
     };
     try { if (localStorage.getItem('arcadeTube') === 'off') document.documentElement.dataset.tube = 'off'; } catch (error) { /* storage is blocked */ }
+    for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '25';
+    const VERSION = '31';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-samples.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
     ];
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');

@@ -82,7 +82,7 @@ window.createMazeScreens = function (game) {
     function more() {
         const all = progress.list(), prizes = start('awards'), pad = start('pad'), tube = start('tube');
         prizes.append(` ${all.filter(p => p.done).length}/${all.length}`); pad.textContent = ui.padSwitch.textContent; pad.hidden = !coarse.matches;
-        if (window.Arcade) window.Arcade.tube.button(tube); else tube.hidden = true;
+        if (window.Arcade) window.Arcade.tube.button(tube, 'maze'); else tube.hidden = true;
         ui.screens.append(el('h3', '', 'More'), prizes, pad, tube, start('warning'), start('title')); prizes.focus({preventScroll: true});
     }
 

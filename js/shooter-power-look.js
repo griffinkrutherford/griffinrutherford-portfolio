@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    const W = 180, {sin, cos, round, hypot, floor, PI} = Math, TAU = PI * 2, DARK = '#07040f';
+    const {sin, cos, round, hypot, floor, PI} = Math, TAU = PI * 2, DARK = '#07040f';
     const SHAPES = {
         wisp: '.222.|21112|21112|21112|.222.', firefly: '..2..|.212.|21112|.212.|..2..', comet: '.111.|11111|11111|21112|.222.', bud: '...1...|..111..|.12121.|1212121|.32223.|..323..|...3...',
         drop: '...1...|...1...|..111..|..112..|.11222.|1112223|1122233|.22333.', pane: '...1...|..111..|.11122.|1112223|.22233.|..233..|...3...', gem: '...1...|..121..|.12221.|1223221|.12221.|..121..|...1...', glow: '..111..|.11111.|1111111|2222222|.33333.',
@@ -42,6 +42,7 @@
             return set;
         }
         const stamp = (ctx, picture, x, y) => ctx.drawImage(picture, round(x - picture.width / 2), round(y - picture.height / 2));
+        const crumb = s => s.loose && !s.p.name; // what a shot falls into has no name of its own
         /* The tails go under every head. */
         function tail(ctx, s, hues) {
             const {tail: long} = s.p; if (!long) return;
@@ -61,8 +62,12 @@
         return {
             shape,
             shots(ctx, g, hues) {
-                for (const s of g.shots) if (s.on && s.p.look) tail(ctx, s, hues);
-                for (const s of g.shots) if (s.on && s.p.look) head(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues);
+            },
+            /* Under the boss: sixty petals at once in front of a bright one flicker. */
+            crumbs(ctx, g, hues) {
+                for (const s of g.shots) if (s.on && s.p.look && crumb(s)) { tail(ctx, s, hues); head(ctx, s, hues); }
             },
             /* What is beside the ship. `ghost` is the echo's picture. */
             around(ctx, g, time, calm, ghost, place) {

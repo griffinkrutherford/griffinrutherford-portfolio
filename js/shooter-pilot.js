@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function (core) {
     'use strict';
     const {W, SHIP_Y, SHIP_SPEED, SHOT_SPEED, WING, ROLES, STATES} = core;
-    const {OFF, SLOT, SNARE, DIVE} = STATES;
+    const {OFF, SLOT, SNARE} = STATES;
     const COURSES = 25, LOOK = .07, STEPS = 15, CLEAR = 260, ESCAPES = [-40, 40, -80];
 
     function create({every = 5, fuses = true} = {}) {

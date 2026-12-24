@@ -23,6 +23,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
     for(const f of fonts)if(!near(f*ratio,8))wrong.push(`${at}: letters of ${(f*ratio).toFixed(2)} device pixels`);return out.length;};
    // The dialog pops in and is laid on whole pixels when that has ended; on a busy machine this takes longer than any fixed wait.
    const rest=async()=>{await page.waitForFunction(()=>!document.querySelector('.maze-panel').getAnimations().length);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
+   await page.waitForSelector('.arcade-stage.is-ready'); // until its machine is there the card's picture is hidden
    assert(await check('card','.maze-card')>0||await page.locator('.maze-card .arcade-plate.is-between').count()>0);
    await page.locator('#maze-levels').click();await page.locator('.maze-worlds').waitFor();await page.waitForTimeout(500);await rest();await check('map','.maze-screens');
    await page.keyboard.press('Escape');await page.waitForTimeout(400);

@@ -45,7 +45,7 @@
     /* Bullets are the same in every world: white core, coloured rim, dark outline. Nothing is drawn over them. */
     const DOT = ['..KKK..', '.KRRRK.', 'KRWWWRK', 'KRWWWRK', 'KRWWWRK', '.KRRRK.', '..KKK..'];
     const BALL = ['...KKKKK...', '.KKRRRRRKK.', '.KRRWWWRRK.', 'KRRWWWWWRRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRWWWWWWWRK', 'KRRWWWWWRRK', '.KRRWWWRRK.', '.KKRRRRRKK.', '...KKKKK...'];
-    const DIGITS = ['###|#.#|#.#|#.#|###', '.#.|##.|.#.|.#.|###', '###|..#|###|#..|###', '###|..#|.##|..#|###', '#.#|#.#|###|..#|..#', '###|#..|###|..#|###', '###|#..|###|#.#|###', '###|..#|..#|.#.|.#.', '###|#.#|###|#.#|###', '###|#.#|###|..#|###'].map(d => d.split('|'));
+    const {DIGITS} = window.PacmanArt; // small numbers, the same in both games
 
     /* A veil in the sky's own dark tone softens it behind the action: shots, small enemies and the ship come first.
        The strengths were set with the readability measure in tests/shooter.browser.cjs. */
@@ -390,6 +390,7 @@
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
+            powerLook.crumbs(ctx, g, world.palette.hues);
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             drawBeams(g);
@@ -437,19 +438,23 @@
 
     /* Fixed 120 Hz steps. Frame times close to a whole number of steps are rounded, so 60 and 120 Hz screens stay even. */
     function createLoop(tick) {
-        let frame = 0, last = 0, spare = 0;
+        let frame = 0, last = 0, spare = 0, owed = 0;
         const run = now => {
             frame = requestAnimationFrame(run);
             let passed = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
             const whole = Math.round(passed / STEP);
-            if (whole && Math.abs(passed - whole * STEP) < .0016) passed = whole * STEP;
+            if (whole && Math.abs(passed - whole * STEP) < .0016) {
+                // Rounding always the same way would make the game slower than its music: more than one part in a hundred is paid back.
+                owed += passed - whole * STEP; owed -= Math.sign(owed) * Math.min(Math.abs(owed), passed / 100); passed = whole * STEP;
+                if (Math.abs(owed) >= STEP) { const step = Math.sign(owed) * STEP; owed -= step; passed += step; }
+            }
             spare += passed;
             let steps = 0;
             while (spare >= STEP - 1e-6) { spare -= STEP; steps++; }
             tick(steps, now / 1000);
         };
         return {
-            start() { if (!frame) { last = performance.now(); spare = 0; frame = requestAnimationFrame(run); } },
+            start() { if (!frame) { last = performance.now(); spare = owed = 0; frame = requestAnimationFrame(run); } },
             stop() { cancelAnimationFrame(frame); frame = 0; },
             get running() { return frame !== 0; }
         };
@@ -498,18 +503,18 @@
     const sound = {
         context: null, music: null, out: null, muted: setting('mazeMuted') === 'true',
         wake() {
-            const Audio = window.AudioContext || window.webkitAudioContext;
-            if (!Audio) return;
-            if (!this.context) {
-                try { this.context = new Audio(); } catch (error) { return; }
-                this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
-                this.music = window.ShooterMusic.create(this.context, this.out, window.ArcadeSamples);
-            }
-            this.context.resume().catch(() => {});
+            this.keeper = this.keeper || window.ArcadeAudio?.keep({
+                needed: () => state === 'closed' ? null : state !== 'paused', muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
+                build: (context, exit) => {
+                    this.context = context; this.out = context.createGain(); this.level(); this.out.connect(exit);
+                    const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from); if (from && this.last) this.music.cue(this.last);
+                }
+            });
+            this.keeper?.wake();
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { this.context?.suspend().catch(() => {}); }, // even while it is still waking
-        play(type, value, kind) { if (this.music && !this.muted) this.music.sound(type, value, kind); },
+        rest() { this.keeper?.rest(); },
+        play(type, value, kind) { if (this.music && !this.muted && this.keeper.live) this.music.sound(type, value, kind); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
 
@@ -558,7 +563,7 @@
                     <div class="kv-squad" data-hud="squad" hidden><ul></ul><button type="button" class="glass-btn" data-act="fuse" hidden>Fuse (F)</button></div>
                     <dl class="kv-keys">
                         <div><dt>Fly</dt><dd>Arrows or WASD</dd></div><div><dt>Fire</dt><dd>Space (hold)</dd></div>
-                        <div><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
+                        <div class="kv-color-key" hidden><dt>Color</dt><dd>Shift or X</dd></div><div class="kv-hold-key" hidden><dt>Hold fire</dt><dd>C</dd></div><div><dt>Pause</dt><dd>P or Esc</dd></div>
                     </dl>
                     <div class="kv-hold"><button type="button" class="glass-btn" data-act="hold" aria-pressed="false" hidden>Hold fire</button></div>
                     <div class="kv-tools">
@@ -583,6 +588,7 @@
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
+        ui.colorKey = find('.kv-color-key');
         ui.lives.style.setProperty('--ship', `url(${squadLook.plain('', 1, 0, 0, 0, 0, '', 0).toDataURL()})`);
         view = createView(find('.kv-stage canvas'), find('.kv-around')); demo = createDemo(view); loop = createLoop(tick);
         ui.screen.addEventListener('pointerdown', () => { aimed = chosen; }, true); ui.screen.addEventListener('keydown', () => { aimed = null; }, true);
@@ -702,7 +708,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
-        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass); else glass.remove();
+        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
@@ -783,15 +789,13 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere, in every direction.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} The further forward you are, the more each hit pays, up to double. There is less time to dodge up there.</li>
-                <li><b>Chain</b> Quick hits in a row raise the multiplier up to eight. Getting hit ends the chain.</li>
-                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double. Two ticks meet under your ship.</li>
-                <li><b>Captors</b> They pull in your ships, and they hold fighters of their own world. Shoot a captor down, and what it holds flies beside you, up to three in a row. A hit knocks one loose: catch it again before its ring closes.</li>
-                <li><b>Fuse</b> Two captured fighters can become one of another kind: ${fingers.matches ? 'the Fuse button' : 'F'}. That frees a place. Or keep both, for more shots.</li>
-                <li><b>Power-ups</b> Eight kinds fall, and some hang far forward. Catch a second one while the first still works and they mix into something new. A third takes the place of the older one, so mind what you catch.</li>
-                <li><b>Capsules</b> Two of them open the high road at the next fork: harder, and worth more.</li>
-                <li><b>After the end</b> There is more. Those bosses cannot simply be shot down. Watch what they do; hints come if you are stuck.</li>
-                <li><b>Dances</b> Nobody shoots. Hit every dancer for 10,000 points.</li>
+                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are.</li>
+                <li><b>Chain</b> Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
+                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
+                <li><b>Captors</b> Shoot one down, and the fighter it holds flies beside you.</li>
+                <li><b>Fuse</b> ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
+                <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
+                <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
             <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
@@ -1096,7 +1100,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
         const tip = game.rules.beat ? 'Tap on the beat for double.' : '';
         if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
-        ui.shift.hidden = !game.rules.hue;
+        ui.shift.hidden = ui.colorKey.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
         sound.cue(game.boss.last && stage.boss === 'last' ? game.boss.last.off ? 'off' : 'last' : game.reversed ? `${world.music}back` : stage.kind === 'boss' ? stage.final ? 'final' : world.bossMusic : world.music);
         sound.music?.intensity?.(stage.intensity);

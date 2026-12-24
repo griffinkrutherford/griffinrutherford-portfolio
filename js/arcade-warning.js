@@ -31,7 +31,7 @@
 
     const heard = [], chosen = game => kept('device', `arcadeCalm.${game}`) === 'on';
     const mark = () => { document.documentElement.dataset.calm = Object.keys(GAMES).filter(chosen).join(' '); }; // for the style sheets
-    function setCalm(game, on) { if (on === chosen(game)) return; keep('device', `arcadeCalm.${game}`, on ? 'on' : 'off'); mark(); if (window.Arcade?.tube) window.Arcade.tube.on = !on; for (const [id, run] of heard) if (id === game) run(); }
+    function setCalm(game, on) { if (on === chosen(game)) return; keep('device', `arcadeCalm.${game}`, on ? 'on' : 'off'); mark(); for (const [id, run] of heard) if (id === game) run(); }
     const motion = game => ({get matches() { return device.matches || chosen(game); }, addEventListener(type, run) { device.addEventListener(type, run); heard.push([game, run]); }});
     /* A button that switches it, for the pause menus. What the device asks for cannot be switched off here. */
     function button(el, game, after = () => {}) {

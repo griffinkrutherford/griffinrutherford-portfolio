@@ -52,6 +52,6 @@ async function film({name,seconds,speed,luna}){
    if(SPEED){const t=r.times.slice(30).sort((a,b)=>a-b),at=k=>t[Math.floor(t.length*k)].toFixed(1);console.log(`${name}: median ${at(.5)} ms, 95% ${at(.95)} ms, 99% ${at(.99)} ms (${t.length} frames)`);assert(Number(at(.95))<=20,name);}
    else{console.log(`${name}: ${r.general} flashes a second${r.general?` (at ${r.at.toFixed(1)} s)`:''}, red ${r.red}${r.red?` (at ${r.redAt.toFixed(1)} s)`:''}, ${r.time.toFixed(0)} s filmed${r.phase?`, phase ${r.phase}`:''}`);assert(r.general<=LIMIT&&r.red<=LIMIT,name);}
   }
-  assert.deepEqual(errors,[]);
+  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -4,7 +4,7 @@
  */
 window.createMazeSkin = function (kit) {
     'use strict';
-    const {pixels, core, sprite, turned, tint, still} = kit, art = window.MazeArt, TILE = pixels.TILE, {DX, DY} = core, NIGHT = '#07040f';
+    const {pixels, core, sprite, turned, still} = kit, art = window.MazeArt, TILE = pixels.TILE, {DX, DY} = core, NIGHT = '#07040f';
     let own = null; // this skin; js/maze-dream-skin.js adds worlds 7 to 9 to it as dream
     const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
     const mix = (c, to, k) => `rgb(${c.map((v, i) => Math.round(v + (to[i] - v) * k)).join()})`, WHITE = [255, 255, 255], DARK = [7, 4, 15];

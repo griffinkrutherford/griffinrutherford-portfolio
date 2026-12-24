@@ -58,10 +58,11 @@
         if (part === 2 && along > .4 && abs(c) < .62 - (along - .7) ** 2 * 2 && along < .99) return [BONE, along < .52 ? .45 : .62 + .3 * (.5 - abs(c + .2))];
         const joint = part ? along : 1 - along, crease = joint < .2 && joint > .02 && sin((joint * 5 + c * c * .5) * 14) > .55 ? .2 : 0, h = -best; return [SKIN, clamp(.16 + .62 * sqrt(h * (2 - h)) - c * .14 - crease + (part === 2 ? .05 : 0), .05, .92)];
     }
+    /* Its folds are faint: it turns, and strong ones would glitter. */
     function button(x, y, open) {
         const r = hypot(x, y); if (r > .92) return null; const f = atan2(y, x), hole = open * .5;
         if (r < hole) return [PUPIL, hypot(x + hole * .3, y + hole * .35) < .1 ? .95 : .15]; if (r > .8) return [BRASS, .22 + .5 * clamp((-x - y) * .8 + .3)];
-        if (r > .72) return [INK, .08]; return [BRASS, clamp(.34 + .24 * sin(f * 18 + 2 * sin(f * 5)) + .3 * (r - hole) - .5 * exp(-(r - hole) * 14) * (open > .05 ? 1 : 0) + .1 * (-x - y))];
+        if (r > .72) return [INK, .08]; return [BRASS, clamp(.34 + .09 * sin(f * 18 + 2 * sin(f * 5)) + .3 * (r - hole) - .5 * exp(-(r - hole) * 14) * (open > .05 ? 1 : 0) + .1 * (-x - y))];
     }
     function shard(x, y, seed) {
         /* A polygon cut from flat planes, each in its own light. */

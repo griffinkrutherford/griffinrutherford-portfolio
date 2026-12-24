@@ -44,7 +44,8 @@
             const k = calm ? 1 : clamp((t - since) / 1.2), act = !s.wall && b.attack.state !== 'rest' ? F.ACTS[b.attack.id] : null, odd = calm ? '' : wrong(s), asked = s.step === 'gap' || s.step === 'open' || s.step === 'close' || s.step === 'again';
             const more = {fall: calm ? .008 : .055 - .006 * s.solved, spin: calm ? 0 : .03 * t, sink: calm ? 1 : 10, rear: .85, cap: .2, gaze: asked || act?.gaze ? 1 : max(0, sin(t * .45)) ** 6, grip: s.wall ? 0 : act === F.ACTS.fingers ? .5 + .5 * sin(t * 2) : max(0, sin(t * .5)) ** 4, maw: act?.maw ? act.maw * smooth(sin(t * 1.1) * .5 + .5) : s.solved === 2 && !s.wall ? .8 * max(0, sin(t * .33)) ** 8 : 0, lit: t};
             const make = v => ({...more, ...v, ship}), out = make(from && k < 1 ? from : to); if (from && k < 1) { out.next = make(to); out.open = 240 * k ** 1.6; }
-            if (s.solved === 2 && !s.wall) { const gone = clamp((F.LIMITS[1] - b.hp / b.maxHp) / F.LIMITS[1] + .15) * 7; out.wrong = []; for (let i = 0; i < gone; i++) out.wrong.push({slice: (i * 3 + 1) % 10, hollow: 1}); }
+            if (s.solved === 2 && (!s.wall || s.rest > 0 || k < 1)) { // what has gone dark stays so until the next picture grows over it
+                const gone = clamp((F.LIMITS[1] - b.hp / b.maxHp) / F.LIMITS[1] + .15) * 7; out.wrong = []; for (let i = 0; i < gone; i++) out.wrong.push({slice: (i * 3 + 1) % 10, hollow: 1}); }
             if (odd === 'slice') out.wrong = [{slice: 2, late: .01, light: 1.1, as: {suite: 'petals', many: 13, hollow: 0, drain: 0}}];
             if (odd === 'late' && !out.next) out.wrong = [0, 2, 4].map(slice => ({slice, late: .8}));
             if (odd === 'eye') { out.gaze = 1; out.maw = .6; }
@@ -108,7 +109,8 @@
                 ctx.drawImage(g, 0, 0, g.width, g.height, x, 9 + round((g.height - h) / 2), g.width, h); if (hint && k > .5 && mine) { ctx.fillStyle = ink; ctx.fillRect(x - 1, 23, 12, 2); }
             }
         }
-        return {draw, over, shard, bar};
+        const under = (ctx, q) => window.ShooterX2Shots.under(ctx, q, F.LOOKS); // before all of them
+        return {draw, over, under, shard, bar};
     }
     return {create};
 });

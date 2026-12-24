@@ -4,6 +4,7 @@
  * shape(name, means, rows): a picture in letters, pointing right: # the light core, + its color, - its shade, a space nothing. The dark rim is added.
  * big: [shape, color], for shots with a larger ball; whatever the attack, they are drawn as large as they hit.
  *   Instead of rows also {size, frames, ink(x, y, frame) -> 0 nothing, 1 shade, 2 color, 3 core, 4 a dark line}; x and y count from the middle, x is ahead.
+ *   bare: true leaves out the rim, for shots that stand side by side without a gap; whoever draws them lays one under all of them.
  *   fine: true asks ink at 16 points of every pixel, also between whole numbers; so a shape keeps its form in all 16 directions.
  * family(boss, {colors, attacks: {id: [shape, color, color]}, place: [shape, color]}): what a boss throws. A color is a number in colors; two of them make a run from one to the other.
  *   signs: true, where a shot is plus or minus (b.hue): each name has two shapes, name+ and name-, and the color is that of the sign.
@@ -45,7 +46,7 @@
     function picture(s, color, turn, frame) {
         const {side, map} = s.cuts[frame * STEPS + turn] ||= cut(s, turn, frame), canvas = document.createElement('canvas'); canvas.width = canvas.height = side; const ctx = canvas.getContext('2d');
         const at = (x, y) => x < 0 || y < 0 || x >= side || y >= side ? 0 : map[y * side + x], inks = [RIM, mix(color, '#180828', .42), color, mix(color, '#ffffff', s.core || .8), mix(color, RIM, .72)];
-        for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) { const v = at(x, y); if (!v && !at(x - 1, y) && !at(x + 1, y) && !at(x, y - 1) && !at(x, y + 1)) continue; ctx.fillStyle = inks[v]; ctx.fillRect(x, y, 1, 1); }
+        for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) { const v = at(x, y); if (!v && (s.bare || !at(x - 1, y) && !at(x + 1, y) && !at(x, y - 1) && !at(x, y + 1))) continue; ctx.fillStyle = inks[v]; ctx.fillRect(x, y, 1, 1); }
         return canvas;
     }
     function draw(ctx, name, color, x, y, angle = 0, frame = 0) {

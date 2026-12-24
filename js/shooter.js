@@ -429,6 +429,7 @@
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
             lunaLook.draw(ctx, g, time, sight.calm);
             const shard = g.boss.on && def.shard; // shots with a shape of their own
+            if (shard && def.under) for (const b of g.bullets) if (b.on) def.under(ctx, b);
             for (const b of g.bullets) if (b.on) { if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);

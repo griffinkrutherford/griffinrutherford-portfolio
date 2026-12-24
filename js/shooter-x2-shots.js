@@ -11,7 +11,9 @@
 
     shape('x2 petal', long, {size: 13, ink(x, y) { const w = 3.2 * sqrt(max(0, 1 - (x / 6) ** 2)) * (1 - x * .06); return abs(x) > 6 || abs(y) > w ? 0 : abs(y) < .6 && x > -3 ? 3 : y < -1 && x < 3 ? 3 : abs(y) > w - 1 ? 1 : 2; }});
     shape('x2 bead', long, {size: 15, core: .5, ink: (x, y) => abs(x) + abs(y) < 1.6 ? 3 : abs(x) + abs(y) * 1.3 < 4.6 ? (y < 0 ? 3 : 2) : x < -2 && x > -7 && abs(y) < .6 && floor(x) & 1 ? 1 : 0}); // on a thread
-    shape('x2 pane', 'plate', {size: 9, ink: (x, y) => abs(x) > 3.6 || abs(y) > 3.6 ? 0 : abs(x + y) < .6 ? 1 : x + y < 0 ? 3 : 2}); // folded once
+    /* Folded once. A wall of them is one bright band in slow steps of color: seams, rims or strong folds in it would flicker as it sinks (tests/shooter-flash.browser.cjs). */
+    shape('x2 pane', 'plate', {size: 9, bare: true, core: .12, ink: (x, y) => abs(x) > 4.6 || abs(y) > 4.6 ? 0 : x + y < 0 ? 3 : 2});
+    const under = (ctx, q, K) => { if (q.hue === K.PANE) { ctx.fillStyle = '#0a0514'; ctx.fillRect(round(q.x) - 5, round(q.y) - 5, 11, 11); } };
     shape('x2 light', round_, {size: 11, ink: () => 0});
     shape('x2 joint', 'big', {size: 15, ink: (x, y) => abs(x) > 4.6 || abs(y) > 6.6 ? 0 : x < -1.5 && x > -3.6 ? 3 : abs(x) > 3.6 ? 1 : 2}); // no gap between two of them: a finger that slides must not flicker
     shape('x2 nail', 'big', {size: 15, ink: (x, y) => abs(x) > 4.6 || y < -6 || y > 7 - x * x * .17 ? 0 : y > 0 && abs(x) < 3.2 && y < 5.6 - x * x * .16 ? 3 : abs(x) > 3.6 ? 1 : 2});
@@ -43,5 +45,5 @@
         }
         return false;
     }
-    return {draw, RUN};
+    return {draw, under, RUN};
 });

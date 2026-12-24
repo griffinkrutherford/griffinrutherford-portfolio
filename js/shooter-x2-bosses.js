@@ -183,7 +183,7 @@
             targets(g, consider) { const b = g.boss, s = b.wake; if (b.entering > 0 || !s) return; if (!s.wall) consider(X, Y, 0, 80, -1); },
             draw(ctx, b, t, calm) { look?.draw(ctx, b, t, calm); if (everybody && t > ready + .9 || t < ready) { ready = t; everybody.prepare(b); } }, // the skies of the fight after this one, one at a time
             over(ctx, b, t, calm) { look?.over(ctx, b, t, calm); },
-            shard(ctx, q, b) { look?.shard(ctx, q, b); }, // its shots have a shape of their own
+            under(ctx, q) { look?.under(ctx, q); }, shard(ctx, q, b) { look?.shard(ctx, q, b); }, // its shots have a shape of their own
             bar: (ctx, b, color, t, calm) => look ? (look.bar(ctx, b, t, calm), true) : false
         }};
     }

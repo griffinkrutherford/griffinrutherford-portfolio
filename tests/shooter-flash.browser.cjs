@@ -85,13 +85,15 @@ async function film({high,difficulty,seed,from,before,plant,seconds=3600}){
  const stages={},events={},moments=[];let tail=0,time=0,hit='',last='',taken='',recent=[];
  // The level select as it is drawn: another sky under the dark of the page. The meter sees it first.
  if(before){const d=core.createGame({data,difficulty:'drift',seed:3}),p=ShooterPilot.create();for(let f=0;f<240;f++){d.step(p.fly(d));d.step(p.fly(d));d.drain();view.step(1/60,d);view.draw(d,f/60);if(f<120)continue;ctx.fillStyle='rgba(7,4,15,.84)';ctx.fillRect(0,0,W,H);meter.add(ctx.getImageData(0,0,W,H).data);}view.clear();}
+ // The way on from Kaleidovoid is the ring in its middle, once the glass has fallen: fly in, and do not shoot at it.
+ const hands=()=>{const h=pilot.fly(g),b=g.boss;if(g.stage.id==='x2'&&b.on&&b.wake?.gone)return {...h,fire:false,tap:false,drag:0,lift:0,move:Math.abs(b.x-g.ship.x)>2?Math.sign(b.x-g.ship.x):0,climb:Math.abs(b.y-g.ship.y)>2?Math.sign(g.ship.y-b.y):0};return h;};
  while(tail<120&&time<seconds){
   g.lives=Math.max(g.lives,4);
   if(g.state==='ending'&&g.stage.onward)g.onward(); // past the false ending
   if(g.stage.next?.low)g.capsules=high?2:0;
   // Every stage also loses a ship.
   if(g.state==='play'&&hit!==g.stage.id&&g.stageTime>(g.stage.kind==='boss'?9:7)&&g.ship.dead<=0&&g.ship.taken<=0&&!g.boss.dying){hit=g.stage.id;g.ship.ships=1;g.wings.fill("");for(const o of g.plates)o.on=false;g.ship.halo=false;g.ship.safe=0;Object.assign(g.bullets[0],{on:true,kind:'',safe:false,x:g.ship.x,y:246,vx:0,vy:1,size:2,t:0,near:false});}
-  for(let k=0;k<2;k++)g.step(pilot.fly(g));
+  for(let k=0;k<2;k++)g.step(hands());
   time+=1/60;
   for(let i=0;i<g.eventCount;i++){const e=g.events[i];view.show(e,g);const name=e.type==='playerHit'?'playerHit '+e.role:e.type;events[name]=(events[name]||0)+1;recent.push([time,name]);}
   g.drain();view.step(1/60,g);view.draw(g,time);

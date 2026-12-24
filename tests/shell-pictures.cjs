@@ -7,13 +7,13 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const GAME = process.env.GAME || path.join(os.homedir(), 'Documents/github-repos/portfolio-w-k3'), D = require(path.join(GAME, 'tests/shooter-draw.cjs')), M = require('../js/shooter-shell-mask.js'), Look = require('../js/shooter-shell-look.js');
 const canvas = (w, h) => new D.Canvas(w, h), look = Look.create(canvas), [out, ...asked] = process.argv.slice(2), names = asked.length ? asked : ['asleep', 'whole', 'cracked', 'open', 'moods', 'cast', 'loop', 'flash'];
 const window = D.load(), body = window.ShooterX2Void.create(canvas), L = window.ShooterLetters, lerp = M.lerp;
-function paintBody(t) { return (ctx, x, y, r) => { const q = window.ShooterX2Void.idle(t, 0, false), seat = window.ShooterX2Void.seat(r, .54, {x: 0, y: 0}), ship = {x: 90, y: 236}, X = x + seat.x, Y = y + seat.y; const s = {...q, x, y, r, ship, look: {x: seat.x / r, y: seat.y / r}, hide: {x: X - x, y: Y - y, w: seat.w, h: seat.w * .7}, buds: [], skin: 'crowd', change: 1, guests: []}; for (let i = 0; i < 3; i++) body.paint(ctx, t + i / 60, s); const eye = body.gaze(t, {x: X, y: Y, w: seat.w, ship, rest: 1}); ctx.drawImage(eye.canvas, eye.x, eye.y); }; }
+function paintBody(t, V = window.ShooterX2Void, b = body) { return (ctx, x, y, r) => { const q = V.idle(t, 0, false), seat = V.seat(r, .54, {x: 0, y: 0}), ship = {x: 90, y: 236}, X = x + seat.x, Y = y + seat.y; const s = {...q, x, y, r, ship, look: {x: seat.x / r, y: seat.y / r}, hide: {x: X - x, y: Y - y, w: seat.w, h: seat.w * .7}, buds: [], skin: 'crowd', change: 1, guests: []}; for (let i = 0; i < 3; i++) b.paint(ctx, t + i / 60, s); const eye = b.gaze(t, {x: X, y: Y, w: seat.w, ship, rest: 1}); ctx.drawImage(eye.canvas, eye.x, eye.y); }; }
 const HP = {asleep: 1, whole: .82, cracked: .4, open: 0};
-function frame(name, t, ships = {}) {
+function frame(name, t, ships = {}, {scenes = look, bodyAt = paintBody} = {}) {
     const g = window.ShooterCore.createGame({data: window.ShooterGame.data, difficulty: 'drift', seed: 5, start: 'x3', practice: true}), c = canvas(180, 270), view = window.ShooterGame.createView(c), old = g.stage; let n = 0;
     while (n++ < 4000 && !(g.boss.on && g.boss.entering <= 0 && g.state === 'play')) { g.lives = 9; g.step({x: 0, y: 0, fire: false}); g.drain(); }
     g.boss.def = {...g.boss.def, still: undefined, fills: () => true, top: null, shard: null,
-        draw: ctx => look.scene(ctx, name, t, {body: paintBody(t)}),
+        draw: ctx => scenes.scene(ctx, name, t, {body: bodyAt(t)}),
         over: ctx => { if (name !== 'asleep') return; const from = ctx.getImageData(ships.x - 12, 222, 25, 26), d = from.data; for (let y = 0; y < 26; y++) for (let x = 0; x < 25; x++) { const i = (y * 25 + x) * 4, l = d[i] + d[i + 1] + d[i + 2]; if (l > 90 && y > 4) { ctx.fillStyle = l > 640 ? '#dcf4cc' : l > 430 ? '#9ccfa0' : l > 260 ? '#62a87c' : '#1c5a3c'; ctx.fillRect(ships.x - 12 + x, 164 + y, 1, 1); } } },
         bar: ctx => { ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, 180, 27); ctx.fillStyle = '#231d3a'; ctx.fillRect(0, 27, 180, 1); ctx.fillStyle = '#3c3854'; ctx.fillRect(18, 4, 144, 2); ctx.fillStyle = '#ff5c8c'; ctx.fillRect(18, 4, Math.round(144 * HP[name]), 2); L.write(ctx, 'THE SHELL', 90, 17, '#e8ecff', {size: 2, edge: '#05030a'}); if (name === 'asleep') L.write(ctx, 'SHH.', 20, 190, '#f0e4be'); if (name === 'cracked') L.write(ctx, "PLEASE. IT ISN'T READY.", 90, 36, '#f0e4be'); return true; }};
     for (const b of g.bullets) b.on = false; for (const s of g.shots) s.on = false; g.ship.x = ships.x ?? 90; g.ship.y = 236; g.ship.safe = 0;
@@ -24,9 +24,9 @@ function frame(name, t, ships = {}) {
 const POSES = {asleep: [3.4, {x: 90}], whole: [2.2, {x: 112, shots: [212, 196], bullets: [[34, 150], [52, 178], [66, 206], [150, 214], [163, 232]]}], cracked: [2.6, {x: 44, shots: [214, 194], bullets: [[110, 226], [122, 240], [150, 236]]}], open: [2, {x: 90}]};
 /* The warping mask: eight seconds, four moods, held and melted. */
 const ORDER = ['charming', 'bored', 'offended', 'pleading'], LOOP = 12;
-function mood(t) { const at = t / LOOP * 4, i = Math.floor(at) % 4, k = M.smooth((at - Math.floor(at) - .4) / .6); return M.mix(M.MOODS[ORDER[i]], M.MOODS[ORDER[(i + 1) % 4]], k); }
+function mood(t, MOODS = M.MOODS) { const at = t / LOOP * 4, i = Math.floor(at) % 4, k = M.smooth((at - Math.floor(at) - .4) / .6); return M.mix(MOODS[ORDER[i]], MOODS[ORDER[(i + 1) % 4]], k); }
 const save = (name, c, scale = 1) => { let to = c; if (scale > 1) { to = canvas(c.width * scale, c.height * scale); to.ctx.drawImage(c, 0, 0, to.width, to.height); } fs.writeFileSync(path.join(out, name), D.png(to)); };
-module.exports = {frame, mood, POSES};
+module.exports = {frame, mood, POSES, ORDER, LOOP, GAME, D, M, Look, canvas, look, window, paintBody};
 if (require.main === module) {
     fs.mkdirSync(out, {recursive: true});
     for (const name of names) {

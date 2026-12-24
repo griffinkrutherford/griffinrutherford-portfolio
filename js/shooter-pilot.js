@@ -100,7 +100,7 @@
         }
 
         return {
-            input, goal: () => goal, goalY: () => goalY, // where it wants to go: tests/shooter-way.cjs starts from there
+            input, goal: () => goal, height: () => goalY, // where it wants to go: tests/shooter-way.cjs starts from there
             /* Fills and returns the input for the next step. */
             fly(g) {
                 input.shift = false; input.tap = false; input.fuse = !!g.fusable && fuses;

@@ -13,7 +13,7 @@
         /* What the ship does to a boss, per second. Up to `free` all of it counts; of what comes on top the more is lost the more there is:
            twice the shots do 2 ** keep times the damage. 1: nothing is lost. */
         free: all(1), keep: all(1),
-        bosses: {}, // how much longer than its own health a boss lasts, by boss
+        bosses: {}, // times its own health, by boss. A boss that isn't named here is left as it was built: no falling gains, no answers
         /* Power-ups: one after so many kills, one every so many seconds of a boss fight, so many in a flight. */
         kills: all(12), bossItems: all(15), hanging: all(2),
         /* How long they last, for how many seconds after a mixture nothing falls and nothing mixes, and how much of its time a catch gives back. */
@@ -41,7 +41,7 @@
         lasts: [1, 1, .85, .7], pause: [0, 0, 8, 14], refill: [1, 1, .6, .4],
         halo: [0, 0, 14, 10], after: [1.4, 1.4, 1.2, 1], covers: [1, 1, 1.4, 2],
         rush: [0, .2, .5, .7], layer: [NEVER, .7, .35, .25], thick: [0, 0, .6, 1.2], foes: [0, .3, 1.2, 3], last: [0, 0, 5, 2], tough: [0, 0, .25, .6],
-        worlds: {w4: [1, 1, 1.1, 1.2], w5: [1, 1, 1.1, 1.2], w6: [1, 1.1, 1.2, 1.3], w7: [1, 1.1, 1.2, 1.3], w8: [1, 1.2, 1.5, 1.8], w9: [1, 1.2, 1.4, 1.6], w10: [1, 1.2, 1.4, 1.6]},
+        worlds: {w4: [1, 1, 1.1, 1.2], w5: [1, 1, 1.1, 1.2], w6: [1, 1.1, 1.1, 1], w7: [1, 1.1, 1.2, 1.3], w8: [1, 1.2, 1.5, 1.8], w9: [1, 1.2, 1.4, 1.6], w10: [1, 1.2, 1.4, 1.6]},
         own: [0, 0, 0, 2], rest: [1, 1, .8, .5],
         ownBy: {b1: ['river', 'stairway'], b2: ['lattice', 'stairway'], b3: ['stairway', 'river', 'lattice'], b4: ['river', 'lattice', 'stairway'], b5: ['lattice', 'river', 'stairway'], b6: ['stairway', 'lattice', 'river'], b7: ['lattice', 'river', 'stairway'], final: ['river', 'stairway', 'lattice', 'river']}
     };
@@ -51,7 +51,7 @@
     function pick(name, level) {
         const table = TABLES[name] || NEW, tune = {name: TABLES[name] ? name : 'new', ownBy: table.ownBy};
         for (const [key, row] of Object.entries(table)) if (Array.isArray(row)) tune[key] = row[level];
-        tune.lifeOf = id => table.bosses[id]?.[level] ?? 1; tune.worldOf = id => table.worlds[id]?.[level] ?? 1;
+        tune.lifeOf = id => table.bosses[id]?.[level] ?? 1; tune.knows = id => id in table.bosses; tune.worldOf = id => table.worlds[id]?.[level] ?? 1;
         return tune;
     }
     /* What of a hit counts when the ship already does `rate` damage a second. */

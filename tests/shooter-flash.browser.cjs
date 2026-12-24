@@ -1,6 +1,7 @@
 /*
  * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
- *   PART=high|low|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there. REPORT=1 also lists the worst moments.
+ *   PART=high|low|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there, SHIP=star+star,star+crab gives the low roads those fighters,
+ *   TO=1-B ends them after that stage, BALANCE=old flies them with the old numbers. REPORT=1 also lists the worst moments.
  *
  * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
  * A transition is a change of .1 in relative luminance with the darker side under .8, or, for saturated red
@@ -77,13 +78,13 @@ function meterSource(){
 }
 
 /* Flies the whole journey through the game's own drawing and measures every frame. */
-async function film({high,difficulty,seed,from}){
+async function film({high,difficulty,seed,from,to,ship,balance}){
  const core=ShooterCore,data={...ShooterStages,...ShooterWorlds,...ShooterBosses},W=180,H=270;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
  const box=document.createElement('div');box.append(canvas);
- const g=core.createGame({data,difficulty,seed,...(from&&{start:from})}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(W,H,10,15,4,3,60);
+ const g=core.createGame({data,difficulty,seed,...(from&&{start:from}),...(ship&&{wings:ship.split(',')}),...(balance&&{balance})}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(W,H,10,15,4,3,60);
  const stages={},events={},moments=[];let tail=0,time=0,hit='',last='',taken='',recent=[];
- while(tail<120&&time<3600){
+ while(tail<120&&time<3600&&!(to&&g.stage.id===to&&g.state==='clear'&&g.timer<.1)){
   g.lives=Math.max(g.lives,4);
   if(g.state==='ending'&&g.stage.onward)g.onward(); // past the false ending
   if(g.stage.next?.low)g.capsules=high?2:0;
@@ -124,7 +125,7 @@ async function film({high,difficulty,seed,from}){
   console.table(Object.fromEntries(Object.entries(worlds).map(([w,v])=>[w,{'flashes a second':v.flashes,'of the field':Math.round(v.area*100)+'%',stage:v.stage,'red a second':v.red,alone:v.alone,'mean share flashing':(v.sum/v.frames*100).toFixed(1)+'%'}])));
   if(process.env.REPORT)for(const [id,s] of Object.entries(r.stages))if(s.flashes>1||s.red>1)console.log(id,`${s.flashes} (${Math.round(s.area*100)}%) red ${s.red} (${Math.round(s.redArea*100)}%) alone ${s.alone}`,`at ${s.at?.toFixed(1)} s`,s.state,s.attack,'|',s.near);
   if(process.env.REPORT)console.log(JSON.stringify(r.events));
-  assert.equal(r.state,'ending',name);
+  if(!plan.to)assert.equal(r.state,'ending',name);
   for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red])assert(n<=LIMIT,`${id}: ${n} flashes a second`);
   return {...r,worlds};
  };
@@ -135,7 +136,7 @@ async function film({high,difficulty,seed,from}){
    const near=(name,g,r)=>{const [a,b]=known[name];assert(a>=g&&a<=g+1&&b>=r&&b<=r+1,name);};near('whole picture, 2 a second',2,0);near('whole picture, 5 a second',5,0);near('one-frame strobe, 5 a second',5,0);near('quarter-second fades, 2 a second',2,0);near('broad bands sweeping by, 5 a second',5,0);assert(known['red and black, 5 a second'][1]>=5);
    for(const name of ['small patch, 10 a second','faint, 10 a second','one lasting change'])assert.deepEqual(known[name],[0,0],name);}
   if(!only||only==='high')keep(await journey('high roads, Drift',{}, {high:true,difficulty:process.env.LEVEL||'drift',seed:+process.env.SEED||5,from:process.env.FROM}));
-  if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9,from:process.env.FROM}));
+  if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9,from:process.env.FROM,ship:process.env.SHIP,to:process.env.TO,balance:process.env.BALANCE}));
   if(!only){assert.equal(seen.size,42,'all stages were filmed');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
   if(!only||only==='calm'){
    const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);

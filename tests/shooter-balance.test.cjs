@@ -47,7 +47,7 @@ test('a halo fades on Fever and Abyss, and stays on Calm and Drift', () => {
 test('a strong ship brings the next attack sooner, and a second layer; every warning keeps its length', () => {
     const fight = (balance, wings) => {
         const g = start('4-B', {difficulty: 'abyss', balance, wings}), {boss} = g, seen = {rest: [], tells: 0, layers: 0}; let state = '', since = 0, id = '';
-        run(g, 90, g => {
+        run(g, 240, g => {
             for (const p of boss.parts) p.hp = 1e6; boss.hp = 1e6; if (boss.entering > 0) return;
             since += STEP;
             if (boss.attack.state !== state) {
@@ -61,7 +61,7 @@ test('a strong ship brings the next attack sooner, and a second layer; every war
         return {...seen, rest: Math.max(...seen.rest)};
     };
     const old = fight('old', FULL), bare = fight('new', []), full = fight('new', FULL);
-    assert(full.rest < bare.rest && bare.rest < old.rest, `${full.rest} ${bare.rest} ${old.rest}`); assert(full.tells > old.tells);
+    assert(full.rest < bare.rest && bare.rest < old.rest, `${full.rest} ${bare.rest} ${old.rest}`); assert(full.tells > bare.tells, `${full.tells} attacks, ${bare.tells} for a bare ship`);
     assert.equal(old.layers, 0); assert.equal(bare.layers, 0); assert(full.layers > 0);
 });
 

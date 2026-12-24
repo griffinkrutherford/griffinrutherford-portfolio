@@ -308,7 +308,7 @@
             const p = Math.min(1, b.warned), far = Math.round(3 + (1 - p) * 9);
             for (const [x, y] of b.warn) for (let k = 0; k < 4; k++) {
                 const a = k * 1.5708 + (calm ? .785 : p * 2), px = Math.round(x + Math.cos(a) * far), py = Math.round(y + Math.sin(a) * far);
-                ctx.fillStyle = '#07040f'; ctx.fillRect(px - 2, py - 2, 4, 4); ctx.fillStyle = '#ffe066'; ctx.fillRect(px - 1, py - 1, 2, 2);
+                ctx.fillStyle = '#07040f'; ctx.fillRect(px - 2, py - 2, 5, 5); ctx.fillStyle = '#ffe066'; ctx.fillRect(px - 1, py - 1, 3, 3);
             }
         }
         function drawLit(b, calm) {

@@ -42,10 +42,10 @@ function finder({margin = 2.4, every = 8, lean = 0, rise = 0} = {}) {
     }
     return {fly(g) {
         step = (step + 1) % been.length; been[step] = g.ship.x;
-        const input = usual.fly(g), up = usual.goalY() < SHIP_Y; if (g.riding) { wait = 0; return input; } // aboard nothing can hit it, and the usual pilot knows where to stand
+        const input = usual.fly(g), up = usual.height() < SHIP_Y; if (g.riding) { wait = 0; return input; } // aboard nothing can hit it, and the usual pilot knows where to stand
         if (--wait <= 0) {
             wait = every; const told = {move: 0, climb: 0}; if (g.boss.on) g.boss.def.hand?.(g, told); // some bosses say where to go: into a corner
-            plan(g, told.move ? {x: 90 + told.move * 81, y: SHIP_Y - 8, pull: .05} : {x: Math.max(12, Math.min(W - 12, usual.goal() + lean)), y: up ? usual.goalY() : Math.min(SHIP_Y, Math.max(g.roof, SHIP_Y - 16 - rise)), pull: up ? .02 : .004});
+            plan(g, told.move ? {x: 90 + told.move * 81, y: SHIP_Y - 8, pull: .05} : {x: Math.max(12, Math.min(W - 12, usual.goal() + lean)), y: up ? usual.height() : Math.min(SHIP_Y, Math.max(g.roof, SHIP_Y - 16 - rise)), pull: up ? .02 : .004});
         }
         const dx = goX - g.ship.x, dy = g.ship.y - goY; input.move = Math.abs(dx) < .8 ? 0 : Math.max(-1, Math.min(1, dx / 2)) * (g.mirrored ? -1 : 1); input.climb = Math.abs(dy) < .8 ? 0 : Math.max(-1, Math.min(1, dy / 2)); return input;
     }};

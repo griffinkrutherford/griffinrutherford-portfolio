@@ -92,7 +92,7 @@
             items: pool(8, () => ({on: false, kind: '', x: 0, y: 0, t: 0, high: false})),
             beams: pool(6, () => ({on: false, x: 0, dx: 0, y: 0, width: 0, t: 0, tell: 0, hold: 0})),
             wells: pool(6, () => ({on: false, x: 0, y: 0, x0: 0, pull: 0, sway: 0, rate: 0, t: 0, left: 0})),
-            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90, lift: 0, attacks: [], layer: null, turns: 0, warn: null, warned: 0},
+            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90, lift: 0, attacks: [], layer: null, turns: 0, tuned: false, warn: null, warned: 0},
             events: pool(64, () => ({type: '', x: 0, y: 0, role: '', hue: -1, value: 0, beat: false})), eventCount: 0,
             grid: {cols: 8, rows: 0, joined: 0, offset: 0, t: 0}
         };
@@ -454,7 +454,7 @@
             for (let n = 0; n < def.phases.length; n++) for (let t = 0; t < 60; t += .25) { def.move(t, n, out); top = Math.min(top, out.y - def.h / 2); }
             boss.lift = Math.max(0, 13 - top);
             boss.on = true; boss.def = def; boss.t = 0; boss.entering = 1; boss.dying = 0; boss.hurt = 0; boss.x = 90; boss.y = -def.h;
-            boss.fresh = -1; boss.turns = 0; setPhase(0);
+            boss.fresh = -1; boss.turns = 0; boss.tuned = tune.knows(def.id); setPhase(0);
         }
         function setPhase(n) {
             const phase = boss.def.phases[n];
@@ -499,7 +499,7 @@
                 if (p.hurt > 0) p.hurt = Math.max(0, p.hurt - dt * 6);
             }
             if (boss.ease > 0) return;
-            const {attacks} = boss, attack = attacks[a.index], length = a.state === 'tell' ? attack.tell : a.state === 'fire' ? attack.length : attack.rest * tune.rest * (1 - tune.rush * g.might);
+            const {attacks} = boss, attack = attacks[a.index], length = a.state === 'tell' ? attack.tell : a.state === 'fire' ? attack.length : attack.rest * (boss.tuned ? tune.rest * (1 - tune.rush * g.might) : 1);
             a.t += dt; a.p = Math.min(1, a.t / length);
             if (a.state === 'fire' && ship.dead <= 0) {
                 attack.step(a.t, dt, api);
@@ -510,7 +510,7 @@
             if (a.t >= length) {
                 a.t = 0; a.p = 0;
                 if (a.state === 'rest') { if (boss.fresh === boss.phase) a.index = (a.index + 1) % attacks.length; boss.fresh = boss.phase; a.state = 'tell'; a.id = attacks[a.index].id; }
-                else if (a.state === 'tell') { a.state = 'fire'; boss.layer = g.might >= tune.layer && !boss.def.whole ? Layers.LAYERS[attack.over || Layers.TURNS[boss.turns++ % Layers.TURNS.length]] : null; }
+                else if (a.state === 'tell') { a.state = 'fire'; boss.layer = g.might >= tune.layer && boss.tuned ? Layers.LAYERS[attack.over || Layers.TURNS[boss.turns++ % Layers.TURNS.length]] : null; }
                 else { a.state = 'rest'; boss.layer = null; }
             }
         }
@@ -526,8 +526,8 @@
                 let damage = s.p.force * s.weight; // the ships at its side do less to a boss, and the more hits it, the less each does
                 if (p.hue >= 0 && s.hue >= 0 && s.hue !== p.hue) damage *= mode.wrong;
                 if (safe || !damage) { emit('deflect', s.x, s.y); return true; }
-                force += damage / SPAN; damage *= Balance.worth(tune, force);
-                if (g.time - litAt > .42) { litAt = g.time; p.hurt = boss.hurt = 1; } // it lights up about twice a second at most, whatever hits it
+                force += damage / SPAN; if (boss.tuned) damage *= Balance.worth(tune, force);
+                if (g.time - litAt > .52) { litAt = g.time; p.hurt = boss.hurt = 1; } // it lights up less than twice a second, whatever hits it
                 g.chainTime = Math.max(g.chainTime, 2);
                 if (!s.loose) gain(10 * (s.beat ? 2 : 1) * g.multiplier * (1 + height()));
                 emit('hit', s.x, s.y, damage, 'boss', s.hue, s.beat);

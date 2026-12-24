@@ -75,7 +75,7 @@ const hit = (g, put) => { empty(g); for (const e of g.enemies) e.state = STATES.
 test('the orb that is drawn is what can be hit, pixel for pixel, on every ship and with everybody beside it', () => {
     const body = new Set(Look.ORB.filter(([, , colour]) => colour !== '#07040f').map(([x, y]) => `${x},${y}`)), near = v => v < 0 ? v + 1 : v; // the edge of a pixel that is closest to the middle
     for (const w of data.WORLDS) for (const ink of [w.palette.bullet, ...w.palette.hues]) { const [r, g, b] = [1, 3, 5].map(i => parseInt(ink.slice(i, i + 2), 16)); assert(Math.hypot(r, g - 255, b - 102) > 120, `${w.id}: ${ink} is too close to the orb's green`); }
-    assert.equal(body.size, 16); assert(Look.ORB.length > body.size, 'a dark rim');
+    assert.equal(body.size, 16); assert.deepEqual([1, 4], ['#ffffff', '#007a3c'].map(ink => Look.ORB.filter(([, , colour]) => colour === ink).length), 'round, with one point of light'); assert(Look.ORB.length > body.size, 'a dark rim');
     const {KINDS: POWERS} = require('../js/shooter-powers.js'), crews = [[], ['own'], ['own', 'own'], ...ALL.map(id => [id]), ['star+crab', 'moth+ring']];
     const check = (g, name) => { for (let y = -14; y < 14; y++) for (let x = -34; x < 34; x += Math.abs(x) < 5 && Math.abs(y) < 5 ? 1 : 3) {
         const was = hit(g, g => Object.assign(bullet(g, g.ship.x + near(x), g.ship.y + near(y)), {vy: 0, speed: 0, size: 0})); assert.equal(was, body.has(`${x},${y}`), `${name}: ${x},${y}`);

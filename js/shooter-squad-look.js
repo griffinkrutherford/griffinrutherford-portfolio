@@ -59,12 +59,12 @@
         book: ['5555555555555|6777777777776|6666666666666', '6|7|6'], 'star+book': ['..111111111..|1122222222211|33.........33', '1|2|3'], 'crab+book': ['5.5.5.5.5.5.5|6666666666666|W.W.W.W.W.W.W', '5|6|W'],
         'book+moth': ['......1......|..111122222..|1112222333333', '.|1|3'], 'book+bell': ['1111111111111|2.2.2.2.2.2.2|3.3...3...3.3', '1|2|3'], 'book+ring': ['1111115111111|2222256522222|3333336333333', '1|2|3'], 'book+book': ['5111111111115|6222266622226|7333333333337', '5|6|7']
     };
-    /* The orb: every pixel that its circle touches is bright, so that what is seen is what can be hit. Then a dark ring and one pixel of
+    /* The orb: every pixel that its circle touches is bright, so that what is seen is what can be hit: a ball with darker corners, lit from the top left. Then a dark ring and one pixel of
        light. The rest of the light (LIGHT) lies under the ships, so that no hull is dyed. Nothing else in the game has this green. */
-    const ORB = [], RIM = [], LIGHT = [], GREEN = '#00ff66', FAR = 17;
+    const ORB = [], RIM = [], LIGHT = [], GREEN = '#00ff66', SHADE = '#007a3c', FAR = 17;
     for (let y = -FAR; y < FAR; y++) for (let x = -FAR; x < FAR; x++) {
         const far = Math.hypot(x < 0 ? x + 1 : x, y < 0 ? y + 1 : y), out = Math.hypot(x + .5, y + .5);
-        if (far < Squad.ORB) ORB.push([x, y, out < 1 ? '#ffffff' : GREEN]); else if (out < Squad.ORB + 1.2) ORB.push([x, y, DARK]); else if (out < Squad.ORB + 2.2) RIM.push([x, y, .6]);
+        if (far < Squad.ORB) ORB.push([x, y, x === -1 && y === -1 ? '#ffffff' : out > 2 ? SHADE : GREEN]); else if (out < Squad.ORB + 1.2) ORB.push([x, y, DARK]); else if (out < Squad.ORB + 2.2) RIM.push([x, y, .6]);
         if (out < FAR - .5) LIGHT.push([x, y, .62 * (1 - out / FAR)]);
     }
     function create(makeCanvas) {

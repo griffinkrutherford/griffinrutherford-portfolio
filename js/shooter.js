@@ -78,6 +78,7 @@
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
+        let quiet = 1; // how strongly the rings and sparks round the ship show: a third while bullets are near, so that the orb stands out
         let world = null, roles = {}, ship, stolen, echo, items = {}, powerLook = null, dot, ball, shotLooks = [], digitsDark, digitsLight, digitsGold, popAt = 0, intensity = 0, layer = null;
 
         const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
@@ -242,24 +243,28 @@
             ctx.fillStyle = '#07040f'; ctx.fillRect(left - 2, 0, n * 7 + 3, 9);
             for (let i = 0; i < n; i++) { const full = i < g.belly; ctx.fillStyle = full ? '#fff2d0' : '#6a3050'; ctx.fillRect(left + i * 7, 0, 5, full ? 6 : 2); if (full) ctx.fillRect(left + i * 7 + 1, 6, 3, 1); }
         }
-        /* Many shots close by: then the small middle, the part that can be hit, shows. */
-        const dense = g => { let n = 0; for (const b of g.bullets) if (b.on && Math.abs(b.x - g.ship.x) < 34 && Math.abs(b.y - g.ship.y) < 40 && ++n > 3) return true; return false; };
+        /* A part of the orb, at both edges where they are joined. */
+        function shine(part, g, time) {
+            const {x, y} = g.ship, wrap = g.rules.wrap; squadLook[part](ctx, x, y, time, sight.calm);
+            if (wrap && (x < 17 || x > W - 17)) squadLook[part](ctx, x < 17 ? x + W : x - W, y, time, sight.calm);
+        }
         function drawShip(g, time) {
             const s = g.ship, wrap = g.rules.wrap;
             if (s.taken > 0) stamp(stolen.plain[0], s.takenX, s.takenY);
-            if (s.dead > 0 || g.state === 'over') return;
-            const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1, middle = s.x + (lead - (s.ships - 1) / 2) * WING;
-            powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place);
+            if (g.state === 'over') return;
+            const me = squadLook.lead(g, time, sight.calm, g.rules.hue ? world.palette.hues[s.hue] : ''), lead = s.ships >> 1;
+            if (s.dead <= 0) { shine('light', g, time); ctx.globalAlpha = quiet; powerLook.around(ctx, g, time, sight.calm, echo.plain[0], place); ctx.globalAlpha = 1; }
             for (let i = 0; i < s.ships; i++) if (i !== lead) {
-                const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - (s.ships - 1) / 2) * WING;
+                const n = i < lead ? i : i - 1, kind = g.wings[n], x = s.x + (i - lead) * WING;
                 if (kind && kind !== 'own') place(squadLook.beside(g, n, time, sight.calm), x + (i < lead ? -1 : 1) * squadLook.aside(kind), s.y, wrap); else place(me, x, s.y, wrap);
             }
-            place(me, middle, s.y, wrap); squadLook.covers(ctx, g);
-            if (!(s.safe > 0) && dense(g)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(middle) - 1, Math.round(s.y) - 1, 2, 2); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(Math.round(middle) - 2, Math.round(s.y) - 1, 1, 2); ctx.fillRect(Math.round(middle) + 1, Math.round(s.y) - 1, 1, 2); }
-            const half = 11 + (s.ships - 1) * WING / 2, x = Math.round(s.x);
+            if (s.dead > 0) return;
+            place(me, s.x, s.y, wrap); squadLook.covers(ctx, g);
+            const x = Math.round(s.x);
             if (s.halo || s.safe > 0) {
-                ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
-                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * half), Math.round(s.y + Math.sin(a) * 12), 1, 1); }
+                ctx.globalAlpha = quiet; ctx.fillStyle = s.halo ? '#7dffb0' : '#fff';
+                for (let k = 0; k < 22; k++) { const a = k / 22 * 6.2832 + time * .8; ctx.fillRect(Math.round(s.x + Math.cos(a) * 11), Math.round(s.y + Math.sin(a) * 12), 1, 1); }
+                ctx.globalAlpha = 1;
             }
             if (g.rules.beat && g.state !== 'clear') { // two ticks meet under the ship on the beat
                 const off = Math.round((1 - g.beat % 1) * 16), near = off < 3 || off > 14, y = Math.round(s.y) + 16;
@@ -269,7 +274,7 @@
             }
             if (g.mirrored || g.mirrorWarn) { // arrows that point the way the ship will really go
                 ctx.fillStyle = g.mirrored ? '#ffd93d' : '#fff';
-                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (half + 9 - k * (g.mirrored ? 1 : -1)), Math.round(s.y) - k, 1, 1 + k * 2);
+                for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 4; k++) ctx.fillRect(x + side * (20 + (s.ships > 1 ? WING : 0) - k * (g.mirrored ? 1 : -1)), Math.round(s.y) - k, 1, 1 + k * 2);
             }
         }
         /* The name of what was caught or mixed, for a moment, over the ship. */
@@ -332,11 +337,13 @@
             const {ship: s2} = g;
             for (const shot of g.shots) if (shot.on) to.drawImage(shotLooks[0][0], Math.round(shot.x - 1), Math.round(shot.y - up - 4));
             if (s2.dead > 0) return;
+            squadLook.light(to, s2.x, s2.y - up, time, stillMotion.matches);
             const lead = s2.ships >> 1, me = squadLook.plain('', 1, 0, s2.tilt < -.4 ? -1 : s2.tilt > .4 ? 1 : 0, 0, s2.safe > 0 ? 1 : 0, '', s2.ships > 1 ? 1 : 0);
             for (let i = 0; i < s2.ships; i++) {
                 const n = i < lead ? i : i - 1, kind = i !== lead && g.wings[n], crew = kind && kind !== 'own', c = crew ? squadLook.beside(g, n, time, stillMotion.matches) : me;
-                to.drawImage(c, Math.round(s2.x + (i - (s2.ships - 1) / 2) * WING + (crew ? (i < lead ? -1 : 1) * squadLook.aside(kind) : 0) - c.width / 2), Math.round(s2.y - up - c.height / 2));
+                to.drawImage(c, Math.round(s2.x + (i - lead) * WING + (crew ? (i < lead ? -1 : 1) * squadLook.aside(kind) : 0) - c.width / 2), Math.round(s2.y - up - c.height / 2));
             }
+            squadLook.orb(to, s2.x, s2.y - up, time, stillMotion.matches);
         }
         function drawBossBar(g) {
             const b = g.boss, n = b.def.phases.length, wide = Math.floor((W - 20 - (n - 1) * 2) / n);
@@ -395,7 +402,7 @@
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
-            effects.draw(ctx);
+            effects.draw(ctx, g.ship, quiet);
             for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
             squadLook.strays(ctx, g, time, sight.calm);
             drawShip(g, time);
@@ -409,6 +416,8 @@
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying && !(whole && g.boss.last.off)) drawBossBar(g);
+            if (g.ship.dead > 0 || g.state === 'over' || g.state === 'clear' && g.outcome) return;
+            shine('orb', g, time); // over everything: the one place that can be hit
         }
 
         return {
@@ -431,7 +440,11 @@
                     p.text = String(event.value); p.x = event.x; p.y = event.y - 4; p.t = 0; p.strong = event.beat || event.type !== 'kill';
                 }
             },
-            step(dt, g) { effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; note.t += dt; },
+            step(dt, g) {
+                let near = false; for (const b of g.bullets) if (b.on && Math.abs(b.x - g.ship.x) < 46 && Math.abs(b.y - g.ship.y) < 46) { near = true; break; }
+                quiet += ((near ? 1 / 3 : 1) - quiet) * Math.min(1, dt * 8);
+                effects.step(dt, g, stillMotion.matches); for (const p of pops) if (p.t < 1) p.t += dt * 1.3; note.t += dt;
+            },
             clear() { effects.clear(); for (const p of pops) p.t = 1; note.t = 9; intensity = 0; }
         };
     }
@@ -542,7 +555,6 @@
     let ui = null, view, demo, loop, game = null, state = 'closed', from = null, fell = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
     const input = {move: 0, climb: 0, drag: 0, lift: 0, reach: 24, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
-    const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
         const dialog = document.createElement('dialog');
         dialog.className = 'kv-dialog'; dialog.setAttribute('aria-labelledby', 'kv-title');
@@ -719,10 +731,10 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         game = null; showBest(); themed = ''; window.Arcade?.theme.restore();
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
-            <p class="kv-logo">${LOGO}</p>
+            <p class="kv-logo">Kaleidovoid</p>
             <p class="kv-line">${fingers.matches ? autoFire ? 'Drag one finger anywhere to fly. The ship fires by itself.' : 'Drag one finger anywhere to fly.' : 'One small ship, and more sky than there should be.'}</p>
             <div class="kv-actions">${button('modes', `Difficulty: ${DIFFICULTIES[difficulty].name}`)}${button('map', 'Level select')}${button('play', 'Play', '', true)}${button('scores', 'High scores')}${button('more', 'More')}${button('sky', `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`)}</div>`, '[data-act="play"]');
-        if (window.Arcade) { window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter'); window.Arcade.letter?.(ui.screen.querySelector('.kv-logo'), 'shooter', 2.5); }
+        if (window.Arcade) window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter');
         if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
         loop.start(); sound.cue('title'); met = true; setting('shooterMet', 'true');
     }
@@ -788,7 +800,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are.</li>
+                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are. Only the small light in the middle of your ship can be hit.</li>
                 <li><b>Chain</b> Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
                 <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
                 <li><b>Captors</b> Shoot one down, and the fighter it holds flies beside you.</li>
@@ -1138,11 +1150,11 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
             if (e.type === 'bossPhase' && game.boss.def.pageMoment?.phase === e.value) window.HomeGlass?.gaze(game.boss.def.pageMoment.seconds);
             if (e.type === 'dot') { holdFire(true); held.fire = false; }
             if (e.type === 'exit') ui.status.textContent = 'You are out of the picture. Your score is above you, and something is behind it.';
+            if (e.type === 'stage') window.ArcadeSamples?.hope(); // sounds that could not be had
             if (e.type === 'item') learn(known, 'shooterPowers', e.role);
             if (e.type === 'luna') ui.status.textContent = `${window.ShooterLuna.name}. ${window.ShooterLuna.line}`;
             if (e.type === 'mix') { learn(mixed, 'shooterMixtures', e.role); ui.status.textContent = `${MIXTURES[e.role].name}. ${MIXTURES[e.role].line}`; }
             if (e.type === 'captured' || e.type === 'fuse') { learn(fighters, 'shooterFighters', e.role); ui.status.textContent = `${FIGHTERS[e.role].name}. ${FIGHTERS[e.role].line}`; }
-            if (e.type === 'loose') ui.status.textContent = `${FIGHTERS[e.role].name} was knocked loose. Catch it.`;
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
             if (e.type === 'clear' && game.stage.kind === 'boss') fell = true;
@@ -1162,7 +1174,9 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     function snug() {
         const {screen} = ui, over = () => screen.scrollWidth > screen.clientWidth + 1 || state === 'title' && innerWidth >= 700 && screen.scrollHeight > screen.clientHeight + 1;
         screen.dataset.snug = '0'; if (screen.hidden) return;
+        const logo = screen.querySelector('.kv-logo'); if (logo) window.Arcade?.letter(logo, 'shooter', Math.min(2.5, (screen.clientWidth - 8) / window.ArcadeLettering.W));
         for (let n = 1; n < 4 && over(); n++) screen.dataset.snug = String(n);
+        if (logo) window.Arcade?.pixels.snap(logo);
     }
     /* The panel beside the picture never grows out of the window: first the list of keys goes, then what each fighter does, then the space between. */
     function trim() {

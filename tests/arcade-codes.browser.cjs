@@ -8,8 +8,11 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[];
  const shot=(page,name)=>shots&&page.screenshot({path:`${shots}/${name}.png`});
+ // A reload cuts off the sounds that are still being fetched. WebKit reports each of them as a page error of the page that is going. Only those, only of that page, and only until the new page is there.
+ const leaving=new Set(),CUT=/^\/[\w.:-]+\/audio\/arcade\/[\w/-]+\.mp3\?v=\d+ due to access control checks\.$/;
+ const reload=async page=>{const there=frame=>{if(frame===page.mainFrame()){leaving.delete(page);page.off('framenavigated',there);}};leaving.add(page);page.on('framenavigated',there);await page.reload();};
  const open=async(options={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>{if(!(leaving.has(page)&&CUT.test(e.message)))errors.push(e.message);});page.setDefaultTimeout(15000);
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);await page.evaluate(()=>localStorage.setItem('mazeMuted','true'));await ready(page);return {context,page};
  };
@@ -27,7 +30,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    assert.equal(await page.evaluate(()=>document.activeElement.dataset.level),'7-2');await shot(page,'maze-open');
    await page.keyboard.press('Enter');assert.equal(await page.locator('[data-hud="level"]').textContent(),'7-2');await page.keyboard.press('p');
    assert.match(await page.locator('.maze-overlay-text').innerText(),new RegExp(await word(page,'maze','7-2'),'i'),'a run from here shows its codes like any other');
-   await page.reload();await ready(page);await map();assert.equal((await usable(page,'.maze-level','level')).length,20,'remembered');
+   await reload(page);await ready(page);await map();assert.equal((await usable(page,'.maze-level','level')).length,20,'remembered');
    await enter(page,'256');await page.locator('[data-level="256"]').waitFor();await context.close();
    // A run that starts at the last open level goes on into a locked one and shows its code, which stays locked on the map.
    const two=await open(),p=two.page;await p.evaluate(()=>{const make=PacmanCore.createGame;PacmanCore.createGame=o=>{const g=make(o);if(!o.pilot)window.run=g;return g;};});

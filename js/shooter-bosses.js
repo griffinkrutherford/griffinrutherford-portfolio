@@ -141,7 +141,7 @@
                 else put(ctx, art, x, y + pump * 0.8);
                 if (dying > 0.6) return;
                 const look = clamp((90 - x) / 40, -1, 1), wide = dying > 0 ? 0.5 - dying : boss.entering > 0 ? 1 - boss.entering * 1.3 : telling(boss) ? 1 : 0.72 + 0.1 * pump;
-                eye(ctx, x, y + 2 + pump * 0.8, 16, 10, (t * 0.21) % 1 > 0.97 ? 0 : wide, look * 0.6, 0.7, boss.hurt > 0.4 ? '#ffb0c8' : '#fffdf2', night ? '#ff8fb8' : '#2f7fc4', '#1a0f3a', night ? '#5a429c' : '#e58296');
+                eye(ctx, x, y + 2 + pump * 0.8, 16, 10, (t * 0.21) % 1 > 0.97 ? 0 : wide, look * 0.6, 0.7, boss.hurt > 0.4 ? '#ffe6ec' : '#fffdf2', night ? '#ff8fb8' : '#2f7fc4', '#1a0f3a', night ? '#5a429c' : '#e58296');
                 if (telling(boss)) gather(ctx, x, y + (boss.attack.id === 'drip' ? 26 : 14), boss.attack.p, t, night ? '#ff9fd0' : '#8ff5ea');
             }
         };
@@ -385,7 +385,10 @@
         const corners = {id: 'corners', tell: 0.7, length: 4, rest: 0.9, step(t, dt, api) {
             if (api.every(t, dt, 0.46 - api.level * 0.06)) { const k = floor(t / 0.42) % 3, a = DOWN + 0.55 * sin(t * 1.3), dx = k === 0 ? 0 : k === 1 ? 32 : -32, dy = k ? 16 : -36; api.shoot(dx, dy, a, 66); api.shoot(dx, dy, a + 0.42, 66); api.shoot(dx, dy, a - 0.42, 66); }
         }};
-        const plumb = {id: 'plumb', tell: 0.7, length: 3, rest: 0.8, step(t, dt, api) { if (api.every(t, dt, 0.5)) { const k = floor(t * 2) * 3 % 7 - 3; api.shoot(k * 14, 28, DOWN, 40, SLOW); api.shoot(k * 14 - 9, 24, DOWN, 40, SLOW); api.shoot(k * 14 + 9, 24, DOWN, 40, SLOW); } }};
+        const plumb = {id: 'plumb', tell: 0.7, length: 3, rest: 0.8, step(t, dt, api) { // the lines never reach the edge, so who waits there is aimed at
+            if (abs(api.ship - 90) > 55 && api.every(t, dt, 1.2, 0.5)) api.shoot(0, 26, api.aim(0, 26), 56, BIG);
+            if (api.every(t, dt, 0.5)) { const k = floor(t * 2) * 3 % 7 - 3; api.shoot(k * 14, 28, DOWN, 40, SLOW); api.shoot(k * 14 - 9, 24, DOWN, 40, SLOW); api.shoot(k * 14 + 9, 24, DOWN, 40, SLOW); }
+        }};
         const corner = (id, x, y, k) => ({id, x, y, w: 20, h: 20, weak: true, open: t => floor(t / 2.6) % 3 === k});
         BOSSES.b5 = {
             id: 'b5', name: 'The Architect', line: 'It drew itself, and forgot where the paper was.', w: 110, h: 100, enter: 3,

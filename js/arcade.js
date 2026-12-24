@@ -143,7 +143,7 @@
     try { const chosen = localStorage.getItem('arcadeTube'); if (chosen === 'on' || chosen === 'off') document.documentElement.dataset.tube = chosen; } catch (error) { /* storage is blocked */ }
     for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '32';
+    const VERSION = '36';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},

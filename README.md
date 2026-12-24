@@ -6,6 +6,7 @@ Welcome to my personal portfolio website! This site serves as a digital hub for 
 
 ## Update Log
 
+- 2026-12-23: In Kaleidovoid only the small glowing orb in the middle of your ship can be hit, and what you see of it is exactly what counts. Shots and bodies pass through its hull and through the fighters beside it, which nothing takes away any more.
 - 2026-12-23: Everything in Kaleidovoid, the picture as well as the panel, sits on one grid of whole pixels at every screen scale and fits its window, with every letter, icon, and border drawn in the same steps.
 - 2026-12-23: The games' sound no longer breaks off. If the browser puts it to sleep, stops it or closes it, it comes back by itself; so it does after Pause then Restart or Map, and after another tab. The music finds the beat again by a little speed instead of starting over when a page stutters, Kaleidovoid keeps the same pace on every screen (it ran a fifth too fast at 144 Hz), and sounds that failed to load are tried again.
 - 2026-12-23: Coins, tokens, snaps and found things in aMAZEment sound like a purse, change and foil in every world; the older recordings of bites are no longer played there.

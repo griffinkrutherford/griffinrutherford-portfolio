@@ -5,8 +5,8 @@
  * Each one is painted pixel by pixel on a small canvas the first time it is drawn; after that a frame only puts pieces together.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js'), require('./shooter-last.js')); else root.ShooterBosses = make(root.ShooterDreamBosses, root.ShooterLast);
-})(typeof self !== 'undefined' ? self : this, function (after, last) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js'), require('./shooter-last.js'), require('./shooter-x2.js'), require('./shooter-x2-bosses.js')); else root.ShooterBosses = make(root.ShooterDreamBosses, root.ShooterLast, root.ShooterX2);
+})(typeof self !== 'undefined' ? self : this, function (after, last, x2, behind) {
     'use strict';
 
     const DOWN = Math.PI / 2, TAU = Math.PI * 2, {sin, cos, abs, floor, round, hypot, max, min, PI} = Math;
@@ -610,5 +610,8 @@
     }
 
     Object.assign(BOSSES, after.bosses({paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, DARK, WHITE, WARN}), {last: last.boss()});
-    return {BOSSES, prepare(makeCanvas) { newCanvas = makeCanvas; }};
+    /* Those behind the glass come later (shooter-packs.js): until then there is only the name, for the map. */
+    const BEHIND = Object.fromEntries(Object.entries(x2.BOSSES).map(([id, name]) => [id, {id, name}]));
+    const join = pack => Object.assign(BEHIND, pack.bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, DARK, WHITE, WARN})); if (behind) join(behind);
+    return {BOSSES, BEHIND, join, prepare(makeCanvas) { newCanvas = makeCanvas; }};
 });

@@ -16,7 +16,7 @@
         w6: {root: 56, scale: PHRYGIAN, hall: 0.6}, w7: {root: 51, scale: WHOLE, hall: 0.8}, b1: {root: 60, scale: DORIAN}, b2: {root: 57, scale: HARMONIC}, b3: {root: 59, scale: MINOR},
         b4: {root: 55, scale: SPICE}, b5: {root: 57, scale: HARMONIC, hall: 0.5}, b6: {root: 54, scale: PHRYGIAN, hall: 0.6}, b7: {root: 58, scale: MINOR, hall: 0.3},
         final: {root: 51, scale: MINOR, hall: 0.6}, w8: {root: 57, scale: HARMONIC, hall: 0.5}, b8: {root: 53, scale: HARMONIC, hall: 0.3}, w9: {root: 50, scale: PHRYGIAN, hall: 0.35},
-        b9: {root: 48, scale: PHRYGIAN, hall: 0.3}, w10: {root: 52, scale: MINOR, hall: 0.7}, w10back: {root: 52, scale: MINOR, hall: 0.8, whole: true},
+        b9: {root: 48, scale: PHRYGIAN, hall: 0.3}, w10: {root: 52, scale: MINOR, hall: 0.7}, w10back: {root: 52, scale: MINOR, hall: 0.8, whole: true}, host: {root: 60, scale: MAJOR, hall: 0.2, whole: true}, hostwrong: {root: 59, scale: HARMONIC, hall: 0.4, whole: true},
         last: {root: 46, scale: PHRYGIAN, hall: 0.8, whole: true}, b10: {root: 46, scale: PHRYGIAN, hall: 0.8, whole: true}, title: {root: 63, scale: LYDIAN, hall: 0.4, whole: true}, ending: {root: 63, scale: MAJOR, hall: 0.4, whole: true}
     };
     /* [waves with pitch ratio and share], attack, how long it rings on its own, filter. */
@@ -41,11 +41,12 @@
        A cue that is not here plays 'void/<cue>', a recording of its own or a treatment from js/arcade-treatments.js. */
     const loops = {title: {file: 'void/theme', free: true}, ending: {file: 'void/theme', free: true}, last: {file: 'void/last', free: true}, b10: {file: 'void/last', free: true}, w10back: {file: 'void/w10', back: true}, final: {file: 'void/boss'}};
     for (let w = 1; w <= 9; w++) loops[`b${w}`] = {file: 'void/boss'};
+    for (const cue of ['host', 'hostwrong', 'x2', 'x2a', 'x2b', 'x2c', 'x2d', 'x2e', 'x2g', 'x3']) loops[cue] = {file: `void/${cue}`, free: true}; // behind the glass everything keeps its own time
     const loopOf = cue => loops[cue] || (loops[cue] = known(`void/${cue}`) ? {file: `void/${cue}`} : null);
     /* What will be needed soon, most urgent first: this cue, the boss of its world, the world, and the one after it. */
     const soon = name => {
         const all = worlds(), i = all.findIndex(w => name === w.music || name === w.bossMusic || name === `${w.music}back`), world = all[i];
-        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
+        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : /^host/.test(name) ? [name, 'hostwrong', 'last'] : /^x2/.test(name) ? [name, 'x2', 'x2a', 'x2c', 'x2d', 'x2b'] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
         return [...new Set(cues.map(cue => loopOf(cue)?.file).filter(Boolean))];
     };
     /* Every power-up has its own note, so the ear knows which one it was: half tones up or down. A kind that is not named finds one by its letters. */
@@ -60,6 +61,9 @@
         capture: ['capture', 0.8], beam: ['beam', 0.5, 1, 0, 0.4], rescue: ['rescue', 0.8], extraLife: ['life', 0.8], lost: ['over', 0.6, 1.3], item: ['pickup', 0.7, 1, 0, 0, {kinds: POWERS}], mix: ['mix', 0.9], capsule: ['capsule', 0.55, 0.85],
         playerHit: ['boom', 1], mirror: ['mirror', 0.6], wall: ['wall', 0.8, 1, 0.04, 0.4], crash: ['crash', 0.9], time: ['time', 0.6], swallow: ['gulp', 0.4, 1.3, 0.15, 0.06], hatch: ['hatch', 0.5, 1, 0.1, 0.05], choke: ['choke', 0.7, 1, 0.12, 0.08],
         murmur: ['murmur', 0.4, 0.9, 0.08, 0.8], say: ['said', 0.75, 1, 0.08, 0.1], feed: ['gulp', 0.5, 0.7, 0.1, 0.09], starve: ['howl', 0.9], squeeze: ['squeeze', 0.7], exit: ['portal', 0.8], scoreHit: ['capsule', 0.45, 1.25, 0.05, 0.05], repay: ['repay', 0.8],
+        /* Behind the glass. */
+        name: ['key', 0.5, 0.7, 0, 0.3, {tone: [420, 630, 0.3]}], collide: ['award', 0.7, 0.8, 0, 0, {tone: [520, 1040, 0.4]}], wrong: ['hit', 0.8, 0.5, 0, 0, {tone: [220, 110, 0.4]}], again: ['mirror', 0.6, 0.6, 0, 0, {tone: [900, 300, 0.6]}], edges: ['hush', 0.6, 0.6, 0, 0, {tone: [260, 90, 0.8]}], end: ['hush', 0.4, 0.5, 0.05, 0, {tone: [120, 60, 1]}], noend: ['over', 0.5, 0.7, 0, 0, {tone: [300, 80, 1.2]}], change: ['wall', 0.35, 1.5, 0.12, 0.3, {tone: [140, 90, 0.2]}],
+        wallUp: ['wall', 0.8, 0.6, 0, 0, {tone: [180, 60, 0.7]}], wallDown: ['boss-hurt', 0.9, 0.8, 0.03, 0, {tone: [300, 900, 0.8]}], taken: ['beam', 0.6, 0.6, 0, 0, {tone: [120, 480, 1.6]}], spared: ['hush', 0.6, 1.3, 0, 0.3, {tone: [500, 260, 0.3]}], tuned: ['tube', 0.7, 0.8],
         hush: ['hush', 0.7], power: ['tube', 0.9], dot: ['dot', 0.7], dotOut: ['tube', 0.5, 1.5], dotKept: ['kept', 0.8],
         stage: ['mirror', 0.4, 0.8], clear: ['clear', 0.8], perfect: ['award', 0.9], boss: ['boss-in', 1], bossPart: ['boss-hurt', 0.8, 1.2], bossPhase: ['boss-hurt', 0.9], bossDown: ['boss-down', 1], start: ['start', 0.8], over: ['over', 0.9], menu: ['menu', 0.4, 1, 0, 0.04]
     };
@@ -154,6 +158,7 @@
             luna() { run([4, 9, 11, 14], 0.06, 'glass', 0.18); }, lunaCatch(v) { if (free('lunaCatch', 0.05)) run([[0, 2, 4, 7, 9][(v || 1) - 1]], 0.05, 'glass', 0.13, 1); }, lunaFetch() { run([7, 12], 0.05, 'glass', 0.14); }, lunaSeen() { run([1, 0], 0.4, 'organ', 0.1, -1); }, moonbeam() { sweep(420, 1900, now(), 0.5, 0.16, 'sine'); run([0, 4, 7, 11], 0.05, 'glass', 0.12, 1); }, lunaBye() { run([9, 7, 4], 0.09, 'glass', 0.12); },
             back() { sweep(300, 900, now(), 0.16, 0.12, 'triangle'); },
             choke() { if (free('choke', 0.08)) { sweep(170, 55, now(), 0.22, 0.26, 'sawtooth'); noise(now(), 0.16, 420, 0.22, 'bandpass', fx); } },
+            tear() { for (let i = 0; i < 3; i++) noise(now() + i * 0.05, 0.12, 1200 + i * 700, 0.22, 'bandpass', fx); }, channel(v) { noise(now(), 0.18, 2400, 0.16, 'bandpass', fx); run([v || 0, 9 - (v || 0)], 0.06, 'stab', 0.14); },
             stage() { run([0, 4, 7], 0.09, 'glass', 0.16); }, clear() { run([0, 2, 4, 7], 0.08); }, perfect() { run([0, 2, 4, 7, 9, 11, 14], 0.075); run([0, 2, 4, 7, 9, 11, 14], 0.075, 'glass', 0.12, 1); },
             boss() { sweep(70, 38, now(), 1.6, 0.4, 'sawtooth'); run([0, 1, 0], 0.32, 'deep', 0.4, -1); }, bossPart() { sweep(300, 60, now(), 0.4, 0.24, 'thin'); noise(now(), 0.3, 700, 0.24, 'bandpass', fx); },
             bossPhase() { run([7, 4, 1, 0], 0.09, 'organ', 0.12, -1); noise(now(), 0.45, 400, 0.24, 'bandpass', fx); },

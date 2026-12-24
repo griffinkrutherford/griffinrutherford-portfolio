@@ -1,0 +1,109 @@
+/*
+ * How Void's fight is shown. One language for every danger: a thin line of dashes round the place that will be hit; the dashes run and
+ * close, for the last quarter of a second the line is whole, then the attack fills exactly that place. Shape and movement say it, color only helps.
+ */
+(function (root, make) {
+    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterX2VoidLook = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+    const {sin, cos, abs, min, max, floor, round, hypot, atan2, sqrt, PI} = Math, TAU = PI * 2, W = 180, H = 270, K = '#05030a', PINK = '#ff5c8c', SOFT = '#e08cb0', PALE = '#ffc4d8', BONE = '#ece0bc', STRIP = 27;
+    const FLAMES = ['#c9502e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
+
+    /* ---------- Outlines ---------- p: how near it is, 0 to 1. The gaps close; at the end there are none. */
+    function trace(ctx, points, p, now, t, soft) {
+        const gap = now ? 0 : 1 + round(6 * (1 - p)), beat = 4 + gap, run = floor(t * 16) % beat, wide = soft ? 1 : 2, ink = now ? PALE : soft ? '#b0789a' : '#f0a0c0'; let n = 0; const at = [];
+        for (let i = 1; i < points.length; i++) { const [x, y] = points[i - 1], [u, v] = points[i], l = max(1, round(hypot(u - x, v - y))); for (let k = 0; k < l; k++, n++) { const X = x + (u - x) * k / l, Y = y + (v - y) * k / l; if ((n - run + beat * 99) % beat < 4 && X >= 0 && X < W && Y > STRIP && Y < H) at.push(round(X), round(Y)); } }
+        ctx.fillStyle = K; for (let i = 0; i < at.length; i += 2) ctx.fillRect(at[i] - 1, at[i + 1] - 1, wide + 2, wide + 2); // dark all round, so that it can be seen on anything
+        ctx.fillStyle = ink; for (let i = 0; i < at.length; i += 2) ctx.fillRect(at[i], at[i + 1], wide, wide);
+    }
+    function create({clamp, smooth}, F) {
+        const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hash = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); }, dot = (ctx, x, y, w = 1, h = w) => ctx.fillRect(round(x), round(y), w, h);
+        const cut = (size, ink) => { const c = canvas(size, size), ctx = c.getContext('2d'), m = (size - 1) / 2; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const v = ink(x - m, y - m); if (v) { ctx.fillStyle = v; ctx.fillRect(x, y, 1, 1); } } return c; }, put = (ctx, c, x, y) => ctx.drawImage(c, round(x - c.width / 2), round(y - c.height / 2));
+        let art = null, fight = null, at = {x: 0, y: 0, size: .56, voice: .5}, seen = 0, half = 0, back = null, shown = null, dotted = null;
+
+        function make() {
+            const body = window.ShooterX2Void.create(canvas), glass = window.ShooterX2Glass.create(canvas), solid = (size, r, hue, light) => cut(size, (x, y) => { const d = hypot(x, y); return d < 1.3 ? '#ffffff' : d < r ? x + y < -r * .7 ? light : hue : d < r + 1.3 ? K : null; });
+            const shards = [['#d0b8f4', '#8a5cd8'], ['#ecc878', '#b87c24'], ['#f0a8c4', '#c0507e']].map(([light, dark]) => Array.from({length: 24}, (_, k) => { const c = cos(k / 24 * TAU), q = sin(k / 24 * TAU), on = (x, y) => { const u = x * c + y * q, v = y * c - x * q; return u > -6 && u < 9 && v > -2.8 * (1 - max(0, u) / 9) * (u < -3 ? (u + 6) / 3 : 1) && v < 2 * (1 - max(0, u) / 9); }; return cut(23, (x, y) => { if (on(x, y)) return hypot(x, y) < 1.3 ? '#ffffff' : y * c - x * q < -.4 ? light : dark; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (on(x + a, y + b)) return K; return null; }); }));
+            const mouths = [2, 3, 4, 5, 6].map(r => cut(17, (x, y) => { const d = hypot(x, y / 1.2); return d < r - 1 ? '#020103' : d < r ? '#d3b8bf' : d < r + 1.2 ? '#5a4170' : null; }));
+            return {body, glass, small: solid(11, 2.4, PINK, PALE), large: solid(13, 3.4, PINK, PALE), shards, mouths, soot: canvas(W, H)};
+        }
+
+        const ring = (x, y, r, from = 0, to = TAU) => Array.from({length: 25}, (_, i) => { const a = from + (to - from) * i / 24; return [x + cos(a) * r, y + sin(a) * r]; });
+        /* A few still dots say that the inside is meant. */
+        function strew(ctx, o) { ctx.fillStyle = '#6a3c5c'; for (let y = STRIP + 4, k = 0; y < H; y += 5, k++) for (let x = k & 1 ? 1 : 4; x < W; x += 6) if (F.gap(o, x, y) < -2) ctx.fillRect(x, y, 1, 1); }
+        function outline(ctx, o, t, s) {
+            if (o.at > 0 && !o.order && !o.rest) strew(ctx, o);
+            const p = clamp(1 - o.at / (o.of || 1)), now = o.at < .25 && !o.order, soft = o.order === 1 || o.rest;
+            if (o.kind === 'box') trace(ctx, [[o.x + 1, o.y + 1], [o.x1 - 2, o.y + 1], [o.x1 - 2, o.y1 - 2], [o.x + 1, o.y1 - 2], [o.x + 1, o.y + 1]], p, now, t);
+            else if (o.kind === 'half') { ctx.fillStyle = '#4a4450'; for (let n = 0; n < 7; n++) { const r = 40 + n * 32 + (t * 22) % 32; for (let a = -1.5; a < 1.55; a += 7 / r) { const x = s.x + cos(a) * r * o.side, y = s.y + 16 + sin(a) * r; if ((o.side > 0 ? x > o.x : x < o.x) && y > STRIP && y < H) dot(ctx, x, y); } } // rings run to that side only; the other one is quiet
+                const e = o.side > 0 ? W - 2 : 1; trace(ctx, [[o.x, H], [o.x, STRIP + 2], [e, STRIP + 2], [e, H - 2], [o.x, H - 2]], p, now, t); }
+            else if (o.kind === 'beam') { for (const [a, side] of o.a === o.b ? [[o.a, -1], [o.a, 1]] : [[o.a, F.turnOf(o.a, o.b) > 0 ? -1 : 1], [o.b, F.turnOf(o.a, o.b) > 0 ? 1 : -1]]) { const x = o.x - sin(a) * o.w * side, y = o.y + cos(a) * o.w * side; trace(ctx, [[x + cos(a) * 20, y + sin(a) * 20], [x + cos(a) * 260, y + sin(a) * 260]], p, now, t, o.rest); }
+                if (!o.rest) { ctx.fillStyle = PALE; for (let q = 20; q < 260; q += 3) dot(ctx, o.x + cos(o.a) * q, o.y + sin(o.a) * q); } if (o.a !== o.b) { const span = F.turnOf(o.a, o.b), go = (t * 1.3) % 1; ctx.fillStyle = SOFT; for (let r = 90; r < 200; r += 34) for (let i = 0; i < 3; i++) { const a = o.a + span * ((go + i / 3) % 1), x = o.x + cos(a) * r, y = o.y + sin(a) * r, u = a - Math.sign(span) * .05; dot(ctx, x, y, 2); dot(ctx, o.x + cos(u) * (r - 4), o.y + sin(u) * (r - 4)); dot(ctx, o.x + cos(u) * (r + 4), o.y + sin(u) * (r + 4)); } } } // which way it will sweep
+            else if (o.kind === 'way') { const P = o.pts, side = q => P.map(([x, y], i) => { const [a, b] = P[max(0, i - 1)], [c, d] = P[min(P.length - 1, i + 1)], l = hypot(c - a, d - b) || 1; return [x - (d - b) / l * o.r * q, y + (c - a) / l * o.r * q]; }); for (const q of [1, -1]) { let run = []; for (const at of side(q)) { if (F.gap(o, at[0], at[1]) > -1.5) run.push(at); else { trace(ctx, run, p, now, t, soft); run = []; } } trace(ctx, run, p, now, t, soft); } ctx.fillStyle = soft ? '#6c4860' : SOFT; const n = floor(t * 6) % 3; P.forEach(([x, y], i) => { if (i % 3 === n) dot(ctx, x, y, 2); });
+                if (o.mark) { const [x, y] = o.mark; for (let v = -o.r; v < o.r; v += 2) { const w = sqrt(o.r * o.r - v * v) * .9; ctx.fillStyle = 'rgba(2,1,6,.5)'; dot(ctx, x - w, y + v, round(w * 2), 1); } trace(ctx, ring(x, y, o.r), p, now, t, soft); } } // where it will strike
+        }
+        function filled(ctx, o, t, s, calm) {
+            if (o.hot === 'beam') { const c = cos(o.a), q = sin(o.a); for (let r = 16; r < 280; r++) { const x = o.x + c * r, y = o.y + q * r; if (y > H) break; if (abs(q) > abs(c)) { const w = round(o.w / abs(q)); ctx.fillStyle = '#a03c78'; dot(ctx, x - w, y, w * 2 + 1, 1); ctx.fillStyle = PINK; dot(ctx, x - w + 2, y, w * 2 - 3, 1); ctx.fillStyle = '#fbe894'; dot(ctx, x - 1, y, 3, 1); } else { const w = round(o.w / abs(c)); ctx.fillStyle = PINK; dot(ctx, x, y - w, 1, w * 2 + 1); ctx.fillStyle = '#fbe894'; dot(ctx, x, y - 1, 1, 3); } } }
+            else if (o.hot === 'wave') { const front = s.wave ? s.wave.front : 1; for (let n = 0; n < 14; n++) { const r = 34 + n * 15 + (calm ? 0 : front * 26); ctx.fillStyle = n & 1 ? '#6a5e56' : '#b8a888'; const d = 1.6 / r; for (let a = -PI / 2; a <= PI / 2; a += d) { const x = s.x + cos(a) * r * o.side, y = s.y + 16 + sin(a) * r; if (o.side > 0 ? x >= o.x : x < o.x) if (y > STRIP && y < H) dot(ctx, x, y, 2); } } trace(ctx, [[o.x, STRIP + 2], [o.x, H]], 1, true, t); }
+            else if (o.hot === 'tile') { const w = o.x1 - o.x, h = o.y1 - o.y; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 3) { const v = hash(x + o.x + floor(t * (calm ? 3 : 12)) * 7, y + o.y); ctx.fillStyle = v < .4 ? '#16161e' : v < .7 ? '#31323c' : '#4c4e5a'; ctx.fillRect(o.x + x, o.y + y, 3, 2); } outlineNow(ctx, o, t); }
+        }
+        const outlineNow = (ctx, o, t) => trace(ctx, [[o.x + 1, o.y + 1], [o.x1 - 2, o.y + 1], [o.x1 - 2, o.y1 - 2], [o.x + 1, o.y1 - 2], [o.x + 1, o.y + 1]], 1, true, t);
+
+        /* ---------- The end ---------- A still picture of every world, taken one at a time long before it is needed. */
+        const stills = []; let taking = 0;
+        function take(b, all) { if (!b.still) return; const list = window.ShooterWorlds.WORLDS; do { const w = list[taking++]; if (w && (!window.ShooterPacks || window.ShooterPacks.ready(w.id))) { const c = canvas(W, H); b.still(c.getContext('2d'), w, 30 + taking * 3); stills.push(c); } } while (all && taking < list.length); }
+        let folded = null;
+        /* Worlds pass, and swim a little while they do. At last the picture is pulled in where the eye was, the nearest rows first. */
+        function behind(ctx, s, calm) {
+            const e = s.end, list = calm ? stills.filter((_, i) => !(i & 1)) : stills, n = list.length, at = e.step === 'doubt' ? -1 : e.step === 'worlds' ? e.k * n : n - 1, i = min(n - 1, floor(at)), part = at - i, from = i < 0 ? back : list[i], to = list[min(n - 1, i + 1)], k = e.step === 'worlds' || i < 0 ? smooth((i < 0 ? e.k * 2 - 1 : calm ? part : (part - .45) / .55)) : 0;
+            if (!folded) folded = canvas(W, H).getContext('2d'); folded.drawImage(from, 0, 0); if (k > 0 && to) window.ShooterPixels.fade(folded, to, 0, 0, k);
+            ctx.fillStyle = '#020106'; ctx.fillRect(0, 0, W, H); if (e.step === 'home' || e.step === 'off') { if (stills[0]) window.ShooterPixels.fade(ctx, stills[0], 0, 0, e.step === 'off' ? 1 : e.k * 1.8); return; } if (e.step === 'nothing') return; const pull = e.step === 'fold' ? e.k : 0;
+            if (calm) { ctx.drawImage(folded.canvas, 0, 0); if (pull) window.ShooterPixels.veil(ctx, '#020106', pull, 0, 0, W, H); return; }
+            for (let y = 0; y < H; y += 3) { const far = abs(y - s.y) / H, q = 1 - smooth(pull * 1.5 - far * .5), w = round(W * q), turn = 14 * sin(pull * 9 - far * 8) * pull * q, by = e.step === 'fold' ? turn : 2 * sin(y * .06 + s.age * 1.4); if (w < 1) continue; const top = round(s.y + (y - s.y) * q); ctx.drawImage(folded.canvas, 0, y, W, 3, round(s.x - s.x * q + by), top, w, max(1, round(s.y + (y + 3 - s.y) * q) - top + (pull ? 1 : 0))); }
+        }
+        /* A picture becomes a line, the line a dot, and the dot was in the middle of its eye. Calmer, it only gets dark. */
+        function off(ctx, s, calm) {
+            if (calm) { window.ShooterPixels.veil(ctx, '#020106', s.end.step === 'off' ? min(1, s.end.t / 2) : 1, 0, 0, W, H); return; }
+            const e = s.end, t = e.step === 'off' ? e.t : 9, X = round(s.x), Y = round(s.y); if (t < .3) { folded.drawImage(ctx.canvas, 0, 0); const h = max(2, round(H * (1 - smooth(t / .3)))); ctx.fillStyle = '#020106'; ctx.fillRect(0, 0, W, H); ctx.drawImage(folded.canvas, 0, 0, W, H, 0, round(Y - h * Y / H), W, h); return; }
+            ctx.fillStyle = '#020106'; ctx.fillRect(0, 0, W, H); if (t > 2.5) return; const w = round(W * (1 - smooth((t - .3) / .4))), left = t > 1.7 ? (2.5 - t) / .8 : 1; ctx.fillStyle = left < .35 ? '#3a3450' : left < .7 ? '#8f88b0' : '#f4f0ff'; if (w > 3) { ctx.fillRect(X - (w >> 1), Y, w, 1); ctx.fillStyle = '#8f88b0'; ctx.fillRect(X - (w >> 2), Y + 1, w >> 1, 1); } else ctx.fillRect(X, Y, left < .7 ? 1 : 2, left < .7 ? 1 : 2);
+        }
+        /* ---------- The body ---------- */
+        function draw(ctx, b, t, calm) {
+            art ||= make(); const s = b.wake; shown = null; if (!s) return; if (fight !== s) { fight = s; seen = s.age; } const dt = clamp(s.age - seen, 0, .1); seen = s.age; const ship = {x: 90, y: 236}, V = window.ShooterX2Void, wild = calm ? 0 : s.wild, act = s.acts[0];
+            const e = s.end; if (!e && taking < window.ShooterWorlds.WORLDS.length && s.age > taking * 1.4) take(b); if (e && taking < window.ShooterWorlds.WORLDS.length) take(b, true);
+            half ^= 1; if (e && e.step !== 'doubt') behind(ctx, s, calm); else if (half || !back) back = art.glass.paint(s.age % 400 + 20, {suite: 'dark', n: 3, many: 6, big: 1.3, hollow: 1, drain: 1, ship, fall: calm ? .01 : .03, spin: calm ? 0 : s.age * .02}); if (e?.step === 'doubt') behind(ctx, s, calm); else if (!e) ctx.drawImage(back, 0, 0);
+            for (const o of s.areas) if (o.hot === 'tile' && o.at <= 0 || o.hot === 'wave') filled(ctx, o, s.age, s, calm); for (const o of s.areas) if (o.at > 0) outline(ctx, o, s.age, s);
+            if (s.aim) { ctx.fillStyle = PALE; for (let q = 20; q < 260; q += 3) dot(ctx, s.aim.x + cos(s.aim.a) * q, s.aim.y + sin(s.aim.a) * q); } // it looks for the ship
+            if (s.embers) for (let i = 0; i < 14; i++) { const o = act?.pts, q = (s.embers * 1.4 + i / 14) % 1, p = o && o[floor(q * (o.length - 1))]; if (p) { ctx.fillStyle = FLAMES[i & 7]; dot(ctx, p[0] + 10 * sin(i * 5), p[1] + (s.embers * 40 + i * 9) % 14, 2); } } // they fall where it will go
+            /* The eye keeps its place and only sways: a pale thing that wanders over a dark one flickers. Its iris does the looking. */
+            const q = V.idle(s.age, wild, calm), big = s.lead === 'nest' || s.lead === 'wood', want = s.eyeAt !== null ? {x: .34 * cos(s.eyeAt), y: .34 * sin(s.eyeAt), size: .54} : big ? {x: 0, y: -.42, size: .42} : {x: q.look.x * .12, y: q.look.y * .12, size: .54}, k = min(1, dt * 3); for (const key of ['x', 'y', 'size']) at[key] += (want[key] - at[key]) * k;
+            /* Its pupil is there to the end. */
+            if (e && (e.step === 'home' || e.step === 'off' || e.step === 'nothing')) { if (!dotted) { dotted = canvas(6, 6); const to = dotted.getContext('2d'); to.fillStyle = K; to.fillRect(0, 0, 6, 6); to.fillStyle = '#f4f0ff'; to.fillRect(2, 2, 2, 2); } shown = {canvas: dotted, x: round(s.x - 2), y: round(s.y - 2)}; ctx.drawImage(dotted, shown.x, shown.y); return; }
+            if (e) for (const o of e.gone) { const c = art.body.face(o.k, 3 - floor((o.t * 1.5) % 2)); put(ctx, c, o.x, o.y); }
+            const rest = s.acts.length ? 0 : 1, lies = V.seat(s.r, at.size, at), X = clamp(s.x + lies.x, lies.a, W - lies.a), Y = clamp(s.y + lies.y, STRIP + 2 + lies.b, H - lies.b), scale = s.r / 46, quiet = calm || s.lead === 'wood' ? .25 : 1;
+            art.body.paint(ctx, s.age, {...q, x: s.x, y: s.y, r: s.r, long: max(.6, 1 + s.squash) * (calm ? 1 : q.long), lean: s.lean, turn: q.turn + s.spin, ship: g_ship(b), look: {x: lies.x / s.r, y: lies.y / s.r}, hide: {x: X - s.x, y: Y - s.y, w: lies.w, h: lies.w * .7}, buds: s.goR < 40 ? q.buds.slice(0, 2).map(v => ({x: v.x * .55, y: v.y * .55, r: v.r * .6})) : q.buds.map(v => ({x: v.x * scale, y: v.y * scale, r: v.r * scale * (s.lead === 'wood' ? .5 : 1)})),
+                voice: at.voice += ((rest ? .35 : q.voice + .25) - at.voice) * min(1, dt * 2), waver: q.waver * quiet, skin: s.lead, change: s.grow, second: s.second, guests: calm || s.grow < 1 || act && act.length - act.t < 1 ? [] : V.guests(s.age, s.lead, wild, rest * clamp(1.4 - abs(s.rest - .7) * 2) * (s.lead === 'wood' || s.lead === 'holes' ? .35 : .5)), load: s.load, flat: {x: s.flat.x * s.flat.k, y: s.flat.y * s.flat.k}, side: s.side, fire: s.burn, cool: 16, coals: s.trail.map(e => ({x: e.x, y: e.y + 3, r: 20 * (1 - e.t / 1.3), heat: 235})), dim: s.dim, wild, calm});
+            shown = art.body.gaze(s.age, {x: X, y: Y, w: lies.w, ship: g_ship(b), aim: s.eyeAt, second: s.second, dim: s.dim, rest, wild, calm, out: s.out});
+            for (const o of s.acts) for (const m of o.mouths || []) { const p = clamp(m.t / m.wait), [x, y] = F.rim(s, m.a, -4), now = m.wait - m.t < .25 && m.shot < m.n; if (m.shot < m.n) trace(ctx, [[x + cos(m.a) * 9, y + sin(m.a) * 9], [x + cos(m.a) * (now ? 60 : 250), y + sin(m.a) * (now ? 60 : 250)]], p * .55, now, s.age, !now); put(ctx, art.mouths[min(4, floor((m.t < m.wait ? p : 1 - (m.t - m.wait) * 2) * 5))] || art.mouths[0], x, y); }
+            for (const l of s.lines) trace(ctx, l.w ? [[l.x + cos(l.a) * 10, l.y + sin(l.a) * 10], [l.x + cos(l.a) * l.l, l.y + sin(l.a) * l.l]] : [[l.x + cos(l.a) * 9, l.y + sin(l.a) * 9], [l.x + cos(l.a) * l.l, l.y + sin(l.a) * l.l]], clamp(1 - l.at), l.at < .25, s.age);
+            if (s.hit) { const o = s.hit; if (o.shot) { ctx.fillStyle = PALE; trace(ctx, ring(o.x, o.y, 8), 1, true, s.age); if (o.hue) shard(ctx, o, b); } else if (o.kind === 'box' || o.kind === 'half') outline(ctx, {...o, at: 0}, s.age, s); } // what it was that hit
+            for (const o of s.areas) if (o.hot === 'beam') filled(ctx, o, s.age, s, calm); if (b.entering > 0) top(ctx, b);
+        }
+        /* Its eye, over everything there is but the orb. */
+        function top(ctx, b) { if (shown && !b.off) ctx.drawImage(shown.canvas, shown.x, shown.y); }
+        const g_ship = b => ({x: b.ship ?? 90, y: 220});
+        function over(ctx, b, t, calm) {
+            const s = b.wake; if (s?.end && b.off) { off(ctx, s, calm); return; } if (!s || !(s.torn > 0) || calm) return; const n = floor(s.age * 5); for (let i = 0; i < 3 * s.torn; i++) { const y = STRIP + 4 + floor(hash(n, i) * 110), h = 3 + floor(hash(i, n) * 7), by = round((hash(n + i, 4) - .5) * 16 * s.torn); ctx.drawImage(ctx.canvas, 0, y, W, h, by, y, W, h); }
+        }
+        function shard(ctx, q, b) {
+            if (!art) return; if (q.hue === F.SHARD) put(ctx, art.shards[((q.order | 0) % 3 + 3) % 3][(round(q.a / TAU * 24) % 24 + 24) % 24], q.x, q.y); else if (q.hue === F.FACE) { const c = art.body.face(q.u, q.n === 2 ? min(3, floor(max(0, 1 - q.v * 2) * 4)) : 3), z = round(23 * q.size / 7); ctx.drawImage(c, round(q.x - z / 2), round(q.y - z / 2), z, z); } else put(ctx, q.size > 1 ? art.large : art.small, q.x, q.y);
+        }
+        /* Its name. The O looks at the ship. */
+        function bar(ctx, b, t, calm) {
+            const s = b.wake, part = b.hp / b.maxHp; ctx.fillStyle = K; ctx.fillRect(0, 0, W, STRIP); ctx.fillStyle = '#231d3a'; ctx.fillRect(0, STRIP, W, 1); ctx.fillStyle = '#3c3854'; ctx.fillRect(18, 4, 144, 2); ctx.fillStyle = PINK; ctx.fillRect(18, 4, round(144 * clamp(part)), 2);
+            [...'VOID'].forEach((c, i) => { const g = window.ShooterLetters.letter(c, '#e8ecff', 2, K), x = 53 + i * 21, y = 9 + (calm || !s ? 0 : round(sin(t * 1.3 + i * 1.7) * (1 + s.wild))); if (b.entering <= 0 || i / 4 < (1 - b.entering) * 1.4) { ctx.drawImage(g, x, y); if (c === 'O') { ctx.fillStyle = PINK; ctx.fillRect(x + 5 + round(((b.ship ?? 90) - 90) / 60), y + 5, 2, 2); } } });
+        }
+        return {draw, over, top, eye: () => shown, shard, bar, prepare: () => { art ||= make(); return art.body.prepare(); }};
+    }
+    return {create, trace};
+});

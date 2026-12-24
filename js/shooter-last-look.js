@@ -22,7 +22,8 @@
         feed: ['#040205', '#0a0408', '#1e0812', '#460f26', '#7a2442', '#a04a5a', '#5a1632', '#260a18', '#0c040a', '#040205'],
         frame: ['#030406', '#0a0a18', '#1a1436', '#3e1c4a', '#7a3a5c', '#3a1a4e', '#161030', '#06060e'],
         voice: ['#020408', '#04101c', '#0a2438', '#243a5c', '#6a4a6c', '#2a2a54', '#0e142c', '#04060e'],
-        power: ['#050506', '#101014', '#26242c', '#44404c', '#6c6474', '#443c4c', '#221e2a', '#0a0a0e']
+        power: ['#050506', '#101014', '#26242c', '#44404c', '#6c6474', '#443c4c', '#221e2a', '#0a0a0e'],
+        host: ['#05060a', '#0c1420', '#1c3440', '#34545c', '#6a5a4c', '#4c3430', '#281a22', '#0a0810'] // Uncle Static's set, when it comes undone
     };
     let made = null;
     function make() {
@@ -185,5 +186,5 @@
         const blink = floor(t * 1.1) % 4 === 0 && t * 1.1 % 1 < .2; ctx.fillStyle = '#0a1020'; if (!blink) { ctx.fillRect(x - 1, y - 1, 1, 2); ctx.fillRect(x + 1, y - 1, 1, 2); } else { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); }
         if (!dying) { const word = s.word && s.wordT < 1.9 ? s.word : ''; if (word) letters.write(ctx, word, clamp(x, 40, 140), y + (near ? -14 : 16), '#9fb8e0'); }
     }
-    return {draw, whirl, little, small, sorrow, COLOURS};
+    return {draw, speak, whirl, little, small, sorrow, COLOURS};
 });

@@ -181,7 +181,7 @@
             return best;
         }
         function part(s) { // a boss that must not be shot is only found by what the player fired
-            if (!boss.on || boss.dying > 0 || boss.entering > 0 || boss.def.restraint && s.loose) return null;
+            if (!boss.on || boss.dying > 0 || boss.entering > 0 || s.loose && boss.def.restraint && (boss.def.restraint === true || boss.def.restraint(boss))) return null;
             let best = null, most = 0;
             for (const p of boss.parts) { if (!p.alive || p.solid) continue; const worth = boss.def.lure ? boss.def.lure(boss, p) : (p.weak ? 3 : 2) + (p.open ? 2 : 0); if (worth > most) { most = worth; best = p; } }
             return best;

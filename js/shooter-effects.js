@@ -72,6 +72,12 @@
                     case 'bossPart': burst(e.x, e.y, 24, 100, style, true); break;
                     case 'feed': ring(e.x, e.y, 14, style.inks[1]); break;
                     case 'squeeze': ring(e.x, e.y, 34, style.inks[0]); break;
+                    case 'collide': ring(e.x, e.y, 34, '#ffcf4a'); burst(e.x, e.y, 16, 60, GIFT, true); break;
+                    case 'wallUp': ring(e.x, e.y, 40, '#8c84a8'); break;
+                    case 'wallDown': ring(e.x, e.y, 60, '#ffe066'); burst(e.x, e.y, 18, 90, GIFT, true); break;
+                    case 'spared': ring(e.x, e.y, 16, '#5ff2ff'); break;
+                    case 'tear': burst(e.x, e.y, 16, 110, style, false); break;
+                    case 'channel': ring(e.x, e.y, 30, style.inks[2]); break;
                     case 'dotOut': ring(e.x, e.y, 50, style.inks[2]); break;
                     case 'swallow': burst(e.x, e.y, 4, 26, style, false); break;
                     case 'hatch': ring(e.x, e.y, 20, style.inks[1]); burst(e.x, e.y, 10, 60, style, false); break;

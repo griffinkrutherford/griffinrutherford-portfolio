@@ -576,7 +576,7 @@
                 const {phase, dying, attack} = boss, come = boss.entering > 0;
                 /* It does not arrive. It opens, in the place where it has always been. */
                 const x = come ? 90 : round(boss.x), y = come ? 90 : round(boss.y);
-                const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : (t * 0.11) % 1 > 0.985 ? 1 : 0;
+                const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : phase !== 1 && (t * 0.11) % 1 > 0.985 ? 1 : 0;
                 const wide = dying > 0 ? 1 - smooth(dying * 1.15) : boss.entering > 0 ? smooth(1 - boss.entering * 1.15) : 1 - shut, high = 50 * wide;
                 const echo = phase === 1 && attack.id ? ECHO(attack.id) : phase, art = iris()[echo & 3], aim = clamp(((boss.ship || 90) - x) / 90, -1, 1) * 5, ix = x + round(aim), iy = y + 2;
                 /* The iris, only where the lids leave it bare. */

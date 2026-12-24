@@ -1,6 +1,6 @@
 /* The shooter and the game selector. Serve the site, then: node tests/shooter.browser.cjs  (BROWSER=webkit for Safari's engine) */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium;
@@ -8,7 +8,7 @@ const fs=require('node:fs');
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/shooter-review';fs.mkdirSync(out,{recursive:true});
  const errors=[],only=process.env.PART;
  const open=async(options={},setup)=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control/.test(m.text()))errors.push(m.text());});
   page.on('request',r=>asked.push(r.url()));page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});

@@ -1,13 +1,13 @@
 /* One pixel grid on every screen: the maze is drawn a whole number of device pixels to a game pixel, sits on whole device pixels, and holds no
    half-transparent pixel; the letters are whole multiples of eight device pixels. On the card, which scrolls
    with the page, the corner is only checked at whole ratios; the name on it is a picture. Serve the site, then: node tests/maze-pixels.browser.cjs */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.abs(v/step-Math.round(v/step))<.02;
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[],wrong=[];
  try{
   for(const [width,height,ratio] of [[1440,900,1],[1536,864,1.25],[1280,720,1.5],[1097,617,1.75],[1440,900,2],[320,640,1],[390,844,2],[412,915,2.625],[393,852,3]]){
-   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:ratio}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:ratio}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
    await page.addInitScript(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
    await page.goto(new URL('index.html',root).href);await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin&&window.MazeLevels&&window.createMazeFinaleView);await page.waitForTimeout(400);

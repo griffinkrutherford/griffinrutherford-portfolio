@@ -8,7 +8,7 @@
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES} = data;
     const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual} = window.ShooterSquad;
-    const stillMotion = matchMedia('(prefers-reduced-motion: reduce)'), fingers = matchMedia('(pointer: coarse)');
+    const warning = window.ArcadeWarning, stillMotion = warning.motion('shooter'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
     /* ---------- Pictures, baked once ---------- */
@@ -734,7 +734,7 @@
                 <li><b>After the end</b> There is more. Those bosses cannot simply be shot down. Watch what they do; hints come if you are stuck.</li>
                 <li><b>Dances</b> Nobody shoots. Hit every dancer for 10,000 points.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
     }
     /* A power-up as a picture, twice its size on the page. */
@@ -792,8 +792,8 @@
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
-        ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou()));
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('calm', '')}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }
     const resume = () => { if (state === 'paused') play(); };
@@ -868,6 +868,7 @@
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
+        if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') showMixture(value);
         if (name === 'stop') choose(value);
@@ -1083,8 +1084,14 @@
         if (!loop.running) view.draw(game || demo.game, 5);
     }
 
-    function open({focus} = {}) {
-        if (state !== 'closed') return;
+    /* Every way into the game leads past the warning. */
+    let asking = false;
+    function open(options) {
+        if (state !== 'closed' || asking) return;
+        asking = true;
+        warning.before('shooter', () => { asking = false; enterGame(options); }, () => { asking = false; window.Arcade?.closed(); });
+    }
+    function enterGame({focus} = {}) {
         if (!ui) build();
         document.documentElement.style.setProperty('--scrollbar-gap', `${innerWidth - document.documentElement.clientWidth}px`);
         document.documentElement.classList.add('maze-open');

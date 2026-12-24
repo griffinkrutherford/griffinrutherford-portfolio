@@ -46,10 +46,11 @@ strong.is-sign, .kv-logo.is-sign { width: calc(var(--dot) * var(--dots-wide)); h
 .arcade-machine:not(.is-front) > :not(.arcade-plate) { display: none; }
 /* Behind the glass: the game, or a picture of it until it runs. A little larger than the picture, so no gap shows at the round corners. */
 .arcade-plate { transform-origin: 0 0; background: #07040f center / 100% 100% no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 calc(var(--metre, 0px) * .014 / var(--shrink, 1)) #07040f; }
-.arcade-plate :is(.maze-screen, .arcade-screen) { display: block; width: var(--wide); height: auto !important; min-height: 0; aspect-ratio: auto; overflow: visible; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.arcade-plate :is(.maze-screen, .arcade-screen) { display: block; width: var(--wide); height: 100% !important; min-height: 0; aspect-ratio: auto; overflow: visible; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .arcade-plate .arcade-copy { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; } .arcade-plate .arcade-copy[hidden] { display: none; }
 .arcade-plate.is-between, .arcade-plate.is-between canvas { image-rendering: auto !important; }
 .arcade-ruler { position: absolute; width: 0; height: 100vh; height: 100svh; visibility: hidden; }
+.has-cabinets > :is(.maze-screen, .arcade-screen) { position: absolute; width: 280px; height: 380px !important; visibility: hidden; } /* until its machine is there: the card has its full height from the start; a fixed size, because the games watch this box and set its height */
 .arcade-plate canvas { translate: none !important; } /* the machine puts the picture on the display's pixels */
 .arcade-plate .arcade-screen .kv-marquee { display: none; }
 .arcade-plate .arcade-screen .kv-tube { width: 100%; margin: 0; justify-self: start; } .arcade-plate .arcade-screen canvas { margin: 0; }
@@ -92,7 +93,7 @@ strong.is-sign, .kv-logo.is-sign { width: calc(var(--dot) * var(--dots-wide)); h
     .has-cabinets > :is(.arcade-bar, .maze-caption, .maze-actions) { order: 1; }
     .has-cabinets > .arcade-bar { padding: 8px 0 0; } .has-cabinets > .arcade-bar .arcade-name span { display: none; }
     .has-cabinets > .maze-caption { margin: 2px 0 0; }
-    .has-cabinets > .maze-actions { flex-wrap: nowrap; padding: 6px 0 0; } .has-cabinets > .maze-actions #play-game { flex: 1.5 1 0; }
+    .has-cabinets > .maze-actions { flex-wrap: nowrap; padding: 6px 0 0; } .has-cabinets > .maze-actions #play-game { flex: 1.5 1 0; } .has-cabinets > .maze-actions #maze-levels { flex: 1 1 0; } .has-cabinets > .maze-actions button { min-width: 0; padding-inline: 8px; }
 }
 /* With more width the whole machine stands in the card, and the name and the buttons beside it in the dark. */
 @media (min-width: 700px) {

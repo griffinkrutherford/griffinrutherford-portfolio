@@ -3,13 +3,13 @@
  *   PART=name runs one part, BROWSER=webkit uses Safari's engine, MEASURE=1 only prints the numbers (to compare with an older version).
  * An analyser listens to everything on its way to the speakers; "heard" means a running clock and a signal.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,measure=!!process.env.MEASURE;
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,browser=await engine.launch(engine===chromium?{args:['--autoplay-policy=no-user-gesture-required']}:{}),errors=[],bad=[];
  const check=(name,yes)=>{if(!yes)bad.push(name);console.log(yes?'  ok  ':'  BAD ',name);};
  const open=async route=>{
-  const context=await browser.newContext({viewport:{width:1280,height:860}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const context=await browser.newContext({viewport:{width:1280,height:860}}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   if(route)await page.route('**/audio/arcade/**',route);
   await page.addInitScript(()=>{

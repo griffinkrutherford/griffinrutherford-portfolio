@@ -38,7 +38,7 @@
             const i = next; next = (next + 1) % MAX;
             x[i] = px; y[i] = py; vx[i] = Math.cos(angle) * speed; vy[i] = Math.sin(angle) * speed; age[i] = 0; life[i] = long; phase[i] = chance() * TAU; drag[i] = s.drag; fall[i] = s.fall; kind[i] = s.kind; ink[i] = colour;
         }
-        /* Dozens of shots can land in one picture. Together they get no more sparks than a steady stream, and a third of it at a boss, or the heap of them flickers. */
+        /* Dozens of shots can land in one picture. Together they get no more sparks than a steady stream, a third of it at a boss and the least while it changes phase, or the heap of them flickers. */
         const spark = () => sparks >= 3 && !!(sparks -= 3);
         /* On the beat every piece has five twins around the middle; off the beat they scatter. */
         function burst(px, py, count, speed, s, even) {
@@ -85,7 +85,7 @@
                 }
             },
             step(dt, game, still) {
-                calm = !!still; sparks = Math.min(9, sparks + dt * (game?.boss?.on ? 15 : 45));
+                calm = !!still; sparks = Math.min(9, sparks + dt * (!game?.boss?.on ? 45 : game.boss.ease > 0 ? 6 : 15));
                 for (let i = 0; i < MAX; i++) {
                     if (life[i] <= 0) continue;
                     age[i] += dt; if (age[i] >= life[i]) { life[i] = 0; continue; }

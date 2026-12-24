@@ -65,7 +65,7 @@ function flight(id, difficulty, seed, build = 'bare', {tries = 12, one = false, 
     };
     const going = () => g.time < limit && g.state !== 'done' && g.state !== 'over' && (!one || g.stage.id === id);
     while (going()) {
-        const {move, climb, fire, tap, shift, fuse} = pilot.fly(g), input = {move, climb, drag: 0, lift: 0, fire, tap, shift, fuse}, part = g.stage; log.push(input);
+        const {move, climb, fire, tap, shift, fuse, heard, power} = pilot.fly(g), input = {move, climb, drag: 0, lift: 0, fire, tap, shift, fuse, heard, power}, part = g.stage; log.push(input);
         if (!fly(input)) { if (tried && log.length > worst + 600) { tried = 0; pilot = finder(); } let n = 0; for (const b of g.bullets) if (b.on) n++; if (n > most) most = n; continue; }
         const now = log.length; if (now > worst + 60) { tried = 0; first++; worst = now; at.push(`${part.id}:${part.boss || part.kind}@${g.stageTime.toFixed(0)}=${blame(g)}`); }
         if (tried >= tries) { hits++; given.push(`${at.at(-1)}(${g.ship.x.toFixed(0)},${g.ship.y.toFixed(0)})`); tried = 0; worst = now; continue; }

@@ -971,7 +971,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function toEnding() {
         const last = TRUE_ENDINGS[game.outcome];
         if (last) {
-            letGo(); sound.cue('ending'); early = performance.now() + 1000;
+            letGo(); sound.cue('ending'); if (game.outcome === 'free') early = performance.now() + 1000; // there somebody is still flying and firing when it comes
             showScreen('ending', `<h3>${last[0]}</h3><p>${last[1]}</p><p>${last[2]}</p>
                 <p class="kv-note">${game.score.toLocaleString('en-US')} points. That is the real number. It always was.</p>
                 <div class="kv-actions">${button('finish', 'The end', '', true)}${button('again', `Fly on: round ${game.loop + 2}, faster`)}</div>`);

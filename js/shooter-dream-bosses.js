@@ -203,7 +203,7 @@
                 phases: [{hp: 58, parts: [mouth], attacks: [say, spit]}, {hp: 72, parts: [mouth], attacks: [say, chew, say, spit]}],
                 start(api, phase) { const b = api.boss; if (!b.phase) b.speech = {text: '', said: 0, back: 0, longer: 0, next: 0, open: 0, jaw: .34, choke: 0, stuck: 0, eaten: 0}; b.speech.stuck = 0; },
                 steer(api, phase, out, dt) {
-                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); s.jaw += clamp(max(s.open, s.choke * .7, telling(api.boss) ? api.boss.attack.p * .35 : 0, .34) - s.jaw, -dt * .7, dt * 1.7); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
+                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); s.jaw += clamp(max(s.open, s.choke * .7, telling(api.boss) ? api.boss.attack.p * .35 : 0, .34) - s.jaw, -dt * .28, dt * .9); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
                 },
                 hit(api, part, shot) {
                     const s = api.boss.speech; s.open = max(s.open, .5);
@@ -220,7 +220,7 @@
                 draw(ctx, boss, t, calm) {
                     const s = boss.speech || {jaw: .34, choke: 0}, {dying} = boss;
                     const open = dying ? clamp(.6 + dying) * (1 - dying) : clamp(s.jaw + (calm ? 0 : .04 * sin(t * 2))), n = round(open * (FRAMES - 1)), picture = art()[n];
-                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 9) * 1.5 * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
+                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 5) * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
                     if (dying) { waver(ctx, picture, x, y, dying * 26, t, dying); return; }
                     put(ctx, picture, x, y);
                     /* Down there is somebody who would rather not hear it. */

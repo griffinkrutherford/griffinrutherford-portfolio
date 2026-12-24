@@ -4,10 +4,11 @@
  * Everything that moves lives in fixed pools, so a step makes no garbage.
  * Stages come from shooter-stages.js, worlds and bosses from shooter-worlds.js and shooter-bosses.js. The rules of the
  * worlds after the end are in shooter-dream-rules.js, the power-ups and their mixtures in shooter-powers.js, the fighters beside the ship in shooter-squad.js, Luna in shooter-luna.js.
+ * How hard all of it is: shooter-balance.js.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-rules.js'), require('./shooter-powers.js'), require('./shooter-squad.js'), require('./shooter-luna.js')); else root.ShooterCore = make(root.ShooterDreamRules, root.ShooterPowers, root.ShooterSquad, root.ShooterLuna);
-})(typeof self !== 'undefined' ? self : this, function (makeDream, Powers, Squad, Luna) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-rules.js'), require('./shooter-powers.js'), require('./shooter-squad.js'), require('./shooter-luna.js'), require('./shooter-balance.js'), require('./shooter-layers.js')); else root.ShooterCore = make(root.ShooterDreamRules, root.ShooterPowers, root.ShooterSquad, root.ShooterLuna, root.ShooterBalance, root.ShooterLayers);
+})(typeof self !== 'undefined' ? self : this, function (makeDream, Powers, Squad, Luna, Balance, Layers) {
     'use strict';
 
     const W = 180, H = 270, STEP = 1 / 120, LEFT = 9, RIGHT = 171;
@@ -31,9 +32,9 @@
         rock: {hp: 4, points: 60, w: 9, h: 8, reload: 1e9}, word: {hp: 1, points: 60, w: 7, h: 7, reload: 1e9} // a letter that a boss has said
     };
     const LETTERS = {g: 'grunt', w: 'wing', h: 'heavy', k: 'captor', c: 'courier', s: 'splitter'};
-    /* An item falls after so many kills; so many seconds into a flight one hangs high up; and so often one falls in a boss fight.
+    /* So many seconds into a flight an item hangs high up; how often others fall is in shooter-balance.js.
        Where holding fire is the point, only those that do not shoot (GENTLE). */
-    const ITEMS = Powers.KINDS, ITEM_EVERY = 12, HANGING = [6, 19], BOSS_ITEMS = 15, GENTLE = ['halo', 'slow', 'tide'], HANG_Y = 172;
+    const ITEMS = Powers.KINDS, HANGING = [6, 19], GENTLE = ['halo', 'slow', 'tide'], HANG_Y = 172;
     const OFF = 0, WAIT = 1, PATH = 2, JOIN = 3, SLOT = 4, DIVE = 5, SNARE = 6, FALL = 7, BACK = 8; // BACK: a letter on its way home
     const NONE = Object.freeze({}), HINTS_AT = [20, 40, 60]; // seconds without progress on a boss with a trick
 
@@ -67,15 +68,15 @@
     const wrapX = x => x < 0 ? x + W : x >= W ? x - W : x;
     const turnTo = (from, to, most) => { let d = (to - from) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return from + clamp(d, -most, most); };
 
-    function createGame({data, difficulty = 'drift', seed = 1, start = null, practice = false, wings = [], captives = true}) {
+    function createGame({data, difficulty = 'drift', seed = 1, start = null, practice = false, wings = [], captives = true, balance = 'new'}) {
         const {STAGES, WORLDS, BOSSES} = data, paths = data.compiled || (data.compiled = compilePaths(data.PATHS));
-        const mode = DIFFICULTIES[difficulty], byId = data.byId || (data.byId = Object.fromEntries(STAGES.map(s => [s.id, s])));
+        const mode = DIFFICULTIES[difficulty], tune = Balance.pick(balance, mode.level), byId = data.byId || (data.byId = Object.fromEntries(STAGES.map(s => [s.id, s])));
         let state = seed >>> 0;
         const random = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
         const pool = (n, make) => Array.from({length: n}, make);
 
         const g = {
-            W, H, mode, difficulty, practice, paths, random,
+            W, H, mode, tune, might: 0, difficulty, practice, paths, random,
             time: 0, beat: 0, bpm: 120, scroll: 0, scrollSpeed: 14,
             state: 'ready', timer: 0, stage: null, world: null, stageTime: 0, stagesCleared: 0, loop: 0, highRoad: false,
             score: 0, lives: mode.lives, nextLife: 60000, capsules: 0,
@@ -91,13 +92,13 @@
             items: pool(8, () => ({on: false, kind: '', x: 0, y: 0, t: 0, high: false})),
             beams: pool(6, () => ({on: false, x: 0, dx: 0, y: 0, width: 0, t: 0, tell: 0, hold: 0})),
             wells: pool(6, () => ({on: false, x: 0, y: 0, x0: 0, pull: 0, sway: 0, rate: 0, t: 0, left: 0})),
-            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90, lift: 0},
+            boss: {on: false, def: null, x: 90, y: -60, phase: 0, hp: 0, maxHp: 1, parts: [], attack: {id: '', state: 'rest', t: 0, p: 0, index: 0}, hurt: 0, entering: 0, dying: 0, t: 0, ease: 0, fresh: -1, ship: 90, lift: 0, attacks: [], layer: null, turns: 0, warn: null, warned: 0},
             events: pool(64, () => ({type: '', x: 0, y: 0, role: '', hue: -1, value: 0, beat: false})), eventCount: 0,
             grid: {cols: 8, rows: 0, joined: 0, offset: 0, t: 0}
         };
         const ship = g.ship, boss = g.boss, out = {x: 0, y: 0};
         const launched = new Int16Array(64), shown = new Set();
-        let volley = 0, lastKind = '', nextItem = 0, formationOrder = [], entries = [], entryTimer = 0, entryAt = 0, diveTimer = 0, slotFire = 0, bag = [], capacity = 0, squad = 0, hunt = false, litAt = -1, cargo = '';
+        let volley = 0, lastKind = '', nextItem = 0, formationOrder = [], entries = [], entryTimer = 0, entryAt = 0, diveTimer = 0, slotFire = 0, bag = [], capacity = 0, squad = 0, hunt = false, litAt = -1, force = 0, sinceItem = 0, itemAt = 7, cargo = '';
 
         function emit(type, x = 0, y = 0, value = 0, role = '', hue = -1, beat = false) {
             if (g.eventCount >= g.events.length) return;
@@ -138,7 +139,7 @@
             g.scrollSpeed = stage.speed || (stage.kind === 'boss' ? 26 : 16);
             for (const list of [g.shots, g.bullets, g.items, g.beams, g.wells]) for (const thing of list) thing.on = false;
             for (const e of g.enemies) e.state = OFF;
-            luna.begin(stage); boss.on = false; flank.clear(); flank.settle(); cargo = captives && Squad.CARGO[id] || ''; nextItem = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
+            luna.begin(stage); boss.on = false; flank.clear(); flank.settle(); cargo = captives && Squad.CARGO[id] || ''; nextItem = 0; itemAt = 7; force = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
             (rules.wells || []).forEach((w, i) => { const well = g.wells[i]; well.on = true; well.x = well.x0 = w.x; well.y = w.y; well.pull = w.pull; well.sway = w.sway || 0; well.rate = w.rate || 0; well.t = 0; well.left = Infinity; });
             entries = []; formationOrder = []; g.left = 0; squad = 0; hunt = false;
             dream.begin(); g.hint = 0; g.out = g.safety = false; g.outcome = ''; // out: the ship has left the picture; outside: the room it has there
@@ -180,7 +181,7 @@
                 const e = g.enemies[i];
                 if (e.state !== OFF) continue;
                 const r = ROLES[role];
-                e.role = role; e.hp = r.hp > 1 ? Math.max(1, Math.round(r.hp * (role === 'rock' ? 1 : mode.hp))) : 1; e.hue = hue; e.hurt = 0; e.t = 0; e.d = 0; e.ox = e.oy = 0; e.carry = false; e.cargo = ''; if (role === 'captor') { e.cargo = cargo; cargo = ''; } e.snare = 0; e.home = false; e.vx = e.vy = 0; e.a = DOWN;
+                e.role = role; e.hp = r.hp > 1 ? Math.max(1, Math.round(r.hp * (role === 'rock' ? 1 : mode.hp))) : tune.tough && role !== 'mote' && r.reload < 1e8 && random() < tune.tough * g.might ? 2 : 1; e.hue = hue; e.hurt = 0; e.t = 0; e.d = 0; e.ox = e.oy = 0; e.carry = false; e.cargo = ''; if (role === 'captor') { e.cargo = cargo; cargo = ''; } e.snare = 0; e.home = false; e.vx = e.vy = 0; e.a = DOWN;
                 e.dancer = role === 'dancer'; e.fire = r.reload * (.6 + random()); e.n = i; e.wall = 0; dream.born(e);
                 return e;
             }
@@ -255,9 +256,10 @@
             shoot(e.x, e.y + 5, a, 82);
             if (e.role === 'heavy' && mode.level > 0) { shoot(e.x, e.y + 5, a - .28, 78); shoot(e.x, e.y + 5, a + .28, 78); }
         }
+        const press = () => tune.worldOf(g.world.id) * (1 + tune.foes * g.might); // how hard a formation goes at this ship
         let halfBeat = false; // true on the step that crosses a half beat
         function reload(e, dt, rate) {
-            e.fire -= dt * rate * mode.fire * (g.stage.fire || 1);
+            e.fire -= dt * rate * mode.fire * (g.stage.fire || 1) * (1 + (press() - 1) * .5);
             if (e.fire <= 0 && (!g.rules.beat || halfBeat)) { e.fire = ROLES[e.role].reload * (.8 + random() * .5); enemyShot(e); }
         }
 
@@ -278,7 +280,7 @@
             let waiting = 0, away = 0;
             for (const e of g.enemies) { if (e.state === SLOT) waiting++; else if (e.state === DIVE || e.state === SNARE) away++; }
             const few = g.left <= 6 ? 1.8 : g.left <= 12 ? 1.3 : 1;
-            diveTimer -= dt * mode.dives * (g.stage.dives || 1) * few;
+            diveTimer -= dt * mode.dives * (g.stage.dives || 1) * few * press();
             if (diveTimer <= 0 && waiting && away < mode.divers + (few > 1 ? 1 : 0)) {
                 diveTimer = 1.5 + random() * .9;
                 let pick = Math.floor(random() * waiting), chosen = null;
@@ -294,7 +296,7 @@
                     }
                 }
             }
-            slotFire -= dt * mode.fire * (g.stage.fire || 1);
+            slotFire -= dt * mode.fire * (g.stage.fire || 1) * press();
             if (slotFire <= 0 && waiting && (!g.rules.beat || halfBeat)) {
                 slotFire = 1.9 + random();
                 let pick = Math.floor(random() * waiting);
@@ -388,9 +390,10 @@
         /* Items that nobody has to be shot for. */
         function offer() {
             const {kind} = g.stage;
-            if (kind === 'scroll' && nextItem < HANGING.length && g.stageTime >= HANGING[nextItem]) { nextItem++; put(nextKind(), 30 + random() * 120, -10, true); }
-            if (kind !== 'boss' || !boss.on || boss.dying > 0 || boss.t < 7 + nextItem * BOSS_ITEMS) return;
-            nextItem++;
+            if (powers.resting()) return;
+            if (kind === 'scroll' && nextItem < tune.hanging && g.stageTime >= HANGING[nextItem]) { nextItem++; put(nextKind(), 30 + random() * 120, -10, true); }
+            if (kind !== 'boss' || !boss.on || boss.dying > 0 || boss.t < itemAt) return;
+            itemAt = Math.max(boss.t, itemAt) + tune.bossItems;
             if (!g.out && boss.last?.kind !== 'power') dropItem(24 + random() * 132, -8);
         }
 
@@ -407,7 +410,11 @@
             e.state = OFF;
             if (e.carry || e.cargo) flank.free(e.cargo || Squad.OWN, e.x, e.y - 12);
             if (e.role === 'courier') dropCapsule(e.x, e.y);
-            else if (!e.dancer && e.role !== 'rock' && ++g.kills % ITEM_EVERY === 0) dropItem(e.x, e.y);
+            else if (!e.dancer && e.role !== 'rock') {
+                g.kills++;
+                if (tune.last && g.might >= tune.layer && g.stage.kind !== 'boss' && g.kills % tune.last === 0) enemyShot(e); // its last shot
+                 if (++sinceItem >= tune.kills && !powers.resting()) { sinceItem = 0; dropItem(e.x, e.y); }
+            }
             if (e.role === 'splitter') for (let side = -1; side <= 1; side += 2) {
                 const m = spawn('mote', e.hue);
                 if (!m) break;
@@ -438,7 +445,7 @@
             well(x, y, pull, seconds) { const w = free(g.wells); if (!w) return; w.on = true; w.x = w.x0 = x; w.y = y; w.pull = pull; w.sway = 0; w.rate = 0; w.t = 0; w.left = seconds; },
             get ship() { return ship.x; }, get beat() { return g.beat; }, get level() { return mode.level; }, get time() { return boss.t; },
             /* For bosses that break the rules: the game itself, the player's hands, and the tools to change things. */
-            g, boss, mode, dream, emit, gain, struck: () => struck(), endPhase: () => endPhase(), hands: null,
+            g, boss, mode, dream, emit, gain, knock() { force += 1 / SPAN; return Balance.worth(tune, force); }, struck: () => struck(), endPhase: () => endPhase(), hands: null,
             clear() { for (const b of g.bullets) b.on = false; for (const b of g.beams) b.on = false; }
         };
         function arrive(def) {
@@ -447,13 +454,17 @@
             for (let n = 0; n < def.phases.length; n++) for (let t = 0; t < 60; t += .25) { def.move(t, n, out); top = Math.min(top, out.y - def.h / 2); }
             boss.lift = Math.max(0, 13 - top);
             boss.on = true; boss.def = def; boss.t = 0; boss.entering = 1; boss.dying = 0; boss.hurt = 0; boss.x = 90; boss.y = -def.h;
-            boss.fresh = -1; setPhase(0);
+            boss.fresh = -1; boss.turns = 0; setPhase(0);
         }
         function setPhase(n) {
             const phase = boss.def.phases[n];
-            boss.phase = n; boss.maxHp = boss.hp = Math.round(phase.hp * mode.hp * (1 + g.loop * .1)); boss.ease = n ? 1 : 0;
-            boss.parts = phase.parts.map(p => ({id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, weak: !!p.weak, hp: p.hp ? Math.max(1, Math.round(p.hp * mode.hp)) : 0, solid: !p.weak && !p.hp, alive: true, open: true, hue: -1, hurt: 0, def: p}));
+            boss.phase = n; boss.maxHp = boss.hp = Math.round(phase.hp * mode.hp * tune.lifeOf(boss.def.id) * (1 + g.loop * .1)); boss.ease = n ? 1 : 0;
+            boss.parts = phase.parts.map(p => ({id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, weak: !!p.weak, hp: p.hp ? Math.max(1, Math.round(p.hp * mode.hp * tune.lifeOf(boss.def.id))) : 0, solid: !p.weak && !p.hp, alive: true, open: true, hue: -1, hurt: 0, def: p}));
             const a = boss.attack; a.index = 0; a.state = 'rest'; a.t = 0; a.p = 0; a.id = phase.attacks[0].id;
+            const names = tune.ownBy[boss.def.id] || [];
+            boss.attacks = phase.attacks.slice(); // its own, and on Abyss others put in between
+            for (let i = 0; i < Math.min(tune.own, names.length); i++) boss.attacks.splice(Math.min(boss.attacks.length, 1 + i * 2), 0, Layers.OWN[names[(n + i) % names.length]]);
+            boss.layer = boss.warn = null;
             boss.def.start?.(api, phase);
         }
         function runBoss(dt) {
@@ -488,15 +499,22 @@
                 if (p.hurt > 0) p.hurt = Math.max(0, p.hurt - dt * 6);
             }
             if (boss.ease > 0) return;
-            const attack = phase.attacks[a.index], length = a.state === 'tell' ? attack.tell : a.state === 'fire' ? attack.length : attack.rest;
+            const {attacks} = boss, attack = attacks[a.index], length = a.state === 'tell' ? attack.tell : a.state === 'fire' ? attack.length : attack.rest * tune.rest * (1 - tune.rush * g.might);
             a.t += dt; a.p = Math.min(1, a.t / length);
-            if (a.state === 'fire' && ship.dead <= 0) attack.step(a.t, dt, api);
+            if (a.state === 'fire' && ship.dead <= 0) {
+                attack.step(a.t, dt, api);
+                if (boss.layer && a.t > Layers.WARN) boss.layer.step(a.t - Layers.WARN, dt, api, 1 + tune.thick * g.might);
+            }
+            boss.warn = a.state === 'tell' && attack.from ? attack.from : a.state === 'fire' && boss.layer && a.t < Layers.WARN ? boss.layer.from : null; // where light gathers besides
+            boss.warned = a.state === 'tell' ? a.p : a.t / Layers.WARN;
             if (a.t >= length) {
                 a.t = 0; a.p = 0;
-                if (a.state === 'rest') { if (boss.fresh === boss.phase) a.index = (a.index + 1) % phase.attacks.length; boss.fresh = boss.phase; a.state = 'tell'; a.id = phase.attacks[a.index].id; }
-                else a.state = a.state === 'tell' ? 'fire' : 'rest';
+                if (a.state === 'rest') { if (boss.fresh === boss.phase) a.index = (a.index + 1) % attacks.length; boss.fresh = boss.phase; a.state = 'tell'; a.id = attacks[a.index].id; }
+                else if (a.state === 'tell') { a.state = 'fire'; boss.layer = g.might >= tune.layer && !boss.def.whole ? Layers.LAYERS[attack.over || Layers.TURNS[boss.turns++ % Layers.TURNS.length]] : null; }
+                else { a.state = 'rest'; boss.layer = null; }
             }
         }
+        const SPAN = 2; // seconds over which the damage is counted together
         /* Returns true when the shot is used up. */
         function hitBoss(s) {
             if (boss.def.shot) return boss.def.shot(api, s);
@@ -505,9 +523,10 @@
                 const own = boss.entering > 0 || boss.ease > 0 ? '' : boss.def.hit?.(api, p, s);
                 if (own) { if (own === 'deflect') emit('deflect', s.x, s.y); return true; }
                 const safe = boss.entering > 0 || boss.ease > 0 || p.solid || !p.open;
-                let damage = s.p.force * s.weight; // the ships at its side do less to a boss
+                let damage = s.p.force * s.weight; // the ships at its side do less to a boss, and the more hits it, the less each does
                 if (p.hue >= 0 && s.hue >= 0 && s.hue !== p.hue) damage *= mode.wrong;
                 if (safe || !damage) { emit('deflect', s.x, s.y); return true; }
+                force += damage / SPAN; damage *= Balance.worth(tune, force);
                 if (g.time - litAt > .42) { litAt = g.time; p.hurt = boss.hurt = 1; } // it lights up about twice a second at most, whatever hits it
                 g.chainTime = Math.max(g.chainTime, 2);
                 if (!s.loose) gain(10 * (s.beat ? 2 : 1) * g.multiplier * (1 + height()));
@@ -528,7 +547,7 @@
             for (const b of g.beams) b.on = false;
             for (const w of g.wells) if (w.left !== Infinity) w.on = false;
             if (boss.phase + 1 < boss.def.phases.length) { setPhase(boss.phase + 1); emit('bossPhase', boss.x, boss.y, boss.phase); return; }
-            boss.hp = 0; boss.dying = .001;
+            boss.hp = 0; boss.dying = .001; boss.warn = null;
             for (const e of g.enemies) if (e.state !== OFF) { e.state = OFF; emit('kill', e.x, e.y, 0, e.role, e.hue); }
             emit('bossDown', boss.x, boss.y, gain((3000 + 1000 * WORLDS.indexOf(g.world) + (g.stage.final ? 20000 : 0)) * (boss.t < 60 && !boss.def.whole ? 2 : 1)));
         }
@@ -587,7 +606,7 @@
         function struck() {
             if (ship.safe > 0 || ship.dead > 0 || ship.taken > 0 || g.state !== 'play' || boss.dying > 0) return;
             unlink();
-            if (ship.halo) { ship.halo = false; ship.safe = 1.4; emit('playerHit', ship.x, ship.y, 0, 'halo'); return; }
+            if (ship.halo) { ship.halo = false; ship.safe = tune.after; emit('playerHit', ship.x, ship.y, 0, 'halo'); return; }
             g.lives--; ship.dead = 1.7; powers.clear();
             emit('playerHit', ship.x, ship.y, g.lives, 'ship');
         }
@@ -743,7 +762,7 @@
                 if (g.timer <= 0 && !falling && !flank.adrift() && ship.dead <= 0 && ship.taken <= 0) advance();
                 return;
             }
-            g.stageTime += dt;
+            g.stageTime += dt; force *= 1 - dt / SPAN; g.might += (Balance.mightOf(g) - g.might) * Math.min(1, dt / 2);
             if (g.chainTime > 0 && (g.chainTime -= dt) <= 0) unlink();
             const rule = g.rules.mirror;
             if (rule) {
@@ -790,7 +809,7 @@
         g.credits = () => { if (g.state === 'ending' && g.stage.onward) { g.state = 'credits'; ship.safe = 1e9; for (const s of g.shots) s.on = false; } };
         g.onward = () => { const {onward} = g.stage; if ((g.state === 'ending' || g.state === 'credits') && onward) { ship.safe = 0; begin(onward); } };
         g.drain = () => { g.eventCount = 0; };
-        g.begin = begin; g.take = powers.take;
+        g.begin = begin; g.take = powers.take; g.resting = powers.resting;
         wings.forEach(kind => flank.join(kind));
         begin(start || STAGES[0].id);
         return g;

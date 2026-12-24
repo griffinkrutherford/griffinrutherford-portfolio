@@ -104,7 +104,7 @@
                     if (r.fall < 1) return 'deflect';
                     part.hurt = 1; r.stuck = min(r.stuck, 40);
                     api.emit('hit', b.x + part.x, b.y + part.y, 1, 'boss');
-                    if (++r.wake[lid.wall] > NEED[api.mode.level] - .7) { r.wake.fill(0); r.from = r.wall; r.wall = lid.wall; r.fall = 0; r.open = 0; api.dream.turnRoom(lid.wall); }
+                    if ((r.wake[lid.wall] += api.knock()) > NEED[api.mode.level] - .7) { r.wake.fill(0); r.from = r.wall; r.wall = lid.wall; r.fall = 0; r.open = 0; api.dream.turnRoom(lid.wall); }
                     return 'taken';
                 },
                 /* Its glass would flicker as it turns over in the air, so it falls in shadow. */

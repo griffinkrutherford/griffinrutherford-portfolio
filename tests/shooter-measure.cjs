@@ -5,7 +5,7 @@
  *           full: two fused fighters at its side, items as they fall. best: the same, and a strong mixture whenever the game allows one.
  */
 const {core, data} = require('./shooter-sim.cjs'), pilots = require('../js/shooter-pilot.js'), Squad = require('../js/shooter-squad.js');
-const SKILLS = {new: {every: 30, misses: .45}, practiced: {every: 14, misses: .25}, expert: {every: 5}};
+const SKILLS = {new: {every: 30, misses: .45, sway: 14}, practiced: {every: 14, misses: .25, sway: 7}, expert: {every: 5}};
 const FULL = ['star+star', 'star+crab'], STRONG = ['echo', 'bloom'], NEAR = 34;
 const SHIPS = {bare: () => ({wings: [], captives: false}), usual: world => ({wings: Squad.usual(world)}), full: () => ({wings: FULL}), best: () => ({wings: FULL})};
 
@@ -17,7 +17,7 @@ function measure({stage, difficulty, ship, skill, seed, limit = 420, mixture = S
     const phases = [];
     g.lives = 99;
     while (g.time < limit && g.state !== 'done' && g.state !== 'over') {
-        if (ship === 'best' && !g.power.b && g.state === 'play' && ++wait > 60) { wait = 0; for (const kind of mixture) g.take(kind); }
+        if (ship === 'best' && !g.power.b && !g.resting() && g.state === 'play' && ++wait > 60) { wait = 0; for (const kind of mixture) g.take(kind); }
         g.step(pilot.fly(g));
         if (ship === 'bare') for (const i of g.items) if (i.kind !== 'capsule') i.on = false;
         for (let i = 0; i < g.eventCount; i++) { const e = g.events[i]; if (e.type === 'playerHit') { hits++; if (e.role !== 'halo') lives++; } }

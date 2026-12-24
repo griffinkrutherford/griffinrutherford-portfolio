@@ -19,6 +19,7 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
  const up=page=>page.locator('.arcade-warning').evaluateAll(all=>all.some(d=>d.open)),shown=page=>page.waitForSelector('.arcade-warning[open]'),playing=(page,game)=>page.waitForSelector(BOX[game]+'[open]'),none=(page,game)=>page.locator(BOX[game]+'[open]').count().then(n=>assert.equal(n,0,'the game has not opened'));
  const focus=page=>page.evaluate(()=>document.activeElement.dataset.warning||document.activeElement.id),settle=page=>page.waitForTimeout(450); // a double tap counts once
  const calmer=(page,game)=>page.evaluate(g=>ArcadeWarning.motion(g).matches,game),leave=(page,game)=>page.evaluate(b=>document.querySelector(b).close(),BOX[game]);
+ const back=async page=>{await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.arcade-warning').open);}; // WebKit closes a moment after the key
  const part=async(name,run)=>{if(!only||only===name){await run();console.log('ok',name);}};
  try{
   await part('warning',async()=>{
@@ -31,16 +32,17 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
     const still=await page.screenshot();await page.waitForTimeout(2500);assert((await page.screenshot()).equals(still),'a still picture, and no clock');
     await page.keyboard.press('ArrowRight');assert.equal(await focus(page),'go');await page.keyboard.press('ArrowRight');assert.equal(await focus(page),'calm');await page.locator('#arcade-warning-title').focus();
     if(process.env.BROWSER!=='webkit'){await page.keyboard.press('Tab');assert.equal(await focus(page),'go');await page.keyboard.press('Tab');assert.equal(await focus(page),'calm');} // Safari leaves buttons out of Tab until it is told otherwise
-    await page.keyboard.press('Escape');assert.equal(await up(page),false);await none(page,game);assert.equal(await focus(page),'play-game');
+    await back(page);await none(page,game);assert.equal(await focus(page),'play-game');
+    await page.keyboard.press('Enter');await shown(page);await page.evaluate(()=>{document.querySelector('.arcade-warning').close();});await page.waitForTimeout(100);await none(page,game); // closed by the browser: Play still asks again
     await page.keyboard.press('Enter');await shown(page);await page.locator('[data-warning="go"]').focus();assert.equal(await page.evaluate(()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}))),false,'a held key is ignored');
     await page.keyboard.press('Enter');await playing(page,game);assert.equal(await up(page),false);
     await leave(page,game);await page.locator('#play-game').click();await playing(page,game);assert.equal(await up(page),false,'once per visit');await leave(page,game);
     // Always there to read again.
     if(game==='maze')await page.locator('#maze-levels').click();else{await page.locator('#play-game').click();await page.locator('.kv-dialog [data-act="help"]').click();}
-    await page.getByRole('button',{name:'Seizure warning'}).click();assert.equal(await up(page),true);await page.keyboard.press('Escape');assert.equal(await up(page),false);assert(await page.locator(BOX[game]).evaluate(d=>d.open),'the game is still open behind it');await context.close();
+    await page.getByRole('button',{name:'Seizure warning'}).click();assert.equal(await up(page),true);await back(page);assert(await page.locator(BOX[game]).evaluate(d=>d.open),'the game is still open behind it');await context.close();
     // Every other way in: codes, the level map, the game's own functions, and the arrows from one game to the other.
     const code=await open(game,{},'index.html',()=>{localStorage.setItem('arcadeCodes.maze','9-3');localStorage.setItem('arcadeCodes.shooter','10-F');}),q=code.page;
-    if(game==='maze'){await q.locator('#maze-levels').click();await shown(q);await none(q,game);await q.keyboard.press('Escape');assert.equal(await focus(q),'maze-levels');await q.evaluate(()=>MazeGame.start());await shown(q);await none(q,game);await q.keyboard.press('Escape');await q.evaluate(()=>MazeGame.levels());}
+    if(game==='maze'){await q.locator('#maze-levels').click();await shown(q);await none(q,game);await back(q);assert.equal(await focus(q),'maze-levels');await q.evaluate(()=>MazeGame.start());await shown(q);await none(q,game);await back(q);await q.evaluate(()=>MazeGame.levels());}
     else await q.evaluate(()=>ShooterGame.open());
     await shown(q);await none(q,game);await settle(q);await q.locator('[data-warning="go"]').click();await playing(q,game);
     await q.evaluate(([a,b])=>{Arcade.change(a,b,1);},[game,OTHER[game]]);await shown(q);await none(q,OTHER[game]);assert.match(await q.locator('#arcade-warning-text').innerText(),SAY[OTHER[game]],'each game has its own');await code.context.close();
@@ -59,7 +61,7 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
     await page.screenshot({path:`${out}/${game}-${width}x${height}-${reducedMotion}.png`});await settle(page);await page.locator('[data-warning="go"]')[touch?'tap':'click']();await playing(page,game);await context.close();
    }
    // The second half of a double tap on Play chooses nothing.
-   const {context,page}=await open('maze',{viewport:{width:390,height:844},hasTouch:true,isMobile:true});await page.evaluate(()=>{ArcadeWarning.read('maze');});const b=await page.locator('[data-warning="go"]').boundingBox();await page.keyboard.press('Escape');await page.evaluate(()=>{ArcadeWarning.read('maze');});await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);assert.equal(await up(page),true);await settle(page);await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);assert.equal(await up(page),false);await context.close();
+   const {context,page}=await open('maze',{viewport:{width:390,height:844},hasTouch:true,isMobile:true});await page.evaluate(()=>{ArcadeWarning.read('maze');});const b=await page.locator('[data-warning="go"]').boundingBox();await back(page);await page.evaluate(()=>{ArcadeWarning.read('maze');});await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);assert.equal(await up(page),true);await settle(page);await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);assert.equal(await up(page),false);await context.close();
   });
   await part('calm',async()=>{
    for(const game of ['maze','shooter']){

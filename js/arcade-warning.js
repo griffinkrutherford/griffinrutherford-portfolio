@@ -57,6 +57,7 @@
             const choice = event.target.closest('[data-warning]')?.dataset.warning; if (choice) close(choice);
         });
         page.addEventListener('cancel', event => { event.preventDefault(); close(null); });
+        page.addEventListener('close', () => { if (!page.open) close(null); }); // a browser may close it without asking: that is turning back, too
         page.addEventListener('keydown', event => {
             const by = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[event.key];
             // A key still held down from the Play button chooses nothing.

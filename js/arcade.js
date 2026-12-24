@@ -74,10 +74,10 @@
         };
     })();
     /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. */
-    const glows = new WeakMap();
+    const glows = new WeakMap(), shown = new Set();
     const tube = {
         get on() { return document.documentElement.dataset.tube !== 'off'; },
-        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
+        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; for (const show of shown) if (show.el.isConnected) show(); else shown.delete(show); try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
         /* Lays the glass over a box whose game pixels are `scale` CSS pixels wide, all on whole device pixels. Pixels too small for lines
            or for three colors go without: they would only turn dark, or shimmer. */
         lay(box, scale) {
@@ -107,15 +107,15 @@
             for (let i = 0; i < 2; i++) soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
         },
         /* Makes a button the switch. */
-        button(el) { const show = () => { el.textContent = `CRT ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); el.onclick = () => { tube.on = !tube.on; show(); }; }
+        button(el) { const show = () => { el.textContent = `CRT ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); show.el = el; shown.add(show); el.onclick = () => { tube.on = !tube.on; }; }
     };
     try { if (localStorage.getItem('arcadeTube') === 'off') document.documentElement.dataset.tube = 'off'; } catch (error) { /* storage is blocked */ }
     window.Arcade = {pixels, full, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '18';
-    const shooter = ['dream-rules', 'powers', 'squad', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
+    const VERSION = '20';
+    const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], biggest: ratio => Math.ceil(350 / 270 * ratio), styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', ...shooter, 'js/shooter.js']}
+        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
     ];
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');

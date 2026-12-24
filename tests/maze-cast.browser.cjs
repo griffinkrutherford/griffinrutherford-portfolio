@@ -1,12 +1,12 @@
 /* Everybody on every level, in every state they can be drawn in: walking all four ways, waiting at home, wrapped, torn, blown home, dazed and caught.
    Nothing may be missing. Serve the site, then: node tests/maze-cast.browser.cjs */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/';
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[];
  try{
   for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
-   const context=await browser.newContext({viewport}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+   const context=await browser.newContext({viewport}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
    await page.addInitScript(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
    await page.goto(new URL('index.html',root).href);

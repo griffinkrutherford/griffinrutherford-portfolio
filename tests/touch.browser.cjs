@@ -2,7 +2,7 @@
    BROWSER=webkit uses Safari's engine. Chromium gets real touches through its debugger; Playwright's WebKit has none for
    drags, so there the same pointer events are made in the page. SCREENSHOT_DIR=folder keeps the pictures. */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs');
 (async()=>{
  const safari=process.env.BROWSER==='webkit',engine=safari?webkit:chromium;let browser;
@@ -11,7 +11,7 @@ const fs=require('node:fs');
  // A new browser for every game: Playwright's WebKit drops to a few frames a second after some pages with film in them.
  const open=async(w,h)=>{
   await browser?.close();browser=await engine.launch({headless:true});
-  const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();
+  const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();await throughWarning(page);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);

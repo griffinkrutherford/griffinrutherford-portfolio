@@ -3,12 +3,12 @@
  *   PART=shooter|decode|missing|maze runs one part, BROWSER=webkit uses Safari's engine.
  * Every sound source the games start is written down, with the time it was asked for and the time it was due.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,browser=await engine.launch(engine===chromium?{args:['--autoplay-policy=no-user-gesture-required']}:{}),errors=[];
  const open=async(route)=>{
-  const context=await browser.newContext({viewport:{width:1280,height:860}}),page=await context.newPage(),asked=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/audio\/arcade/.test(r.url()))asked.push(r.url().replace(/.*arcade\/|\.mp3.*/g,''));});
+  const context=await browser.newContext({viewport:{width:1280,height:860}}),page=await context.newPage(),asked=[];await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/audio\/arcade/.test(r.url()))asked.push(r.url().replace(/.*arcade\/|\.mp3.*/g,''));});
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   if(route)await page.route('**/audio/arcade/**',route);
   await page.addInitScript(()=>{

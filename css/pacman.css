@@ -135,6 +135,8 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 @media (prefers-reduced-motion: reduce) {
     .maze-panel { animation: none; }
 }
+:root[data-calm~="maze"] .maze-panel { animation: none; } /* the calmer picture (js/arcade-warning.js) */
+:root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::after { display: none; }
 @media (prefers-reduced-transparency: reduce) {
     .maze-panel { background: rgb(var(--glass-base)); }
     .maze-dialog::backdrop { background: #07040f; }

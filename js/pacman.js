@@ -9,14 +9,14 @@
  */
 (function () {
     'use strict';
-    const core = window.PacmanCore, pixels = window.PacmanArt;
+    const core = window.PacmanCore, pixels = window.PacmanArt, warning = window.ArcadeWarning;
     const demoCanvas = document.getElementById('pacman-maze');
-    if (!core || !pixels || !demoCanvas || !window.createMazeFigures) return;
+    if (!core || !pixels || !demoCanvas || !window.createMazeFigures || !warning) return;
 
     const {UP, LEFT, DOWN, RIGHT, STEP} = core;
     const base = location.pathname.includes('/legacy/') ? '../' : '';
     const here = document.currentScript ? new URL('.', document.currentScript.src).href : `${base}js/`;
-    const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const stillMotion = warning.motion('maze'); // the device asks for it, or the calmer picture is on
     const TILE = pixels.TILE;
 
     /* ---------- Drawing ---------- */
@@ -244,6 +244,7 @@
             const prize = game.fruit || game.item;
             if (prize && !(prize.left < 2 && Math.floor(prize.left * 4) % 2)) place(art.fruit[prize.name] || skin.fruit[prize.name], {x: prize.t % maze.W, y: (prize.t / maze.W) | 0}, 0, Math.floor(time * 3) % 2 ? -1 : 0);
             const pac = between(game, game.pac, 0, blend);
+            if (stage) skin.luna.draw(ctx, game, time, place);
             drawPac(game, pac, time);
             if (game.state !== 'clear' && !(game.state === 'dying' && game.timer < 1.2)) {
                 game.ghosts.forEach((g, i) => { if (!(game.freeze > 0 && g.state === 'eyes' && g.t === popups[popups.length - 1]?.t)) drawGhost(g, game, between(game, g, i + 1, blend), time); });
@@ -284,6 +285,7 @@
                 if (event.points) popups.push({points: event.points, t: event.t, time});
                 if (event.type === 'press') { skin.pressed.tiles = game.zone.slice(); skin.pressed.until = time + 0.35; }
                 deep?.hear?.(event, game);
+                skin?.luna.saw(event, maze);
                 burst(event, game);
             },
             clear() { popups = []; sparks = []; },
@@ -314,7 +316,7 @@
 
     /* ---------- The self-playing demo ---------- */
 
-    let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, showing = false, overSince = 0, tour = 0;
+    let demo, demoMaze = core.mazes.wide, demoStage = null, demoVisible = false, demoWanted = true, gameOpen = false, asking = false, showing = false, overSince = 0, tour = 0;
     const demoView = createView(demoCanvas), pilots = new Map();
     const pilotFor = maze => { if (!pilots.has(maze)) pilots.set(maze, core.createPilot(maze)); return pilots.get(maze); };
     const streets = {wide: window.MazeLayouts.build(core, 'firstquarter', 'wide'), tall: window.MazeLayouts.build(core, 'firstquarter', 'tall')};
@@ -344,19 +346,19 @@
         demoView.draw(demo, time, blend);
     });
     function updateDemo() {
-        const run = (gameOpen ? showing : demoVisible && demoWanted) && !document.hidden && !stillMotion.matches;
+        const run = (gameOpen ? showing : demoVisible && demoWanted && !asking) && !document.hidden && !stillMotion.matches;
         if (run) demoLoop.start(); else demoLoop.stop();
         demoCanvas.dataset.running = String(run);
     }
     const demoBox = demoCanvas.parentElement;
-    new ResizeObserver(([entry]) => {
+    new ResizeObserver(([entry]) => requestAnimationFrame(() => { // not in the same turn: the picture can change the box that is being watched
         // The screen hugs the maze, because a whole-number size rarely fills the width.
         const card = demoBox.matches('.maze-screen');
         demoSize = [entry.contentRect.width, card ? Infinity : entry.contentRect.height];
         demoView.fit(...demoSize, demoMaze, demoStage);
-        if (card) requestAnimationFrame(() => { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; demoView.settle(); });
+        if (card) { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; demoView.settle(); }
         if (!demoLoop.running) demoView.draw(demo, 0);
-    }).observe(demoBox);
+    })).observe(demoBox);
     new IntersectionObserver(entries => { demoVisible = entries[entries.length - 1].isIntersecting; updateDemo(); }).observe(demoCanvas);
     document.addEventListener('visibilitychange', updateDemo);
     stillMotion.addEventListener('change', updateDemo);
@@ -377,7 +379,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 10 : 5; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 13 : 8; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -387,12 +389,12 @@
             el.onload = done; el.onerror = fail;
             document.head.append(el);
         });
-        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'arcade-menu.js', 'maze-menu.js', 'maze-screens.js'].map(add))
+        return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-luna.js', 'maze-levels.js', 'maze-progress.js',
+            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'luna-sprites.js', 'maze-luna-look.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-samples.js', 'maze-recordings.js', 'arcade-menu.js', 'maze-menu.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
-                window.addMazeDreamSound(sound); window.addMazeRecordings(sound); skin = made;
+                window.addMazeDreamSound(sound); window.addMazeRecordings(sound); made.luna = window.createMazeLunaLook(kit, made); skin = made;
                 return true;
             })
             .catch(() => false)); // without them Coin Street still plays
@@ -449,6 +451,8 @@
             if (type === 'clear') run([392, 494, 587, 784, 988], 0.1, 0.24, 'triangle', 0.8);
             if (type === 'start') run(tune, 0.13, 0.16, wave, 0.7 * soft);
             if (type === 'chain') run([880, 1175], 0.05, 0.1, 'triangle', 0.5);
+            if (type === 'luna-bark') run([880, 1320], 0.06, 0.07, 'triangle', 0.4);
+            if (type === 'luna-bye') run([784, 988, 1175], 0.09, 0.12, 'triangle', 0.3);
             if (type === 'item') run([523, 784, 1047, 1568], 0.05, 0.12, 'square', 0.25);
             if (type === 'portal') this.note(300, 1200, 0.16, 'sine', 0.6);
             if (type === 'tell') this.note(880, 860, 0.12, 'square', 0.22);
@@ -555,6 +559,7 @@
                             <button type="button" class="glass-btn" data-act="keep">Page colors</button>
                             <button type="button" class="glass-btn" data-act="pad">Hide pad</button>
                             <button type="button" class="glass-btn" data-act="tube"></button>
+                            <button type="button" class="glass-btn" data-act="calm"></button>
                         </div>
                     </div>
                     <div class="maze-screens maze-scroll" hidden></div>
@@ -574,7 +579,7 @@
         ui = {
             dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('.maze-stage canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), actions: find('.maze-overlay-actions'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
-            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), tube: act('tube'),
+            pause: act('pause'), mute: act('mute'), resume: act('resume'), next: act('next'), call: act('call'), restart: act('restart'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), tube: act('tube'), calm: act('calm'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
         };
@@ -611,7 +616,7 @@
             button.addEventListener('click', event => { if (event.detail === 0) go(); }); // keyboard and assistive technology
             button.addEventListener('contextmenu', event => event.preventDefault());
         });
-        swipes(dialog); showPad();
+        swipes(dialog); showPad(); warning.button(ui.calm, 'maze', () => fitGame());
         document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
         window.addEventListener('blur', () => { if (gameOpen) pause(); });
         window.addEventListener('pagehide', () => { if (gameOpen) pause(); });
@@ -799,7 +804,7 @@
     const lunaPlace = title => { const state = ui.dialog.dataset.state; return state === 'over' ? {'Game over': 'lost', 'The end': 'ending'}[title] || 'boss' : state === 'cleared' && game.boss ? 'boss' : ''; };
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'next', 'call', 'restart', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'tube']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (['keep', 'tube'].includes(name) && !window.Arcade);
+        for (const name of ['resume', 'next', 'call', 'restart', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'tube', 'calm']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (['keep', 'tube'].includes(name) && !window.Arcade);
         ui.restart.classList.toggle('glass-btn-primary', first === 'restart');
         ui.entry.hidden = true; ui.actions.hidden = false;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
@@ -828,7 +833,7 @@
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : run.practice ? `Practice: this does not count for the high scores. ${how}` : how;
         const kept = full ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
-        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'tube'], 'resume');
+        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'tube', 'calm'], 'resume');
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */
@@ -954,7 +959,7 @@
         bowled: 'Like a cork.', knock: 'Somebody knocks.', 'forgot-self': 'Let it go.', swallowed: 'It swallowed you. You are still here.', doubt: 'It doubts that you are there. Part of it goes out.', blocked: 'They stand in the way.',
         short: 'No coins left, and still not enough. The counter wants its number.', refill: 'More coins.'
     };
-    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: coins come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.'};
+    const ITEMS = {shield: 'Shield: one free mistake.', magnet: 'Magnet: coins come to you.', freeze: 'Freeze: nobody moves but you.', double: 'Double points.', luna: 'Good Girl: Luna from Lune Synth fetches coins for you.'};
     function hear(event) {
         if (event.type === 'death') { if (!run.practice) best.set(game.score); say(`Caught. ${game.lives} ${game.lives === 1 ? 'life' : 'lives'} left.`); }
         if (event.type === 'level') say(`Level ${game.level}.`);
@@ -993,8 +998,13 @@
     }
     function hideScreens() { ui.screens.hidden = true; ui.screens.replaceChildren(); entry = null; ui.entry.replaceChildren(); }
 
-    async function openGame(first = 'title', options) {
-        if (gameOpen) return;
+    /* Every way into the game leads past the warning. */
+    function openGame(first = 'title', options) {
+        if (gameOpen || asking) return;
+        asking = true; updateDemo();
+        warning.before('maze', () => { asking = false; enterGame(first, options); }, () => { asking = false; updateDemo(); opener.focus({preventScroll: true}); });
+    }
+    async function enterGame(first, options) {
         if (!ui) build();
         gameOpen = true; updateDemo(); sound.wake();
         // Keep the page still behind the game, without a jump where the scrollbar was.

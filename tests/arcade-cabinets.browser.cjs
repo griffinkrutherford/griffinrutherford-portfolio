@@ -3,7 +3,7 @@
  * PART=rest|turn|hand|parts|sizes|calm|missing|inside runs one part; without it all of them run.
  */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,part=process.env.PART;
@@ -11,8 +11,8 @@ const fs=require('node:fs'),path=require('node:path');
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/arcade-cabinets-review';fs.mkdirSync(out,{recursive:true});
  const errors=[];
  const open=async({setup,block,...options}={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];
-  page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack);}); // those two read the storage unguarded, which has nothing to do with the arcade
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
+  page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack||`${e.name}: ${e.message} (no stack) at ${page.url()}`);}); // those two read the storage unguarded, which has nothing to do with the arcade
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control|requestStorageAccess/.test(m.text()))errors.push(m.text());});
   await page.route('**/*',r=>{const url=r.request().url();if(/images\/arcade\//.test(url))asked.push(url);if(block?.test(url))return r.fulfill({status:404,body:''});return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});
   if(setup)await page.addInitScript(setup);
@@ -25,15 +25,16 @@ const fs=require('node:fs'),path=require('node:path');
  const box=(page,selector)=>page.locator(selector).evaluate(el=>{const b=el.getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};});
  const SCREEN={maze:['#pacman-maze',270,160],shooter:['.arcade-screen canvas',180,270]};
  /* The canvas must be whole pixels, on the display's own pixels, and exactly where Blender says the glass is. */
- const pinned=async(page,id,label)=>{
+ const pinned=async(page,id,label,between=false)=>{
   const [canvas,w,h]=SCREEN[id];await page.waitForFunction(s=>document.querySelector(s)?.getBoundingClientRect().width>10,canvas);
   const seen=await page.evaluate(([canvas,id])=>{
    const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.width,b.height];},machine=document.querySelector(`[data-machine="${id}"]`);
    return {canvas:box(document.querySelector(canvas)),front:box(machine.querySelector('.arcade-front')),stage:box(document.querySelector('.arcade-stage')),ratio:devicePixelRatio,plate:box(machine.querySelector('.arcade-plate'))};
   },[canvas,id]);
   const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id);
-  const scale=seen.canvas[2]*seen.ratio/w,tall=seen.stage[3]>=1000;assert(scale>.98&&Math.abs(scale-Math.round(scale))<.02,`${label}: whole pixels, not ${scale}`);
-  for(const edge of [0,1]){const at=seen.canvas[edge]*seen.ratio-(edge?seen.stage[1]:seen.stage[0])*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: on the display's pixels, not ${at}`);}
+  const scale=seen.canvas[2]*seen.ratio/w,tall=seen.stage[3]>=1000;if(between){assert(scale>.75&&scale<2,`${label}: a size in between, not ${scale}`);const copy=await page.evaluate(id=>{const c=document.querySelector(`[data-machine="${id}"] .arcade-copy`),live=c.parentElement.querySelector('canvas:not(.arcade-copy)'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return {times:c.width/live.width,shown:!c.hidden,smooth:getComputedStyle(c).imageRendering,lit:a.some((v,i)=>i%4<3&&v>90)};},id);assert.deepEqual(copy,{times:Math.ceil(scale-.001),shown:true,smooth:'auto',lit:true},`${label}: a whole copy, made smaller smoothly`);}
+  else assert(scale>.98&&Math.abs(scale-Math.round(scale))<.02,`${label}: whole pixels, not ${scale}`);
+  if(!between)for(const edge of [0,1]){const at=seen.canvas[edge]*seen.ratio-(edge?seen.stage[1]:seen.stage[0])*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: on the display's pixels, not ${at}`);}
   {const at=seen.stage[0]*seen.ratio;assert(Math.abs(at-Math.round(at))<.05,`${label}: the stage starts on one too, not ${at}`);}
   // The picture of the machine gives the size of a metre; the glass must follow from the manifest alone.
   const metre=seen.front[2]/sheet.rest.box[2],glass=[seen.front[0]+(-sheet.screen[0]/2-sheet.rest.box[0])*metre,seen.front[1]+(-sheet.screen[1]/2-sheet.rest.box[1])*metre,sheet.screen[0]*metre,sheet.screen[1]*metre];
@@ -104,22 +105,37 @@ const fs=require('node:fs'),path=require('node:path');
    await context.close();
   },
   async sizes(){
-   for(const [width,height,deviceScaleFactor] of [[320,640,2],[390,844,3],[390,664,3],[768,1024,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
-    const {context,page}=await open({viewport:{width,height},deviceScaleFactor,...(width<800?{hasTouch:true}:{})});await near(page);await settled(page,'maze');
+   for(const [width,height,deviceScaleFactor] of [[320,640,2],[360,560,3],[360,640,3],[375,553,2],[375,553,3],[384,700,3.75],[412,780,2.625],[390,844,3],[390,664,3],[844,390,3],[768,1024,2],[820,1180,2],[1024,768,1],[1280,720,1.5],[1366,768,1],[1440,900,2],[1920,1080,1]]){
+    const {context,page}=await open({viewport:{width,height},deviceScaleFactor,...(Math.min(width,height)<800&&deviceScaleFactor>=2?{hasTouch:true}:{})});await near(page);await settled(page,'maze');
     for(const id of ['maze','shooter']){
      if(id==='shooter'){await page.locator('.arcade-bar .is-next').click();await settled(page,id);await page.waitForSelector('.arcade-screen[data-state="ready"]');}
-     const seen=await pinned(page,id,`${id} at ${width}`);assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
+     const seen=await pinned(page,id,`${id} at ${width}x${height}`,[[360,640,3],[375,553,2],[390,664,3],[412,780,2.625]].some(([w,h,r])=>w===width&&h===height&&r===deviceScaleFactor));assert(seen.canvas[0]>=seen.stage[0]&&seen.canvas[0]+seen.canvas[2]<=seen.stage[0]+seen.stage[2]&&seen.canvas[1]>=seen.stage[1]&&seen.canvas[1]+seen.canvas[3]<=seen.stage[1]+seen.stage[3],`${id} at ${width}: the whole screen shows`);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'no sideways scrolling');
-     if(height===844){await middle(page);const card=await box(page,'.maze-card');for(const s of ['#play-game',SCREEN[id][0]]){const b=await box(page,s);assert(b.top>=0&&b.bottom<=height,`${s} in view on a phone (card ${card.height})`);}}
+     // The whole machine shows, from the roof to the feet; on phones and tablets on one screen, together with its buttons.
+     const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),id),at=`${id} at ${width}x${height}`,[left,top,wide,high]=seen.canvas,[sx,sy,sw,sh]=seen.stage,metre=wide/sheet.screen[0],x=left+wide/2,y=top+high/2;
+     assert(y+sheet.crown*metre>=sy-1&&y+(sheet.spots.floor[1]+.2)*metre<=sy+sh+1,`${at}: from the roof to the feet`);assert(x+sheet.edge*metre>=sx&&x+.44*metre<=sx+sw+1,`${at}: from side to side`);
+     if(width<=900){await middle(page);await page.waitForTimeout(150);const card=await box(page,'.maze-card'),play=await box(page,'#play-game'),stage=await box(page,'.arcade-stage'),arrow=await box(page,'.arcade-bar .is-next');
+      assert(stage.top>=-6&&[play,arrow].every(b=>b.top>=0&&b.bottom<=height),`${at}: the machine, the arrows and Play on one screen (${stage.top} to ${play.bottom})`);if(width!==320)assert(card.height<=height,`${at}: the whole card on one screen, not ${card.height}`);
+      const menu=Math.min(...await page.locator('.theme-picker-button, .quick-links-button').evaluateAll(all=>all.map(el=>el.getBoundingClientRect().left).filter(v=>v>0)));assert(menu<width&&x+(sheet.spots.sign[0]+.27)*metre<=menu+4,`${at}: the menu buttons leave the sign free`);}
      await page.screenshot({path:`${out}/${id}-${width}x${height}.png`});
     }
     await context.close();
    }
   },
+  async finger(){
+   // One finger, moved up over the machine, scrolls the page; moved sideways it turns the machine. (Only Chromium can be given a finger that scrolls.)
+   if(process.env.BROWSER==='webkit')return;
+   const {context,page}=await open({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});await near(page);await settled(page,'maze');await page.waitForSelector('.arcade-stage[data-turns="ready"]',{timeout:30000});await middle(page);await page.waitForTimeout(400);
+   const client=await context.newCDPSession(page),glass=await box(page,'#pacman-maze'),swipe=(xDistance,yDistance)=>client.send('Input.synthesizeScrollGesture',{x:Math.round(glass.left+glass.width/2),y:Math.round(glass.top+glass.height/2),xDistance,yDistance,gestureSourceType:'touch',speed:900,preventFling:true}),from=await page.evaluate(()=>scrollY);
+   await page.evaluate(()=>{window.turned=0;new MutationObserver(()=>{if(document.querySelector('.arcade-stage').classList.contains('is-turned'))window.turned++;}).observe(document.querySelector('.arcade-stage'),{attributes:true});});
+   await swipe(0,220);await page.waitForTimeout(300);const to=await page.evaluate(()=>scrollY);assert(from-to>120,`the page scrolls under the finger, by ${from-to}`);assert.equal(await page.evaluate(()=>window.turned),0,'and the machine stands still');
+   await middle(page);await page.waitForTimeout(300);const still=await page.evaluate(()=>scrollY);await swipe(-120,0);assert(await page.evaluate(()=>window.turned)>0,'sideways it turns');assert.equal(await page.evaluate(()=>scrollY),still);assert(!await page.locator('.maze-dialog').isVisible());await context.close();
+  },
   async calm(){
    const {context,page,asked}=await open({reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});
    await near(page);await settled(page,'maze');
-   await page.locator('.arcade-bar .is-next').click();assert.equal(await page.locator('.arcade-stage').getAttribute('data-turning'),'fade','a plain fade');
+   await page.evaluate(()=>{const stage=document.querySelector('.arcade-stage');window.phases=[];new MutationObserver(()=>window.phases.push(stage.dataset.turning||'done')).observe(stage,{attributeFilter:['data-turning']});});
+   await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>window.phases.includes('done'));assert.deepEqual(await page.evaluate(()=>window.phases),['fade','back','done'],'a plain fade');
    await settled(page,'shooter');await page.waitForSelector('.arcade-screen[data-state="ready"]');await pinned(page,'shooter','without motion');
    
    assert.equal(await page.locator('.arcade-screen canvas').getAttribute('data-running'),'false');await context.close();

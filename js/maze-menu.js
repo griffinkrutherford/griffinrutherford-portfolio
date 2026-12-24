@@ -136,7 +136,7 @@ window.MazeMenu = (() => {
             const tall = first.length && Math.max(m.tap, 22, Math.min(34, Math.floor((foot - y - rows * low) / first.length))), cell = Math.floor((w + 4) / cols), under = y + first.length * tall;
             return Object.fromEntries([...first.map((item, i) => [item.act, [x, y + i * tall, w, tall]]), ...rest.map((item, i) => [item.act, [x + (i % cols) * cell, under + Math.floor(i / cols) * low, cell - 4, low]])]);
         }
-        const SHORT = {'Main menu': 'Menu', 'Page colors': 'Colors', 'Colors kept': 'Kept'};
+        const SHORT = {'Calmer picture on': 'Calm on', 'Calmer picture off': 'Calm off', 'Main menu': 'Menu', 'Page colors': 'Colors', 'Colors kept': 'Kept'};
         function tag(pen, m, item, large = false, most = 2) {
             const [x, top, w, h] = item.box, tall = large ? Math.min(28, h - 2) : 16, y = top + ((h - tall) >> 1), on = item === m.items[m.at], full = item.el.textContent.trim(), text = large ? full : SHORT[full] || full, size = large && text.length * 16 <= w - 4 ? most : 1;
             pen.box(x - 1, y - 1, w + 2, tall + 2, INK); pen.box(x, y, w, tall, on ? GOLD : '#c9583c'); pen.box(x, y, w, 1, on ? GLOW : '#f08a72'); pen.box(x, y + tall - 1, w, 1, on ? BRASS : '#7c2b28');
@@ -350,7 +350,7 @@ window.MazeMenu = (() => {
 
         /* ---------- Pause: the street seen from inside the purse ---------- */
 
-        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'pad', 'tube'];
+        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'pad', 'tube', 'calm'];
         const arch = m => upright(m) ? {wide: 150, tall: Math.min(72, Math.round(m.H * .17))} : {wide: 210, tall: 40};
         function purseMouth(pen, m, picture) {
             const {wide, tall} = arch(m), mid = m.W / 2, half = (j, r, w) => w / 2 * Math.sqrt(Math.max(0, 1 - (j / r) ** 2)), {ctx} = pen, {top} = m.out;

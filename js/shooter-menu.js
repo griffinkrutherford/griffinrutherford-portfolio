@@ -302,12 +302,12 @@ window.ShooterMenu = (() => {
 
     /* ---------- Pause: the tape stands still ---------- */
 
-    const PAUSED = ['resume', 'restart', 'auto', 'tube', 'leave'];
+    const PAUSED = ['resume', 'restart', 'auto', 'tube', 'calm', 'leave'];
     /* The frozen game with its sky around it. The canvas of the game may be gone by the next frame, so it is copied once. */
     function freeze(m) { const c = canvas(W, H); c.getContext('2d').drawImage(m.info.frame, 0, 0, W, H); m.frozen = c; }
     const paused = {
         enter: freeze,
-        place: m => place(m, column(m, PAUSED, 46, 96, 24)),
+        place: m => place(m, column(m, PAUSED, 32, 88, 24)),
         draw(pen, m) {
             const {ctx} = pen, key = `${m.out.left} ${m.out.top}`;
             if (m.held?.key !== key || m.held.of !== m.frozen) { m.info.scene(paneCtx, m.info.stage, 7); spread(pen, m, .3); pen.put(m.frozen, 0, 0); const c = canvas(ctx.canvas.width, ctx.canvas.height); c.getContext('2d').drawImage(ctx.canvas, 0, 0); m.held = {key, of: m.frozen, c}; }
@@ -419,7 +419,7 @@ window.ShooterMenu = (() => {
 
     const extras = m => m.items.map(item => item.act).filter(act => act !== 'title');
     const more = {
-        place: m => place(m, {...column(m, extras(m), 48, 128, 24), title: backBox(m)}),
+        place: m => place(m, {...column(m, extras(m), 48, Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24)), 24), title: backBox(m)}),
         draw(pen, m) { night(pen, m); wheel(pen, MID, 70, 46, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 70, 47, SUN); choices(pen, m, extras(m)); back(pen, m); }
     };
 

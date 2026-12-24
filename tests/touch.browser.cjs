@@ -11,7 +11,7 @@ const fs=require('node:fs');
  // A new browser for every game: Playwright's WebKit drops to a few frames a second after some pages with film in them.
  const open=async(w,h)=>{
   await browser?.close();browser=await engine.launch({headless:true});
-  const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();
+  const context=await browser.newContext({viewport:{width:w,height:h},hasTouch:true,isMobile:true,deviceScaleFactor:3}),page=await context.newPage();await require('./through-warning.cjs')(page);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);

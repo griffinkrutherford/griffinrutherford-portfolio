@@ -1136,6 +1136,11 @@
                     data-resize="true"
                     title="Schedule a 30-minute meeting with Griffin Rutherford"
                 ></div>
+                <script>
+                    // Calendly scrolls the page to its calendar whenever the calendar changes height, also while it loads.
+                    // It may do that for somebody who is using the calendar, and not pull everybody else away from what they are looking at.
+                    document.querySelector('.calendly-inline-widget').scrollIntoView = function (...how) { if (this.contains(document.activeElement)) Element.prototype.scrollIntoView.apply(this, how); };
+                </script>
                 <noscript>
                     <p><a href="https://calendly.com/griffinkrutherford/30min">Schedule a 30-minute meeting on Calendly</a></p>
                 </noscript>

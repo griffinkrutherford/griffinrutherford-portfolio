@@ -120,7 +120,7 @@
             let g = glows.get(source);
             if (!g) {
                 const make = () => { const c = document.createElement('canvas'); return {c, ctx: c.getContext('2d')}; };
-                g = {half: make(), soft: make(), turn: 0, css: null}; glows.set(source, g); g.el = document.createElement('span'); g.el.className = 'arcade-glow'; g.el.setAttribute('aria-hidden', 'true'); g.soft.c.style.cssText = 'display: block; width: 100%; height: 100%; image-rendering: auto;'; g.el.attachShadow({mode: 'open'}).append(g.soft.c); source.after(g.el);
+                g = {half: make(), soft: make(), turn: 0, css: null}; glows.set(source, g); g.el = document.createElement('span'); g.el.className = 'arcade-glow'; g.el.setAttribute('aria-hidden', 'true'); g.soft.c.style.cssText = 'display: block; width: 100%; height: 100%; image-rendering: auto;'; g.el.attachShadow({mode: 'closed'}).append(g.soft.c); source.after(g.el);
             }
             if (g.turn++ % 2) return;
             const {half, soft} = g, w = source.width >> 1, h = source.height >> 1;

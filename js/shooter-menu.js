@@ -263,9 +263,19 @@ window.ShooterMenu = (() => {
                     item.far = true; const spot = far.find(s => s.world?.id === sky.id), side = Math.max(size, spot.r * 2); return [spot.x - (side >> 1), spot.y - (side >> 1), side, side];
                 }
                 if (el.tagName === 'INPUT') return [52, 224, 74, tall];
-                if (el.type === 'submit') return [126, 224, 40, tall];
+                if (el.type === 'submit') return [126, 224, Math.max(m.tap, 40), tall];
                 return act === 'title' ? backBox(m) : act === 'from' ? [hang ? 7 : 45, 247, hang ? 72 : 90, tall] : act === 'hang' ? [84, 247, 86, tall] : null;
             });
+        },
+        /* Left and right follow the road stage by stage, up and down lead to the high road and from sky to sky. */
+        step(m, from, way) {
+            const {act, value} = m.items[from], {worlds} = m.info, at = worlds.findIndex(w => w.id === m.world), {stops} = worlds[at];
+            if (act !== 'stop' || !stops.some(s => s.id === value)) return -1;
+            const open = stops.filter(s => s.open), find = id => m.items.findIndex(item => item.act === 'stop' && item.value === id), here = open.findIndex(s => s.id === value);
+            if (way === 'left' || way === 'right') return find(open[here + (way === 'left' ? -1 : 1)]?.id);
+            const high = value.endsWith('+'), road = find(high ? value.slice(0, -1) : `${value}+`);
+            if (road >= 0 && high === (way === 'down')) return road;
+            const sky = worlds[at + (way === 'down' ? 1 : -1)]; return sky ? find(sky.stops[0].id) : way === 'down' ? index(m, 'from') : -1;
         },
         draw(pen, m) {
             const {x, y, r} = CHART, here = m.info.worlds.find(w => w.id === m.world), points = road(here), far = skies(m);

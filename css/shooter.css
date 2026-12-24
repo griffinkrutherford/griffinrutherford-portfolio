@@ -309,6 +309,7 @@
 }
 @media (orientation: portrait) and (max-height: 900px) { .kv-screen[data-drawn] > .luna-card .luna-about { display: none; } }
 @media (orientation: landscape) and (max-height: 560px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) { grid-template: 'face' 'link' / minmax(0, 1fr); } }
+@media (orientation: portrait) and (min-width: 700px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) :is(.luna-says, .luna-about, .luna-face) { display: none; } .kv-screen[data-drawn] > .luna-card:not(.is-title) { padding: 0; background: none; box-shadow: none; } } /* a tablet: only a strip is left below the picture */
 @media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-height: 700px) { .kv-screen[data-drawn] > .luna-card { padding: 0; background: none; box-shadow: none; } .kv-screen[data-drawn] > .luna-card :is(.luna-says, .luna-about) { display: none; } }
 /* A wide window: score, ships and chain stand beside the picture, not in the far corner. */
 @media (min-aspect-ratio: 1/1) {
@@ -318,6 +319,11 @@
     .kv-dialog[data-full][data-state="playing"] .kv-tools { position: absolute; top: calc(var(--u) * 4); left: calc(var(--play-x) + var(--play-w) + var(--u) * 6); }
     .kv-dialog[data-full] .kv-power { left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 60); }
     .kv-dialog[data-full] .kv-squad { right: auto; left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 110); }
+}
+/* The keys everybody finds alone stay away; the two that only some places need are named beside the picture while they do. */
+@media (min-aspect-ratio: 1/1) and (pointer: fine) {
+    .kv-dialog[data-full][data-state="playing"] .kv-side > .kv-keys:has(> :is(.kv-color-key, .kv-hold-key):not([hidden])) { position: absolute; display: grid; gap: calc(var(--u) * 6); left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 240); padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
+    .kv-dialog[data-full] .kv-keys > :not(.kv-color-key, .kv-hold-key) { display: none; }
 }
 /* Sound and Close in the picture's own letters, in its upper right corner, across from Back. */
 .kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { gap: 0; }

@@ -8,7 +8,7 @@
  *     screen      the element the game writes its screens into
  *     frame()     {el, pixel, x, y, W, H}: the picture's corner inside el in CSS pixels, the size of one game pixel, and the picture in game pixels.
  *                 The drawing covers all of el; (0, 0) is the picture's own corner, and nothing that matters may lie outside it
- *     look        {name: {place(m), draw(pen, m), enter?(m), follow?(m), aim?(m)}, pass(pen, before, share)}; a screen without a drawing
+ *     look        {name: {place(m), draw(pen, m), enter?(m), follow?(m), aim?(m), step?(m, from, way)}, pass(pen, before, share)}; a screen without a drawing
  *                 keeps its page look, and pass() is the change from one screen to the next
  *     info()      what the drawings need to know about the game
  *     cue(name)   plays a sound: 'move'
@@ -22,6 +22,7 @@
  *     items       [{el, act, value, text, box: [x, y, w, h]}], the buttons and fields in page order; place() returns one box for each
  *     out         {left, top, right, bottom}, game pixels around the picture    tap    44 CSS pixels in game pixels: no box is smaller
  *                 place() may set item.far on a box that turns the picture to another part: pointing at it does nothing, a press turns there
+ *                 step() may name the index an arrow leads to, where the way is not simply the next box; -1 or nothing leaves it to that
  *     words(selector)   what the page says there
  *     at          the index the cursor is on, or -1        cursor   {x, y}, on its way there
  *     t           seconds on this screen                   quiet    seconds since the player did anything
@@ -122,7 +123,9 @@
 
     function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}}) {
         const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1), motion = matchMedia('(prefers-reduced-motion: reduce)');
-        picture.className = 'arcade-menu'; picture.setAttribute('aria-hidden', 'true');
+        // The drawing stands in a shadow root of its own: whoever looks for the game's canvas finds only the game.
+        const sheet = document.createElement('div'); sheet.className = 'arcade-menu'; sheet.setAttribute('aria-hidden', 'true');
+        picture.style.cssText = 'display: block; width: 100%; height: 100%; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);
         const m = {name: '', W: 0, H: 0, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
         let frame = 0, last = 0, began = 0, size = null, pads = [];
         const drawn = () => look[m.name];
@@ -135,7 +138,7 @@
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
         function lay() {
             for (const item of m.items) item.far = false;
-            const boxes = drawn().place(m), {pixel} = size, corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            const boxes = drawn().place(m), {pixel} = size, corner = sheet.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
             m.items.forEach((item, i) => {
                 const {style} = item.el, box = item.box = boxes[i] || null;
                 item.el.classList.toggle('is-laid', !!box); if (!box) return;
@@ -169,7 +172,7 @@
         function move(way) {
             const boxes = m.items.map(item => item.el.disabled ? null : item.box), from = m.at < 0 || !boxes[m.at] ? boxes.findIndex(Boolean) : m.at;
             if (from < 0) return;
-            const to = nearest(boxes, from, way);
+            const own = drawn().step?.(m, from, way) ?? -1, to = own >= 0 ? own : nearest(boxes, from, way);
             if (to >= 0) m.items[to].el.focus({preventScroll: true}); else if (way === 'left' || way === 'right') change(way === 'left' ? -1 : 1, m.name);
         }
         /* A gamepad: the stick or the cross moves, the first button chooses, the second goes back. */
@@ -200,8 +203,8 @@
                 cancelAnimationFrame(frame);
                 if (m.name) { before.width = picture.width; before.height = picture.height; before.getContext('2d').drawImage(picture, 0, 0); } else before.width = 1;
                 m.name = look[name] ? name : ''; screen.toggleAttribute('data-drawn', !!m.name);
-                if (!m.name) { picture.remove(); return false; }
-                screen.prepend(picture); m.info = info(); m.at = -1; m.quiet = 0; m.t = 0; m.attract = false; m.still = motion.matches; began = last = performance.now(); pads = [];
+                if (!m.name) { sheet.remove(); return false; }
+                screen.prepend(sheet); m.info = info(); m.at = -1; m.quiet = 0; m.t = 0; m.attract = false; m.still = motion.matches; began = last = performance.now(); pads = [];
                 collect(); drawn().enter?.(m); menu.fit(); find();
                 const goal = aim(); if (goal) Object.assign(m.cursor, goal);
                 run(began);
@@ -209,7 +212,7 @@
             },
             /* The screen changed a part of itself: another text on a button, another list. */
             refresh() { if (!m.name) return; m.info = info(); collect(); m.at = -1; menu.fit(); find(); },
-            hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); picture.remove(); },
+            hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); sheet.remove(); },
             fit() {
                 if (!m.name) return;
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
@@ -217,8 +220,8 @@
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
                 const wide = out.left + m.W + out.right, tall = out.top + m.H + out.bottom;
                 if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
-                picture.style.width = `${wide * pixel}px`; picture.style.height = `${tall * pixel}px`; picture.style.left = picture.style.top = '0';
-                const at = picture.getBoundingClientRect(); picture.style.left = `${area.left + x - out.left * pixel - at.left}px`; picture.style.top = `${area.top + y - out.top * pixel - at.top}px`;
+                sheet.style.width = `${wide * pixel}px`; sheet.style.height = `${tall * pixel}px`; sheet.style.left = sheet.style.top = '0';
+                const at = sheet.getBoundingClientRect(); sheet.style.left = `${area.left + x - out.left * pixel - at.left}px`; sheet.style.top = `${area.top + y - out.top * pixel - at.top}px`;
                 lay(); paint(performance.now());
             },
             key(event) {

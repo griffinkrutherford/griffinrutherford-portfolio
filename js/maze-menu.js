@@ -203,7 +203,7 @@ window.MazeMenu = (() => {
                     if (el.dataset.step && box) pen.arrow(el.dataset.step === '-1' ? 3 : m.W - 4, arrowY(m), el.dataset.step === '-1' ? 'left' : 'right', on ? LIT : CREAM, 6);
                     if (act === 'street' && box) { const x = box[0] + box[2] / 2, y = m.H - 17; pen.box(x - 1, y + 8, 3, 9, INK); sign(pen, 'Home street', x, y - 4, on); } // to the next street
                 }
-                if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Press start', tall ? 6 : m.W / 2, m.H - 14, LIT, tall ? {edge: INK} : SHADED);
+                if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Press start', tall ? 6 : m.W / 2 - 12, m.H - (tall ? 36 : 14), LIT, tall ? {edge: INK} : SHADED);
             }
         };
         /* Nobody there: the game plays by itself, then hangs out its table, then waits again. */
@@ -353,7 +353,7 @@ window.MazeMenu = (() => {
         /* ---------- Pause: the street seen from inside the purse ---------- */
 
         const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'pad', 'tube', 'calm'];
-        const arch = m => upright(m) ? {wide: 150, tall: Math.min(72, Math.round(m.H * .17))} : {wide: 210, tall: 40};
+        const arch = m => upright(m) ? {wide: 150, tall: Math.min(72, Math.round(m.H * .17))} : {wide: 116, tall: 40};
         function purseMouth(pen, m, picture) {
             const {wide, tall} = arch(m), mid = m.W / 2, half = (j, r, w) => w / 2 * Math.sqrt(Math.max(0, 1 - (j / r) ** 2)), {ctx} = pen, {top} = m.out;
             for (const [grow, colour] of [[10, INK], [8, BRASS], [6, GOLD]]) { pen.box(mid - wide / 2 - grow, -top, wide + grow * 2, top, colour); for (let j = 0; j < tall + grow; j++) { const k = half(j, tall + grow, wide + grow * 2); pen.box(mid - k, j, k * 2, 1, colour); } }

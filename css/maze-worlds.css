@@ -34,12 +34,14 @@
 .maze-stage [data-drawn] :is(button, input).is-laid { position: absolute; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; transform: none; pointer-events: auto; font-size: 16px; } /* 16: a phone zooms into smaller fields */
 /* Luna's card: pinned beside the map, below it on a phone; next to the empty pockets at the end of a run. */
 .maze-stage [data-drawn] > .luna-card { --luna-pixel: 1px !important; position: absolute; z-index: 2; margin: 0; padding: 8px; gap: 4px 10px; }
-.maze-screens[data-drawn] > .luna-card { left: calc(var(--menu-x) + var(--pixel) * 224); right: 8px; top: calc(var(--menu-y) + var(--pixel) * 28); width: auto; grid-template-areas: 'face says' 'face about' 'link link'; }
-.maze-screens[data-drawn] > .luna-card .luna-link { justify-self: stretch; justify-content: center; }
+.maze-screens[data-drawn] > .luna-card { left: calc(var(--menu-x) + var(--pixel) * 224); right: 8px; top: calc(var(--menu-y) + var(--pixel) * 28); width: auto; }
+@media (orientation: landscape) { .maze-screens[data-drawn] > .luna-card { grid-template-areas: 'face says' 'face about' 'link link'; } .maze-screens[data-drawn] > .luna-card .luna-link { justify-self: stretch; justify-content: center; } }
 .maze-overlay[data-drawn] > .luna-card { left: 8px; top: calc(var(--menu-y) + var(--pixel) * 68); width: calc(var(--menu-x) + var(--pixel) * 76 - 8px); }
 @media (orientation: portrait) {
     .maze-stage [data-drawn] > .luna-card { left: 8px; right: 8px; top: auto; bottom: 6px; width: auto; }
 }
+/* Below the map on a phone there is room for her link and no more: Start and the code stand right over it. */
+@media (orientation: portrait) and (max-width: 700px) { .maze-screens[data-drawn] > .luna-card { padding: 0; background: none; box-shadow: none; } .maze-screens[data-drawn] > .luna-card :is(.luna-says, .luna-about, .luna-face) { display: none; } }
 @media (max-height: 700px) { .maze-stage [data-drawn] > .luna-card { padding: 0; background: none; box-shadow: none; } .maze-stage [data-drawn] > .luna-card :is(.luna-says, .luna-about, .luna-face) { display: none; } }
 /* Sound and Close in the picture's own letters, in its upper right corner, across from Back. */
 .maze-dialog[data-menu] .maze-stats, .maze-dialog[data-menu] .maze-tools [data-act="pause"] { display: none; }

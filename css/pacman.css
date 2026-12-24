@@ -152,7 +152,7 @@ html.maze-open body { padding-right: var(--scrollbar-gap, 0); }
 .maze-dialog[data-full] { height: 100dvh; background: #07040f; }
 .maze-dialog[data-full] .maze-panel { display: block; overflow: hidden; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .maze-dialog[data-full] .maze-panel::after { display: none; }
-.maze-dialog[data-full] .maze-stage { position: absolute; inset: 0; background: none; width: auto; height: auto; overflow: hidden; }
+.maze-dialog[data-full] .maze-stage { position: absolute; inset: 0; background: none; width: auto; height: auto; aspect-ratio: auto; overflow: hidden; }
 .maze-dialog[data-full] .maze-stage > canvas { inset: auto; margin: 0; }
 .maze-dialog[data-full] .maze-around { display: block; position: absolute; pointer-events: none; image-rendering: pixelated; }
 .maze-dialog[data-full] .maze-hud { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(10px, env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); display: flex; flex-direction: row; align-items: center; gap: 0; pointer-events: none; }

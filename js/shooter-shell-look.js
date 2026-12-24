@@ -13,8 +13,9 @@
     const {sin, cos, abs, exp, floor, round, hypot, sqrt, min, max, atan2, PI} = Math, TAU = PI * 2, W = 180, H = 270, {clamp, lerp, smooth, hash, MOODS} = M;
     const noise = (x, y) => { const i = floor(x), j = floor(y), a = smooth(x - i), b = smooth(y - j); return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
 
-    function create(canvas) {
-        const mask = M.create(), cast = Cast.create(canvas), front = M.board(W, H, canvas), skin = M.board(W, H, canvas), part = M.board(W, H, canvas);
+    /* kiln: the other mask, still to be chosen or not. */
+    function create(canvas, {kiln = false} = {}) {
+        const moods = kiln ? M.KILN : MOODS, plain = M.create(), mask = {...plain, paint: (to, s) => plain.paint(to, {...s, kiln})}, cast = Cast.create(canvas), front = M.board(W, H, canvas), skin = M.board(W, H, canvas), part = M.board(W, H, canvas);
         const BRASS = 'gold', kept = new Map(), once = (key, w, h, paint) => { let c = kept.get(key); if (!c) { const b = M.board(w, h, canvas); paint(b); c = b.show(); kept.set(key, c); } return c; };
         const RATE = 12, beat = t => floor(t * RATE) / RATE;
         const line = (b, x, y, u, v, r0, r1, ink, light) => { const l = hypot(u - x, v - y) || 1, n = Math.ceil(l * 2), nx = -(v - y) / l, ny = (u - x) / l; for (let k = 0; k <= n; k++) { const q = k / n, r = lerp(r0, r1, q); for (let j = -r; j <= r; j += .5) { const s = j / r || 0, lit = max(0, nx * s * -.5 + ny * s * -.6 + sqrt(max(0, 1 - s * s)) * .65); b.put(round(x + (u - x) * q + nx * j), round(y + (v - y) * q + ny * j), ink, light * (.14 + .8 * lit), .5); } } };
@@ -125,7 +126,7 @@
         let wet = null, wetAt = -1;
         function inside(t) { // all that is behind the glass
             if (!wet) wet = M.board(T.r - T.l, T.low - T.top - 1, canvas); if (wetAt === t) return wet.canvas; wetAt = t; const X0 = T.l, Y0 = T.top + 1, b = wet, sway = sin(t * .5) * 1.5, breath = sin(t * 1.05); skin.clear();
-            mask.paint(skin, {x: round(90 + sway), y: round(129 + breath * 1.3), size: 33, mood: MOODS.asleep, t: t * .5, wild: 1.2, light: 1.02}); skin.edge(M.WORDS.bottle[0]);
+            mask.paint(skin, {x: round(90 + sway), y: round(129 + breath * 1.3), size: 33, mood: moods.asleep, t: t * .5, wild: 1.2, light: 1.02}); skin.edge(M.WORDS.bottle[0]);
             for (const [x, u] of [[70, 77], [112, 105]]) for (let y = 71; y < 101; y++) { const k = (y - 71) / 30, X = round(lerp(x, u + sway, k)), link = y % 6 < 4; for (let i = -2; i < 3; i++) if (link ? abs(i) === 2 || y % 6 === 0 || y % 6 === 3 : i === 0) skin.put(X + i, y, BRASS, i < 0 ? .9 : .55, 0); } // chains
             for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
                 const gx = x + X0, gy = y + Y0, i = gy * W + gx, here = skin.px[i], s = (gx + .5 - 90) / 44, k = y * b.w + x, l = here ? ((here & 255) * .3 + (here >> 8 & 255) * .55 + (here >> 16 & 255) * .15) / 255 : 0;
@@ -148,7 +149,7 @@
         /* The face is painted RATE times a second; in between it only floats. */
         let faceAt = '', faceKept = M.board(W, H, canvas);
         function whole(ctx, t, m = {}) {
-            put(ctx, hall(true), 0, 0); alive(ctx, t, .56); const now = beat(t), mood = m.mood || MOODS.charming, key = `${now}|${mood.mw}|${mood.open}|${mood.br}`;
+            put(ctx, hall(true), 0, 0); alive(ctx, t, .56); const now = beat(t), mood = m.mood || moods.charming, key = `${now}|${mood.mw}|${mood.open}|${mood.br}`;
             if (key !== faceAt) { faceAt = key; faceKept.clear(); mask.paint(faceKept, {x: 90, y: 121, size: 50, mood, t: now, wild: 1}); faceKept.edge(); faceKept.show(); } put(ctx, faceKept.canvas, 0, 2 * sin(t * .9)); if (m.alone) return;
             shadow(ctx, 160, 254, 18); shadow(ctx, 18, 251, 20); shadow(ctx, 63, 264, 28); put(ctx, cast.ladder(66, -8, floor(t * 3) % 6), -3, 182); put(ctx, cast.moth([0, 1, 2, 1][floor(t * 6) & 3]), 134, 38 + 3 * sin(t * 2.2)); put(ctx, cast.umbrella(1), -1, 34 + 2 * sin(t * 1.4)); put(ctx, cast.door(floor(t * 2) & 1), 143, 211); put(ctx, cast.choir(floor(t * 3) % 3), 36, 235);
         }
@@ -160,7 +161,7 @@
             put(ctx, hall(true), 0, 0); alive(ctx, t, .56); const pull = round(sin(t * 2.1) * .7);
             put(ctx, once('hollow', W, H, b => { for (let j = 50; j < 190; j++) for (let i = 36; i < 146; i++) { const v = (j - 120) / 62, r = abs(i - 90) / 46; if (abs(v) < 1 && r < M.wide(v)) b.put(i, j, 'ink', .1 + .16 * noise(i * .12, j * .12), 1); } }), 0, 0);
             const X = 71 + 2.5 * sin(t * .8), Y = 114 + 1.5 * sin(t * .57); put(ctx, eye(beat(t)), X - 14, Y - 14); // too large for the hole it looks through
-            const chips = (x, y) => hypot(x - 116, (y - 72) * 1.2) + 5 * (hash(floor(x / 4), floor(y / 4)) - .5) < 8, set = broken('cracked', () => { mask.paint(skin, {x: 90, y: 121, size: 49, mood: M.mix(MOODS.charming, MOODS.pleading, .12), t: 2.6, wild: .6, through: true}); crack(skin, 92, 74, .3, 26, 5); crack(skin, 118, 118, -.5, 24, 21); crack(skin, 104, 152, 2.6, 26, 8); crack(skin, 66, 72, 2.4, 22, 31); }, (x, y) => chips(x, y) ? -1 : x < seam(y) ? 0 : 1, [{x: -6, y: 6, a: -.05}, {x: 9, y: -6, a: .07}], 3);
+            const chips = (x, y) => hypot(x - 116, (y - 72) * 1.2) + 5 * (hash(floor(x / 4), floor(y / 4)) - .5) < 8, set = broken('cracked', () => { mask.paint(skin, {x: 90, y: 121, size: 49, mood: M.mix(moods.charming, moods.pleading, .12), t: 2.6, wild: .6, through: true}); crack(skin, 92, 74, .3, 26, 5); crack(skin, 118, 118, -.5, 24, 21); crack(skin, 104, 152, 2.6, 26, 8); crack(skin, 66, 72, 2.4, 22, 31); }, (x, y) => chips(x, y) ? -1 : x < seam(y) ? 0 : 1, [{x: -6, y: 6, a: -.05}, {x: 9, y: -6, a: .07}], 3);
             put(ctx, set[0], -pull, 0); put(ctx, set[1], pull, 0);
             put(ctx, once('mended', W, H, b => { // separate stitches, knotted on either side, and tape where there was no more string
                 const at = set.spots; for (const [y, u, v] of [[78, -9, 8], [112, -9, 9], [130, -9, 9]]) { const p = at[0](seam(y) + u, y + 5), q = at[1](seam(y) + v, y - 5); string(b, [p, q], .5); for (const [x, z] of [p, q]) { for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) if (abs(i) + abs(j) < 4) b.put(round(x) + i, round(z) + j, BRASS, i + j < 0 ? .9 : .5, 0); b.put(round(x), round(z), 'dark', 0, 0); } }
@@ -177,7 +178,7 @@
         function open(ctx, t, more = {}) {
             put(ctx, hall(true), 0, 0); alive(ctx, t, .56); const d = round(sin(t * .7) * 1.5);
             const near = (x, y) => { let best = 0, far = 1e9; x += 7 * (noise(x * .16, y * .16) - .5) + 3 * (hash(floor(x / 3), floor(y / 3)) - .5); y += 7 * (noise(x * .16 + 40, y * .16) - .5); for (let i = 0; i < SEEDS.length; i++) { const [u, v] = SEEDS[i], e = i === 9 ? hypot((x - u) / 1.45, (y - v) / 1.15) : hypot(x - u, y - v); if (e < far) { far = e; best = i; } } return best; };
-            const face = () => mask.paint(skin, {x: 90, y: 121, size: 50, mood: MOODS.charming, t: 2, wild: .6});
+            const face = () => mask.paint(skin, {x: 90, y: 121, size: 50, mood: moods.charming, t: 2, wild: .6});
             const back = broken('back', face, near, [{x: -42, y: -14, a: -.7, dim: .62}, null, {x: 48, y: 10, a: .8, dim: .62}, null, null, null, null, null, null, null, null, null, null], 3), fore = broken('fore', face, near, [null, null, null, {x: -28, y: 26, a: -.5}, null, null, null, {x: -34, y: 88, a: -1.1}, null, {x: 38, y: 38, a: .82}, null, null, null], 4);
             back.forEach((c, i) => c && put(ctx, c, 0, i ? -d : d)); if (more.body) more.body(ctx, 82, 112, 43); fore.forEach((c, i) => c && i !== 9 && put(ctx, c, 0, i === 3 ? -d : 0));
             put(ctx, once('loose', W, H, b => { string(b, [[139, 71], [137, 110], [134, 166]], 0); string(b, [[26, 226], [34, 240], [50, 246], [62, 240]], 1.5); for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) if (abs(i) + abs(j) < 4) b.put(139 + i, 70 + j, BRASS, i + j < 0 ? .9 : .5, 0); }), 0, 0); put(ctx, fore[9], d, 0);

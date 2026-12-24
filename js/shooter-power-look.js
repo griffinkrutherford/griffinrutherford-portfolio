@@ -43,6 +43,7 @@
             return set;
         }
         const stamp = (ctx, picture, x, y) => ctx.drawImage(picture, round(x - picture.width / 2), round(y - picture.height / 2));
+        const crumb = s => s.loose && !s.p.name; // what a shot falls into has no name of its own
         /* The tails go under every head. */
         function tail(ctx, s, hues) {
             const {tail: long} = s.p; if (!long) return;
@@ -62,8 +63,12 @@
         return {
             shape,
             shots(ctx, g, hues) {
-                for (const s of g.shots) if (s.on && s.p.look) tail(ctx, s, hues);
-                for (const s of g.shots) if (s.on && s.p.look) head(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues);
+            },
+            /* Under the boss: sixty petals at once in front of a bright one flicker. */
+            crumbs(ctx, g, hues) {
+                for (const s of g.shots) if (s.on && s.p.look && crumb(s)) { tail(ctx, s, hues); head(ctx, s, hues); }
             },
             /* What is beside the ship. `ghost` is the echo's picture. */
             around(ctx, g, time, calm, ghost, place) {

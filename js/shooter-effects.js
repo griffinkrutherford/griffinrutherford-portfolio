@@ -30,7 +30,7 @@
         const RINGS = 10, rx = new Float32Array(RINGS), ry = new Float32Array(RINGS), rage = new Float32Array(RINGS).fill(9), rmax = new Float32Array(RINGS), rink = new Array(RINGS).fill('#ffffff');
         /* Bursts that are still to come while a boss falls apart. */
         const LATER = 12, lx = new Float32Array(LATER), ly = new Float32Array(LATER), lt = new Float32Array(LATER);
-        let next = 0, ringAt = 0, seed = 1, calm = false, style = STYLES.w1, puff = 0;
+        let next = 0, ringAt = 0, seed = 1, calm = false, style = STYLES.w1, puff = 0, sparks = 9, turning = 0;
         const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
         function ring(cx, cy, most, colour) { rx[ringAt] = cx; ry[ringAt] = cy; rage[ringAt] = 0; rmax[ringAt] = most; rink[ringAt] = colour; ringAt = (ringAt + 1) % RINGS; }
@@ -38,6 +38,8 @@
             const i = next; next = (next + 1) % MAX;
             x[i] = px; y[i] = py; vx[i] = Math.cos(angle) * speed; vy[i] = Math.sin(angle) * speed; age[i] = 0; life[i] = long; phase[i] = chance() * TAU; drag[i] = s.drag; fall[i] = s.fall; kind[i] = s.kind; ink[i] = colour;
         }
+        /* Dozens of shots can land in one picture. Together they get no more sparks than a steady stream, or the heap of them flickers. */
+        const spark = () => sparks >= 3 && !!(sparks -= 3);
         /* On the beat every piece has five twins around the middle; off the beat they scatter. */
         function burst(px, py, count, speed, s, even) {
             const n = calm ? Math.ceil(count / 3) : count, turn = chance() * TAU;
@@ -53,8 +55,8 @@
                 const big = e.role === 'heavy' || e.role === 'captor' || e.role === 'rock';
                 switch (e.type) {
                     case 'kill': burst(e.x, e.y, e.role === 'mote' ? 6 : big ? 18 : 12, big ? 88 : 70, style, !!e.beat); break;
-                    case 'hit': burst(e.x, e.y, 3, 46, style, false); break;
-                    case 'deflect': piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#5ff2ff', 0.2); piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#9db4e8', 0.2); break;
+                    case 'hit': if (spark()) burst(e.x, e.y, 3, 46, style, false); break;
+                    case 'deflect': if (!spark()) break; piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#5ff2ff', 0.2); piece(e.x, e.y, -1.1 + chance() * -0.9, 60, SHIP, '#9db4e8', 0.2); break;
                     case 'bulletNear': piece(e.x, e.y, chance() * TAU, 40, SHIP, '#5ff2ff', 0.16); break;
                     case 'playerHit': burst(e.x, e.y, 26, 96, SHIP, false); break;
                     case 'capture': ring(e.x, e.y, 34, '#b48cff'); burst(e.x, e.y, 8, 40, SHIP, true); break;
@@ -76,14 +78,14 @@
                     case 'back': ring(e.x, e.y, 12, style.inks[2]); break;
                     case 'choke': burst(e.x, e.y, 8, 90, style, false); break;
                     case 'crash': ring(e.x, e.y, 60, style.inks[1]); burst(e.x, e.y, 26, 130, style, false); break;
-                    case 'bossPhase': ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 24, 120, style, true); break;
+                    case 'bossPhase': turning = 1; ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 24, 120, style, true); break;
                     case 'bossDown':
                         for (let i = 0; i < LATER; i++) { lx[i] = e.x + (chance() - 0.5) * 84; ly[i] = e.y + (chance() - 0.5) * 56; lt[i] = 0.05 + i * 0.19; }
                         ring(e.x, e.y, 120, style.inks[0]); burst(e.x, e.y, 30, 140, style, true); break;
                 }
             },
             step(dt, game, still) {
-                calm = !!still;
+                calm = !!still; turning -= dt; sparks = Math.min(9, sparks + dt * (turning > 0 ? 15 : 45));
                 for (let i = 0; i < MAX; i++) {
                     if (life[i] <= 0) continue;
                     age[i] += dt; if (age[i] >= life[i]) { life[i] = 0; continue; }

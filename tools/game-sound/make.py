@@ -5,7 +5,7 @@ OUT/raw gets the files, OUT/ledger.md a line for each call. The key comes from E
 and is only ever sent to api.elevenlabs.io. A file that exists is not made again; `again:` in front of a name makes a second take.
 """
 import json, os, sys, time, urllib.error, urllib.request
-import songs
+import songs, voices
 from plan import ARCADE, EFFECTS, LOOP, MUSIC, NO, TAKES
 
 LIMIT = int(os.environ.get('SPEND_LIMIT', 9000))
@@ -51,6 +51,8 @@ def order(what):
     if kind == 'songs':
         seconds = songs.seconds(name)
         return seconds, 12.5 * seconds, '/v1/music?output_format=mp3_48000_192', {'composition_plan': songs.plan(name), 'model_id': 'music_v2_5'}
+    if kind == 'voices':
+        return 0.5, 5, '/v1/sound-generation', {'text': voices.order(name), 'duration_seconds': 0.5, 'prompt_influence': 0.5, 'model_id': 'eleven_text_to_sound_v3'}
     seconds, words = EFFECTS[name.split('#')[0]]
     return seconds, 10 * seconds, '/v1/sound-generation', {'text': f'{words}. {ARCADE}', 'duration_seconds': seconds, 'prompt_influence': 0.5, 'model_id': 'eleven_text_to_sound_v3'}
 
@@ -86,4 +88,4 @@ if __name__ == '__main__':
             page.write(f'# What was made and what it cost\n\nBooked in all: {sum(c["credits"] for c in calls)} credits. The account counter stood at {START} before the first call and runs behind.\n\n| Sound | Take | Seconds | Credits | Counter before | Words |\n| --- | --- | --- | --- | --- | --- |\n')
             page.writelines(f'| {c["sound"]} | {c["take"]} | {c["seconds"]} | {c["credits"]} | {c["counter"]} | {c["words"]} |\n' for c in calls)
         print(name, seconds, cost or round(price), 'credits,', booked + (cost or round(price)), 'booked', flush=True)
-        time.sleep(8)
+        time.sleep(3 if name.startswith('voices/') else 8)

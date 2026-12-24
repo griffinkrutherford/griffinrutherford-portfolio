@@ -11,9 +11,10 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
    await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
    await page.addInitScript(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
    await page.goto(new URL('index.html',root).href);await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin&&window.MazeLevels&&window.createMazeFinaleView);await page.waitForTimeout(400);
+   // On a phone the card's cabinet may show the game at a size in between (js/arcade-cabinets.js marks it); tests/arcade-cabinets.browser.cjs checks those.
    const read=where=>page.evaluate(where=>{
     const out=[],shown=el=>{const b=el.getBoundingClientRect();return b.width&&b.height&&getComputedStyle(el).visibility!=='hidden';};
-    for(const c of document.querySelectorAll(where+' canvas')){if(!shown(c)||c.closest('.liquid-glass, .glass-lens'))continue;const b=c.getBoundingClientRect(),d=c.getContext('2d')?.getImageData(0,0,c.width,c.height).data;if(!d)continue;let half=0;for(let i=3;i<d.length;i+=4)if(d[i]&&d[i]<255)half++;out.push({name:c.id||c.className||c.parentElement.className,w:c.width,h:c.height,cw:b.width,ch:b.height,x:b.left,y:b.top,half});}
+    for(const c of document.querySelectorAll(where+' canvas')){if(!shown(c)||c.closest('.liquid-glass, .glass-lens, .arcade-plate.is-between'))continue;const b=c.getBoundingClientRect(),d=c.getContext('2d')?.getImageData(0,0,c.width,c.height).data;if(!d)continue;let half=0;for(let i=3;i<d.length;i+=4)if(d[i]&&d[i]<255)half++;out.push({name:c.id||c.className||c.parentElement.className,w:c.width,h:c.height,cw:b.width,ch:b.height,x:b.left,y:b.top,half});}
     const fonts=new Set();const walk=document.createTreeWalker(document.querySelector(where),NodeFilter.SHOW_TEXT);while(walk.nextNode()){const el=walk.currentNode.parentElement;if(!walk.currentNode.data.trim()||!shown(el)||el.closest('.arcade-name strong'))continue;const s=getComputedStyle(el);if(/Portfolio Pixel/.test(s.fontFamily))fonts.add(parseFloat(s.fontSize));}
     return {out,fonts:[...fonts]};
    },where);
@@ -22,7 +23,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
     for(const f of fonts)if(!near(f*ratio,8))wrong.push(`${at}: letters of ${(f*ratio).toFixed(2)} device pixels`);return out.length;};
    // The dialog pops in and is laid on whole pixels when that has ended; on a busy machine this takes longer than any fixed wait.
    const rest=async()=>{await page.waitForFunction(()=>!document.querySelector('.maze-panel').getAnimations().length);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
-   assert(await check('card','.maze-card')>0);
+   assert(await check('card','.maze-card')>0||await page.locator('.maze-card .arcade-plate.is-between').count()>0);
    await page.locator('#maze-levels').click();await page.locator('.maze-worlds').waitFor();await page.waitForTimeout(500);await rest();await check('map','.maze-screens');
    await page.keyboard.press('Escape');await page.waitForTimeout(400);
    for(const id of ['1-1','3-3','7-2','8-1','9-3']){

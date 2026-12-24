@@ -619,7 +619,7 @@ html::-webkit-scrollbar-track {
     max-width: 100% !important;
     min-width: 0;
     min-height: 700px;
-    height: 700px; /* Loading fallback; Calendly can expand this for later booking steps. */
+    height: 832px; /* What the calendar needs once it is there, so that the page below stays put. Calendly can expand this for later booking steps. */
     overflow: hidden;
     border-radius: 12px;
     background: #15101f;
@@ -630,6 +630,10 @@ html::-webkit-scrollbar-track {
     max-width: 100% !important;
     min-height: 700px;
 }
+
+@media (max-width: 340px) { .calendly-inline-widget { height: 885px; } }
+@media (min-width: 1000px) { .calendly-inline-widget { height: 894px; } }
+.calendly-inline-widget.is-missing { min-height: 0; height: auto; padding: 1.5rem; text-align: center; } /* Calendly's script did not load: only a link */
 
 /* Social Links */
 .social-links {
@@ -796,10 +800,6 @@ html::-webkit-scrollbar-track {
 @media (max-width: 480px) {
     .calendar-section {
         padding: 0.75rem;
-    }
-
-    .calendly-inline-widget {
-        height: 700px;
     }
 
     .social-links {

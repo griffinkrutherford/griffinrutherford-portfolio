@@ -97,7 +97,7 @@
         {id: '4-1', world: 'w4', kind: 'formation', name: 'Slight Lean', intensity: .3, rules: {beat: true, wells: [{x: 90, y: 158, pull: 900, sway: 40, rate: .5}]}, dives: 1, fire: .9, next: {low: '4-2', high: '4-2+'},
             grid: ['..chhc..', 'wwkwwkww', '.gggggg.', 'gsggggsg'], entries: [e(['orbit', '~orbit']), e('coil'), e(['side', '~side']), e(['swoop', '~swoop'], 6)]},
         {id: '4-2', world: 'w4', kind: 'formation', name: 'Two Admirers', intensity: .5, rules: {beat: true, wells: [{x: 45, y: 150, pull: 850, sway: 8, rate: .7}, {x: 135, y: 150, pull: 850, sway: 8, rate: .7}]}, dives: 1.1, fire: .9, next: '4-B',
-            grid: ['.h.kk.h.', 'wwwwwwww', 'sggggggs', '.gggggg.'], entries: [e('coil'), e('~coil'), e(['fall', '~fall'], 7), e(['dive', '~dive'], 7)]},
+            grid: ['.h.kk.h.', 'wwwwwwww', 'sggggggs', '.gggggg.'], entries: [e('coil', 8, .24, 1.6), e('~coil', 8, .24, 1.6), e(['fall', '~fall'], 7, .24, 1.6), e(['dive', '~dive'], 7, .24)]},
         {id: '4-2+', world: 'w4', kind: 'scroll', name: 'Lensed', intensity: .75, rules: {beat: true, wells: [{x: 90, y: 120, pull: 1500, sway: 60, rate: .6}]}, fire: 1.2, speed: 95, next: '4-B',
             waves: [w(0, 'wing', 'arch', 8, .24), w(2, 'wing', '~arch', 8, .24), w(5, 'splitter', 'weave', 6, .4), w(7.5, 'splitter', '~weave', 6, .4), w(10, 'heavy', 'cross', 3, .7), w(11, 'heavy', '~cross', 3, .7), w(14, 'courier', 'slide', 3, .6), w(15, 'drifter', 'plunge', 8, .3), w(18, 'drifter', '~plunge', 8, .3), w(21, 'rock', null, 5, .3, {xs: [30, 60, 90, 120, 150]}), w(24, 'wing', 'hook', 8, .2), w(25.5, 'wing', '~hook', 8, .2)]},
         {id: '4-B', world: 'w4', kind: 'boss', boss: 'b4', name: 'Boss', intensity: 1, rules: {beat: true}, next: '5-1'},

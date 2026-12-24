@@ -92,9 +92,9 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
     const music=await page.waitForFunction(()=>window.samples.music.playing&&loops.length,null,{timeout:45000}).then(()=>Date.now()-t,()=>-1);await page.waitForTimeout(6000);const effects=await page.evaluate(()=>['key','coin','shot','start'].filter(n=>samples.effects.ready(n)).length);
     console.log(`   ${name}: music after ${music} ms, ${log.length} requests, ${await page.evaluate(()=>loops.length)} loop started`);check(`${name}: the music returns`,music>=0);check(`${name}: the effects return`,effects>0);check(`${name}: every file is fetched once`,most(log)===1);check(`${name}: nothing plays twice`,await page.evaluate(()=>loops.length)===1);
    };
-   let down=true;const a=await open(r=>down?r.abort():r.continue()),b=await open(),lost=[],off=[];watch(a.page,lost);watch(b.page,off);
+   let down=true;const gate=r=>down?r.abort():r.continue(),a=await open(gate),b=await open(gate),lost=[],off=[];watch(a.page,lost);watch(b.page,off);
    await title(a.page);await a.page.locator('.kv-dialog [data-act="play"]').click();await a.page.waitForFunction(()=>ShooterGame.game?.state==='play');const keep=setInterval(()=>a.page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;}).catch(()=>{}),2000);const t=Date.now();
-   await pick(b.page,'amaze');await b.page.waitForFunction(()=>window.createMazeScreens);await b.context.setOffline(true);await b.page.locator('#play-game').click();await b.page.waitForSelector('.maze-dialog[data-state="screen"]');const u=Date.now(); // the start street: its music plays for as long as one likes
+   await pick(b.page,'amaze');await b.page.locator('#play-game').click();await b.page.waitForSelector('.maze-dialog[data-state="screen"]');const u=Date.now();await b.context.setOffline(true); // the start street: its music plays for as long as one likes
    await a.page.waitForTimeout(90000-(Date.now()-t));
    await check90('Kaleidovoid, the next stage begins',a.page,lost,t,async()=>{down=false;await a.page.evaluate(()=>ShooterGame.game.begin('1-2'));});clearInterval(keep);await a.context.close();
    await b.page.waitForTimeout(Math.max(0,90000-(Date.now()-u)));await check90('aMAZEment, the browser is online again',b.page,off,u,()=>b.context.setOffline(false));await b.context.close();

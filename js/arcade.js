@@ -73,7 +73,25 @@
             }
         };
     })();
-    window.Arcade = {pixels, full}; // the rest is added below, on pages with the arcade card
+    /* watchSize(run, ...boxes)  calls run(size of the first box) in the next frame after a box has really changed. A game sets sizes in answer
+       to a size: done inside the observer itself, that is an endless loop to Safari, so every box of both games is watched through this.
+       Returns a function that stops it. */
+    function watchSize(run, ...boxes) {
+        const now = new Map(), told = new Map(); let frame = 0;
+        const look = () => {
+            frame = 0;
+            if (boxes.every(box => told.get(box)?.width === now.get(box)?.width && told.get(box)?.height === now.get(box)?.height)) return;
+            for (const box of boxes) told.set(box, now.get(box));
+            run(now.get(boxes[0]));
+        };
+        const observer = new ResizeObserver(entries => {
+            for (const {target, contentRect} of entries) now.set(target, contentRect);
+            frame ||= requestAnimationFrame(look);
+        });
+        for (const box of boxes) observer.observe(box);
+        return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+    }
+    window.Arcade = {pixels, full, watchSize}; // the rest is added below, on pages with the arcade card
     const VERSION = '19';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
@@ -285,7 +303,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {pixels, full,
+    window.Arcade = {pixels, full, watchSize,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

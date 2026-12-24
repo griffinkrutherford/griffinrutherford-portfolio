@@ -350,14 +350,15 @@
         demoCanvas.dataset.running = String(run);
     }
     const demoBox = demoCanvas.parentElement;
-    new ResizeObserver(([entry]) => requestAnimationFrame(() => { // not in the same turn: the picture can change the box that is being watched
+    const watchSize = window.Arcade?.watchSize || ((run, ...boxes) => { const seen = new ResizeObserver(([{contentRect}]) => requestAnimationFrame(() => run(contentRect))); for (const box of boxes) seen.observe(box); }); // legacy/ has no js/arcade.js
+    watchSize(({width, height}) => {
         // The screen hugs the maze, because a whole-number size rarely fills the width.
         const card = demoBox.matches('.maze-screen');
-        demoSize = [entry.contentRect.width, card ? Infinity : entry.contentRect.height];
+        demoSize = [width, card ? Infinity : height];
         demoView.fit(...demoSize, demoMaze, demoStage);
         if (card) { demoBox.style.height = `${parseFloat(demoCanvas.style.height) + 12}px`; demoView.settle(); }
         if (!demoLoop.running) demoView.draw(demo, 0);
-    })).observe(demoBox);
+    }, demoBox);
     new IntersectionObserver(entries => { demoVisible = entries[entries.length - 1].isIntersecting; updateDemo(); }).observe(demoCanvas);
     document.addEventListener('visibilitychange', updateDemo);
     stillMotion.addEventListener('change', updateDemo);
@@ -581,7 +582,7 @@
         addEventListener('resize', sizeStage);
         view = createView(ui.canvas);
         loop = createLoop(tick);
-        const fits = new ResizeObserver(() => fitGame()); for (const box of [ui.stage, ui.stage.parentElement, ui.stage.parentElement.querySelector('.maze-hud')]) fits.observe(box); // the row above can push the maze down by a part of a pixel
+        watchSize(fitGame, ui.stage, ui.stage.parentElement, ui.stage.parentElement.querySelector('.maze-hud')); // the row above can push the maze down by a part of a pixel
         ui.stage.parentElement.addEventListener('animationend', event => { if (event.target === ui.stage.parentElement) fitGame(); });
         window.Arcade?.pixels?.onChange(() => { sizeStage(); fitGame(); });
 

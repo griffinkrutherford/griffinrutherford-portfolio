@@ -362,7 +362,7 @@ window.ArcadeCabinets = (function () {
 
         const at = (id, file) => `${folder}${id}/${file}?v=${VERSION}`;
         const got = async (url, kind) => { const response = await fetch(url); if (!response.ok) throw new Error(`Missing: ${url}`); return response[kind](); };
-        function give(error) { if (dead) return; dead = true; finish?.(); clearInterval(shining); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); for (const watcher of watchers) watcher.disconnect(); stage.replaceWith(...[...machines.keys()].map(hostFor).filter(Boolean)); card.classList.remove('has-cabinets'); fail(error); console.warn('The arcade machines could not be shown.', error); }
+        function give(error) { if (dead) return; dead = true; finish?.(); clearInterval(shining); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); for (const watcher of watchers) watcher.disconnect(); unwatch(); stage.replaceWith(...[...machines.keys()].map(hostFor).filter(Boolean)); card.classList.remove('has-cabinets'); fail(error); console.warn('The arcade machines could not be shown.', error); }
         async function loadSheets() {
             const first = current;
             await Promise.all([...machines.values()].map(async machine => {
@@ -414,10 +414,10 @@ window.ArcadeCabinets = (function () {
         const watchers = [
             // The machine itself comes well before the card does, its other sides once it is on screen.
             new IntersectionObserver(entries => { if (!asked && entries.at(-1).isIntersecting) { asked = true; loadSheets().catch(give); } }, {rootMargin: '1400px 0px'}),
-            new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; copies(); if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } }),
-            new ResizeObserver(() => { requestAnimationFrame(setHeight); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); })
+            new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; copies(); if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } })
         ];
         for (const watcher of watchers) watcher.observe(stage);
+        const unwatch = window.Arcade.watchSize(() => { setHeight(); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); }, stage);
 
         /* Once a second the buttons and the deck take on the colour of what the game shows. */
         const sip = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); sip.canvas.width = sip.canvas.height = 4;

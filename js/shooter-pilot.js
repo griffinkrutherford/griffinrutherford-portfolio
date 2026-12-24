@@ -12,7 +12,10 @@
     const {OFF, SLOT, SNARE} = STATES;
     const COURSES = 25, LOOK = .07, STEPS = 15, CLEAR = 260, ESCAPES = [-40, 40, -80];
 
-    function create({every = 5, fuses = true} = {}) {
+    /* `every`: steps between two looks at the screen. `misses`: how often it looks and does not take in what it sees. */
+    function create({every = 5, misses = 0, seed = 1, fuses = true} = {}) {
+        let dice = seed >>> 0;
+        const chance = () => { dice = (dice * 1664525 + 1013904223) >>> 0; return dice / 4294967296; };
         const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: true, tap: false, shift: false, fuse: false};
         const cost = new Float32Array(COURSES), level = new Float64Array(STEPS);
         let hold = false, wait = 0, goal = 90, goalY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
@@ -101,7 +104,7 @@
             fly(g) {
                 input.shift = false; input.tap = false; input.fuse = !!g.fusable && fuses;
                 if (shiftWait > 0) shiftWait -= core.STEP;
-                if (--wait <= 0) { wait = every; think(g); }
+                if (--wait <= 0) { wait = every; if (!misses || chance() >= misses) think(g); }
                 const d = goal - g.ship.x;
                 const up = g.ship.y - goalY;
                 input.climb = Math.abs(up) < 1.2 ? 0 : Math.max(-1, Math.min(1, up / 2));

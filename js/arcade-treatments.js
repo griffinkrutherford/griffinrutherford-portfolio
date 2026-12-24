@@ -20,5 +20,5 @@
     'void/hostwrong': {file: 'void/host', speed: 0.82, low: 1800, echo: 0.35},
     'void/x2': {file: 'void/kaleidoscope', echo: 0.25}, 'void/x2a': {file: 'void/kaleidoscope', drums: true, echo: 0.3, loud: 1.4}, 'void/x2c': {file: 'void/kaleidoscope', high: 700, speed: 0.8, echo: 0.5, loud: 1.5},
     'void/x2b': {file: 'void/kaleidoscope', back: true, speed: 0.62, low: 900, echo: 0.6, loud: 1.5}, 'void/x2d': {file: 'void/kaleidoscope', back: true, speed: 0.8, high: 500, echo: 0.4, loud: 1.4},
-    'void/x2e': {file: 'void/theme', speed: 0.6, low: 700, echo: 0.6, loud: 1.4}, 'void/x2g': {file: 'void/boss', speed: 1.18, drums: true, echo: 0.15, loud: 1.3}, 'void/x3': {file: 'void/last', back: true, speed: 0.74, low: 1500, echo: 0.55, loud: 1.4}
+    'void/x2e': {file: 'void/theme', speed: 0.6, low: 700, echo: 0.6, loud: 1.4}, 'void/x2g': {file: 'void/boss', speed: 1.18, drums: true, echo: 0.15, loud: 1.3}, 'void/x3': {file: 'void/boss', back: true, speed: 0.62, low: 1100, echo: 0.6, loud: 1.4}
 });

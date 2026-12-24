@@ -58,6 +58,22 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    await page.waitForFunction(()=>/could not be loaded/.test(document.querySelector('.kv-pick').textContent));assert.equal(await state(page),'map');assert.equal(await page.locator('[data-act="practice"]').innerText(),'Play');await shot(page,'failed');
    net.lose=false;await page.waitForTimeout(3200);await page.locator('[data-act="practice"]').click();await flying(page,'x2');await context.close();
   });
+  await part('marks',async()=>{
+   const {context,page}=await open();await code(page,'papertube');await page.locator('.kv-stop[data-value="xg"]').dblclick();await flying(page,'xg');
+   await page.waitForFunction(()=>ShooterGame.game.checkpoint);await page.evaluate(()=>{ShooterGame.game.lives=0;ShooterGame.game.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await shot(page,'mark');
+   await page.locator('[data-act="retry"]').click();await flying(page,'xg');assert(await page.evaluate(()=>ShooterGame.game.lives)>0);await toMap(page);
+   await page.locator('.kv-stop[data-value="x3"]').dblclick();await flying(page,'x3');await page.evaluate(()=>{ShooterGame.game.outcome='free';ShooterGame.game.state='done';});
+   await page.waitForSelector('.kv-dialog[data-state="over"]');assert.match(await page.locator('.kv-screen').innerText(),/Nobody is missing/i);await shot(page,'end-practice');await context.close();
+  });
+  await part('run',async()=>{ // a counted run on Abyss goes on from the last stage, waits for the files, and ends where Void does
+   const {context,page,net}=await open();await page.locator('[data-act="title"]').click();await page.evaluate(()=>localStorage.removeItem('shooterMet'));
+   await page.locator('.kv-screen button',{hasText:/abyss/i}).first().click();await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');
+   assert(!net.asked.some(u=>/shooter-x2-void-acts/.test(u)));await page.evaluate(()=>ShooterGame.game.begin('10-F'));await page.waitForFunction(()=>ShooterPacks.ready('x2'));
+   await page.evaluate(()=>{const g=ShooterGame.game;g.outcome='kept';g.state='clear';g.timer=0;});await flying(page,'x2');
+   await page.evaluate(()=>{const g=ShooterGame.game;g.lives=0;g.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await shot(page,'over-run');
+   if(await page.locator('[data-act="retry"]').count()){await page.locator('[data-act="retry"]').click();await flying(page,'x2');}
+   await page.locator('.kv-dialog [data-act="pause"]').first().click().catch(()=>{});await context.close();
+  });
   assert.deepEqual(errors,[]);console.log('all parts fine');
  }catch(error){console.error(error,errors);process.exitCode=1;}finally{await browser.close();}
 })();

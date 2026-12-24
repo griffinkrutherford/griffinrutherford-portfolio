@@ -14,7 +14,7 @@
         drop: '...1...|...1...|..111..|..112..|.11222.|1112223|1122233|.22333.', pane: '...1...|..111..|.11122.|1112223|.22233.|..233..|...3...', gem: '...1...|..121..|.12221.|1223221|.12221.|..121..|...1...', glow: '..111..|.11111.|1111111|2222222|.33333.',
         ray: '111|111|222|222|222|222|222|222', needle: '.1.|.1.|111|.1.|.2.|.2.|.2.|.2.', moon: '.111.|11...|11...|21...|.222.', crest: '...111...|.1111111.|112222211|22.....22',
         ice: '.......111.......|.....1111122.....|...11111222222...|..1111112222222..|..1112222222332..|.111222211222333.|.112222111122333.|11222221111223333|11222222112223333|.122222222233333.|.122223322233333.|..2222333233333..|..2223333333333..|...22333333333...|.....3333333.....|.......333.......',
-        petal: '.112|1122|1223|.23.', leaf: '...11|.1122|11222|12223|.233.', seed: '1..1|.22.|.22.|1..1', frost: '..1..1..|.1.11.1.|1.2112.1|.112211.|.112211.|1.2112.1|.1.11.1.|..1..1..', moth: '11...11|1211121|.22322.|.12321.|11...11'
+        petal: '.112|1122|1223|.23.', leaf: '...11|.1122|11222|12223|.233.', seed: '1..1|.22.|.22.|1..1', frost: '..1..1..|.1.11.1.|1.2112.1|.112211.|.112211.|1.2112.1|.1.11.1.|..1..1..', moth: '11...11|1211121|.22322.|.12321.|11...11', chip: '.1.|122|.3.'
     };
     const PLAIN_EDGE = new Set(['frost', 'seed', 'petal', 'leaf']); // too small for a dark line
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), shade = (hex, k) => `rgb(${rgb(hex).map(v => round(v * k)).join()})`;
@@ -54,7 +54,8 @@
             }
         }
         function head(ctx, s, hues) {
-            stamp(ctx, shape(s.p.look, inksOf(s, hues)), s.x, s.y);
+            /* Three fans at once are 27 shots a volley, six volleys a second. The side ships' ones count for less at a boss, and look it. */
+            stamp(ctx, shape(s.weight < 1 && s.p.shots.length > 1 ? 'chip' : s.p.look, inksOf(s, hues)), s.x, s.y);
             if (s.beat) { ctx.fillStyle = '#ffffff'; ctx.fillRect(round(s.x) - 4, round(s.y), 2, 1); ctx.fillRect(round(s.x) + 3, round(s.y), 2, 1); }
         }
         function ringOfDots(ctx, x, y, rx, ry, n, turn, colour) { ctx.fillStyle = colour; for (let k = 0; k < n; k++) { const a = k / n * TAU + turn; ctx.fillRect(round(x + cos(a) * rx), round(y + sin(a) * ry), 1, 1); } }

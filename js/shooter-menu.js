@@ -230,10 +230,10 @@ window.ShooterMenu = (() => {
 
     const MARK = {formation: WHITE, scroll: ICE, dance: '#ff9ad2', boss: RED, mini: '#ff8a4d'}, CHART = {x: MID, y: 96, r: 58};
     const worldOf = (m, id) => m.info.worlds.find(w => w.stops.some(s => s.id === id));
-    /* The other skies stand small below; the last one is only a question. */
+    /* All skies stand small below, each always in its own place, so that nothing moves away from under a finger or a mouse; the last one is only a question. */
     function skies(m) {
-        const others = m.info.worlds.filter(w => w.id !== m.world), n = others.length + (m.info.more ? 1 : 0), cols = n > 5 ? Math.ceil(n / Math.ceil(n / 8)) : n, rows = Math.ceil(n / (cols || 1)), cell = Math.min(40, Math.floor((W - 8) / (cols || 1)), Math.floor(46 / (rows || 1)));
-        return Array.from({length: n}, (_, i) => { const row = Math.floor(i / cols), here = Math.min(cols, n - row * cols); return {world: others[i] || null, r: (cell >> 1) - 2, x: Math.round(MID + (i % cols - (here - 1) / 2) * cell), y: Math.round(198 + (row - (rows - 1) / 2) * cell)}; });
+        const {worlds} = m.info, n = worlds.length + (m.info.more ? 1 : 0), cols = n > 5 ? Math.ceil(n / Math.ceil(n / 8)) : n, rows = Math.ceil(n / (cols || 1)), cell = Math.min(40, Math.floor((W - 8) / (cols || 1)), Math.floor(46 / (rows || 1)));
+        return Array.from({length: n}, (_, i) => { const row = Math.floor(i / cols), here = Math.min(cols, n - row * cols); return {world: worlds[i] || null, r: (cell >> 1) - 2, x: Math.round(MID + (i % cols - (here - 1) / 2) * cell), y: Math.round(198 + (row - (rows - 1) / 2) * cell)}; });
     }
     /* A road through one sky: its stages in a zigzag, the high road above them. */
     function road(world) {
@@ -255,10 +255,12 @@ window.ShooterMenu = (() => {
         follow(m) { const id = m.items[m.at]?.value; if (id && id !== m.info.chosen && m.items[m.at].act === 'stop') m.info.choose(id); const next = id && worldOf(m, id)?.id; if (!next || next === m.world) return false; m.world = next; return true; },
         place(m) {
             const points = road(m.info.worlds.find(w => w.id === m.world)), far = skies(m), size = Math.max(m.tap, 16), tall = Math.max(m.tap, 18), hang = index(m, 'hang') >= 0;
-            return m.items.map(({el, act, value}) => {
-                if (value && worldOf(m, value)) {
+            return m.items.map(item => {
+                const {el, act, value} = item, sky = value && worldOf(m, value);
+                if (sky) {
                     const at = points.get(value); if (at) return [at.x - (size >> 1), at.y - (size >> 1), size, size];
-                    const spot = far.find(s => s.world?.stops.some(stop => stop.id === value)), side = Math.max(size, spot.r * 2); return [spot.x - (side >> 1), spot.y - (side >> 1), side, side];
+                    if (value !== sky.stops[0].id) return null; // one button for a sky far away: its first stage
+                    item.far = true; const spot = far.find(s => s.world?.id === sky.id), side = Math.max(size, spot.r * 2); return [spot.x - (side >> 1), spot.y - (side >> 1), side, side];
                 }
                 if (el.tagName === 'INPUT') return [52, 224, 74, tall];
                 if (el.type === 'submit') return [126, 224, 40, tall];
@@ -270,7 +272,7 @@ window.ShooterMenu = (() => {
             night(pen, m);
             for (const s of far) {
                 pen.line(x, y, s.x, s.y, RIM, 1, 3);
-                if (s.world) { pen.center(distant(m, s.world, s.r), s.x, s.y); ring(pen, s.x, s.y, s.r, WHITE); continue; }
+                if (s.world) { pen.center(distant(m, s.world, s.r), s.x, s.y); ring(pen, s.x, s.y, s.r, s.world.id === here.id ? SUN : WHITE); continue; }
                 pen.disc(s.x, s.y, s.r, INK); for (let i = 0; i < s.r * 9; i++) { const a = hash(i, 2) * 6.283, d = Math.sqrt(hash(2, i)) * (s.r - 2); pen.box(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 2, 1, hash(i) > .5 ? DIM : RIM); }
                 ring(pen, s.x, s.y, s.r, RIM); pen.disc(s.x, s.y, 6, INK); pen.text('?', s.x + 1, s.y - 4, SUN, PLAIN);
             }

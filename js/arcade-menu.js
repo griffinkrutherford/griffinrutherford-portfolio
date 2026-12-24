@@ -21,6 +21,7 @@
  *   m = {name, W, H, out, tap, t, still, items, at, cursor, info, quiet}
  *     items       [{el, act, value, text, box: [x, y, w, h]}], the buttons and fields in page order; place() returns one box for each
  *     out         {left, top, right, bottom}, game pixels around the picture    tap    44 CSS pixels in game pixels: no box is smaller
+ *                 place() may set item.far on a box that turns the picture to another part: pointing at it does nothing, a press turns there
  *     words(selector)   what the page says there
  *     at          the index the cursor is on, or -1        cursor   {x, y}, on its way there
  *     t           seconds on this screen                   quiet    seconds since the player did anything
@@ -133,6 +134,7 @@
         }
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
         function lay() {
+            for (const item of m.items) item.far = false;
             const boxes = drawn().place(m), {pixel} = size, corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
             m.items.forEach((item, i) => {
                 const {style} = item.el, box = item.box = boxes[i] || null;
@@ -151,8 +153,9 @@
         const aim = () => { const box = m.items[m.at]?.box; return drawn().aim?.(m) || (box ? {x: box[0] + box[2] / 2, y: box[1] + box[3] / 2} : null); };
 
         function paint(now) {
+            // The time of a frame is when the frame began, which may be before the screen was opened in it: no picture has a time before its first.
             const step = Math.min(.05, (now - last) / 1000 || 0), goal = aim(); last = now;
-            m.t = (now - began) / 1000; m.quiet += step; m.still = motion.matches;
+            m.t = Math.max(0, now - began) / 1000; m.quiet += step; m.still = motion.matches;
             if (goal) { const k = m.still || m.t < .02 ? 1 : 1 - Math.exp(-step * 18); m.cursor.x += (goal.x - m.cursor.x) * k; m.cursor.y += (goal.y - m.cursor.y) * k; }
             ctx.setTransform(1, 0, 0, 1, m.out.left, m.out.top); drawn().draw(pen, m);
             const gone = m.t / .3;
@@ -188,7 +191,7 @@
         screen.addEventListener('pointermove', event => {
             m.quiet = 0;
             const el = m.name && event.pointerType === 'mouse' && event.target.closest?.('button.is-laid');
-            if (el && el !== document.activeElement && !el.disabled && document.activeElement?.tagName !== 'INPUT') el.focus({preventScroll: true});
+            if (el && el !== document.activeElement && !el.disabled && document.activeElement?.tagName !== 'INPUT' && !m.items.find(item => item.el === el)?.far) el.focus({preventScroll: true});
         });
 
         const menu = {

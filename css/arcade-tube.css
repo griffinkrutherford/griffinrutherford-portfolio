@@ -29,13 +29,20 @@
     background: radial-gradient(ellipse 190% 50.1% at 50% 50%, transparent 99.7%, #000 99.9%), radial-gradient(ellipse 50.1% 190% at 50% 50%, transparent 99.7%, #000 99.9%);
 }
 /* The light around bright things. */
-.arcade-glow { position: relative; display: block; pointer-events: none; mix-blend-mode: screen; opacity: .5; image-rendering: auto !important; }
+.arcade-glow { position: relative; display: block; pointer-events: none; mix-blend-mode: screen; opacity: .5; }
+/* It lies where the game's own canvas lies. */
+.maze-stage .arcade-glow { position: absolute; inset: 0; margin: auto; }
+.maze-dialog[data-full] .maze-stage .arcade-glow { inset: auto; margin: 0; }
+.maze-dialog[data-state="screen"] .maze-stage .arcade-glow { visibility: hidden; }
 /* A game that fills a phone has the phone's own corners. */
 :is(.maze-dialog, .kv-dialog)[data-full] :is(.maze-stage, .kv-stage) { border-radius: 0; }
 /* In a cabinet the machine has a glass of its own, with its own edge. */
 .arcade-plate :is(.maze-screen, .kv-tube) { border-radius: 0; }
-.arcade-plate :is(.maze-screen, .kv-tube)::after { z-index: 3; background: var(--tube-rows); } /* over the picture, which the machine lifts */
-.arcade-plate .arcade-glow { z-index: 2; }
+/* On the card the picture itself is lifted (css/styles.css), with or without a machine: the light and the glass lie over it. */
+:is(.maze-screen, .kv-tube) .arcade-glow { z-index: 2; }
+:is(.maze-screen, .kv-tube)::before, :is(.maze-screen, .kv-tube)::after { z-index: 3; }
+.arcade-plate :is(.maze-screen, .kv-tube)::after { background: var(--tube-rows); }
+.arcade-plate .arcade-glow { translate: none !important; }
 .arcade-plate :is(.maze-screen, .kv-tube)::before { display: none; }
 
 /* Kaleidovoid's last boss switches the set off. */

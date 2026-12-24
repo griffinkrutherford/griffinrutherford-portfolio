@@ -960,7 +960,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') showMixture(value);
-        if (name === 'stop') { if (value === (aimed ?? chosen) && menu.m.name) begin(value); else choose(value); aimed = null; }
+        if (name === 'stop') { if (value === (aimed ?? chosen) && menu.m.name) begin(value); else { choose(value); target.focus({preventScroll: true}); } aimed = null; }
         if (name === 'from') begin(chosen);
         if (name === 'continue' && lost() || name === 'restart' && state === 'paused') stageAgain();
         if (name === 'new') begin();

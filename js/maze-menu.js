@@ -268,12 +268,14 @@ window.MazeMenu = (() => {
             },
             place(m) {
                 const s = sheet(m), size = Math.max(m.tap, 20), low = Math.max(m.tap, 18), y = s.foot + (s.tall ? 12 : 2), last = m.page + shownParts(m), side = s.x + s.w;
-                return m.items.map(({el, act, value}) => {
+                return m.items.map(item => {
+                    const {el, act, value} = item;
                     if (act === 'stop') {
                         const at = worldAt(m, value); if (at < 0) return null;
                         const {stops} = m.info.worlds[at];
                         // The parts before and after the ones in sight are one step past the edge of the paper.
-                        if (at < m.page || at >= last) return at === m.page - 1 && value === stops.at(-1).id ? s.tall ? [m.W / 2 - size, s.y - 4, size * 2, 12] : [0, s.y + s.h / 2 - size / 2, 10, size] : at === last && value === stops[0].id ? s.tall ? [m.W / 2 - size, s.y + s.h - 8, size * 2, 12] : [side - 2, s.y + s.h / 2 - size / 2, 10, size] : null;
+                        if (at < m.page || at >= last) item.far = true;
+                        if (item.far) return at === m.page - 1 && value === stops.at(-1).id ? s.tall ? [m.W / 2 - size, s.y - 4, size * 2, 12] : [0, s.y + s.h / 2 - size / 2, 10, size] : at === last && value === stops[0].id ? s.tall ? [m.W / 2 - size, s.y + s.h - 8, size * 2, 12] : [side - 2, s.y + s.h / 2 - size / 2, 10, size] : null;
                         const [x, top] = spots(s.part(at - m.page), s.tall, stops.length)[stops.findIndex(stop => stop.id === value)]; return [x - (size >> 1), top - (size >> 1), size, size];
                     }
                     if (el.tagName === 'INPUT') return s.tall ? [52, y + low, 78, low] : [176, y, 74, low];
@@ -390,9 +392,9 @@ window.MazeMenu = (() => {
                 weather(pen, m, here.weather);
                 here.cast.slice(0, 4).forEach((kind, i) => stand(pen, someone(kind).walk[lost ? window.PacmanCore.RIGHT : 2][m.still ? 0 : Math.floor(t * 4 + i) % 2], hx - 14 - i * 16 + (lost ? Math.min(8, t * 6) : 0), foot + (tall ? 3 : 18))); // they take it home; where the window is low, along the road
                 const px = 22; stand(pen, lost ? clasp.lose[Math.min(clasp.lose.length - 1, Math.floor(t * 5))] : clasp.walk[2][0], px, foot + 20); if (lost) for (let i = 0; i < 7; i++) if (t > i * .12) coin(pen, px + 14 + i * 9, foot + 17 - Math.abs(Math.sin(i * 1.1)) * (8 - i) * 1.3, i);
-                const words = lost ? tall ? ['Pockets', 'empty'] : ['Pockets empty'] : [m.words('.maze-overlay-title')]; let y = tall ? 34 : 10;
-                for (const line of words) { const size = line.length * 16 > m.W ? 1 : 2; pen.text(line, m.W / 2, y, lost ? '#ff7a5c' : LIT, {...SHADED, size}); y += 9 * size + 2; }
-                const share = m.still ? 1 : Math.min(1, m.t / 1.1); pen.text(count(Math.round(m.info.score * share)), m.W / 2, y + 2, LIT, {...SHADED, size: tall ? 2 : 1}); y += tall ? 24 : 13;
+                const words = lost ? tall ? ['Pockets', 'empty'] : ['Pockets empty'] : [m.words('.maze-overlay-title')]; let y = tall ? 34 : 14; // under Close and the sound
+                for (const line of words) { const size = line.length * 16 > m.W ? 1 : 2; pen.text(line, m.W / 2, y, lost ? '#ff7a5c' : LIT, {...SHADED, size}); y += 9 * size + (tall ? 2 : 0); }
+                const share = m.still ? 1 : Math.min(1, m.t / 1.1); pen.text(count(Math.round(m.info.score * share)), m.W / 2, y + (tall ? 2 : 1), LIT, {...SHADED, size: tall ? 2 : 1}); y += tall ? 24 : 11;
                 pen.text(`Reached ${m.info.stage?.id || ''}`, m.W / 2, y + 2, CREAM, SHADED); if (m.info.code) pen.text(m.info.code, m.W / 2, y += 12, LIT, SHADED); if (m.info.lost) pen.lines('Your score starts again at zero.', m.W / 2, y + 14, m.W - 20, CREAM, SHADED);
                 for (const item of m.items) if (item.box) tag(pen, m, item, (m.info.lost ? LOST : OVER).includes(item.act));
             }

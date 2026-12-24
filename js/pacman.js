@@ -892,8 +892,8 @@
     let ended = null, goOn = false; // goOn: Continue was pressed, and only the initials come before it
     const lost = () => !!ended?.lost && !!stage && ui.dialog.dataset.state !== 'playing' && game?.state === 'over';
     function showEnd() {
+        ui.dialog.dataset.state = 'over'; ui.pause.disabled = true; // first: a run that still plays is not lost
         const {title, text} = ended, more = lost();
-        ui.dialog.dataset.state = 'over'; ui.pause.disabled = true;
         if (again) ui.next.textContent = 'One more?';
         showOverlay(title, more ? `${text} Continue from ${stage.id}. Your score starts again at zero.` : text, [...(more ? ['continue'] : []), ...(again ? ['next'] : []), 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep'], more ? 'continue' : 'new');
     }

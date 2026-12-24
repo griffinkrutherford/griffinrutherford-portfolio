@@ -113,20 +113,21 @@
             for (const [name, value] of Object.entries({'lit-rows': `${(dots - dark) / ratio}px`, lit: gray(dark ? high : .5), dark: gray(dark ? low : .5), third: `${Math.max(1, Math.floor(dots / 3)) / ratio}px`, grille: whole && dots > 2 ? 1 : 0})) box.style.setProperty(`--${name}`, value);
         },
         /* Lets the bright parts of a game's canvas shine: a quarter of its size and multiplied by itself, so that only they are left, then laid over it
-           large and soft. Called after every drawing; every second one is enough. */
+           large and soft. Called after every drawing; every second one is enough. The soft copy is no second picture of the game: it stands in a
+           shadow root, where nothing that looks for the game's canvas can take it for the game. */
         glow(source) {
             if (!tube.on) return;
             let g = glows.get(source);
             if (!g) {
                 const make = () => { const c = document.createElement('canvas'); return {c, ctx: c.getContext('2d')}; };
-                g = {half: make(), soft: make(), turn: 0, css: null}; glows.set(source, g); g.soft.c.className = 'arcade-glow'; g.soft.c.setAttribute('aria-hidden', 'true'); source.after(g.soft.c);
+                g = {half: make(), soft: make(), turn: 0, css: null}; glows.set(source, g); g.el = document.createElement('span'); g.el.className = 'arcade-glow'; g.el.setAttribute('aria-hidden', 'true'); g.soft.c.style.cssText = 'display: block; width: 100%; height: 100%; image-rendering: auto;'; g.el.attachShadow({mode: 'open'}).append(g.soft.c); source.after(g.el);
             }
             if (g.turn++ % 2) return;
             const {half, soft} = g, w = source.width >> 1, h = source.height >> 1;
             if (half.c.width !== w || half.c.height !== h) { half.c.width = w; half.c.height = h; soft.c.width = w >> 1; soft.c.height = h >> 1; }
             if (g.css !== source.style.cssText) { // right over the picture, however that is placed
-                g.css = source.style.cssText; soft.c.style.cssText = g.css;
-                if (getComputedStyle(source).position !== 'absolute') { const row = getComputedStyle(source.parentElement).display.includes('flex'); soft.c.style[row ? 'marginLeft' : 'marginTop'] = `-${row ? source.style.width : source.style.height}`; }
+                g.css = source.style.cssText; g.el.style.cssText = g.css;
+                if (getComputedStyle(source).position !== 'absolute') { const row = getComputedStyle(source.parentElement).display.includes('flex'); g.el.style[row ? 'marginLeft' : 'marginTop'] = `-${row ? source.style.width : source.style.height}`; }
             }
             half.ctx.drawImage(source, 0, 0, w, h);
             soft.ctx.globalCompositeOperation = 'copy'; soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);

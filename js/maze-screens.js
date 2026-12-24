@@ -113,7 +113,7 @@ window.createMazeScreens = function (game) {
         else if (name === 'hang') { home.set(picked.id); detail.hang.setAttribute('aria-pressed', 'true'); menu.refresh(); say(`The start screen is now on ${WORLDS[picked.world].name}.`); }
         else if (name === 'from') go();
         else if (name === 'end') end();
-        else if (name === 'stop') { const stage = ALL.find(s => s.id === value), before = aimed || picked; aimed = null; if (stage === before) go(); else { pick(stage); menu.refresh(); } }
+        else if (name === 'stop') { const stage = ALL.find(s => s.id === value), before = aimed || picked; aimed = null; if (stage === before) go(); else { pick(stage); menu.refresh(); ui.screens.querySelector(`[data-level="${stage.id}"]`).focus({preventScroll: true}); } }
         else if (name === 'clear') scores({ask: true});
         else if (name === 'yes') { board.clear(); say('High scores cleared.'); scores(); }
         else if (name === 'no') scores();

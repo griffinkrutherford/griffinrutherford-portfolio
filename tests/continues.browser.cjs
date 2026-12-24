@@ -9,7 +9,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(process.env.BROWSER==='webkit'?{}:{args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']}),errors=[];
  const shot=(page,name)=>shots&&page.screenshot({path:`${shots}/${name}.png`});
  const open=async(options={},saved={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.stack||e.message));page.setDefaultTimeout(20000);
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.addInitScript(saved=>{for(const [k,v] of Object.entries({mazeMuted:'true',...saved}))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);},saved);
   await page.goto(new URL('index.html',root).href);await ready(page);return {context,page};
@@ -25,6 +25,8 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  const kvLose=async(page,score)=>{await game(page,(g,score)=>{g.score=score;g.state='over';},score);await page.waitForSelector('.kv-dialog[data-state="over"]');};
  const kvLive=async(page,id)=>{await page.waitForFunction(id=>document.querySelector('.kv-dialog').dataset.state==='playing'&&ShooterGame.game.stage.id===id,id);return game(page,g=>({score:g.score,lives:g.lives,own:g.mode.lives,ships:g.ship.ships,wings:g.wings.slice(0,g.ship.ships-1),difficulty:g.difficulty}));};
  /* aMAZEment */
+ // The map shows the worlds around the chosen level; keys bring any other into sight.
+ const mzPick=async(page,id)=>{await page.locator(`[data-level="${id}"]`).focus();await page.locator(`[data-level="${id}"]`).click();if(await page.locator('.maze-dialog').getAttribute('data-state')==='screen')await page.locator('[data-act="from"]').click();};
  const mzLose=async(page,score)=>{await page.waitForFunction(()=>window.run?.state==='play');await page.evaluate(score=>{run.score=score;run.state='over';},score);await page.waitForSelector('.maze-dialog[data-state="over"]');};
  const mzLive=async(page,id)=>{await page.waitForSelector(`.maze-dialog[data-state="playing"][data-level="${id}"]`);return page.evaluate(()=>({score:run.score,lives:run.lives}));};
  const full=[...'ABCDEFGHIJ'].map((c,i)=>({initials:`${c}${c}${c}`,score:900000-i*1000,level:'1-1',difficulty:'Drift',date:'2026-01-01'})),noRoom=name=>({[`arcadeScores.${name}`]:JSON.stringify({version:1,rows:full,initials:'AAA'})});
@@ -32,7 +34,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('shooter',async()=>{
    const {context,page}=await open({},{'arcadeCodes.shooter':'4-B'});await toKv(page);await page.locator('.kv-screen [data-act="map"]').click();await noPractice(page,'map');await shot(page,'kv-map');
    await page.locator('[data-value="2-1"]').click();await page.locator('[data-act="from"]').click();const born=await kvLive(page,'2-1');assert.equal(born.score,0);assert.equal(born.lives,born.own);
-   await game(page,g=>{g.score=4000;g.state='clear';g.timer=0;});await page.waitForFunction(()=>/^2-2/.test(ShooterGame.game.stage.id));assert.equal(await kv(page).getAttribute('data-state'),'playing','the next stage follows by itself');assert((await page.evaluate(()=>localStorage.shooterCleared)).includes('2-1'),'and the first one is cleared');
+   await game(page,g=>{g.score=4000;const pilot=ShooterPilot.create();for(let i=0;i<40000&&g.state!=='clear';i++){g.drain();g.ship.safe=9;g.step(pilot.fly(g));}});await page.waitForFunction(()=>/^2-2/.test(ShooterGame.game.stage.id));assert.equal(await kv(page).getAttribute('data-state'),'playing','the next stage follows by itself');assert((await page.evaluate(()=>localStorage.shooterCleared)).includes('2-1'),'and the first one is cleared');
    const id=await game(page,g=>g.stage.id);
    // Lost: the initials first, then the table with Continue on it.
    await kvLose(page,4321);await noPractice(page,'initials');assert.equal(await page.locator('.arcade-entry').count(),1);await shot(page,'kv-initials');await page.keyboard.type('ORB');await page.keyboard.press('Enter');
@@ -45,7 +47,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    // The pause: Restart stage loses no way.
    await page.keyboard.press('p');assert.equal(await page.locator('[data-act="restart"]').textContent(),'Restart stage');assert.equal(await page.locator('[data-act="new"]').count(),0);await page.locator('[data-act="restart"]').click();assert.equal((await kvLive(page,id)).score,0);
    // A boss, with what the ship brought there.
-   await page.keyboard.press('p');await page.locator('[data-act="leave"]').click();await page.locator('[data-value="3-3"]').click();await page.locator('[data-act="from"]').click();await kvLive(page,'3-3');
+   await page.keyboard.press('p');await page.locator('[data-act="leave"]').click();await page.locator('[data-value="3-1"]').click();await page.locator('[data-value="3-3"]').click();if(await kv(page).getAttribute('data-state')==='map')await page.locator('[data-act="from"]').click();await kvLive(page,'3-3');
    await game(page,g=>{g.wings[0]='star+crab';g.wings[1]='bell+bell';g.ship.ships=3;g.begin('3-B');});await kvLive(page,'3-B');await game(page,g=>{g.wings[0]='';g.wings[1]='';g.ship.ships=1;});await kvLose(page,0);assert.equal(await page.locator('.arcade-entry').count(),0,'nothing scored, nothing asked');await page.keyboard.press('Enter');
    now=await kvLive(page,'3-B');assert.deepEqual(now.wings,['star+crab','bell+bell'],'the squad it came with');await page.waitForFunction(()=>ShooterGame.game.boss.on);
    await kvLose(page,0);await page.locator('.kv-screen [data-act="scores"]').click();await page.keyboard.press('Escape');assert(await on(page,'[data-act="continue"]'),'Escape leads back from the table');await page.locator('.kv-screen [data-act="new"]').click();assert.equal((await kvLive(page,'1-1')).score,0);
@@ -62,8 +64,8 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage['arcadeScores.maze']).rows.length),1);
    await page.keyboard.press('p');assert.equal(await overlay('restart').textContent(),'Restart level');assert(await overlay('new').isHidden());await overlay('restart').click();await mzLive(page,'2-2');
    // A boss, and a start past level 256 that opens nothing for good.
-   await page.keyboard.press('p');await overlay('map').click();await page.locator('[data-level="7-2"]').click();if(await state()==='screen')await page.locator('[data-act="from"]').click();await mzLive(page,'7-2');assert.equal(await page.evaluate(()=>MazeProgress.create().killOpen()),false,'256 stays a secret');
-   await page.keyboard.press('p');await overlay('map').click();await page.locator('[data-level="6-3"]').click();if(await state()==='screen')await page.locator('[data-act="from"]').click();await mzLive(page,'6-3');await mzLose(page,0);await page.keyboard.press('Enter');now=await mzLive(page,'6-3');assert.deepEqual(now,{score:0,lives});assert(await page.evaluate(()=>!!run.boss));
+   await page.keyboard.press('p');await overlay('map').click();await mzPick(page,'7-2');await mzLive(page,'7-2');assert.equal(await page.evaluate(()=>MazeProgress.create().killOpen()),false,'256 stays a secret');
+   await page.keyboard.press('p');await overlay('map').click();await mzPick(page,'6-3');await mzLive(page,'6-3');await mzLose(page,0);await page.keyboard.press('Enter');now=await mzLive(page,'6-3');assert.deepEqual(now,{score:0,lives});assert(await page.evaluate(()=>!!run.boss));
    await mzLose(page,0);await overlay('new').click();await mzLive(page,'1-1');await page.reload();await ready(page);assert.equal(await page.evaluate(()=>localStorage['arcadeCodes.maze']),'7-2');await context.close();
   });
   await part('pad',async()=>{

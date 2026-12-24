@@ -173,6 +173,7 @@
     .arcade-screen .kv-marquee b { font: 400 calc(var(--u) * 16)/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: calc(var(--u) * 1) 0 0 #1f8fa0, calc(var(--u) * -1) 0 0 #b0206a, 0 calc(var(--u) * 3) 0 #07040f; }}
 @media (prefers-reduced-motion: reduce) { .kv-panel, .kv-dialog .glass-btn.is-calling { animation: none; } .kv-stage, .kv-tube { --tube-lines: 0; } .kv-stage canvas, .kv-tube canvas { filter: none; }}
 @media (prefers-reduced-transparency: reduce) { .kv-panel { background: rgb(var(--glass-base)); } .kv-dialog::backdrop { background: #07040f; }}
+:root[data-calm~="shooter"] :is(.kv-panel, .kv-dialog .glass-btn.is-calling) { animation: none; } :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube) { --tube-lines: 0; } :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube) canvas { filter: none; } /* the calmer picture (js/arcade-warning.js) */
 /* A phone on its side: score on the left, the picture in the middle, the color button under the right thumb. */
 @media (min-width: 700px) and (max-height: 560px) and (pointer: coarse) {
     .kv-panel { grid-template-columns: calc(var(--u) * 127) auto calc(var(--u) * 100); }

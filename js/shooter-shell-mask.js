@@ -20,8 +20,10 @@
         plum: ['#10061a', '#270f34', '#46194e', '#6b2a66', '#913f78', '#b66288', '#d8949f', '#f6d2c4'],
         gold: ['#140c10', '#36201c', '#603a24', '#8e5c2c', '#b98438', '#dcae52', '#f2d484', '#fff4c8'],
         ink: ['#05040c', '#0b0918', '#131026', '#1e1a38', '#2e294e', '#474068', '#766e92', '#c4bccc'],
-        flesh: ['#0a0716', '#1a1230', '#30234c', '#4b3a68', '#6b5684', '#8f79a0', '#b7a3bc', '#e2d4da'],
-        glow: ['#0c0a24', '#241c50', '#443a86', '#6e64b4', '#9c94d8', '#c4c0f0', '#e4e2fc', '#fbfaff'],
+        verdi: ['#06141a', '#0f2a30', '#1d4648', '#33685f', '#52907c', '#7eb69a', '#b2d8ba', '#e6f6dc'],
+        bottle: ['#03110c', '#08241a', '#0f3c2a', '#1c5a3c', '#36805a', '#62a87c', '#9ccfa0', '#dcf4cc'],
+        blue: ['#04070f', '#0a1222', '#121f38', '#1d3050', '#2e476c', '#4a668a', '#7a93ae', '#c0d0dc'],
+glow: ['#0c0a24', '#241c50', '#443a86', '#6e64b4', '#9c94d8', '#c4c0f0', '#e4e2fc', '#fbfaff'],
         rope: ['#1a1216', '#3c2a2a', '#66503e', '#927a56', '#bca274', '#dac898', '#f0e4be', '#fffae6'],
         wood: ['#0e0810', '#2a1618', '#4a2822', '#6e4028', '#935d34', '#b88148', '#d8a868', '#f4d69c'],
         coral: ['#160814', '#38142a', '#64243c', '#94404c', '#bc6458', '#d88c6c', '#f0b890', '#fde6c4'],
@@ -134,7 +136,7 @@
                     else { ink = 'bone'; tone = (.5 + .42 * (1 - abs(u) / m.mw) - .2 * (isTop ? max(0, -.55 - k) * 2 : k) + .12 * (f < .5 ? 1 : 0) - .1 * hash(floor(col), isTop ? 3 : 8)) * light; }
                     if (abs(off) > ga - fine * 1.1) { ink = 'dark'; tone = .08; }
                 }
-                if (eye < 1) { ink = 'dark'; tone = .06; const thick = eye > .72 && (v > -.13) ; if (thick) { ink = 'bone'; tone = .24 + .18 * (u > (side < 0 ? -.37 : .38) ? 1 : 0); } if (s.gaze) { const g = s.gaze(u, v, side); if (g && !thick) { ink = g[0]; tone = g[1]; } } }
+                if (eye < 1) { if (s.through && !(eye > .72 && v > -.13)) continue; ink = 'dark'; tone = .06; const thick = eye > .72 && (v > -.13) ; if (thick) { ink = 'bone'; tone = .24 + .18 * (u > (side < 0 ? -.37 : .38) ? 1 : 0); } if (s.gaze) { const g = s.gaze(u, v, side); if (g && !thick) { ink = g[0]; tone = g[1]; } } }
                 to.put(X + i, Y + j, ink, tone, grain);
             } }
         }

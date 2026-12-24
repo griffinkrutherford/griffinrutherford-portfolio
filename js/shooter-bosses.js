@@ -231,7 +231,7 @@
 
     /* ---------- 3. The Index: a book that has started to read you ---------- */
     {
-        const PAPER = ['#fffdf2', '#f6e8cc', '#dcc49a', '#a8845c'], INKS = [['#bfe4ff', '#5fa8f0', '#2f5fc0', '#1c2f78'], ['#ffd0b0', '#ff7a4a', '#c03a34', '#6a1a34']];
+        const PAPER = ['#fffdf2', '#f6e8cc', '#dcc49a', '#a8845c'], INKS = [['#bfe4ff', '#5fa8f0', '#2f5fc0', '#1c2f78'], ['#ffd0b0', '#ff7a4a', '#c04e48', '#6a1a34']];
         const page = (side, hue) => paint(50, 58, (x, y, px, py) => {
             const u = side < 0 ? 49 - px : px, curl = 2.4 * sin(u / 50 * PI), top = 3 - curl, end = 57 - curl; // u counts from the fold
             if (py < top || py > end) return null;
@@ -534,7 +534,7 @@
 
     /* ---------- 8. The Backdrop: it was behind every sky ---------- */
     {
-        const LOOKS = [['#eafff8', '#8ff5ea', '#2fa8c8', '#1c4a9a'], ['#fff3c4', '#ffb63d', '#e8504a', '#8a1a58'], ['#fff7e2', '#ff9a6a', '#7a6ae8', '#3a2a90'], ['#f4ffd0', '#c8ff6b', '#ff7fd1', '#8a1f7a']];
+        const LOOKS = [['#eafff8', '#8ff5ea', '#2fa8c8', '#1c4a9a'], ['#fff3c4', '#ffb63d', '#e85e5a', '#8a1a58'], ['#fff7e2', '#ff9a6a', '#7a6ae8', '#3a2a90'], ['#f4ffd0', '#c8ff6b', '#ff7fd1', '#8a1f7a']];
         const iris = once(() => LOOKS.map((list, n) => paint(92, 92, (x, y) => {
             const r = hypot(x, y); if (r > 45 || r < 15) return null; const a = Math.atan2(y, x) / TAU + 1, fibre = 0.5 + 0.5 * sin(a * TAU * (24 + n * 4) + 3 * sin(r * 0.25 + n)), ring = 0.5 + 0.5 * sin(r * 0.6 - n + 2 * sin(a * TAU * 3));
             if (r > 42.5) return list[3]; if (r < 17) return list[0];
@@ -579,7 +579,7 @@
                 const {phase, dying, attack} = boss, come = boss.entering > 0;
                 /* It does not arrive. It opens, in the place where it has always been. */
                 const x = come ? 90 : round(boss.x), y = come ? 90 : round(boss.y);
-                const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : phase !== 1 && (t * 0.11) % 1 > 0.985 ? 1 : 0;
+                const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : 0; // it only shuts to attack: an idle blink on top of a phase change flashes
                 const wide = dying > 0 ? 1 - smooth(dying * 1.15) : boss.entering > 0 ? smooth(1 - boss.entering * 1.15) : 1 - shut, high = 50 * wide;
                 const echo = phase === 1 && attack.id ? ECHO(attack.id) : phase, art = iris()[echo & 3], aim = clamp(((boss.ship || 90) - x) / 90, -1, 1) * 5, ix = x + round(aim), iy = y + 2;
                 /* The iris, only where the lids leave it bare. */

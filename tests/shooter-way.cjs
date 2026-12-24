@@ -54,7 +54,7 @@ const BUILDS = {bare: {captives: false}, usual: {}, best: {wings: ['star', 'crab
  * then from further back. Five seconds past that place the usual pilot takes over again. `first` is how often it was hit at the first try, `hits` what no try could avoid.
  */
 const BACK = [4, 4, 7, 4, 7, 11, 5, 9, 14, 6, 11, 18], WAYS = [{}, {lean: -46}, {lean: 46}, {margin: 1.2}, {lean: -20, margin: 1.6}, {lean: 20, rise: 40}, {margin: 3.4}, {lean: 60, rise: 30}, {lean: -60, rise: 30}, {margin: .8, every: 4}, {lean: 30, margin: 3}, {lean: -30, rise: 50}];
-function flight(id, difficulty, seed, build = 'bare', {tries = 12, one = false, limit = 700} = {}) {
+function flight(id, difficulty, seed, build = 'bare', {tries = 48, one = false, limit = 700} = {}) {
     const open = () => { const g = core.createGame({data, difficulty, seed, start: id, practice: true, ...BUILDS[build]}); return g; };
     const log = [], at = [], given = []; let g = open(), pilot = finder(), first = 0, hits = 0, most = 0, tried = 0, worst = 0, spans = [], from = 0;
     const fly = input => {
@@ -69,7 +69,7 @@ function flight(id, difficulty, seed, build = 'bare', {tries = 12, one = false, 
         if (!fly(input)) { if (tried && log.length > worst + 600) { tried = 0; pilot = finder(); } let n = 0; for (const b of g.bullets) if (b.on) n++; if (n > most) most = n; continue; }
         const now = log.length; if (now > worst + 60) { tried = 0; first++; worst = now; at.push(`${part.id}:${part.boss || part.kind}@${g.stageTime.toFixed(0)}=${blame(g)}`); }
         if (tried >= tries) { hits++; given.push(`${at.at(-1)}(${g.ship.x.toFixed(0)},${g.ship.y.toFixed(0)})`); tried = 0; worst = now; continue; }
-        log.length = Math.max(0, now - Math.round(BACK[tried % BACK.length] / core.STEP)); g = open(); spans = []; from = 0; for (const input of log) fly(input); pilot = finder(WAYS[tried++ % WAYS.length]);
+        log.length = Math.max(0, now - Math.round(BACK[(tried + 5 * Math.floor(tried / WAYS.length)) % BACK.length] / core.STEP)); g = open(); spans = []; from = 0; for (const input of log) fly(input); pilot = finder(WAYS[tried++ % WAYS.length]);
     }
     spans.push(Math.round(g.time - from)); return {done: g.state === 'done' || one && g.stage.id !== id, hits, first, at: given, firsts: at, time: g.time, most, spans, log};
 }

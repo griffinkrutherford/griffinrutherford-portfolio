@@ -3,7 +3,7 @@
  * PART=rest|turn|hand|parts|sizes|calm|missing|inside runs one part; without it all of them run.
  */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs'),path=require('node:path');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,part=process.env.PART;
@@ -11,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path');
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/arcade-cabinets-review';fs.mkdirSync(out,{recursive:true});
  const errors=[];
  const open=async({setup,block,...options}={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
   page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack||`${e.name}: ${e.message} (no stack) at ${page.url()}`);}); // those two read the storage unguarded, which has nothing to do with the arcade
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control|requestStorageAccess/.test(m.text()))errors.push(m.text());});
   await page.route('**/*',r=>{const url=r.request().url();if(/images\/arcade\//.test(url))asked.push(url);if(block?.test(url))return r.fulfill({status:404,body:''});return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});

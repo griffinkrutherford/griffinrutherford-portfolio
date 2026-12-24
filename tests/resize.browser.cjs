@@ -3,6 +3,7 @@
    machines that arrive late, and plain loads. Every size must be right a second later. */
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
+const throughWarning=require('./through-warning.cjs');
 const {readFileSync,readdirSync}=require('node:fs'),path=require('node:path');
 (async()=>{
  // Every box of the games is watched through Arcade.watchSize; js/pacman.js has a short stand-in, because legacy/ has no js/arcade.js.
@@ -10,7 +11,7 @@ const {readFileSync,readdirSync}=require('node:fs'),path=require('node:path');
  if(!process.env.BEFORE)assert.deepEqual(own.sort(),['arcade.js','pacman.js']);
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',rounds=Number(process.env.ROUNDS||6),browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),failed={turned:0,late:0,loaded:0},errors=[];
  const open=async(size,delay,scale=3)=>{
-  const context=await browser.newContext({viewport:size,hasTouch:true,isMobile:true,deviceScaleFactor:scale}),page=await context.newPage(),own=[];page.on('pageerror',e=>own.push(e.message));
+  const context=await browser.newContext({viewport:size,hasTouch:true,isMobile:true,deviceScaleFactor:scale}),page=await context.newPage(),own=[];await throughWarning(page);page.on('pageerror',e=>own.push(e.message));
   await page.route('**/*',async r=>{const url=new URL(r.request().url());if(!/^(data|blob):$/.test(url.protocol)&&url.origin!==new URL(root).origin)return r.abort();if(delay&&/images\/arcade\//.test(url.pathname))await new Promise(done=>setTimeout(done,delay()));return r.continue().catch(()=>{});});
   await page.goto(new URL('index.html',root).href);await page.locator('.maze-card').scrollIntoViewIfNeeded();return {context,page,own};
  };

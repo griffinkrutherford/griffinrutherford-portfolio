@@ -61,15 +61,22 @@
             if (back && !ours) back();
             if (back) mark();
         });
-        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause(); });
+        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause?.(); });
+        const drop = () => { timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); }; // not when a game opens at once
         return {
+            /* For a page in front of a game, or over one: back runs onBack until the returned function gives it back. */
+            hold(onBack) {
+                if (!touch.matches) return () => {};
+                clearTimeout(timer); const under = back; back = onBack; mark();
+                return () => { back = under; if (!under) drop(); };
+            },
             take(onBack, onLeave) { if (!touch.matches) return; clearTimeout(timer); back = onBack; pause = onLeave; if (meta) meta.content = `${plain}, viewport-fit=cover`; mark(); ask(); },
             ask,
             leave() {
                 if (!back) return;
                 back = null; if (meta) meta.content = plain;
                 if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-                timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); // not when the other game opens at once
+                drop();
             }
         };
     })();

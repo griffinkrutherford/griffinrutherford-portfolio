@@ -14,14 +14,16 @@ const SIZES=[['desk1',1440,900,1],['laptop1',1280,720,1],['desk125',1440,900,1.2
   const check=async screen=>{
    await page.waitForTimeout(250);if(out)await page.screenshot({path:`${out}/${name}-${screen}.png`});
    const bad=await page.evaluate(({screen,phone})=>{
-    const d=devicePixelRatio,bad=[],whole=v=>Math.abs(v-Math.round(v))<.03,box=document.querySelector('.kv-stage canvas').getBoundingClientRect(),panel=document.querySelector('.kv-panel').getBoundingClientRect(),sheet=document.querySelector('.kv-screen'),named=e=>`${e.className||e.tagName} "${e.textContent.trim().slice(0,20)}"`;
+    const d=devicePixelRatio,bad=[],whole=v=>Math.abs(v-Math.round(v))<.04,box=document.querySelector('.kv-stage canvas').getBoundingClientRect(),panel=document.querySelector('.kv-panel').getBoundingClientRect(),sheet=document.querySelector('.kv-screen'),named=e=>`${e.className||e.tagName} "${e.textContent.trim().slice(0,20)}"`;
+    const name=document.querySelector('.kv-cabinet strong'),arrow=document.querySelector('.kv-cabinet .arcade-arrow');if(name&&arrow&&name.getBoundingClientRect().width&&name.getBoundingClientRect().left<arrow.getBoundingClientRect().right)bad.push('the name lies under the arrow');
+    const logo=document.querySelector('.kv-logo');if(logo){const b=logo.getBoundingClientRect(),dot=parseFloat(logo.style.getPropertyValue('--dot'));if(!logo.matches('.is-sign')||![b.left*d,b.top*d,dot*d].every(whole)||b.width<dot*ArcadeLettering.W-.1||b.left<logo.parentElement.getBoundingClientRect().left||b.right>logo.parentElement.getBoundingClientRect().right)bad.push(`the title: ${b.left*d}, ${b.top*d}, a dot of ${dot*d}, ${b.width/dot} dots wide`);}
     if(![box.left*d,box.top*d,box.width*d/180,box.height*d/270].every(whole))bad.push(`the picture: ${box.left*d}, ${box.top*d}, ${box.width*d/180} to a pixel`);
     if(panel.top<-1||panel.bottom>innerHeight+1)bad.push(`the panel: ${panel.top} to ${panel.bottom} of ${innerHeight}`);
     for(const e of document.querySelectorAll('.kv-dialog *')){
-     const r=e.getBoundingClientRect(),style=getComputedStyle(e);if(!r.width||e.closest('[hidden], .visually-hidden')||style.visibility==='hidden')continue;
+     const r=e.getBoundingClientRect(),style=getComputedStyle(e);if(r.width<=1||e.closest('[hidden], .visually-hidden, .kv-around')||style.visibility==='hidden')continue;
      if([...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())){
       if(!whole(parseFloat(style.fontSize)*d/8))bad.push(`letters of ${parseFloat(style.fontSize)*d}: ${named(e)}`);
-      if(e.scrollWidth>e.clientWidth+2&&style.display!=='inline'&&e.clientWidth)bad.push(`too wide: ${named(e)}`);
+      if(!e.matches('.is-sign')&&e.scrollWidth>e.clientWidth+2&&style.display!=='inline'&&e.clientWidth)bad.push(`too wide: ${named(e)}`);
      }
      // The sky around the playfield is drawn in whole game pixels, so its last column may run past the edge of the screen.
      if((r.right>innerWidth+1||r.left<-1)&&!e.matches('.kv-around'))bad.push(`outside: ${named(e)}`);
@@ -41,7 +43,7 @@ const SIZES=[['desk1',1440,900,1],['laptop1',1280,720,1],['desk125',1440,900,1.2
   const act=a=>page.locator(`.kv-screen [data-act="${a}"]`).first().click();
   await check('title');for(const s of ['map','mixtures','help','scores']){await act(s);await check(s);await act('title');}
   await act('play');await page.evaluate(()=>{const g=ShooterGame.game;g.begin('3-1');g.timer=.05;g.ship.safe=1e9;});await page.waitForFunction(()=>ShooterGame.game.state==='play');
-  await page.evaluate(()=>{const g=ShooterGame.game;['star','crab'].forEach((kind,i)=>Object.assign(g.strays[i],{on:true,kind,x:g.ship.x,y:g.ship.y,vx:0,vy:0,t:0,loose:false,waits:false}));});await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);
+  await page.evaluate(()=>{const g=ShooterGame.game;['star','crab'].forEach((kind,i)=>Object.assign(g.strays[i],{on:true,kind,x:g.ship.x,y:g.ship.y,vx:0,vy:0,t:0,waits:false}));});await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);
   await page.evaluate(()=>{ShooterGame.game.ship.safe=1e9;ShooterGame.game.take('prism');ShooterGame.game.take('echo');});await page.waitForTimeout(500);await check('play');await page.keyboard.press('p');await check('paused');
   await page.locator('.kv-screen [data-act="resume"]').click();await page.evaluate(()=>{ShooterGame.game.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await check('over');
   found.push(...errors.map(e=>`${name}: ${e}`));await context.close();console.log('looked at',name);

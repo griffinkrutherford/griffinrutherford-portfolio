@@ -1,7 +1,7 @@
 /*
  * Luna's Fetch: Luna from Lune Synth flies beside the ship for a while, in a rocket of her own. Pure logic, played by shooter-core.js;
  * shooter-luna-look.js draws her. Her helmet falls about once a world, never in the first stage, and always in the two last fights.
- *   fetch   she flies to the nearest falling item or loose fighter and carries it to the ship
+ *   fetch   she flies to the nearest falling item and carries it to the ship
  *   catch   enemy shots that reach her helmet stay in it; every fifth sends up a moonbeam
  *   carry   every third time the ship fires she fires the same, so she has a third of its strength, whatever it holds
  * Nothing can hurt her. All she sends out is `loose`: a boss that must not be shot does not notice it.
@@ -17,15 +17,15 @@
     /* What the two last bosses say about her, once. */
     const NOTICED = {final: 'THE SKY TILTS ITS HEAD', last: 'IT ALWAYS WANTED A DOG'};
 
-    function create(g, {seed, first, powers, emit, gain, touches}) {
+    function create(g, {seed, first, powers, emit, gain, catches}) {
         const {ship, boss} = g, luna = g.luna = {on: false, left: 0, bye: 0, x: 90, y: 200, side: 1, lean: 0, caught: 0, clink: 0, happy: 0};
-        let state = (seed ^ 0x10a5) >>> 0, world = null, given = true, item = null, stray = null, volleys = 0, rest = 0, notice = 0, told = '', falls = 0;
+        let state = (seed ^ 0x10a5) >>> 0, world = null, given = true, item = null, volleys = 0, rest = 0, notice = 0, told = '', falls = 0;
         const chance = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // her own dice: the game's stay as they fall
 
         function begin(stage) {
             if (g.world !== world) { world = g.world; given = false; }
             if (stage.id === first) given = true; else if (stage.final) given = false;
-            item = stray = null; told = ''; falls = 0;
+            item = null; told = ''; falls = 0;
         }
         /* Is the next item her helmet? */
         function due() {
@@ -35,7 +35,7 @@
         }
         function join() {
             Object.assign(luna, {on: true, left: SECONDS, bye: 0, x: ship.x, y: ship.y - 14, side: ship.x > W / 2 ? -1 : 1, caught: 0, clink: 0, happy: .8});
-            given = true; item = stray = null; volleys = 0; notice = 2.4;
+            given = true; item = null; volleys = 0; notice = 2.4;
             emit('luna', ship.x, ship.y, gain(500));
         }
 
@@ -51,25 +51,19 @@
             for (const thing of list) if (thing.on && wanted(thing)) { const d = hypot(thing.x - luna.x, thing.y - luna.y); if (d < least) { least = d; best = thing; } }
             return best;
         }
-        const falling = i => i.y > 8 && !touches(i.x, i.y, 20, 20), adrift = s => s.loose && s.t < 5, coming = b => b.t >= 0 && b.y < ship.y - 14 && hypot(b.x - ship.x, b.y - ship.y) < SEES;
+        const falling = i => i.y > 8 && !catches(i.x, i.y, 20, 20), coming = b => b.t >= 0 && b.y < ship.y - 14 && hypot(b.x - ship.x, b.y - ship.y) < SEES;
 
         function fetch(dt) {
             if (item && !item.on) { item = null; luna.happy = .7; }
-            if (stray && (!stray.on || !stray.loose)) { stray = null; luna.happy = .7; }
-            if (item || stray) {
-                go(ship.x, ship.y - 4, dt);
-                if (item) { item.x = luna.x; item.y = luna.y - 6; item.high = false; }
-                if (stray) { stray.x = luna.x; stray.y = luna.y - 6; stray.vx = stray.vy = 0; stray.t = min(stray.t, 4); }
-                return;
-            }
-            const loose = nearest(g.strays, adrift), thing = loose || nearest(g.items, falling);
+            if (item) { go(ship.x, ship.y - 4, dt); item.x = luna.x; item.y = luna.y - 6; item.high = false; return; }
+            const thing = nearest(g.items, falling);
             if (thing) {
-                if (go(thing.x, thing.y + 6, dt)) { if (loose) stray = loose; else item = thing; emit('lunaFetch', thing.x, thing.y); }
+                if (go(thing.x, thing.y + 6, dt)) { item = thing; emit('lunaFetch', thing.x, thing.y); }
                 return;
             }
             const b = nearest(g.bullets, coming);
             if (b && !g.reversed) go(b.x + b.vx * .12, b.y + b.vy * .12, dt);
-            else go(max(14, min(W - 14, ship.x + luna.side * (28 + (ship.ships - 1) * 7))), ship.y - 12 + 2 * sin(g.time * 3), dt);
+            else go(max(14, min(W - 14, ship.x + luna.side * (ship.ships > (luna.side > 0 ? 2 : 1) ? 42 : 28))), ship.y - 12 + 2 * sin(g.time * 3), dt);
             if (ship.x > W - 44) luna.side = -1; else if (ship.x < 44) luna.side = 1;
         }
         function guard(dt) {
@@ -101,7 +95,7 @@
                 return;
             }
             fetch(dt); guard(dt); seen(dt);
-            if ((luna.left -= dt) <= 0 && !item && !stray) { luna.bye = WAVE; emit('lunaBye', luna.x, luna.y); }
+            if ((luna.left -= dt) <= 0 && !item) { luna.bye = WAVE; emit('lunaBye', luna.x, luna.y); }
         }
         function fire(beat) {
             if (!luna.on || luna.bye > 0 || g.out || ++volleys % 3) return;

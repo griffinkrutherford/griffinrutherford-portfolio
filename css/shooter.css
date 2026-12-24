@@ -68,7 +68,9 @@
 .kv-cabinet { width: 100%; padding: calc(var(--u) * 3); }
 .kv-cabinet .arcade-name span { display: none; }
 .kv-cabinet .arcade-name strong { font-size: calc(var(--u) * 8); }
-.kv-logo { display: grid; justify-items: center; font-size: calc(var(--u) * 32); line-height: 1.125 !important; text-transform: uppercase; color: #fff; text-shadow: calc(var(--u) * 2) 0 0 #4df3ff, calc(var(--u) * -2) 0 0 #ff4fa3, 0 calc(var(--u) * 3) 0 #6c1aff, 0 calc(var(--u) * 5) 0 #07040f; }
+.kv-cabinet .arcade-name { column-gap: 0; } .kv-cabinet .arcade-mini { margin-right: calc(var(--u) * 8); } .kv-cabinet .arcade-name :is(strong, i) { grid-column: 2; } /* the name stands in the middle, with or without the small machine */
+.kv-logo { flex: none; font-size: calc(var(--u) * 24); text-transform: uppercase; } /* drawn by js/arcade-lettering.js, over its text */
+.kv-screen .kv-logo { max-width: none; margin-inline: calc(var(--u) * -6); } /* snug() has measured it: it may reach into the margin, but is never cut */
 .kv-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 8); width: min(100%, calc(var(--u) * 307)); padding: 0 calc(var(--u) * 3); }
 .kv-dialog .kv-modes .glass-btn { padding-inline: calc(var(--u) * 1); }
 .kv-dialog .glass-btn[data-act="mode"][aria-pressed="true"] { background: #ffd93d; color: #120a24; }
@@ -144,8 +146,7 @@
 @media (min-width: 700px) and (max-height: 560px) {
     .kv-panel { padding: calc(var(--u) * 7) max(calc(var(--u) * 9), env(safe-area-inset-right)) calc(var(--u) * 7) max(calc(var(--u) * 9), env(safe-area-inset-left)); gap: calc(var(--u) * 9); border-radius: 0; }
     .kv-side { gap: calc(var(--u) * 5); } .kv-stats { gap: calc(var(--u) * 1) calc(var(--u) * 7); padding: calc(var(--u) * 5) calc(var(--u) * 8) calc(var(--u) * 3); } .kv-wide { grid-column: auto; } .kv-wide dd, .kv-stats dd { font-size: calc(var(--u) * 8); } .kv-keys { display: none; } .kv-tools { margin-top: auto; gap: calc(var(--u) * 7); }
-    .kv-screen { gap: calc(var(--u) * 8); padding: calc(var(--u) * 8); }
-    .kv-logo { font-size: calc(var(--u) * 24); }}
+    .kv-screen { gap: calc(var(--u) * 8); padding: calc(var(--u) * 8); }}
 
 /* The cabinet on the card: a painted side panel and the live screen. */
 .arcade-screen .kv-marquee { display: none; }
@@ -226,7 +227,7 @@
 .kv-dialog[data-spread]:not([data-full], [data-state="playing"]) .kv-stage::before, .kv-dialog[data-spread]:not([data-full], [data-state="playing"]) .kv-stage::after { display: none; }
 .kv-dialog[data-spread] .kv-screen { left: var(--beside, 0); }
 .kv-dialog[data-spread]:not([data-state="playing"]) .kv-pad { visibility: hidden; }
-.kv-dialog[data-slim] .kv-logo { margin-inline: calc(var(--u) * -4); font-size: calc(var(--u) * 24); } .kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
+.kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
 /* The boards and codes both games share, in the same unit. */
 .kv-dialog :is(.arcade-board, .arcade-code, .arcade-note, .arcade-hint) { font-size: calc(var(--u) * 8); line-height: 1.5; }
 .kv-dialog .arcade-letter { font-size: calc(var(--u) * 16); border-bottom-width: calc(var(--u) * 2); }
@@ -283,7 +284,6 @@
 .kv-dialog[data-full] .kv-screen { inset: 0; padding: calc(var(--below, 60px) + var(--u) * 6) max(calc(var(--u) * 8), env(safe-area-inset-right, 0px)) max(calc(var(--u) * 13), env(safe-area-inset-bottom, 0px)) max(calc(var(--u) * 8), env(safe-area-inset-left, 0px)); }
 .kv-dialog[data-full] .kv-hint { top: var(--below, 60px); }
 .kv-dialog[data-full][data-slim] .kv-stats { gap: calc(var(--u) * 8); } .kv-dialog[data-full][data-slim] .kv-stats [data-hud="score"] { min-width: 10ch; font-size: calc(var(--u) * 8); } /* room for millions beside Pause */
-.kv-dialog[data-full][data-slim] .kv-logo { margin-inline: calc(var(--u) * -8); }
 .kv-dialog[data-full][data-slim] .kv-power b { flex: 1 1 100%; } /* the name under its icons, clear of the crew on the right */
 .kv-dialog[data-full][data-slim] .kv-power { width: calc(var(--u) * 112); }
 .kv-dialog[data-full] .kv-pad { position: absolute; z-index: 2; left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: max(calc(var(--u) * 9), env(safe-area-inset-right, 0px)); bottom: max(calc(var(--u) * 7), env(safe-area-inset-bottom, 0px)); width: auto; min-height: 0; margin: 0; display: flex; flex-direction: row-reverse; align-items: end; justify-content: space-between; pointer-events: none; }

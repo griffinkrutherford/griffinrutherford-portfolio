@@ -141,7 +141,7 @@
                 else put(ctx, art, x, y + pump * 0.8);
                 if (dying > 0.6) return;
                 const look = clamp((90 - x) / 40, -1, 1), wide = dying > 0 ? 0.5 - dying : boss.entering > 0 ? 1 - boss.entering * 1.3 : telling(boss) ? 1 : 0.72 + 0.1 * pump;
-                eye(ctx, x, y + 2 + pump * 0.8, 16, 10, (t * 0.21) % 1 > 0.97 ? 0 : wide, look * 0.6, 0.7, boss.hurt > 0.4 ? '#ffb0c8' : '#fffdf2', night ? '#ff8fb8' : '#2f7fc4', '#1a0f3a', night ? '#5a429c' : '#e58296');
+                eye(ctx, x, y + 2 + pump * 0.8, 16, 10, (t * 0.21) % 1 > 0.97 ? 0 : wide, look * 0.6, 0.7, boss.hurt > 0.4 ? '#ffe6ec' : '#fffdf2', night ? '#ff8fb8' : '#2f7fc4', '#1a0f3a', night ? '#5a429c' : '#e58296');
                 if (telling(boss)) gather(ctx, x, y + (boss.attack.id === 'drip' ? 26 : 14), boss.attack.p, t, night ? '#ff9fd0' : '#8ff5ea');
             }
         };

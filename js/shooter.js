@@ -486,7 +486,7 @@
             window.Arcade?.pixels.snap(canvas.parentElement);
             if (!loop.running) view.draw(demo.game, 5);
         };
-        new ResizeObserver(() => requestAnimationFrame(size)).observe(host); size(); // not in the same turn: size changes the host's own height
+        window.Arcade.watchSize(size, host); size();
         return {
             start() { if (stillMotion.matches) { canvas.dataset.running = 'false'; view.draw(demo.game, 5); return; } canvas.dataset.running = 'true'; loop.start(); },
             stop() { canvas.dataset.running = 'false'; loop.stop(); }
@@ -595,7 +595,7 @@
         dialog.addEventListener('close', onClosed);
         dialog.addEventListener('click', event => { const target = event.target.closest('[data-act]'); if (target) act(target.dataset.act, target.dataset.value, target); });
         hold(); watch();
-        new ResizeObserver(() => requestAnimationFrame(fit)).observe(ui.side); // not in the same turn: fit changes what it hears about
+        window.Arcade.watchSize(fit, ui.side);
         window.addEventListener('resize', () => { if (state !== 'closed') fit(); });
         window.Arcade?.pixels.onChange(() => { if (state !== 'closed') fit(); }); ui.panel.addEventListener('animationend', event => { if (event.target === ui.panel) fit(); });
         document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (state !== 'closed') { loop.stop(); sound.rest(); } } else if (state !== 'closed' && state !== 'paused') loop.start(); });

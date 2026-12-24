@@ -21,10 +21,12 @@
     .arcade-warning-page { max-width: 760px; }
 }
 @media (max-height: 460px) {
-    .arcade-warning { padding-block: 8px; }
-    .arcade-warning h2, .arcade-warning p { margin-bottom: 4px; }
+    .arcade-warning { padding-block: 4px; }
+    .arcade-warning h2, .arcade-warning p { margin-bottom: 3px; }
     .arcade-warning p { line-height: 1.2; }
-    .arcade-warning-choices { margin-top: 8px; }
+    .arcade-warning-choices { margin-top: 6px; }
+    .arcade-warning button { min-height: 44px; }
 }
 @media (max-width: 560px) { .arcade-warning-choices { grid-template-columns: 1fr; } }
+@media (max-width: 360px) { .arcade-warning { padding-block: 8px; } .arcade-warning p { line-height: 1.2; } .arcade-warning-choices { gap: 8px; margin-top: 8px; } }
 :root[data-calm~="maze"] :is(.maze-toast, .maze-screen), :root[data-calm~="shooter"] .arcade-screen { animation: none !important; } /* what the calmer picture stops beside each game's own rules */

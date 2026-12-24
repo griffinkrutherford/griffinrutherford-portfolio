@@ -72,6 +72,8 @@ solid = rest.getchannel('A').point(lambda a: 255 if a > 250 else 0)
 x0, y0, x1, y1 = solid.getbbox()
 beside = solid.crop((0, round((-0.25 - top) * unit), rest.width, round((0.2 - top) * unit))).getbbox()
 sheet['edge'], sheet['crown'] = round(left + beside[0] / unit, 4), round(top + y0 / unit, 4)
+x2, y2 = rest.getchannel('A').point(lambda a: 255 if a > 235 else 0).getbbox()[2:]  # without its shadow and reflection
+sheet['outline'] = [round(v, 4) for v in (left + x0 / unit, top + y0 / unit, left + x2 / unit, top + y2 / unit)]  # everything that stands there: left, top, right, bottom
 if still:
     picture = Image.open(still).convert('RGBA')
     w, h = sheet['screen']

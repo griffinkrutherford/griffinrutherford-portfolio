@@ -61,18 +61,43 @@
             if (back && !ours) back();
             if (back) mark();
         });
-        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause(); });
+        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause?.(); });
+        const drop = () => { timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); }; // not when a game opens at once
         return {
+            /* For a page in front of a game, or over one: back runs onBack until the returned function gives it back. */
+            hold(onBack) {
+                if (!touch.matches) return () => {};
+                clearTimeout(timer); const under = back; back = onBack; mark();
+                return () => { back = under; if (!under) drop(); };
+            },
             take(onBack, onLeave) { if (!touch.matches) return; clearTimeout(timer); back = onBack; pause = onLeave; if (meta) meta.content = `${plain}, viewport-fit=cover`; mark(); ask(); },
             ask,
             leave() {
                 if (!back) return;
                 back = null; if (meta) meta.content = plain;
                 if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-                timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); // not when the other game opens at once
+                drop();
             }
         };
     })();
+    /* watchSize(run, ...boxes)  calls run(size of the first box) in the next frame after a box has really changed. A game sets sizes in answer
+       to a size: done inside the observer itself, that is an endless loop to Safari, so every box of both games is watched through this.
+       Returns a function that stops it. */
+    function watchSize(run, ...boxes) {
+        const now = new Map(), told = new Map(); let frame = 0;
+        const look = () => {
+            frame = 0;
+            if (boxes.every(box => told.get(box)?.width === now.get(box)?.width && told.get(box)?.height === now.get(box)?.height)) return;
+            for (const box of boxes) told.set(box, now.get(box));
+            run(now.get(boxes[0]));
+        };
+        const observer = new ResizeObserver(entries => {
+            for (const {target, contentRect} of entries) now.set(target, contentRect);
+            frame ||= requestAnimationFrame(look);
+        });
+        for (const box of boxes) observer.observe(box);
+        return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+    }
     /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. */
     const glows = new WeakMap(), shown = new Set();
     const tube = {
@@ -110,8 +135,8 @@
         button(el) { const show = () => { el.textContent = `CRT ${tube.on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(tube.on)); }; show(); show.el = el; shown.add(show); el.onclick = () => { tube.on = !tube.on; }; }
     };
     try { if (localStorage.getItem('arcadeTube') === 'off') document.documentElement.dataset.tube = 'off'; } catch (error) { /* storage is blocked */ }
-    window.Arcade = {pixels, full, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '20';
+    window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
+    const VERSION = '25';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},
@@ -322,7 +347,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {pixels, full, tube,
+    window.Arcade = {pixels, full, watchSize, tube,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

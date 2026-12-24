@@ -127,7 +127,7 @@
                 const {x, y, dying} = boss, night = boss.phase > 0, pump = calm ? 0 : sin(t * 2.6), arms = night ? NIGHT : CREAM;
                 for (let i = -4; i <= 4; i++) {
                     const long = (30 + (i & 1) * 8 - abs(i) * 2 + pump * 2) * (1 - dying * 0.6), hot = telling(boss) && boss.attack.id !== 'moonshine' ? boss.attack.p : 0;
-                    strand(ctx, x + i * 7 - 2, y + 18, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 4, DARK); strand(ctx, x + i * 7 - 1, y + 17, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 2, hot > 0.5 ? WARN : arms[i & 1 ? night ? 3 : 2 : night ? 4 : 3]);
+                    strand(ctx, x + i * 7 - 2, y + 18, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 4, DARK); strand(ctx, x + i * 7 - 1, y + 17, long, 3, 4 + dying * 10, calm ? 1 : t, i * 0.8, 2, hot > 0.5 ? WARN : arms[boss.ease > 0.1 ? 5 : i & 1 ? night ? 3 : 2 : night ? 4 : 3]);
                 }
                 for (let s = -1; s <= 1; s += 2) {
                     const id = s < 0 ? 'left' : 'right';
@@ -576,7 +576,7 @@
                 const {phase, dying, attack} = boss, come = boss.entering > 0;
                 /* It does not arrive. It opens, in the place where it has always been. */
                 const x = come ? 90 : round(boss.x), y = come ? 90 : round(boss.y);
-                const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : (t * 0.11) % 1 > 0.985 ? 1 : 0;
+                const shut = attack.id === 'blink' && attack.state === 'tell' ? 1 - abs(attack.p * 2 - 1) : phase !== 1 && (t * 0.11) % 1 > 0.985 ? 1 : 0;
                 const wide = dying > 0 ? 1 - smooth(dying * 1.15) : boss.entering > 0 ? smooth(1 - boss.entering * 1.15) : 1 - shut, high = 50 * wide;
                 const echo = phase === 1 && attack.id ? ECHO(attack.id) : phase, art = iris()[echo & 3], aim = clamp(((boss.ship || 90) - x) / 90, -1, 1) * 5, ix = x + round(aim), iy = y + 2;
                 /* The iris, only where the lids leave it bare. */

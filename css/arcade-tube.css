@@ -1,0 +1,51 @@
+/*
+ * The glass of an old picture tube, the same over both arcade games: menus, play, and the demo pictures on the card.
+ * One layer over each screen: dark lines, a color grille, a curved dark edge. The calmer picture goes without it.
+ * It is laid on as "overlay": what the lit rows gain the dark rows lose, black stays black and white stays white.
+ * Bright things glow through a small soft copy of the picture (.arcade-glow). The switch in the pause menus sets
+ * data-tube="off" on the page (js/arcade.js, Arcade.tube).
+ *
+ * The games say where their pixels are, always in whole device pixels:
+ *   --pixel     one game pixel        --lit-rows  the bright part of its row; a dark line fills the rest
+ *   --lit, --dark                     the gray of both; together they average to half, which changes nothing
+ *   --third     a third of a pixel, for the red, green and blue grille; --grille 0 leaves the grille out
+ *   --line-top, --line-left           where the first whole game pixel begins, if not in the corner
+ */
+.maze-screen, .maze-stage, .kv-stage, .kv-tube {
+    --tube-rows:
+        repeating-linear-gradient(90deg, rgba(255, 64, 64, calc(.12 * var(--grille, 0))) 0 var(--third, 1px), rgba(64, 255, 64, calc(.12 * var(--grille, 0))) var(--third, 1px) calc(var(--third, 1px) * 2), rgba(64, 64, 255, calc(.12 * var(--grille, 0))) calc(var(--third, 1px) * 2) calc(var(--third, 1px) * 3), transparent calc(var(--third, 1px) * 3) var(--pixel, 3px)) var(--line-left, 0px) 0,
+        repeating-linear-gradient(var(--lit, #808080) 0 var(--lit-rows, 2px), var(--dark, #808080) var(--lit-rows, 2px) var(--pixel, 3px)) 0 var(--line-top, 0px);
+}
+.kv-stage, .kv-tube, .maze-stage { border-radius: calc(var(--pixel, 3px) * 5) / calc(var(--pixel, 3px) * 4); }
+.maze-screen::after, .maze-stage::after, .kv-stage::after, .kv-tube::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; mix-blend-mode: overlay;
+    background:
+        radial-gradient(ellipse farthest-corner at 50% 50%, transparent 76%, rgba(0, 0, 0, .6)),
+        var(--tube-rows);
+}
+/* The bowed edge of the glass, in plain black. */
+.maze-screen::before, .maze-stage::before, .kv-stage::before, .kv-tube::before {
+    content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none; border-radius: inherit;
+    background: radial-gradient(ellipse 190% 50.1% at 50% 50%, transparent 99.7%, #000 99.9%), radial-gradient(ellipse 50.1% 190% at 50% 50%, transparent 99.7%, #000 99.9%);
+}
+/* The light around bright things. */
+.arcade-glow { position: relative; display: block; pointer-events: none; mix-blend-mode: screen; opacity: .5; image-rendering: auto !important; }
+/* A game that fills a phone has the phone's own corners. */
+:is(.maze-dialog, .kv-dialog)[data-full] :is(.maze-stage, .kv-stage) { border-radius: 0; }
+/* In a cabinet the machine has a glass of its own, with its own edge. */
+.arcade-plate :is(.maze-screen, .kv-tube) { border-radius: 0; }
+.arcade-plate :is(.maze-screen, .kv-tube)::after { z-index: 3; background: var(--tube-rows); } /* over the picture, which the machine lifts */
+.arcade-plate .arcade-glow { z-index: 2; }
+.arcade-plate :is(.maze-screen, .kv-tube)::before { display: none; }
+
+/* Kaleidovoid's last boss switches the set off. */
+.kv-stage::before, .kv-stage::after { transition: opacity .8s; }
+.kv-dialog[data-off] .kv-stage::before, .kv-dialog[data-off] .kv-stage::after { opacity: .3; }
+
+/* Switched off by the player, or by a system that asks for more contrast. */
+[data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, [data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, [data-tube="off"] .arcade-glow { display: none; }
+@media (prefers-contrast: more), (forced-colors: active) { :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, .arcade-glow { display: none !important; } }
+/* The calmer picture (js/arcade-warning.js), chosen for one game or asked for by the device, leaves it out. */
+:root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::before, :root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::after, :root[data-calm~="maze"] :is(.maze-screen, .maze-stage) .arcade-glow,
+:root[data-calm~="shooter"] :is(.kv-stage, .kv-tube)::before, :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube)::after, :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube) .arcade-glow { display: none; }
+@media (prefers-reduced-motion: reduce) { :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, .arcade-glow { display: none !important; } }

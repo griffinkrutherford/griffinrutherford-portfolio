@@ -98,8 +98,49 @@
         for (const box of boxes) observer.observe(box);
         return () => { observer.disconnect(); cancelAnimationFrame(frame); };
     }
-    window.Arcade = {pixels, full, watchSize}; // the rest is added below, on pages with the arcade card
-    const VERSION = '29';
+    /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. */
+    const glows = new WeakMap(), shown = new Set(), tell = () => { for (const show of shown) if (show.el.isConnected) show(); else shown.delete(show); };
+    const tube = {
+        get on() { return document.documentElement.dataset.tube !== 'off'; },
+        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; tell(); try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
+        /* Lays the glass over a box whose game pixels are `scale` CSS pixels wide, all on whole device pixels. Pixels too small for lines
+           or for three colors go without: they would only turn dark, or shimmer. */
+        lay(box, scale) {
+            const ratio = window.devicePixelRatio || 1, dots = Math.round(scale * ratio), whole = Math.abs(dots - scale * ratio) < 0.01, dark = whole && dots > 1 ? Math.max(1, Math.round(dots / 3)) : 0;
+            const low = .2, high = .5 + (.5 - low) * dark / (dots - dark), gray = v => `rgb(${Array(3).fill(Math.round(v * 255)).join(', ')})`;
+            for (const [name, value] of Object.entries({'lit-rows': `${(dots - dark) / ratio}px`, lit: gray(dark ? high : .5), dark: gray(dark ? low : .5), third: `${Math.max(1, Math.floor(dots / 3)) / ratio}px`, grille: whole && dots > 2 ? 1 : 0})) box.style.setProperty(`--${name}`, value);
+        },
+        /* Lets the bright parts of a game's canvas shine: a quarter of its size and multiplied by itself, so that only they are left, then laid over it
+           large and soft. Called after every drawing; every second one is enough. */
+        glow(source) {
+            if (!tube.on) return;
+            let g = glows.get(source);
+            if (!g) {
+                const make = () => { const c = document.createElement('canvas'); return {c, ctx: c.getContext('2d')}; };
+                g = {half: make(), soft: make(), turn: 0, css: null}; glows.set(source, g); g.soft.c.className = 'arcade-glow'; g.soft.c.setAttribute('aria-hidden', 'true'); source.after(g.soft.c);
+            }
+            if (g.turn++ % 2) return;
+            const {half, soft} = g, w = source.width >> 1, h = source.height >> 1;
+            if (half.c.width !== w || half.c.height !== h) { half.c.width = w; half.c.height = h; soft.c.width = w >> 1; soft.c.height = h >> 1; }
+            if (g.css !== source.style.cssText) { // right over the picture, however that is placed
+                g.css = source.style.cssText; soft.c.style.cssText = g.css;
+                if (getComputedStyle(source).position !== 'absolute') { const row = getComputedStyle(source.parentElement).display.includes('flex'); soft.c.style[row ? 'marginLeft' : 'marginTop'] = `-${row ? source.style.width : source.style.height}`; }
+            }
+            half.ctx.drawImage(source, 0, 0, w, h);
+            soft.ctx.globalCompositeOperation = 'copy'; soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
+            half.ctx.drawImage(soft.c, 0, 0, w, h); soft.ctx.globalCompositeOperation = 'multiply';
+            for (let i = 0; i < 2; i++) soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
+        },
+        /* Makes a button the switch. The calmer picture of a game has no glass, whatever is chosen here: then the switch rests. */
+        button(el, game) {
+            const show = () => { const calm = !!window.ArcadeWarning?.motion(game).matches, on = tube.on && !calm; el.textContent = `CRT ${on ? 'on' : 'off'}`; el.setAttribute('aria-pressed', String(on)); el.disabled = calm; };
+            show.el = el; show(); shown.add(show); el.onclick = () => { tube.on = !tube.on; };
+        }
+    };
+    try { if (localStorage.getItem('arcadeTube') === 'off') document.documentElement.dataset.tube = 'off'; } catch (error) { /* storage is blocked */ }
+    for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
+    window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
+    const VERSION = '30';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},
@@ -310,7 +351,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {pixels, full, watchSize,
+    window.Arcade = {pixels, full, watchSize, tube,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

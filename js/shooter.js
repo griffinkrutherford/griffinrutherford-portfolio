@@ -412,14 +412,12 @@
         }
 
         return {
-            draw, drawOutside, surround, prepare: enter,
+            draw(...now) { draw(...now); window.Arcade?.tube.glow(canvas); }, drawOutside, surround, prepare: enter,
             fit(width, height) {
                 const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
                 if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
                 canvas.style.width = `${W * scale}px`; canvas.style.height = `${H * scale}px`;
-                // The tube's lines and grille lie on whole pixels of the screen too: a dark line at the foot of every row of game pixels.
-                const n = Math.max(1, Math.round(scale * ratio)), box = canvas.parentElement.style;
-                box.setProperty('--pixel', `${scale}px`); box.setProperty('--lit-rows', `${(n - Math.max(1, Math.round(n / 3))) / ratio}px`); box.setProperty('--third', `${Math.max(1, Math.floor(n / 3)) / ratio}px`);
+                canvas.parentElement.style.setProperty('--pixel', `${scale}px`); window.Arcade?.tube.lay(canvas.parentElement, scale);
                 return scale;
             },
             show(event, g) {
@@ -704,6 +702,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
+        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
@@ -783,7 +782,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
                 <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
                 <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('warning', 'Seizure warning')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -843,7 +842,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}${practice ? '. Practice: not scored' : ''}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('calm', '')}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}${practice ? '. Practice: not scored' : ''}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('calm', '')}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }

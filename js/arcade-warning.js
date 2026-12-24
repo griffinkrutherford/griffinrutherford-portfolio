@@ -11,16 +11,17 @@
         maze: {
             name: 'aMAZEment',
             has: 'This game has blinking lights, moving patterns and moving backgrounds, and in some levels the picture bends.',
-            calm: 'Calmer picture keeps the backgrounds still, stops the blinking walls and the bending, and leaves out the sparks and the CRT lines. Everybody in the maze still moves.'
+            calm: 'It keeps the backgrounds still, stops the blinking walls and the bending, and leaves out the sparks and the CRT lines. Everybody in the maze still moves.'
         },
         shooter: {
             name: 'Kaleidovoid',
             has: 'This game has flashing lights, fast patterns and moving backgrounds.',
-            calm: 'Calmer picture slows the backgrounds to a drift, stops the shaking, and leaves out most sparks and the CRT lines. Ships, shots and bosses still move, and hits still blink.'
+            calm: 'It slows the backgrounds to a drift, stops the shaking, and leaves out most sparks and the CRT lines. Ships, shots and bosses still move, and hits still blink.'
         }
     };
     const RISK = 'They may trigger seizures in people with photosensitive epilepsy, including people who have never had a seizure before.';
-    const STOP = 'Stop playing at once and see a doctor if you feel dizzy, your vision changes, or your eyes or muscles twitch.';
+    const STOP = 'Do not play if flashing lights have ever given you a seizure. Stop playing at once and see a doctor if you feel dizzy, your vision changes, or your eyes or muscles twitch.';
+    const LESS = 'Calmer picture lowers the risk but does not remove it.';
 
     const stores = {visit: () => window.sessionStorage, device: () => window.localStorage}, memory = {};
     const keep = (where, key, value) => { memory[key] = value; try { stores[where]().setItem(key, value); } catch (error) { /* storage is blocked: this page remembers */ } };
@@ -47,7 +48,7 @@
         page.setAttribute('aria-labelledby', 'arcade-warning-title'); page.setAttribute('aria-describedby', 'arcade-warning-text');
         page.innerHTML = `<div class="arcade-warning-page">
             <h2 id="arcade-warning-title" tabindex="-1">Seizure warning</h2>
-            <div id="arcade-warning-text"><p data-part="has"></p><p>${STOP}</p><p data-part="calm"></p><p data-part="device">Your device asks for less motion, so the picture is calmer either way.</p></div>
+            <div id="arcade-warning-text"><p data-part="has"></p><p>${STOP}</p><p><span data-part="calm"></span><span data-part="device"> Your device keeps it on.</span></p></div>
             <div class="arcade-warning-choices"><button type="button" data-warning="go">Continue</button><button type="button" data-warning="calm">Calmer picture</button></div>
         </div>`;
         document.body.append(page);
@@ -69,7 +70,7 @@
     function show(game, done) {
         if (!page) build();
         const {has, calm} = GAMES[game], part = name => page.querySelector(`[data-part="${name}"]`), suggest = motion(game).matches;
-        part('has').textContent = `${has} ${RISK}`; part('calm').textContent = calm; part('device').hidden = !device.matches; page.dataset.game = game;
+        part('has').textContent = `${has} ${RISK}`; part('calm').textContent = `${LESS} ${calm}`; part('device').hidden = !device.matches; page.dataset.game = game;
         page.querySelector('[data-warning="calm"]').classList.toggle('is-suggested', suggest);
         answer = done; since = performance.now(); page.showModal(); page.querySelector('h2').focus({preventScroll: true});
     }

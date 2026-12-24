@@ -88,9 +88,10 @@
 
         /* Pictures inside pictures. */
         const put = (ctx, c, x, y) => ctx.drawImage(c, round(x), round(y));
-        const flipped = new Map(); const flip = (c, across = false) => { const key = c; let f = flipped.get(key); if (!f) { f = canvas(c.width, c.height); const from = c.getContext('2d').getImageData(0, 0, c.width, c.height), x = f.getContext('2d'), to = x.createImageData(c.width, c.height), a = new Uint32Array(from.data.buffer), o = new Uint32Array(to.data.buffer); for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) o[j * c.width + i] = a[(across ? j : c.height - 1 - j) * c.width + (across ? c.width - 1 - i : i)]; x.putImageData(to, 0, 0); flipped.set(key, f); } return f; };
         /* String: it hangs a little, and has a dark edge so that it can be followed over anything. */
         function string(b, list, slack = 0, ink = 'rope') { for (const pass of [0, 1]) for (let i = 1; i < list.length; i++) { const [x, y] = list[i - 1], [u, v] = list[i], n = max(2, round(hypot(u - x, v - y) * 1.5)); for (let k = 0; k <= n; k++) { const q = k / n, X = round(lerp(x, u, q)), Y = round(lerp(y, v, q) + 4 * slack * q * (1 - q)); if (!pass) { for (let j = -1; j < 2; j++) for (let o = -1; o < 2; o++) b.put(X + o, Y + j, 'dark', 0, 0); } else b.put(X, Y, ink, (k >> 1) % 2 ? .92 : .62, 0); } } }
+        /* A brass clip, pushed over an edge like a clothes peg. side: where its ring is, 1 right or -1 left. Nothing goes through anything. */
+        function clip(b, x, y, side) { x = round(x); y = round(y); for (let j = -3; j < 4; j++) for (let i = -5; i < 6; i++) { const ring = i > 2, on = ring ? abs(j) < 3 && !(i === 3 && abs(j) < 1) && !(i === 4 && abs(j) < 1) && i < 5 : abs(j) < 3 && i > -5; b.put(x + i * side, y + j, on ? 'gold' : 'dark', on ? (j < 0 ? .95 : .62) - (i === 1 ? .3 : 0) : 0, 0); } }
         /* A strip of tape, torn at both ends and not quite flat. */
         function tape(b, x, y, u, v, wide = 9) {
             const l = hypot(u - x, v - y), c = (u - x) / l, s = (v - y) / l; for (let j = round(min(y, v)) - wide; j < max(y, v) + wide; j++) for (let i = round(min(x, u)) - wide; i < max(x, u) + wide; i++) {
@@ -143,15 +144,15 @@
 
         function asleep(ctx, t) {
             put(ctx, hall(false), 0, 0); put(ctx, inside(beat(t)), T.l, T.top + 1); put(ctx, latchOver(), 113, 153); alive(ctx, t, 1);
-            shadow(ctx, 158, 256, 20); shadow(ctx, 20, 256, 18); shadow(ctx, 53, 266, 28);
-            put(ctx, cast.umbrella(1), 0, 30 + sin(t)); put(ctx, cast.moth([0, 1, 2, 1][floor(t * 5) & 3]), 104, 78 + 2 * sin(t * 2)); put(ctx, cast.ladder(58, 10, 0), 132, 198); put(ctx, cast.door(floor(t * 1.5) & 1), 3, 213); put(ctx, cast.choir(3), 26, 237);
+            shadow(ctx, 158, 256, 20); shadow(ctx, 20, 256, 18); shadow(ctx, 58, 266, 54);
+            put(ctx, cast.umbrella(1), 0, 31 + sin(t)); put(ctx, cast.moth([0, 1, 2, 1][floor(t * 5) & 3]), 104, 78 + 2 * sin(t * 2)); put(ctx, cast.ladder(58, 10, 0), 132, 198); put(ctx, cast.door(floor(t * 1.5) & 1), 3, 213); put(ctx, cast.choir(3), 26, 240);
         }
         /* The face is painted RATE times a second; in between it only floats. */
         let faceAt = '', faceKept = M.board(W, H, canvas);
         function whole(ctx, t, m = {}) {
             put(ctx, hall(true), 0, 0); alive(ctx, t, .56); const now = beat(t), mood = m.mood || moods.charming, key = `${now}|${mood.mw}|${mood.open}|${mood.br}`;
             if (key !== faceAt) { faceAt = key; faceKept.clear(); mask.paint(faceKept, {x: 90, y: 121, size: 50, mood, t: now, wild: 1}); faceKept.edge(); faceKept.show(); } put(ctx, faceKept.canvas, 0, 2 * sin(t * .9)); if (m.alone) return;
-            shadow(ctx, 160, 254, 18); shadow(ctx, 18, 251, 20); shadow(ctx, 63, 264, 28); put(ctx, cast.ladder(66, -8, floor(t * 3) % 6), -3, 182); put(ctx, cast.moth([0, 1, 2, 1][floor(t * 6) & 3]), 134, 38 + 3 * sin(t * 2.2)); put(ctx, cast.umbrella(1), -1, 34 + 2 * sin(t * 1.4)); put(ctx, cast.door(floor(t * 2) & 1), 143, 211); put(ctx, cast.choir(floor(t * 3) % 3), 36, 235);
+            shadow(ctx, 160, 254, 18); shadow(ctx, 18, 251, 20); shadow(ctx, 64, 264, 54); put(ctx, cast.ladder(66, -8, floor(t * 3) % 6), -3, 182); put(ctx, cast.moth([0, 1, 2, 1][floor(t * 6) & 3]), 134, 38 + 3 * sin(t * 2.2)); put(ctx, cast.umbrella(1), -1, 32 + 2 * sin(t * 1.4)); put(ctx, cast.door(floor(t * 2) & 1), 143, 211); put(ctx, cast.choir(floor(t * 3) % 3), 32, 238);
         }
 
         /* The break: lightning, not a line. From the upper left to the lower right, and never through the middle. */
@@ -164,10 +165,10 @@
             const chips = (x, y) => hypot(x - 116, (y - 72) * 1.2) + 5 * (hash(floor(x / 4), floor(y / 4)) - .5) < 8, set = broken('cracked', () => { mask.paint(skin, {x: 90, y: 121, size: 49, mood: M.mix(moods.charming, moods.pleading, .12), t: 2.6, wild: .6, through: true}); crack(skin, 92, 74, .3, 26, 5); crack(skin, 118, 118, -.5, 24, 21); crack(skin, 104, 152, 2.6, 26, 8); crack(skin, 66, 72, 2.4, 22, 31); }, (x, y) => chips(x, y) ? -1 : x < seam(y) ? 0 : 1, [{x: -6, y: 6, a: -.05}, {x: 9, y: -6, a: .07}], 3);
             put(ctx, set[0], -pull, 0); put(ctx, set[1], pull, 0);
             put(ctx, once('mended', W, H, b => { // separate stitches, knotted on either side, and tape where there was no more string
-                const at = set.spots; for (const [y, u, v] of [[78, -9, 8], [112, -9, 9], [130, -9, 9]]) { const p = at[0](seam(y) + u, y + 5), q = at[1](seam(y) + v, y - 5); string(b, [p, q], .5); for (const [x, z] of [p, q]) { for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) if (abs(i) + abs(j) < 4) b.put(round(x) + i, round(z) + j, BRASS, i + j < 0 ? .9 : .5, 0); b.put(round(x), round(z), 'dark', 0, 0); } }
-                string(b, [at[0](seam(130) - 9, 135), [50, 196], [22, 232]], .6); tape(b, 51, 80, 97, 62, 10); tape(b, 88, 180, 136, 160, 10);
+                const at = set.spots; for (const y of [78, 126]) { const p = at[0](seam(y) - 2, y), q = at[1](seam(y) + 2, y - 3); string(b, [[p[0] + 4, p[1]], [q[0] - 4, q[1]]], .5); clip(b, ...p, 1); clip(b, ...q, -1); }
+                const rim = at[0](46, 146); string(b, [[rim[0] - 4, rim[1]], [32, 192], [22, 232]], .8); clip(b, ...rim, -1); tape(b, 51, 80, 97, 62, 10); tape(b, 88, 180, 136, 160, 10);
             }), 0, 0);
-            shadow(ctx, 158, 238, 20); shadow(ctx, 18, 252, 18); shadow(ctx, 152, 264, 28); put(ctx, cast.ladder(66, 14, 2), 124, 170); put(ctx, cast.door(1), 1, 209); put(ctx, cast.moth([0, 1][floor(t * 7) & 1]), 133, 46 + 2 * sin(t * 3)); put(ctx, flip(cast.umbrella(1)), 60, 188 + sin(t * 2)); put(ctx, cast.choir(floor(t * 3) % 3), 123, 238);
+            shadow(ctx, 158, 238, 20); shadow(ctx, 18, 252, 18); shadow(ctx, 144, 265, 54); put(ctx, cast.ladder(66, 14, 2), 124, 170); put(ctx, cast.door(1), 1, 209); put(ctx, cast.moth([0, 1][floor(t * 7) & 1]), 133, 46 + 2 * sin(t * 3)); put(ctx, cast.hanging(), 82, 199); put(ctx, cast.palm(), 60, 174); put(ctx, cast.choir(floor(t * 3) % 3), 112, 239);
             put(ctx, cast.cut('chip', 13, 11, q => { for (let y = 1; y < 10; y++) for (let x = 1; x < 12; x++) if (abs(x - 6) * .9 + abs(y - 5 - (x > 6 ? 1 : 0)) < 5) q.put(x, y, y > 7 ? 'bone' : x > 7 ? 'gold' : 'sea', y > 7 ? .3 : .8 - x * .02, .2); }), 149, 77 + 2 * sin(t * 3));
         }
         /* Void's eye behind the mask. */
@@ -181,8 +182,8 @@
             const face = () => mask.paint(skin, {x: 90, y: 121, size: 50, mood: moods.charming, t: 2, wild: .6});
             const back = broken('back', face, near, [{x: -42, y: -14, a: -.7, dim: .62}, null, {x: 48, y: 10, a: .8, dim: .62}, null, null, null, null, null, null, null, null, null, null], 3), fore = broken('fore', face, near, [null, null, null, {x: -28, y: 26, a: -.5}, null, null, null, {x: -34, y: 88, a: -1.1}, null, {x: 38, y: 38, a: .82}, null, null, null], 4);
             back.forEach((c, i) => c && put(ctx, c, 0, i ? -d : d)); if (more.body) more.body(ctx, 82, 112, 43); fore.forEach((c, i) => c && i !== 9 && put(ctx, c, 0, i === 3 ? -d : 0));
-            put(ctx, once('loose', W, H, b => { string(b, [[139, 71], [137, 110], [134, 166]], 0); string(b, [[26, 226], [34, 240], [50, 246], [62, 240]], 1.5); for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) if (abs(i) + abs(j) < 4) b.put(139 + i, 70 + j, BRASS, i + j < 0 ? .9 : .5, 0); }), 0, 0); put(ctx, fore[9], d, 0);
-            shadow(ctx, 14, 258, 18); shadow(ctx, 71, 267, 28); shadow(ctx, 159, 262, 16); put(ctx, cast.door(0, true), -3, 216); put(ctx, cast.moth(0, true), 6, 34); put(ctx, cast.umbrella(1, true), 139, 218); put(ctx, cast.choir(3), 44, 238);
+            put(ctx, once('loose', W, H, b => { string(b, [[139, 71], [137, 110], [134, 166]], 0); string(b, [[26, 226], [34, 240], [50, 246], [62, 240]], 1.5); clip(b, 139, 70, -1); }), 0, 0); put(ctx, fore[9], d, 0);
+            shadow(ctx, 14, 258, 18); shadow(ctx, 70, 267, 54); shadow(ctx, 159, 262, 16); put(ctx, cast.door(0, true), -3, 216); put(ctx, cast.moth(0, true), 6, 34); put(ctx, cast.umbrella(1, true), 139, 216); put(ctx, cast.choir(3), 38, 241);
         }
         const SCENES = {asleep, whole, cracked, open};
         return {scene: (ctx, name, t, more) => SCENES[name](ctx, t, more), whole, cast, mask};

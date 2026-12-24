@@ -1,6 +1,6 @@
 /*
  * Those who look after the shell. They are not wicked, they are worried: a door that has walked out of its wall, a ladder that is still
- * looking for one, a moth with keyholes in its wings, an umbrella with a glove, a choir of teeth. No two have the same outline.
+ * looking for one, a moth with keyholes in its wings, an umbrella with a glove, a choir of wind-up teeth. No two have the same outline.
  * Each is cut once per pose, eight tones to a colour, dark all round. back: seen from behind, on their way out.
  */
 (function (root, make) {
@@ -53,32 +53,32 @@
             });
             limb(b, [[21, 8], [18, 3], [14, 2]], .5, 'gold', .8); limb(b, [[24, 8], [27, 3], [31, 2]], .5, 'gold', .7); for (const x of [13, 31]) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== 1 || j !== 1) b.put(x + i - 1, 1 + j, 'gold', .8, 0); // feelers that are keys
         });
-        /* The umbrella: open, and carried by a glove with nobody in it. Upright or turned over. */
-        const umbrella = (open = 1, back = false) => cut(`umbrella${open}${back}`, 40, 46, b => {
-            const cx = 19.5;
-            limb(b, [[cx, 3], [cx, 32]], .5, 'bone', .7);
-            each(b, (x, y) => {
-                const dx = x - cx;
-                if (open) { const r = hypot(dx / 18.4, (y - 17) / 13.5); if (r < 1 && y <= 17 - 0) { const k = dx / (18.4 * sqrt(max(.02, 1 - ((y - 17) / 13.5) ** 2))), rib = (k * 2.5 + 2.5), f = rib - floor(rib), scallop = 17 - 3.4 * sin(f * PI); if (y > scallop) return null; const lit = .66 - k * .3 - (y - 6) * .012 - (f < .1 ? .2 : 0) + .1 * sin(f * PI); return [floor(rib) & 1 ? 'sea' : 'bone', back ? lit - .2 : lit]; } }
-                else { const k = (y - 4) / 20; if (k > 0 && k < 1) { const w = 1 + 4.2 * sin(k * PI * .8), fold = sin(dx * 1.5 + y * .35); if (abs(dx) < w) return [fold > 0 ? 'sea' : 'bone', .6 - dx * .05 + fold * .1]; } }
-                return null;
-            });
-            /* The glove: cuff, back of the hand, four fingers round the stick, a thumb. */
-            each(b, (x, y) => {
-                const dx = x - cx, dy = y - 34; if (y > 38 && y < 44) { const w = 5 + (y - 38) * .5; return abs(dx) < w ? [y === 39 || y === 43 ? 'gold' : 'bone', .72 - dx * .05 - (abs(dx) < 1 && y === 41 ? .4 : 0)] : null; }
-                const palm = hypot(dx / 6.2, dy / 5.4) < 1; if (!palm) { if (hypot(dx + 6.2, dy + 3.4) < 2.2) return ['bone', .85]; return null; }
-                const finger = dx > -2.4 && dy < 3.4; if (finger && (y - 30) % 3 === 0) return ['bone', .3, 0]; return ['bone', .84 - dx * .055 - dy * .03, .5];
-            });
+        /* The canopy of an umbrella round cx, its rim at low; panels of sea and bone. */
+        const canopy = (b, cx, low, back) => each(b, (x, y) => { const dx = x - cx, r = hypot(dx / 18.4, (y - low) / 13.5); if (r >= 1 || y > low) return null; const k = dx / (18.4 * sqrt(max(.02, 1 - ((y - low) / 13.5) ** 2))), rib = k * 2.5 + 2.5, f = rib - floor(rib); if (y > low - 3.4 * sin(f * PI)) return null; const lit = .66 - k * .3 - (y - low + 11) * .012 - (f < .1 ? .2 : 0) + .1 * sin(f * PI); return [floor(rib) & 1 ? 'sea' : 'bone', back ? lit - .2 : lit]; });
+        /* An empty glove, open and seen from its palm: every finger by itself, spread, the thumb to the side. */
+        const glove = (b, x, y, k = 1) => {
+            const finger = (a, from, l, ox) => limb(b, [[x + ox * k + cos(a) * from * k, y + sin(a) * from * k], [x + ox * k + cos(a) * l * k, y + sin(a) * l * k]], 1.3 * k, 'bone', .84);
+            for (const [a, l, ox] of [[-2.12, 13, -3], [-1.75, 15.5, -1.2], [-1.38, 15.5, 1.2], [-1.0, 13, 3]]) finger(a, 4, l, ox); finger(-.22, 3, 10.5, 2);
+            each(b, (X, Y) => { const u = (X - x) / k, v = (Y - y) / k; if (v > 5.5 && v < 12) { const w = 4.4 + (v - 5.5) * .4; return abs(u) < w ? [v < 7 || v > 10.6 ? 'gold' : 'bone', .8 - u * .05] : null; } const d = hypot(u / 6.2, v / 6.2); if (d > 1) return null; return ['bone', .92 - u * .04 - v * .03 - (abs(v + 1 - u * .3) < .5 && abs(u) < 4 ? .3 : 0) - (abs(v - 2.4 + u * .4) < .45 && u < 3.5 ? .22 : 0), .4]; });
+        };
+        /* The umbrella: open, balanced on the tip of one finger. */
+        const umbrella = (open = 1, back = false) => cut(`umbrella${back}`, 40, 50, b => { limb(b, [[18.5, 2], [18.5, 21]], .5, 'gold', .75); canopy(b, 18.5, 14, back); glove(b, 20, 37); });
+        /* The same two when the glove is needed elsewhere: it holds something up from below, and the umbrella hangs by its crook. */
+        const palm = () => cut('palm', 40, 40, b => glove(b, 19, 23, 1.25));
+        const hanging = () => cut('hanging', 40, 38, b => { limb(b, [[24, 5], [23, 2], [20.5, 1.5], [19.5, 4], [19.5, 34]], .6, 'gold', .75); const up = M.board(40, 38, canvas); canopy(up, 19.5, 15); for (let y = 0; y < 38; y++) for (let x = 0; x < 40; x++) { const v = up.px[(37 - y) * 40 + x]; if (v) b.px[y * 40 + x] = v; } });
+        /* The choir: three wind-up jaws in a row, low and wide like a little organ, ivory in ink blue on brass. The key is on the side. sing: a number that moves their mouths. */
+        const choir = (sing = 0) => cut(`choir${sing & 3}`, 66, 28, b => {
+            const box = (x, y, w, h, ink, tone, fall = .02) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.put(x + i, y + j, ink, tone - i * fall - j * .05, .3); };
+            for (let n = 0; n < 3; n++) {
+                const x = 1 + n * 19, gap = [[1, 5, 3], [4, 2, 6], [6, 3, 1], [1, 1, 1]][sing & 3][n], up = 13 - gap, lean = c => c === 0 || c === 3 ? 1 : 0; // the row of teeth is bent: the outer ones stand further back
+                box(x + 2, up - 5, 13, 1, 'blue', .98); box(x + 1, up - 4, 15, 4, 'blue', .86); box(x + 1, 21, 15, 2, 'blue', .74);
+                for (let c = 0; c < 4; c++) { const X = x + 1 + c * 4, d = lean(c); box(X, up - 2 - d, 3, 5, 'rope', 1.04 - c * .05, .03); b.put(X, up - 2 - d, 'blue', .8, 0); b.put(X + 2, up - 2 - d, 'blue', .7, 0); box(X, 16, 3, 5, 'rope', .96 - c * .05, .03); b.put(X, 20, 'blue', .66, 0); b.put(X + 2, 20, 'blue', .6, 0); if (c < 3) { box(X + 3, up - 1, 1, 3, 'ink', .25, 0); box(X + 3, 16, 1, 4, 'ink', .25, 0); } }
+                box(x + 1, 23, 16, 2, 'gold', .9, .025); for (const f of [1, 11]) { box(x + f, 25, 4, 1, 'gold', .7); box(x + f - 1, 26, 6, 1, 'gold', .5); } // one spring plate, two flat feet
+                b.put(x + 16, up - 1, 'gold', .8, 0); limb(b, [[x + 16, up], [x + 17, (up + 21) / 2], [x + 16, 21]], .5, 'gold', .7); // the hinge
+            }
+            box(58, 17, 3, 2, 'gold', .8); for (let y = 11; y < 25; y++) for (let x = 60; x < 65; x++) { const hole = x > 60 && x < 64 && (y > 12 && y < 16 || y > 19 && y < 23), corner = (x === 64 || x === 60) && (y === 11 || y === 24); if (!hole && !corner) b.put(x, y, 'gold', .95 - (x - 60) * .06 - (y - 11) * .03, 0); }
         });
-        /* The choir: three sets of teeth in ruffs, each at another vowel. sing: a number that moves their mouths. */
-        const choir = (sing = 0, back = false) => cut(`choir${sing}${back}`, 54, 30, b => {
-            for (let n = 0; n < 3; n++) { const cx = 10 + n * 17, base = 15 - (n === 1 ? 4 : 0), gap = back ? 0 : [[1, 5, 3], [4, 2, 6], [6, 3, 1], [0, 0, 0]][sing & 3][n];
-                each(b, (x, y) => { const dx = x - cx, top = base + 7; if (y > top && abs(dx) < 4 + (y - top) * .5 && y < 29) return ['plum', .5 - dx * .05 - (abs(dx) % 3 < 1 ? .14 : 0)]; if (abs(y - top - 2) < 2.1 && abs(dx) < 8.4) return ['bone', .8 - abs(sin(dx * 1.25)) * .34 - (y > top + 2 ? .16 : 0), .3]; return null; });
-                if (back) { each(b, (x, y) => { const dx = x - cx, dy = y - base, d = hypot(dx / 7.6, dy / 7.4); if (d > 1) return null; if (dy > 3.6 - dx * dx * .03) return (dx + 15) % 3 < 1 ? ['bone', .28, 0] : ['bone', .66 - dx * .04, .3]; return ['coral', .66 - dx * .035 - dy * .03 - (abs(dx) < 1 ? .14 : 0) - (abs(dy + 1.5 - dx * dx * .05) < .6 ? .1 : 0)]; }); continue; }
-                for (const up of [1, 0]) for (let x = -7; x <= 7; x++) { const bend = round(x * x * .055), at = up ? base - gap / 2 - 3 : base + gap / 2 + 1; for (let j = 0; j < 5; j++) { const y = round(at) + (up ? j - 4 + bend + 2 : j - bend + 1), gum = up ? j < 2 : j > 2, slit = (x + 14) % 3 === 0; if (abs(x) === 7 && (up ? j === 4 : j === 0)) continue; b.put(cx + x, y, gum ? 'coral' : 'bone', gum ? .62 - x * .03 : slit ? .3 : .92 - max(0, x) * .04, .3); } }
-                if (gap > 1) each(b, (x, y) => { const dx = x - cx; const Y = y - base, hole = abs(dx) < 5.6 && abs(Y) < gap / 2 + 1.5; return hole && !b.px[y * b.w + x] ? ['dark', .3, 0] : null; }); }
-        });
-        return {door, ladder, moth, umbrella, choir, cut};
+        return {door, ladder, moth, umbrella, palm, hanging, choir, cut};
     }
     return {create};
 });

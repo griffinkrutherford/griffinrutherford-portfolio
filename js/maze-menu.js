@@ -325,7 +325,7 @@ window.MazeMenu = (() => {
 
         /* ---------- High scores: a long receipt ---------- */
 
-        const HOUSE = ['Cinder', 'Violet', 'Minty', 'Custard', 'Button', 'Spoon', 'Lace', 'Stamp', 'Crumb', 'Ticket'];
+        const HOUSE = ['Cinder', 'Violet', 'Minty', 'Custard', 'Echo', 'Brix', 'Peep', 'Twofer', 'Bolt', 'Doze'];
         function receipt(pen, m) {
             const tall = upright(m), w = 172, x = tall ? 4 : Math.max(m.tap, 52) + 6, top = tall ? Math.max(m.tap, 18) + 6 : 0, h = tall ? Math.min(286, m.H - top - 40) : 164, row = Math.min(21, Math.floor((h - (tall ? 48 : 40)) / 10));
             still(pen, m, 'counter', (p, area) => { planks(p, area, ['#6b3f30', '#4a2822', '#5c342a']); p.box(x + 3, top, w, h + 3, '#3a1c1c'); p.box(x, top, w, h, '#f7edd4'); for (let i = 0; i < w; i++) p.box(x + i, top + h, 1, Math.abs(i % 8 - 4), '#f7edd4'); });

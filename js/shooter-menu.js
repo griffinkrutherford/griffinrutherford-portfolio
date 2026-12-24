@@ -326,7 +326,7 @@ window.ShooterMenu = (() => {
 
     /* ---------- High scores ---------- */
 
-    const HOUSE = ['Lantern', 'Comet', 'Jelly', 'Prism', 'Moth', 'Kite', 'Ember', 'Room Tone', 'Dust', 'Blink'];
+    const HOUSE = ['Starfish', 'Butterfly', 'Pinwheel', 'Crab', 'Dragonfly', 'Book', 'Sparkler', 'Bell', 'Peacock', 'Ring'];
     function table(pen, m, t) {
         const rows = ranks(m.info.rows, HOUSE), most = Math.sqrt(rows[0].score);
         wheel(pen, MID, 30, 24, 'drift', m.still ? 4 : m.t * .7 + 4, {seed: 15}); ring(pen, MID, 30, 25, SUN); pen.text('Farthest out', MID, 60, SUN, CENTER);

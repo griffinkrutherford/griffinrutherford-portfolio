@@ -1,5 +1,5 @@
 /*
- * The people and things of the street that collects, drawn by hand for this site: one character is one pixel, 10 to a tile.
+ * The people and things of the street that collects, made for this site: one character is one pixel, 10 to a tile.
  * Everybody stands on the bottom row of their picture. Poses are built from a body and a pair of feet.
  */
 (function (root, make) {

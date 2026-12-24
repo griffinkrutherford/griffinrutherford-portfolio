@@ -1,5 +1,5 @@
 /*
- * The seven enemy families of the homepage shooter, drawn by hand for this site: one character is one pixel.
+ * The seven enemy families of the homepage shooter, made for this site: one character is one pixel.
  * Rows are the left half and are mirrored, unless a sprite is marked `whole`. Later frames list only the rows that change.
  * Everything here is original; nothing is copied from an arcade game.
  */

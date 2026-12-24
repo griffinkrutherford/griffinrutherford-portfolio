@@ -1,5 +1,5 @@
 /*
- * Small pictures both arcade games use, drawn by hand for this site: one character is one pixel. The people of the maze are in maze-cast.js.
+ * Small pictures both arcade games use, made for this site: one character is one pixel. The people of the maze are in maze-cast.js.
  * js/pacman.js puts it on a grid of 10 x 10 pixels per tile. No artwork is copied from any arcade game.
  */
 (function (root, make) {

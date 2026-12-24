@@ -1,5 +1,5 @@
 /*
- * Pixel art for the other worlds, drawn by hand for this site: bosses, fruit, power-ups, and what walls and floors are made of.
+ * Pixel art for the other worlds, made for this site: bosses, fruit, power-ups, and what walls and floors are made of.
  * One character is one pixel, like in pacman-art.js. Bosses are left halves, mirrored when they are drawn.
  */
 (function (root, make) {

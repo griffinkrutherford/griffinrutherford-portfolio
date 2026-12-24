@@ -6,7 +6,7 @@
  *   ArcadeMenu.create({look: ShooterMenu.create(), info: () => ({...})})
  *     info: {scene(ctx, id, time) paints the sky of a stage, sky(ctx, worldId, time) that of a world, frame: the game's canvas, ship, best, home: a stage id,
  *            hues: five colors, difficulty, difficulties: [{id, name, lives}], worlds: [{id, name, stops: [{id, name, kind, high, open, cleared, clean}]}],
- *            more: is anything still locked, chosen, stage, place, rows, score, chain, practice, touch, first}
+ *            more: is anything still locked, chosen, stage, place, rows, score, chain, touch, first, run: the game itself}
  */
 window.ShooterMenu = (() => {
     'use strict';
@@ -107,7 +107,7 @@ window.ShooterMenu = (() => {
     const place = (m, spots) => m.items.map(item => spots[item.act] || null);
     /* Every screen but the first has its way back in the same corner. */
     const backBox = m => [2, 2, Math.max(m.tap, 52), Math.max(m.tap, 18)];
-    function back(pen, m) { const on = index(m, 'title') === m.at, [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
+    function back(pen, m) { const on = ['title', 'end'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
     /* A column of choices with the ship in front of the chosen one. */
     function column(m, acts, x, y, step) {
         const list = m.items.filter(item => acts.includes(item.act)), wide = Math.max(0, ...list.map(item => item.text.length)) * 8 + 20, tall = Math.max(m.tap, step);
@@ -262,7 +262,7 @@ window.ShooterMenu = (() => {
                 }
                 if (el.tagName === 'INPUT') return [52, 224, 74, tall];
                 if (el.type === 'submit') return [126, 224, 40, tall];
-                return act === 'title' ? backBox(m) : act === 'practice' ? [hang ? 7 : 45, 247, hang ? 72 : 90, tall] : act === 'hang' ? [84, 247, 86, tall] : null;
+                return act === 'title' ? backBox(m) : act === 'from' ? [hang ? 7 : 45, 247, hang ? 72 : 90, tall] : act === 'hang' ? [84, 247, 86, tall] : null;
             });
         },
         draw(pen, m) {
@@ -287,7 +287,7 @@ window.ShooterMenu = (() => {
             for (const item of m.items) {
                 const {el, act, box} = item; if (!box) continue;
                 const on = el === document.activeElement, ty = box[1] + (box[3] >> 1) - 4;
-                if (act === 'practice') pressed(pen, m, item); else if (act === 'hang') {
+                if (act === 'from') pressed(pen, m, item); else if (act === 'hang') {
                     if (on) pen.box(83, ty - 5, 87, 18, SUN); const ink = on ? INK : WHITE;
                     pen.box(156, ty - 1, 9, 9, ink); pen.box(157, ty, 7, 7, on ? SUN : INK); if (el.getAttribute('aria-pressed') === 'true') pen.box(158, ty + 1, 5, 5, on ? INK : SUN); // on or off
                     pen.text(item.text, 88, ty, ink, on ? {} : EDGE);
@@ -338,16 +338,16 @@ window.ShooterMenu = (() => {
         });
     }
     const scores = {
-        place: m => place(m, {title: backBox(m), play: [40, 250, 100, Math.max(m.tap, 18)]}),
+        place(m) { const again = [40, 250, 100, Math.max(m.tap, 18)]; return place(m, {title: backBox(m), end: backBox(m), continue: again, new: again}); },
         draw(pen, m) {
             night(pen, m); table(pen, m, m.t);
-            const again = m.items[index(m, 'play')]; if (again) pressed(pen, m, again); back(pen, m);
+            const again = m.items.find(item => ['continue', 'new'].includes(item.act)); if (again) pressed(pen, m, again); back(pen, m);
         }
     };
 
     /* ---------- The end of a run: the picture falls apart, just as it was ---------- */
 
-    const OVER = ['play', 'next', 'restart', 'scores', 'map', 'title'];
+    const OVER = {new: 'New game', map: 'Levels', scores: 'Scores', title: 'Menu'}; // short words, two in a row below the big one
     function shatter(pen, m) {
         const {ctx} = pen, {left, top} = m.out; m.info.scene(paneCtx, m.info.stage, 7); spread(pen, m, 0); pen.put(m.frozen, 0, 0);
         const wide = ctx.canvas.width, tall = ctx.canvas.height, from = new Uint32Array(ctx.getImageData(0, 0, wide, tall).data.buffer), many = Math.round(wide * tall / 2300), seeds = Array.from({length: many}, (_, i) => [hash(i, 11) * wide, hash(11, i) * tall]);
@@ -367,13 +367,14 @@ window.ShooterMenu = (() => {
         });
         return {key: `${wide} ${tall}`, shards};
     }
+    const ends = m => m.items.filter(item => item.act === 'continue' || OVER[item.act]);
     const over = {
-        enter(m) { freeze(m); m.broken = null; m.entry = m.items.some(i => i.el.classList.contains('arcade-step')); m.won = !!m.info.won; },
+        enter(m) { if (m.lost !== m.info.run) { freeze(m); m.lost = m.info.run; } m.broken = null; /* back from the high scores the last picture is still this one */ m.entry = m.items.some(i => i.el.classList.contains('arcade-step')); m.won = !!m.info.won; },
         place(m) {
-            if (!m.entry) { const list = m.items.filter(i => OVER.includes(i.act)), wide = Math.max(...list.map(i => i.text.length)) * 8; return place(m, column(m, OVER, Math.round(MID - wide / 2) + 4, 180, 24)); }
+            if (!m.entry) { const tall = Math.max(m.tap, 24), y = Math.min(182, H - tall * 3), first = ends(m)[0]; return m.items.map(item => item === first ? [30, y, 120, tall] : (i => i < 0 ? null : [i % 2 ? 94 : 6, y + tall * (1 + (i >> 1)), 80, tall])(ends(m).indexOf(item) - 1)); }
             const size = Math.max(m.tap, 22);
             return m.items.map(({el}) => {
-                const slot = el.closest('.arcade-slot'); if (!slot) return el.classList.contains('arcade-save') ? [54, 238, 72, Math.max(m.tap, 22)] : null;
+                const slot = el.closest('.arcade-slot'); if (!slot) return el.classList.contains('arcade-save') ? [22, 238, 64, Math.max(m.tap, 22)] : [94, 238, 64, Math.max(m.tap, 22)];
                 return [Math.round(MID + ([...slot.parentElement.children].indexOf(slot) - 1) * 58 - size / 2), el.classList.contains('is-down') ? 186 : 114 - size, size, size];
             });
         },
@@ -391,14 +392,13 @@ window.ShooterMenu = (() => {
                 });
             }
             pen.disc(MID, 94, 74, INK); ring(pen, MID, 94, 74, m.won ? SUN : m.info.hues[1]);
-            let y = 50; y += pen.lines(m.words('h3'), MID, y, 116, WHITE, PLAIN) + 6;
-            if (m.info.practice) pen.lines(m.words('.kv-note'), MID, y, 128, PALE, PLAIN);
-            else {
-                const share = m.still ? 1 : Math.min(1, m.t / 1.1), points = count(Math.round(m.info.score * share)); pen.text(points, MID, y, SUN, {align: 'center', size: points.length > 8 ? 1 : 2}); y += 24;
-                pen.text(m.info.stage, MID, y, ICE, PLAIN); pen.text(`Chain ${m.info.chain}`, MID, y + 13, PALE, PLAIN);
-                const code = /Code for \S+: ([^.]+)/i.exec(m.words('.kv-note')); if (code) pen.text(code[1].trim(), MID, y + 28, ICE, PLAIN);
-            }
-            choices(pen, m, OVER);
+            let y = 36; y += pen.lines(m.words('h3'), MID, y, 116, WHITE, PLAIN) + 4;
+            const share = m.still ? 1 : Math.min(1, m.t / 1.1), points = count(Math.round(m.info.score * share)); pen.text(points, MID, y, SUN, {align: 'center', size: points.length > 8 ? 1 : 2}); y += 22;
+            pen.text(`${m.info.stage}  Chain ${m.info.chain}`, MID, y, ICE, PLAIN); y += 13;
+            const code = /Code for \S+: ([^.]+)/i.exec(m.words('.kv-note')); if (code) pen.text(code[1].trim(), MID, y, ICE, PLAIN);
+            pen.lines(m.words('.kv-again').split('. ')[1] || '', MID, y + 17, 104, PALE, PLAIN);
+            const list = ends(m), [, top] = list[0].box; pen.veil(4, top - 3, W - 8, H - top + 3, INK, .85); // readable over any picture
+            list.forEach((item, i) => pressed(pen, m, item, i ? OVER[item.act] : item.text));
         }
     };
     const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-';
@@ -412,7 +412,7 @@ window.ShooterMenu = (() => {
             if (live) { pen.arrow(x, 112, 'up', SUN, 6); pen.arrow(x, 188, 'down', SUN, 6); }
         });
         const hint = m.words('.arcade-hint'); if (/other/i.test(hint)) pen.lines(hint, MID, 210, 168, RED, CENTER);
-        pressed(pen, m, save);
+        pressed(pen, m, save); pressed(pen, m, m.items[index(m, 'end')]);
     }
 
     /* ---------- More ---------- */

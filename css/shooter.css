@@ -22,7 +22,6 @@
 .kv-stats dt { color: var(--ink-primary); text-transform: uppercase; line-height: 1.25; }
 .kv-stats dd { margin: 0; font-size: calc(var(--u) * 8); line-height: 1.5; }
 .kv-wide dd { font-size: calc(var(--u) * 8); }
-.kv-practice { margin: 0; padding: calc(var(--u) * 7) calc(var(--u) * 11); background: #ffd93d; color: #120a24; }
 .kv-power { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 4) calc(var(--u) * 5); margin: 0; padding: calc(var(--u) * 5) calc(var(--u) * 9); background: #07040f; color: #7dffb0; }
 .kv-power[hidden], .kv-power [hidden] { display: none; }
 .kv-power canvas { width: calc(var(--u) * 16); height: calc(var(--u) * 16); image-rendering: pixelated; }
@@ -75,7 +74,7 @@
 .kv-mode-line { flex: none; min-height: 3.4em; }
 .kv-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 11); padding: calc(var(--u) * 3); }
 .is-title .kv-actions { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, calc(var(--u) * 267)); }
-.kv-note { color: #ded8ee; }
+.kv-note, .kv-again { color: #ded8ee; }
 .kv-new { color: #7dffb0; }
 .kv-board { width: min(100%, calc(var(--u) * 347)); }
 .kv-help { display: grid; gap: calc(var(--u) * 8); margin: 0; padding: 0; list-style: none; text-align: left; max-width: 50ch; line-height: 1.625; }
@@ -114,7 +113,6 @@
     .kv-stats div:last-child { display: none; }
     .kv-stats dt { font-size: calc(var(--u) * 8); } .kv-stats dd, .kv-wide dd { font-size: calc(var(--u) * 8); }
     .kv-keys { display: none; }
-    .kv-practice { padding: calc(var(--u) * 3) calc(var(--u) * 7); }
     .kv-power { position: absolute; z-index: 1; left: calc(var(--u) * 9); top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 11)); pointer-events: none; gap: calc(var(--u) * 1) calc(var(--u) * 4); padding: calc(var(--u) * 2) calc(var(--u) * 4); font-size: calc(var(--u) * 8); background: rgba(7, 4, 15, .62); }
     .kv-power canvas { width: calc(var(--u) * 12); height: calc(var(--u) * 12); } .kv-power i { height: calc(var(--u) * 1); }
     .kv-tools { grid-template-columns: repeat(3, 1fr); } .kv-hold { display: none; }

@@ -7,7 +7,7 @@
     'use strict';
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES} = data;
-    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual} = window.ShooterSquad;
+    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual, stronger} = window.ShooterSquad;
     const warning = window.ArcadeWarning, stillMotion = warning.motion('shooter'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
@@ -526,8 +526,8 @@
     const cleared = new Set((setting('shooterCleared') || '').split(',').filter(id => STAGES.some(s => s.id === id)));
     const codes = window.ArcadeCodes.create({game: 'shooter', levels: STAGES.map(s => s.id)});
     /* A counted run earns the code of every later stage it reaches. */
-    const codeLine = () => { const code = game && !practice && codes.code(game.stage.id); return code ? `Code for ${game.stage.id}: ${code}` : ''; };
-    /* What this device has seen of the power-ups and what they make together. Practice counts. */
+    const codeLine = () => { const code = game && codes.code(game.stage.id); return code ? `Code for ${game.stage.id}: ${code}` : ''; };
+    /* What this device has seen of the power-ups and what they make together. */
     const saved = (key, all) => new Set((setting(key) || '').split(',').filter(id => all.includes(id)));
     const known = saved('shooterPowers', KINDS), mixed = saved('shooterMixtures', ORDER), fighters = saved('shooterFighters', Object.keys(FIGHTERS));
     function learn(set, key, id) { if (set.has(id)) return; set.add(id); setting(key, [...set].join()); }
@@ -539,7 +539,7 @@
     let met = setting('shooterMet') === 'true', lastPlace = 0, menu = null;
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
-    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
+    let ui = null, view, demo, loop, game = null, state = 'closed', from = null, fell = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
     const input = {move: 0, climb: 0, drag: 0, lift: 0, reach: 24, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
     const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
@@ -558,7 +558,6 @@
                         <div><dt>Chain</dt><dd data-hud="chain">x1</dd></div>
                         <div><dt>Capsules</dt><dd data-hud="capsules">0/${CAPSULES}</dd></div>
                     </dl>
-                    <p class="kv-practice" hidden>Practice: not scored</p>
                     <p class="kv-power" data-hud="power" hidden><canvas width="12" height="12"></canvas><canvas width="12" height="12"></canvas><b></b><i></i></p>
                     <div class="kv-squad" data-hud="squad" hidden><ul></ul><button type="button" class="glass-btn" data-act="fuse" hidden>Fuse (F)</button></div>
                     <dl class="kv-keys">
@@ -586,7 +585,7 @@
         document.body.append(dialog);
         window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
-        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
+        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
         ui.colorKey = find('.kv-color-key');
         ui.lives.style.setProperty('--ship', `url(${squadLook.plain('', 1, 0, 0, 0, 0, '', 0).toDataURL()})`);
@@ -700,7 +699,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
 
     /* ---------- Screens ---------- */
 
-    const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : game.state !== 'done' ? 'lost' : game.stage.kind === 'boss' ? 'boss' : '';
+    const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : fell ? 'boss' : 'lost'; // fell: a boss was beaten since the last end
     function showScreen(name, html, focus) {
         state = name; ui.dialog.dataset.state = name;
         ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
@@ -717,7 +716,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
     function toTitle(focus) {
-        practice = false; game = null; ui.practice.hidden = true; showBest(); themed = ''; window.Arcade?.theme.restore();
+        game = null; showBest(); themed = ''; window.Arcade?.theme.restore();
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">${LOGO}</p>
@@ -744,8 +743,8 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     const shown = {
         get touch() { return fingers.matches; }, ship: null, chosen: '', score: 0, chain: 0, place: 0, difficulties: Object.entries(DIFFICULTIES).map(([id, {name, lives}]) => ({id, name, lives})),
-        get frame() { return canvasElement(); }, get first() { return !met; }, get best() { return board.best(); }, get rows() { return board.list(); }, get difficulty() { return difficulty; }, get practice() { return practice; }, get home() { return home.id; },
-        get stage() { return game?.stage.id || home.id; }, get won() { return !!game && ['done', 'ending'].includes(game.state); }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
+        get frame() { return canvasElement(); }, get run() { return game; }, get first() { return !met; }, get best() { return board.best(); }, get rows() { return board.list(); }, get difficulty() { return difficulty; }, get home() { return home.id; },
+        get stage() { return game?.stage.id || home.id; }, get won() { return !!game && game.state === 'ending'; }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
         get hues() { const {palette} = worldOf(STAGES.find(s => s.id === (state === 'over' ? this.stage : home.id))); return [palette.bullet, palette.hues[0], palette.hues[1], bright(palette.primary, 210), bright(palette.secondary, 210)]; },
         get worlds() { return WORLDS.filter(w => STAGES.some(s => s.world === w.id && codes.isOpen(s.id))).map(w => ({id: w.id, name: w.name, hue: bright(w.palette.primary, 210), stops: STAGES.filter(s => s.world === w.id).map(s => ({id: s.id, name: nameOf(s), kind: s.kind, high: s.id.endsWith('+'), open: codes.isOpen(s.id), cleared: cleared.has(s.id)}))})); },
         choose: id => choose(id), sky: paintSky, scene(ctx, id, time) { paintSky(ctx, STAGES.find(s => s.id === id).world, time); }
@@ -758,11 +757,11 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             `<button type="button" class="kv-stop is-${s.kind}${s.id.endsWith('+') ? ' is-high' : ''}${cleared.has(s.id) ? ' is-cleared' : ''}" data-act="stop" data-value="${s.id}" aria-label="${world.name}, stage ${s.id.replace('+', ' high road')}: ${nameOf(s)}${cleared.has(s.id) ? ', cleared' : ''}"><i></i></button>`).join('')}</span></li>`).join('') + (codes.isOpen(STAGES.at(-1).id) ? '' : '<li class="is-locked"><span class="kv-sky"><b aria-hidden="true">?</b><span class="visually-hidden">Something more. It needs a code.</span></span><span class="kv-road"></span></li>');
         showScreen('map', `
             <h3>Level select</h3>
-            <p class="kv-note">Practice only: not scored, not saved.</p>
+            <p class="kv-note">A run may start anywhere that is open. Its score starts at zero.</p>
             <ol class="kv-map">${rows}</ol>
             <p class="kv-legend"><b><span class="is-formation"></span>Fight</b> <b><span class="is-scroll"></span>Flight</b> <b><span class="is-dance"></span>Dance</b> <b><span class="is-boss"></span>Boss</b></p>
             <p class="kv-pick" role="status"></p>
-            <div class="kv-actions">${button('practice', 'Practice', '', true)}${button('hang', 'Home sky')}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
+            <div class="kv-actions">${button('from', 'Start', '', true)}${button('hang', 'Home sky')}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
         const form = window.ArcadeCodes.form(unlock);
         ui.screen.querySelector('.kv-map').before(form.element); form.tell(news);
         choose(chosen);
@@ -782,7 +781,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     function toScores(place = 0) {
         shown.place = place;
-        showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${place ? button('play', 'Play again', '', true) : ''}${button('title', 'Back')}</div>`);
+        showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${lost() ? button('continue', 'Continue', '', true) : place ? button('new', 'New game', '', true) : ''}${lost() ? button('end', 'Back') : button('title', 'Back')}</div>`);
         ui.screen.querySelector('.kv-board').append(window.ArcadeScores.table(board.list(), {place}));
     }
     function toHelp() {
@@ -840,11 +839,18 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
 
-    function begin(id = null) {
-        practice = !!id; giveBack();
-        game = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice, wings: practice ? usual(STAGES.find(s => s.id === id).world) : []});
+    /* A run starts at the first stage or at any open one, and then goes on like every run. */
+    const begin = (id = null) => { from = id; fell = false; launch({start: id, wings: id ? usual(STAGES.find(s => s.id === id).world) : []}); };
+    /* The run that has just been lost, while its last screens are open. It may go on as often as the player likes: from the same stage (a long one: from its last mark), with all ships and no points. */
+    const lost = () => state !== 'playing' && game?.state === 'over';
+    function stageAgain() {
+        const {entry} = game, {world} = STAGES.find(s => s.id === entry.start);
+        fell = false; difficulty = game.difficulty; launch({...entry, ...(game.checkpoint?.part > 0 && {start: game.checkpoint}), wings: entry.loop ? entry.wings : stronger(entry.wings, world)});
+    }
+    function launch(more) {
+        giveBack();
+        game = core.createGame({data, difficulty, seed: Date.now() >>> 0, ...more});
         startBest = board.best(); hudKey = powerKey = squadKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
-        ui.practice.hidden = !practice;
         play(); sound.play('start');
     }
     function play() {
@@ -857,29 +863,30 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}${practice ? '. Practice: not scored' : ''}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('calm', '')}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }
     const resume = () => { if (state === 'paused') play(); };
 
+    /* The end of a run. The initials come first when the score is one of the best ten; whoever skips them loses only their place in the table. */
     function finish() {
         shown.score = game.score; shown.chain = game.bestChain;
-        const {score, stage} = game, reached = `${stage.id}${game.loop ? `, round ${game.loop + 1}` : ''}`;
         letGo(); giveBack();
-        if (practice) {
-            const won = game.state === 'done', at = STAGES.indexOf(stage), after = STAGES[at + 1], next = after && codes.isOpen(after.id) ? after : null;
-            showScreen('over', `<h3>${won ? 'Stage clear' : 'All ships lost'}</h3><p class="kv-note">Practice. This run is not scored.${won && after && !next ? ` Stage ${after.id} needs a code.` : ''}</p><div class="kv-actions">${won && next ? button('next', `Next: ${next.id}`, `data-value="${next.id}"`, true) : ''}${button('restart', 'Try again', '', !(won && next))}${button('map', 'Level select')}</div>`);
-            sound.play(won ? 'clear' : 'over');
-            return;
-        }
-        const ended = game.state === 'ending', qualifies = board.qualifies(score);
-        const title = ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : 'All ships lost', text = `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[difficulty].name}, stage ${reached}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`;
-        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${qualifies ? '<p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>' : `<div class="kv-actions">${button('play', 'Play again', '', true)}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`}`);
+        const {score, stage} = game, [title, text] = endOf();
         ui.status.textContent = `${title}. ${text}`;
-        if (!qualifies) return;
-        const entry = window.ArcadeScores.entry({value: board.initials(), onSave: initials => toScores(board.add({initials, score, level: `${stage.id}${game.loop ? `r${game.loop + 1}` : ''}`, difficulty: DIFFICULTIES[difficulty].name}))});
+        if (!board.qualifies(score)) { toEnd(); return; }
+        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p><p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>${button('end', 'Skip')}`);
+        const entry = window.ArcadeScores.entry({value: board.initials(), onSave: initials => toScores(board.add({initials, score, level: `${stage.id}${game.loop ? `r${game.loop + 1}` : ''}`, difficulty: DIFFICULTIES[game.difficulty].name}))});
         ui.screen.querySelector('.kv-entry').append(entry.element); entry.focus();
+    }
+    function endOf() {
+        const {score, stage, loop: round} = game, ended = game.state === 'ending';
+        return [ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : 'All ships lost', `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[game.difficulty].name}, stage ${stage.id}${round ? `, round ${round + 1}` : ''}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`];
+    }
+    function toEnd() {
+        const [title, text] = endOf(), ended = game.state === 'ending';
+        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${ended ? '' : `<p class="kv-again">Continue from ${game.stage.id}. Your score starts again at zero.</p>`}<div class="kv-actions">${ended ? button('new', 'New game', '', true) : `${button('continue', 'Continue', '', true)}${button('new', 'New game')}`}${button('map', 'Level select')}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`);
     }
     /* The seven skies end here, and a run may stop here. But the credits do not. */
     let credits = null, skipCredits = false;
@@ -934,7 +941,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'sky') { home.turn(id => STAGES.find(s => s.id === id).world); target.textContent = `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`; }
         if (name === 'hang') { home.set(chosen); choose(chosen); ui.status.textContent = `${worldOf(STAGES.find(s => s.id === chosen)).name} is now the sky of the start screen.`; }
         if (name === 'play') begin();
-        if (name === 'map' || name === 'leave' && practice) { giveBack(); ui.practice.hidden = true; game = null; themed = ''; window.Arcade?.theme.restore(); toMap(); loop.start(); sound.wake(); sound.cue('title'); return; }
+        if (name === 'map' || name === 'leave' && from) { giveBack(); game = null; themed = ''; window.Arcade?.theme.restore(); toMap(); loop.start(); sound.wake(); sound.cue('title'); return; }
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
@@ -942,10 +949,11 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') showMixture(value);
         if (name === 'stop') { if (value === (aimed ?? chosen) && menu.m.name) begin(value); else choose(value); aimed = null; }
-        if (name === 'practice') begin(chosen);
-        if (name === 'next') { chosen = value; begin(value); }
+        if (name === 'from') begin(chosen);
+        if (name === 'continue' && lost() || name === 'restart' && state === 'paused') stageAgain();
+        if (name === 'new') begin();
+        if (name === 'end') toEnd();
         if (name === 'resume') resume();
-        if (name === 'restart') begin(practice ? chosen : null);
         if (name === 'auto') { autoFire = !autoFire; setting('shooterAutofire', String(autoFire)); showAuto(); }
         if (name === 'fuse' && state === 'playing') { if (target !== ui.fuses[1] || fromKeyboard()) pressed.fuse = true; ui.stage.focus({preventScroll: true}); }
         if (name === 'shift' && state === 'playing') { if (fromKeyboard()) pressed.shift = true; ui.stage.focus({preventScroll: true}); }
@@ -958,6 +966,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* Escape goes one step back. From the game it pauses first, so a slip never loses a run. */
     function back() {
         if (state === 'playing') pauseOrPower();
+        else if (state === 'scores' && lost()) toEnd();
         else if (['map', 'scores', 'help', 'mixtures', 'modes', 'more'].includes(state)) toTitle();
         else ui.dialog.close();
     }
@@ -970,7 +979,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (now === hudKey) return; // touch the page only when something changed
         hudKey = now;
         ui.score.textContent = game.score.toLocaleString('en-US');
-        if (!practice) ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
+        ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
         ui.stageName.textContent = game.stage.id; ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${Math.min(CAPSULES, game.capsules)}/${CAPSULES}`;
         ui.dialog.dataset.score = game.score; ui.dialog.dataset.stage = game.stage.id;
     }
@@ -1136,14 +1145,15 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
             if (e.type === 'loose') ui.status.textContent = `${FIGHTERS[e.role].name} was knocked loose. Catch it.`;
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
-            if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
+            if (e.type === 'clear' && game.stage.kind === 'boss') fell = true;
+            if ((e.type === 'clear' || e.type === 'perfect') && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
         }
         game.drain();
         if (game.state === 'credits') { rollCredits(steps, time); return; }
         dress(); if (game.boss.last || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
         sound.music?.sync(game.beat, game.bpm, !sound.muted);
         view.step(steps * STEP, game); view.draw(game, time);
-        if (game.state === 'over' || game.state === 'done') finish();
+        if (game.state === 'over') finish();
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }
     }
 

@@ -6,10 +6,10 @@
     <title>Griffin Rutherford - Portfolio</title>
     <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=7">
+    <link rel="stylesheet" href="css/styles.css?v=8">
     <link rel="stylesheet" href="css/home-glass.css?v=4">
     <link rel="stylesheet" href="css/pacman.css?v=8">
-    <link rel="stylesheet" href="css/arcade.css?v=7">
+    <link rel="stylesheet" href="css/arcade.css?v=8">
     <link rel="icon" href="images/favicon.png" type="image/png">
 </head>
 <body>
@@ -1135,6 +1135,11 @@
                     data-resize="true"
                     title="Schedule a 30-minute meeting with Griffin Rutherford"
                 ></div>
+                <script>
+                    // Calendly scrolls the page to its calendar whenever the calendar changes height, also while it loads.
+                    // It may do that for somebody who is using the calendar, and not pull everybody else away from what they are looking at.
+                    document.querySelector('.calendly-inline-widget').scrollIntoView = function (...how) { if (this.contains(document.activeElement)) Element.prototype.scrollIntoView.apply(this, how); };
+                </script>
                 <noscript>
                     <p><a href="https://calendly.com/griffinkrutherford/30min">Schedule a 30-minute meeting on Calendly</a></p>
                 </noscript>
@@ -1173,7 +1178,13 @@
     <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="liquid-glass-defs" aria-hidden="true">
       <defs id="home-glass-defs"></defs>
     </svg>
-    <script src="https://assets.calendly.com/assets/external/widget.js" async></script>
+    <script>
+        function calendarMissing() {
+            const box = document.querySelector('.calendly-inline-widget'); box.classList.add('is-missing');
+            box.innerHTML = '<a href="https://calendly.com/griffinkrutherford/30min">Schedule a 30-minute meeting on Calendly</a>';
+        }
+    </script>
+    <script src="https://assets.calendly.com/assets/external/widget.js" onerror="calendarMissing()" async></script>
     <script src="vendor/liquid-glass/liquid-glass.js?v=1"></script>
     <script src="vendor/liquid-glass/liquid-glass-webgl.js?v=2"></script>
     <script src="js/home-flow.js?v=2"></script>
@@ -1186,8 +1197,8 @@
     <script src="js/maze-street.js?v=9"></script>
     <script src="js/maze-figures.js?v=9"></script>
     <script src="js/arcade-lettering.js?v=1"></script>
-    <script src="js/arcade-machine.js?v=1"></script>
-    <script src="js/arcade-cabinets.js?v=2"></script>
+    <script src="js/arcade-machine.js?v=2"></script>
+    <script src="js/arcade-cabinets.js?v=4"></script>
     <script src="js/arcade.js?v=21"></script>
     <script src="js/pacman.js?v=19"></script>
     <script src="js/ai-token-counter.js" defer></script>

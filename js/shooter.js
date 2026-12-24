@@ -987,7 +987,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         const was = ui.power.hidden; powerKey = key; ui.power.hidden = !power.a && !halo; if (was !== ui.power.hidden) fit();
         const [one, two, name, bar] = ui.power.children, spec = power.b ? MIXTURES[power.id] : POWERS[power.a];
         icon(power.a || 'halo', one); two.hidden = !power.b; if (power.b) icon(power.b, two);
-        name.textContent = spec ? `${spec.name} ${time}${halo ? ` + Halo${shield}` : ''}` : `Halo${shield}`; ui.power.classList.toggle('is-mix', !!power.b);
+        name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : `Halo${shield}`; ui.power.classList.toggle('is-mix', !!power.b);
         bar.style.transform = `scaleX(${spec ? time / power.full : 0})`;
     }
     /* Who flies beside you, and what each one does. */

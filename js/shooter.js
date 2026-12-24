@@ -390,6 +390,7 @@
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
+            powerLook.crumbs(ctx, g, world.palette.hues);
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             drawBeams(g);
@@ -439,19 +440,23 @@
 
     /* Fixed 120 Hz steps. Frame times close to a whole number of steps are rounded, so 60 and 120 Hz screens stay even. */
     function createLoop(tick) {
-        let frame = 0, last = 0, spare = 0;
+        let frame = 0, last = 0, spare = 0, owed = 0;
         const run = now => {
             frame = requestAnimationFrame(run);
             let passed = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
             const whole = Math.round(passed / STEP);
-            if (whole && Math.abs(passed - whole * STEP) < .0016) passed = whole * STEP;
+            if (whole && Math.abs(passed - whole * STEP) < .0016) {
+                // Rounding always the same way would make the game slower than its music: more than one part in a hundred is paid back.
+                owed += passed - whole * STEP; owed -= Math.sign(owed) * Math.min(Math.abs(owed), passed / 100); passed = whole * STEP;
+                if (Math.abs(owed) >= STEP) { const step = Math.sign(owed) * STEP; owed -= step; passed += step; }
+            }
             spare += passed;
             let steps = 0;
             while (spare >= STEP - 1e-6) { spare -= STEP; steps++; }
             tick(steps, now / 1000);
         };
         return {
-            start() { if (!frame) { last = performance.now(); spare = 0; frame = requestAnimationFrame(run); } },
+            start() { if (!frame) { last = performance.now(); spare = owed = 0; frame = requestAnimationFrame(run); } },
             stop() { cancelAnimationFrame(frame); frame = 0; },
             get running() { return frame !== 0; }
         };
@@ -500,18 +505,18 @@
     const sound = {
         context: null, music: null, out: null, muted: setting('mazeMuted') === 'true',
         wake() {
-            const Audio = window.AudioContext || window.webkitAudioContext;
-            if (!Audio) return;
-            if (!this.context) {
-                try { this.context = new Audio(); } catch (error) { return; }
-                this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
-                this.music = window.ShooterMusic.create(this.context, this.out, window.ArcadeSamples);
-            }
-            this.context.resume().catch(() => {});
+            this.keeper = this.keeper || window.ArcadeAudio?.keep({
+                needed: () => state === 'closed' ? null : state !== 'paused', muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
+                build: (context, exit) => {
+                    this.context = context; this.out = context.createGain(); this.level(); this.out.connect(exit);
+                    const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from); if (from && this.last) this.music.cue(this.last);
+                }
+            });
+            this.keeper?.wake();
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { this.context?.suspend().catch(() => {}); }, // even while it is still waking
-        play(type, value, kind) { if (this.music && !this.muted) this.music.sound(type, value, kind); },
+        rest() { this.keeper?.rest(); },
+        play(type, value, kind) { if (this.music && !this.muted && this.keeper.live) this.music.sound(type, value, kind); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
 

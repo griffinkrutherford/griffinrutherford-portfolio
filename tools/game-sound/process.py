@@ -12,12 +12,14 @@ from plan import EFFECTS, MUSIC, TAKES
 
 OUT, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, '..', '..')
-PAD, JOIN, VERSION = 0.1, 0.012, 1
+PAD, JOIN, VERSION = 0.1, 0.012, 2
 MUSIC_LUFS, EFFECT_PEAK = -20, 10 ** (-6 / 20)
 # Music that floats: no beat to hold, so none is looked for.
 FREE = {'void/last', 'maze/last', 'maze/hum'}
 # Takes that come to an end too early: only so many bars of them are used.
 BARS = {}
+# A take that starts nearly silent and grows: its bars are brought to one loudness.
+LEVEL = {'void/kaleidoscope'}
 SECOND = set(json.load(open(f'{OUT}/second.json'))) if os.path.exists(f'{OUT}/second.json') else set()  # where take 2 is the better one
 
 
@@ -65,6 +67,12 @@ def loop(name):
     note['short'] = round(max(0, start + n + join - len(sound)) / RATE, 3)
     if len(sound) < start + n + join:
         sound = np.concatenate([sound, np.zeros((start + n + join - len(sound), 2))])
+    if name in LEVEL:
+        size = n // bars // 2
+        halves = [np.sqrt((sound[start + i * size:start + (i + 1) * size] ** 2).mean()) for i in range(bars * 2)]
+        line = np.polyfit(np.arange(bars * 2) + 0.5, 20 * np.log10(halves), 3)
+        want = np.polyval(line, np.clip((np.arange(len(sound)) - start) / size, 0, bars * 2))
+        sound = sound * (10 ** ((want.max() - want) / 20))[:, None]
     piece, ramp = sound[start:start + n].copy(), np.linspace(0, 1, join)[:, None]
     piece[:join] = piece[:join] * np.sqrt(ramp) + sound[start + n:start + n + join] * np.sqrt(1 - ramp)
     turned = int(round((turn * step - lead) * RATE))
@@ -80,7 +88,7 @@ def loop(name):
     note.update(raw=loud, key=NAMES[home] + ('m' if minor else ''), keySure=round(sure, 2))
     path = f'{SITE}/audio/arcade/{name}.mp3'
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    write(path, wrapped, 96)
+    write(path, wrapped, 80)
     # Read it back: the numbers are about the file that is served.
     served = read(path)
     note['offset'] = round((len(served) - len(wrapped)) / RATE, 4)
@@ -151,7 +159,7 @@ if __name__ == '__main__':
     lines = lambda kind: ',\n'.join(f"        '{n}': {json.dumps(v)}" for n, v in listed[kind].items()).replace('"', '')
     open(f'{SITE}/js/arcade-sound-list.js', 'w').write(f'''/*
  * Every recorded sound of the homepage games, written by tools/game-sound/process.py. Do not edit by hand.
- * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops are off the beat, so drums go under them.
+ * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops do not keep it well.
  * effects: length of the file and its hits as [from, length]. A take with several hits is played one at a time.
  * Made with ElevenLabs for these games only; see audio/README.md.
  */

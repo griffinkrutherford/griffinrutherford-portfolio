@@ -27,7 +27,8 @@ def finish(out, folder, name, take):
     offs = []
     for p, b in zip(parts, grid):
         t0 = start + int(b * step * RATE); found = [e for _, e in beat_errors(sound[t0:t0 + int(p[1] * per * step * RATE)], bpm, lead)]
-        o = float(np.median(found)) if found else 0; offs.append(round(o * 1000)); offs[-1] = 0 if abs(offs[-1]) <= 8 else offs[-1]
+        o = float(np.median(found)) if found and np.percentile(np.abs(np.array(found) - np.median(found)), 75) < 0.02 else 0  # only where the beats agree about it
+        offs.append(round(o * 1000)); offs[-1] = 0 if abs(offs[-1]) <= 8 else offs[-1]
     if any(offs):
         pieces = []
         for i, (b0, b1, o) in enumerate(zip(grid, grid[1:], offs)):

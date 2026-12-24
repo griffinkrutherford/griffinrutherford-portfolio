@@ -1,6 +1,6 @@
 /* The homepage maze game, its controls and the glass around it. Serve the site, then: node tests/homepage-game.browser.cjs */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium;
@@ -10,7 +10,7 @@ const fs=require('node:fs');
  const errors=[];
  const open=async(options={},setup)=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options});
-  const page=await context.newPage();
+  const page=await context.newPage();await throughWarning(page);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control/.test(m.text()))errors.push(m.text());});
   page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
@@ -231,7 +231,7 @@ const fs=require('node:fs');
   await context.close();
 
   // The archived page shares the demo inside its Retro Mode link.
-  context=await browser.newContext();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  context=await browser.newContext();page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('legacy/index.html',root).href);await page.locator('#pacman-maze').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');
   await page.locator('#pacman-maze').click({position:{x:8,y:8}});await page.waitForURL(/\/90s\.html$/);await context.close();

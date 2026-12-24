@@ -77,7 +77,7 @@
                     case 'back': ring(e.x, e.y, 12, style.inks[2]); break;
                     case 'choke': burst(e.x, e.y, 8, 90, style, false); break;
                     case 'crash': ring(e.x, e.y, 60, style.inks[1]); burst(e.x, e.y, 26, 130, style, false); break;
-                    case 'bossPhase': turning = 1; ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 24, 120, style, true); break;
+                    case 'bossPhase': turning = 1; ring(e.x, e.y, 70, style.inks[1]); ring(e.x, e.y, 46, style.inks[2]); burst(e.x, e.y, 10, 120, style, true); break;
                     case 'bossDown':
                         for (let i = 0; i < LATER; i++) { lx[i] = e.x + (chance() - 0.5) * 84; ly[i] = e.y + (chance() - 0.5) * 56; lt[i] = 0.05 + i * 0.19; }
                         ring(e.x, e.y, 120, style.inks[0]); burst(e.x, e.y, 30, 140, style, true); break;

@@ -38,7 +38,7 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
     await page.keyboard.press('Enter');await playing(page,game);assert.equal(await up(page),false);
     await leave(page,game);await page.locator('#play-game').click();await playing(page,game);assert.equal(await up(page),false,'once per visit');await leave(page,game);
     // Always there to read again.
-    if(game==='maze')await page.locator('#maze-levels').click();else{await page.locator('#play-game').click();await page.locator('.kv-dialog [data-act="help"]').click();}
+    await page.locator('#play-game').click();await page.locator(BOX[game]+' [data-act="more"]').click();
     await page.getByRole('button',{name:'Seizure warning'}).click();assert.equal(await up(page),true);await back(page);assert(await page.locator(BOX[game]).evaluate(d=>d.open),'the game is still open behind it');await context.close();
     // Every other way in: codes, the level map, the game's own functions, and the arrows from one game to the other.
     const code=await open(game,{},'index.html',()=>{localStorage.setItem('arcadeCodes.maze','9-3');localStorage.setItem('arcadeCodes.shooter','10-F');}),q=code.page;

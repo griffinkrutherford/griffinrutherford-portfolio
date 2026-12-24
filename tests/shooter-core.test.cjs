@@ -63,7 +63,7 @@ test('a captor takes a reserve ship; winning it back gives two, then three side 
     }
     assert(types(g).includes('capture') && types(g).includes('rescue'));
     const x = g.ship.x, before = g.lives; g.ship.safe = 0; for (const b of g.bullets) b.on = false; bullet(g, x, SHIP_Y - 1, 0, 40); run(g, .05);
-    assert.equal(g.ship.ships, 2, 'a hit costs one wing'); assert.equal(g.lives, before, 'and no life');
+    assert.equal(g.lives, before - 1, 'a hit costs a ship of the reserve'); assert.equal(g.ship.ships, 3, 'and nobody at its side');
 });
 
 test('the last ship is never taken', () => {
@@ -157,6 +157,15 @@ test('no place in the upper half beats a boss for free: whoever hovers there is 
         let hits = 0;
         for (const seed of [7, 8, 9]) { const g = start(s.id, {seed}); g.lives = 1e6; run(g, 40, still, () => { g.ship.x = x; g.ship.y = y; g.ship.dead = 0; g.ship.safe = Math.min(g.ship.safe, .6); g.out = false; g.boss.hp = Math.max(g.boss.hp, 5); for (let i = 0; i < g.eventCount; i++) if (g.events[i].type === 'playerHit') hits++; }); }
         assert(hits >= 4, `${s.id} at ${x}, ${y}: ${hits}`);
+    }
+});
+
+test('5-B can be won without a hit, on every difficulty, with the bare ship', () => {
+    const pilots = require('../js/shooter-pilot.js');
+    for (const difficulty of Object.keys(DIFFICULTIES)) for (const seed of [1, 2, 3]) {
+        const g = core.createGame({data, difficulty, seed, start: '5-B', practice: true}), pilot = pilots.create();
+        while (g.time < 200 && g.state !== 'done') { g.step(pilot.fly(g)); for (const item of g.items) item.on = false; for (let i = 0; i < g.eventCount; i++) assert.notEqual(g.events[i].type, 'playerHit', `${difficulty}, seed ${seed}, at ${g.time.toFixed(1)} s`); g.drain(); }
+        assert.equal(g.state, 'done');
     }
 });
 

@@ -138,11 +138,9 @@ test('Kaleidovoid: about once a world, never in the first stage, always in the t
     assert.ok(came.reduce((a, b) => a + b) / 3 > 4, came.join());
 });
 
-test('Kaleidovoid: she brings what falls, and a loose fighter', () => {
+test('Kaleidovoid: she brings what falls', () => {
     const g = sky(); Object.assign(g.items[1], {on: true, kind: 'prism', x: g.ship.x > 90 ? 30 : 150, y: 60, t: 0, high: false});
     const seen = step(g, 4); assert.ok(seen.lunaFetch >= 1 && seen.item >= 1); assert.equal(g.power.a, 'prism');
-    Object.assign(g.strays[0], {on: true, kind: 'star', x: 20, y: 150, vx: 0, vy: -20, t: 0, loose: true, waits: false});
-    assert.equal(step(g, 4).captured, 1); assert.equal(g.ship.ships, 2);
 });
 
 test('Kaleidovoid: five shots in the helmet make one moonbeam', () => {

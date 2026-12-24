@@ -1,13 +1,13 @@
 /*
  * The fighters at the ship's side in Kaleidovoid. Pure logic, played by shooter-core.js; shooter-squad-look.js draws them.
  * One rule for all of them: shoot a captor down, and what it carries flies beside you, up to two. That may be your own ship, which it
- * snared, or a fighter from its world. A hit knocks the last one loose; it drifts for a moment and can be caught again.
+ * snared, or a fighter from its world. Only the orb in the middle ship can be hit: everything passes through its hull, its wings and the others.
  * They stay for the whole journey. Two fighters can be fused into one: another kind of fighter, on one wing, and the other is free.
  *
  * Every fighter fires what the ship fires, power-ups and mixtures included, and has one trait more. A trait is made of these pieces:
  *   extra, spin   more shots of the same sort: [across, along, angle, side], and how fast they turn round
  *   dart          every so many seconds of firing, slow shots that find somebody: angles, and `more` for the shot itself
- *   plate         stops one enemy shot at each place, then rests; `then`: what becomes of it (shot, dart, link, gift)
+ *   plate         held before your ship: stops one enemy shot at each place, then rests; `then`: what becomes of it (shot, dart, link, gift)
  *   chain, link   the chain waits longer; near misses count as links of it
  *   ring          so many links of the chain send out a ring of stars
  *   reach, scatter, stretch   draws items in from so far; a caught item bursts into so many; power-ups last so much longer
@@ -17,7 +17,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Powers) {
     'use strict';
 
-    const {max, min, abs, hypot, PI} = Math, UP = -PI / 2, OWN = 'own', LOOSE = 5.5, WAITS = 9;
+    const {max, min, abs, hypot, PI} = Math, UP = -PI / 2, OWN = 'own', WAITS = 9, ORB = 2; // ORB: the radius of the light in the ship's middle, the one place where anything can be hit
     const DART = {look: 'moth', tail: 4, inks: ['#ffffff', '#ffb45a', '#c0501c'], home: 4.5, wait: .12, life: 2.6};
     const FRONT = [[0, -11]], BOTH = [[-7, -10], [7, -10]];
     const FAMILIES = {
@@ -34,7 +34,7 @@
         'star+moth': {name: 'Sparkler', line: 'Three darts at a time, spread wide.', dart: {every: 1.4, at: [-.7, 0, .7]}},
         'star+bell': {name: 'Chime', line: 'Every sixth link of the chain sends out a ring of stars.', chain: 1, ring: {every: 6, n: 10}},
         'star+ring': {name: 'Lucky Star', line: 'Draws items in. Each one you catch bursts into stars.', reach: 95, scatter: 16},
-        'crab+book': {name: 'Gatekeeper', line: 'A gate on each side stops shots again and again.', plate: {at: [[-17, -4], [17, -4], [0, -12]], rest: 3}},
+        'crab+book': {name: 'Gatekeeper', line: 'A gate on each side stops shots again and again.', plate: {at: [[-12, -4], [12, -4], [0, -12]], rest: 3}},
         'crab+moth': {name: 'Dragonfly', line: 'Darts leave to both sides and close in.', dart: {every: 1, at: [-1.5, 1.5], more: {speed: .8, home: 6}}},
         'crab+bell': {name: 'Castanets', line: 'Near misses are links of the chain.', chain: 1, link: true},
         'crab+ring': {name: 'Merry-Go-Round', line: 'Two hoops swing out to the sides and come home.', dart: {every: .9, at: [-1.45, 1.45], more: {look: 'glow', tail: 3, inks: ['#ffffff', '#ff9ac8', '#a83a7a'], home: 0, curl: 3.4, pass: 99, life: 1.6, speed: .55}}, reach: 60},
@@ -63,23 +63,24 @@
 
     const STAR = Powers.spec({look: 'gem', inks: ['#ffffff', '#ffd25a', '#c0601c'], life: .55, force: .3, pass: 1}), BACK_UP = Powers.spec({look: 'pane', inks: ['#ffffff', '#ff8a6a', '#a02a3a'], life: 1.4});
 
-    function create(g, {W, WING, SHOT_SPEED, LEFT, RIGHT, powers, emit, gain, link, touches, drop}) {
+    function create(g, {W, WING, SHOT_SPEED, LEFT, RIGHT, powers, emit, gain, link, drop}) {
         const {ship} = g, wings = g.wings = ['', ''], clocks = [0, 0], plates = g.plates = Array.from({length: 6}, () => ({on: false, x: 0, y: 0, rest: 0, wing: 0}));
-        const strays = g.strays = Array.from({length: 3}, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, t: 0, kind: OWN, loose: false, waits: false}));
+        const strays = g.strays = Array.from({length: 3}, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, t: 0, kind: OWN, waits: false}));
         let stopped = 0;
-        const acts = g.acts = [-9, -9]; g.bornAt = -9; // for the picture: when each one last used its trait, and when two became one
+        const acts = g.acts = [-9, -9], passed = g.passed = [-9, -9]; g.bornAt = -9; // for the picture: when each one last used its trait, when something last went through it, and when two became one
         g.reach = 0; g.fusable = '';
 
         const fighter = i => FIGHTERS[i < ship.ships - 1 ? wings[i] || OWN : OWN], at = i => i < ship.ships >> 1 ? i : i + 1; // the place of a wing in the row
-        const across = i => (at(i) - (ship.ships - 1) / 2) * WING, wingX = i => ship.x + across(i);
+        const across = i => (at(i) - (ship.ships >> 1)) * WING, wingX = i => ship.x + across(i);
         /* The place in the row whose ship this is: a wing, or -1 for the one that is flown. */
         const wingAt = place => place === ship.ships >> 1 ? -1 : place < ship.ships >> 1 ? place : place - 1;
         function settle() {
-            g.reach = 0; g.stretch = 1; g.patience = 0; let n = 0;
+            g.reach = 0; g.stretch = 1; g.patience = 0; let n = 0, high = 0;
             for (const o of plates) o.on = false;
             for (let i = 0; i < ship.ships - 1; i++) {
                 const f = fighter(i); g.reach = max(g.reach, f.reach || 0); g.stretch = max(g.stretch, f.stretch || 1); g.patience += f.chain || 0;
-                for (const [dx, dy] of f.plate?.at || []) { const o = plates[n++]; o.on = true; o.dx = dx; o.dy = dy; o.wing = i; }
+                for (const [dx, dy] of f.plate?.at || []) { const o = plates[n++]; o.on = true; o.dx = dx; o.dy = dy - high; o.wing = i; }
+                if (f.plate) high = 6; // a second one holds its covers above the first one's
             }
             g.fusable = ship.ships === 3 ? fusion(wings[0], wings[1]) : '';
         }
@@ -88,7 +89,7 @@
             const n = ship.ships - 1;
             if (n < 2) {
                 wings[n] = kind; ship.ships++;
-                const half = (ship.ships - 1) / 2 * WING; if (!g.rules.wrap && !g.out) ship.x = max(LEFT + half, min(RIGHT - half, ship.x));
+                if (!g.rules.wrap && !g.out) ship.x = max(LEFT + WING, min(RIGHT - (ship.ships > 2 ? WING : 0), ship.x));
             } else if (kind === OWN) g.lives++;
             else if (wings.includes(OWN) || wings.includes('')) { wings[wings[0] === OWN || !wings[0] ? 0 : 1] = kind; g.lives++; } // your own ship goes back to the reserve
             else return false;
@@ -102,34 +103,25 @@
         }
         const stray = () => strays.find(s => !s.on) || strays[0];
         /* A captor has fallen: what it held comes to you by itself. */
-        function free(kind, x, y) { Object.assign(stray(), {on: true, kind, x, y, vx: 0, vy: 0, t: 0, loose: false, waits: false}); }
-        function lose() {
-            const i = ship.ships - 2, x = wingX(i), s = stray();
-            Object.assign(s, {on: true, kind: wings[i] || OWN, x, y: ship.y, vx: (x < W / 2 ? 1 : -1) * 38, vy: -95, t: 0, loose: true, waits: false});
-            wings[i] = ''; ship.ships--; settle(); emit('loose', x, ship.y, 0, s.kind);
-        }
+        function free(kind, x, y) { Object.assign(stray(), {on: true, kind, x, y, vx: 0, vy: 0, t: 0, waits: false}); }
         function drift(dt) {
             for (const s of strays) {
                 if (!s.on) continue;
                 s.t += dt;
-                if (s.loose) {
-                    s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - 1.4 * dt; s.vy += (14 - s.vy) * 1.6 * dt;
-                    s.x = g.rules.wrap ? (s.x + W) % W : max(10, min(W - 10, s.x));
-                    if (s.t > LOOSE || g.out) { s.on = false; continue; }
-                    if (s.t < .7 || ship.dead > 0 || ship.taken > 0 || !touches(s.x, s.y, 8, 9)) continue;
-                } else {
-                    if (ship.dead > 0) continue;
-                    const tx = ship.x + (ship.ships / 2 + (s.waits ? .5 : 0)) * WING * (ship.x > W - 40 && s.waits ? -1 : 1), d = hypot(tx - s.x, ship.y - s.y), go = 110 * dt;
-                    if (d > go) { s.x += (tx - s.x) / d * go; s.y += (ship.y - s.y) / d * go; if (!s.waits) continue; }
-                }
+                if (ship.dead > 0) continue;
+                const place = s.waits ? ship.x > W - 40 ? -2 : 2 : ship.ships > 1 ? 1 : -1, tx = ship.x + place * WING, d = hypot(tx - s.x, ship.y - s.y), go = 110 * dt;
+                if (d > go) { s.x += (tx - s.x) / d * go; s.y += (ship.y - s.y) / d * go; if (!s.waits) continue; }
                 if (join(s.kind)) {
                     s.on = false;
-                    if (s.kind === OWN) emit('rescue', ship.x, ship.y, gain(s.loose ? 0 : 1000), '', ship.ships);
-                    else emit('captured', ship.x, ship.y, gain(s.loose ? 0 : 1000), s.kind);
-                } else if (!s.waits) { s.waits = true; s.loose = false; s.t = 0; }
+                    if (s.kind === OWN) emit('rescue', ship.x, ship.y, gain(1000), '', ship.ships);
+                    else emit('captured', ship.x, ship.y, gain(1000), s.kind);
+                } else if (!s.waits) { s.waits = true; s.t = 0; }
                 if (s.on && s.waits && (!g.fusable || s.t > WAITS || g.state === 'clear')) { s.on = false; ship.halo = true; emit('rescue', ship.x, ship.y, gain(3000), 'thanks', ship.ships); } // no place for it: it leaves you its shield
             }
         }
+
+        /* Something dangerous at x,y: whoever it goes through at your side shimmers. */
+        function pass(x, y, rx, ry) { if (abs(y - ship.y) < 6 + ry) for (let i = 0; i < ship.ships - 1; i++) if (abs(x - wingX(i)) < 6 + rx) passed[i] = g.time; }
 
         /* What wing i sends out besides the shots every ship fires. */
         function fire(i, x, y, beat, volley) {
@@ -137,7 +129,7 @@
             if (extra) for (const [dx, dy, angle, side] of extra) powers.launch(x + dx, y - 9 + dy, UP + angle + (spin ? g.time * spin : 0), side, beat, volley);
             if (dart && g.time - clocks[i] >= dart.every) { clocks[i] = acts[i] = g.time; for (const a of dart.at) { const s = powers.piece(x, y - 8, UP + a, SHOT_SPEED * .6 * dart.spec.speed, dart.spec); if (s) { s.side = a < 0 ? 1 : -1; s.weight = .7; } } }
         }
-        function tick(dt) { for (const o of plates) if (o.on) { o.x = wingX(o.wing) + o.dx; o.y = ship.y + o.dy; if (o.rest > 0) o.rest -= dt; } }
+        function tick(dt) { for (const o of plates) if (o.on) { o.x = ship.x + o.dx; o.y = ship.y + o.dy; if (o.rest > 0) o.rest -= dt; } }
         /* Has a plate stopped this shot? */
         function stops(b) {
             if (abs(b.y - ship.y) > 24 || ship.dead > 0 || ship.taken > 0) return false;
@@ -156,8 +148,8 @@
         function grazed() { for (let i = 0; i < ship.ships - 1; i++) if (fighter(i).link) { acts[i] = g.time; link(); return; } }
         function caught(x, y) { for (let i = 0; i < ship.ships - 1; i++) { const {scatter} = fighter(i); if (fighter(i).reach) acts[i] = g.time; if (scatter) powers.scatterFrom({n: scatter, speed: 170, piece: STAR}, x, y - 8, g.time, -1, -1); } }
         settle();
-        return {join, fuse, free, lose, drift, fire, tick, stops, linked, grazed, caught, settle, wingAt, adrift: () => strays.some(s => s.on), clear() { for (const s of strays) s.on = false; }};
+        return {join, fuse, free, pass, drift, fire, tick, stops, linked, grazed, caught, settle, wingAt, adrift: () => strays.some(s => s.on), clear() { for (const s of strays) s.on = false; }};
     }
     const CRANE = Powers.spec({...DART, look: 'leaf', inks: ['#ffffff', '#ffe0b0', '#b0603a']});
-    return {create, KINDS, ORDER, FAMILIES, FUSED, FIGHTERS, CARGO, OWN, fusion, usual};
+    return {create, KINDS, ORDER, FAMILIES, FUSED, FIGHTERS, CARGO, OWN, ORB, fusion, usual};
 });

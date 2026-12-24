@@ -12,6 +12,7 @@ VOICES = {
     'spoon': 'a teaspoon tapping a porcelain cup with something soft in it, round and wobbling',
     'purse': 'a brass purse clasp snapping, two coins behind it, small and quick',
     'stove': 'an old cast iron stove door knocking shut lightly, low, dry, a little ember crackle',
+    'tin': 'the lid of a small tin clicking shut, neat and light',
     'keyhole': 'a low airy toot across the neck of a bottle, near and calm, clearly audible',
 }
 
@@ -21,4 +22,4 @@ def order(name):
     return SAY.format(how=HOW[int(n) - 1], what=VOICES[family])
 
 
-GAMES = {'void': ['wet', 'claws', 'spring', 'backward'], 'maze': ['spoon', 'purse', 'stove', 'keyhole']}
+GAMES = {'void': ['wet', 'claws', 'spring', 'backward'], 'maze': ['spoon', 'purse', 'stove', 'tin', 'keyhole']}

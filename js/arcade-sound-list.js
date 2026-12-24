@@ -2,6 +2,7 @@
  * Every recorded sound of the homepage games, written by tools/game-sound/process.py. Do not edit by hand.
  * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops do not keep it well.
  * effects: length of the file and its hits as [from, length]. A take with several hits is played one at a time.
+ * voices: the syllables of each material, [from, length] in the sheet fx/voices-<game>.
  * Made with ElevenLabs for these games only; see audio/README.md.
  */
 (function (root, list) {
@@ -271,5 +272,9 @@
         'clap-few': {seconds: 0.7788, hits: [[0.06, 0.6588]]},
         'sleeve': {seconds: 0.65565, hits: [[0.06, 0.5356]]},
         'heads-clap': {seconds: 0.82814, hits: [[0.06, 0.7081]]}
+    },
+    voices: {
+        'void': {seconds: 2.1629, families: {wet: [[0.04, 0.0523], [0.1323, 0.0712], [0.2436, 0.0456], [0.3291, 0.0456], [0.4147, 0.0552]], claws: [[0.5099, 0.0496], [0.5995, 0.09], [0.7295, 0.0464], [0.8159, 0.09], [0.9459, 0.05]], spring: [[1.0359, 0.09], [1.1659, 0.09], [1.2959, 0.0766], [1.4125, 0.09], [1.5425, 0.09]], backward: [[1.6725, 0.0639], [1.7764, 0.0876], [1.9039, 0.09], [2.0339, 0.089]]}},
+        'maze': {seconds: 2.64862, families: {spoon: [[0.04, 0.0793], [0.1593, 0.0723], [0.2716, 0.0487], [0.3604, 0.09], [0.4904, 0.09]], purse: [[0.6204, 0.0436], [0.704, 0.04], [0.784, 0.0506], [0.8746, 0.0712], [0.9858, 0.04]], stove: [[1.0658, 0.09], [1.1958, 0.09], [1.3258, 0.09], [1.4558, 0.09], [1.5858, 0.09]], tin: [[1.7158, 0.0502], [1.806, 0.057], [1.9031, 0.0534], [1.9965, 0.0596], [2.0961, 0.0516]], keyhole: [[2.1877, 0.0561], [2.2839, 0.04], [2.3639, 0.0771], [2.481, 0.0476], [2.5686, 0.04]]}}
     }
 });

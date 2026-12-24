@@ -5,7 +5,7 @@
 A loop is brought to the exact tempo, cut on a bar line, joined with a short crossfade and wrapped: 0.1 s of its own end stands
 before it and 0.1 s of its beginning after it, so the silence an mp3 adds never reaches the seam.
 """
-import json, os, sys
+import json, os, shutil, sys
 import numpy as np
 from dsp import RATE, NAMES, beat_errors, key, lufs, onsets, pulse, read, tempo, through, write
 from plan import EFFECTS, MUSIC, TAKES
@@ -159,10 +159,16 @@ if __name__ == '__main__':
                 print(name, notes[kind][name], flush=True)
     json.dump(notes, open(f'{OUT}/measured.json', 'w'), indent=1)
     lines = lambda kind: ',\n'.join(f"        '{n}': {json.dumps(v)}" for n, v in listed[kind].items()).replace('"', '')
+    # The chatter of the speakers: made by voices_cut.py, one sheet for each game.
+    voices = json.load(open(f'{OUT}/voices/voices.json')) if os.path.exists(f'{OUT}/voices/voices.json') else {}
+    for game in voices:
+        shutil.copy(f'{OUT}/voices/voices-{game}.mp3', f'{SITE}/audio/arcade/fx/voices-{game}.mp3')
+    spoken = ',\n'.join(f"        '{g}': {json.dumps(v)}" for g, v in voices.items()).replace('"', '')
     open(f'{SITE}/js/arcade-sound-list.js', 'w').write(f'''/*
  * Every recorded sound of the homepage games, written by tools/game-sound/process.py. Do not edit by hand.
  * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops do not keep it well.
  * effects: length of the file and its hits as [from, length]. A take with several hits is played one at a time.
+ * voices: the syllables of each material, [from, length] in the sheet fx/voices-<game>.
  * Made with ElevenLabs for these games only; see audio/README.md.
  */
 (function (root, list) {{
@@ -175,6 +181,9 @@ if __name__ == '__main__':
     }},
     effects: {{
 {lines('effects')}
+    }},
+    voices: {{
+{spoken}
     }}
 }});
 ''')

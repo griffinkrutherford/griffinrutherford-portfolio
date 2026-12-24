@@ -35,6 +35,17 @@ SONGS = {
         ('A again', 16, ['the strutting organ theme from the beginning returns at full power in G minor, with a counter melody on strings', 'stomping drums, tuba-like bass', 'leads straight back to the main theme'])]),
 }
 
+# The third phase of KALEIDOVOID's fight. 170 beats a minute in bars of 7 and 5, counted here as one of 12. Its tune is not ordered: it is ours,
+# written down in void_theme.py and laid over it, so that it is the same theme as in the first phase, cut and mirrored.
+SONGS['void/void'] = (170, 12, ['170 BPM', 'alternating bars of 7/4 and 5/4', 'tonal center C, dark and dissonant', 'cosmic horror final battle score', 'prepared piano, bowed glass, broken pipe organ, worn tape', 'huge and childlike at once', 'orchestral and electronic hybrid'], [
+    ('Intro', 2, ['near silence, one slow breath of a gigantic creature, faint tape hiss and radio static', 'a low drone on C grows'], ['drums', 'loud', 'melody']),
+    ('A', 8, ['explodes into beautiful madness', 'very fast restless running figures on prepared piano and broken organ that stumble and start again', 'sudden harmonic turns', 'pounding uneven drums in 7 and 5', 'stabbing low strings'], ['calm', 'sparse']),
+    ('B', 8, ['the floor falls away, completely new section', 'deep beating drone on C, radio static, sagging tape', 'a slow irregular heartbeat on a big low drum', 'bowed glass far away', 'empty, wounded, enormous'], ['drum beat', 'fast notes', 'piano runs', 'organ', 'loud', 'full band']),
+    ('A again', 8, ['the frantic running figures return a minor third higher, in E flat minor', 'tiny wordless choir voices chattering in clusters', 'pounding drums in 7 and 5, glass shattering in rhythm', 'even more reckless'], ['calm', 'sparse']),
+    ('C', 10, ['everything at once: the heavy drone and heartbeat under the racing broken organ', 'grand, tragic and childlike climax over C', 'full choir pad, brass, bells', 'drives on without an ending'], ['quiet', 'ending'])])
+# For a piece that must not have a tune of its own or a dance beat: what stands in every part, and what is left out.
+MOOD = {'void/void': (['original instrumental video game music', 'steady tempo underneath', 'great production quality', 'no dominant lead melody'], ['lyrics', 'spoken words', 'pop song', 'dance beat', 'happy', 'fade out', 'final chord'])}
+
 
 def bar(name):
     bpm, beats = SONGS[name][:2]
@@ -45,10 +56,11 @@ def plan(name):
     """With the words for the whole piece in every part, all parts came out as one and the same groove. So they stand in the first part only;
     a part that has to differ is held loosely to its neighbors, and is told what to leave out."""
     bpm, beats, whole, parts = SONGS[name]
-    chunks, pulse = [], [f'{bpm} BPM', f'{beats}/4', 'same console game soundtrack']
-    for i, (part, bars, words, *no) in enumerate(parts + [('A once more', 2, ['the main theme begins again, full band, keeps going'])]):
+    always, avoid = MOOD.get(name, (ALWAYS, AVOID))
+    chunks, pulse = [], [f'{bpm} BPM', '7/4 and 5/4 in turn' if beats == 12 else f'{beats}/4', 'same console game soundtrack']
+    for i, (part, bars, words, *no) in enumerate(parts + [('A once more', 2, ['the section after the intro begins again, full band, keeps going'])]):
         chunks.append({'text': f'[{part}]', 'duration_ms': max(3000, round(bars * bar(name) * 1000)),
-                       'positive_styles': whole + words + ALWAYS if i == 0 else words + pulse + ALWAYS[1:], 'negative_styles': (no[0] if no else []) + AVOID,
+                       'positive_styles': whole + words + always if i == 0 else words + pulse + always[1:], 'negative_styles': (no[0] if no else []) + avoid,
                        'context_adherence': 'low' if no else 'medium' if i else 'high'})
     return {'chunks': chunks}
 

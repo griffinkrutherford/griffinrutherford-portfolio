@@ -19,7 +19,7 @@ test('every file on the list is there, and none is left over', () => {
     for (const name of Object.keys(list.music)) assert.ok(fs.existsSync(file(name)), name);
     for (const name of Object.keys(list.effects)) assert.ok(fs.existsSync(file(`fx/${name}`)), name);
     const have = fs.readdirSync(path.join(root, 'audio/arcade'), {recursive: true}).filter(f => String(f).endsWith('.mp3')).map(f => String(f).replace(/\\/g, '/').replace('.mp3', '')).sort();
-    assert.deepEqual(have, [...Object.keys(list.music), ...Object.keys(list.effects).map(n => `fx/${n}`)].sort());
+    assert.deepEqual(have, [...Object.keys(list.music), ...Object.keys(list.effects).map(n => `fx/${n}`), ...Object.keys(list.voices).map(n => `fx/voices-${n}`)].sort());
 });
 
 test('the files stay light', () => {

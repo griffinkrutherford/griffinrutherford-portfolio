@@ -189,6 +189,7 @@
             get playing() { return voice && {name: voice.name, file: voice.file, back: voice.back, rate: voice.rate, place: place(), error}; },
             follow(name, {beat = null, bpm = 0, back: turn = false, bend = 1, loud = 1} = {}) {
                 const own = music(name), back = turn !== !!own?.treat.back, onBeat = beat !== null && !back;
+                if (said.context === context && context.currentTime < said.until) loud *= 0.7;
                 if (Math.abs(loud - loudness) > 0.02) { loudness = loud; level.gain.setTargetAtTime(loud, context.currentTime, 0.25); }
                 if (!track(name)?.buffer) {
                     // Not there yet, or never: what is heard plays on by itself, or else something else that is there.
@@ -228,5 +229,8 @@
     }
 
     const create = (context, {effects, music, from = null}) => { const small = createEffects(context, effects); return {effects: small, music: createMusic(context, music, small, from?.music), list}; };
-    return {create, list, music, hope, get delay() { return delay; }};
+    /* Something is being said: the music steps back a little for so many seconds. */
+    const said = {context: null, until: 0};
+    const dip = (context, seconds) => { said.context = context; said.until = context.currentTime + seconds; };
+    return {create, list, music, hope, dip, sheet: (name, rate) => fetchSound(`fx/${name}`, rate), get delay() { return delay; }};
 });

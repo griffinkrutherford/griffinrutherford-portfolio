@@ -36,7 +36,7 @@
 
         /* World 9: inside something that is made of eyes, letters and teeth. Holding fire is a weapon here. */
         {id: '9-1', world: 'w9', kind: 'formation', name: 'First Bite', intensity: .4, rules: {swallow: true}, dives: 1, fire: .9, next: '9-2',
-            grid: ['..k..k..', 'w.hwwh.w', '.gg..gg.', 'g.gccg.g', '.ss..ss.'], entries: [e('coil'), e('~coil'), e(['side', '~side']), e(['fall', '~fall'], 6)]},
+            grid: ['..k..k..', 'w.hwwh.w', '.gg..gg.', 'g.gccg.g', '.ss..ss.'], entries: [e('coil', 8, .24, 1.6), e('~coil', 8, .24, 1.6), e(['side', '~side'], 8, .24, 1.6), e(['fall', '~fall'], 6, .24)]},
         {id: '9-2', world: 'w9', kind: 'scroll', name: 'Going Down', intensity: .65, rules: {swallow: true, throat: true}, fire: 1, speed: 78, next: '9-3',
             waves: [w(0, 'drifter', 'gulp', 6, .4), w(3, 'wing', '~gulp', 7, .3), w(6.5, 'splitter', 'weave', 5, .5), w(9.5, 'rock', null, 3, .7, {xs: [90, 60, 120]}), w(12, 'heavy', 'gulp', 3, .9), w(15.5, 'wing', 'weave', 7, .26), w(17.4, 'wing', '~weave', 7, .26), w(20.5, 'courier', 'gulp', 2, .8), w(22.5, 'heavy', '~gulp', 3, .9), w(26, 'drifter', 'gulp', 5, .34), w(26.2, 'drifter', '~gulp', 5, .34)]},
         {id: '9-3', world: 'w9', kind: 'dance', name: 'Chew', intensity: .6, rules: {swallow: true}, next: '9-B',

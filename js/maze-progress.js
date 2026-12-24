@@ -1,6 +1,6 @@
 /*
- * What this browser remembers about the maze: opened and cleared levels, best practice scores, achievements and the chosen difficulty.
- * Counted runs clear levels, set best times and lead to level 256. Practice runs only ever change their own best scores.
+ * What this browser remembers about the maze: opened and cleared levels, best times, achievements and the chosen difficulty.
+ * Every run clears levels, sets best times and leads to level 256, wherever it began. (practice: best scores from before every run counted. They are kept, not shown.)
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.MazeProgress = make();
@@ -52,13 +52,12 @@
             get difficulty() { return read().difficulty; },
             set difficulty(key) { read().difficulty = key; write(); },
             // The level that should not exist. The other levels open with codes: js/arcade-codes.js.
-            killOpen: () => read().open >= KILL,
+            killOpen: () => read().open >= KILL && read().cleared.includes(KILL - 1),
             isCleared: index => read().cleared.includes(index),
-            best: index => read().practice[index] || 0,
             time: index => read().times[index] || 0,
             has: key => read().achievements.includes(key),
             list: () => ACHIEVEMENTS.map(a => ({...a, done: read().achievements.includes(a.key)})),
-            /* A level was cleared in a counted run. */
+            /* A level was cleared. */
             clear(index, boss, seconds) {
                 read();
                 if (seconds > 0 && !(state.times[index] <= seconds)) state.times[index] = Math.round(seconds * 10) / 10;
@@ -68,8 +67,6 @@
                 write();
             },
             reach(index) { read(); if (index > state.open) { state.open = index; write(); } },
-            /* Practice changes one thing: that level's best practice score. */
-            practise(index, score) { read(); if (score > (state.practice[index] || 0)) { state.practice[index] = Math.floor(score); write(); return true; } return false; },
             /* Returns the achievement when it is new. */
             earn(key) {
                 read();

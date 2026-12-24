@@ -12,7 +12,7 @@
  *   ArcadeScores.table(board.list(), {place})         a ready-made <div> with the board (place is highlighted)
  *   ArcadeScores.entry({value, onSave})               three letters to pick with keys, touch or typing; Enter or Save calls
  *                                                     onSave(initials). Returns {element, focus(), value(), save()}
- * The looks are in css/arcade-scores.css. Rows with practice runs do not belong here: do not add() them.
+ * The looks are in css/arcade-scores.css.
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.ArcadeScores = make();

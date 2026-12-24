@@ -5,7 +5,7 @@
  */
 window.createMazeScreens = function (game) {
     'use strict';
-    const {kit, skin, ui, board, progress, codes, sound, still, say, wear, close, play, setState, now, demo} = game;
+    const {kit, skin, ui, board, progress, codes, sound, still, say, wear, close, play, end, setState, now, demo} = game;
     const {WORLDS, STAGES, KILL, ALL, DIFFICULTIES} = window.MazeLevels, {art} = kit, {RIGHT, LEFT} = window.PacmanCore;
     const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
     const button = (text, action, className = '') => { const node = el('button', `glass-btn ${className}`, text); node.type = 'button'; node.addEventListener('click', action); return node; };
@@ -25,7 +25,7 @@ window.createMazeScreens = function (game) {
     const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
     function stageButton(stage) {
-        const node = el('button', 'maze-level'), done = progress.isCleared(stage.index), best = progress.best(stage.index), time = progress.time(stage.index);
+        const node = el('button', 'maze-level'), done = progress.isCleared(stage.index), time = progress.time(stage.index);
         node.type = 'button'; node.dataset.act = 'stop'; node.dataset.level = node.dataset.value = stage.id;
         if (!isOpen(stage)) {
             node.disabled = true; node.classList.add('is-locked'); node.append(el('b', '', stage.id), el('span', 'maze-level-state', 'Locked'));
@@ -33,7 +33,7 @@ window.createMazeScreens = function (game) {
         }
         node.classList.add(done ? 'is-cleared' : 'is-open');
         node.append(el('b', '', stage.id), el('span', 'maze-level-state', done ? time ? clock(time) : 'Done' : stage.boss ? 'Boss' : 'Open'));
-        node.setAttribute('aria-label', `${stage.id}, ${stage.name}${stage.boss ? ', boss' : ''}${done ? `, cleared${time ? ` in ${clock(time)}` : ''}` : ''}${best ? `, practice best ${points(best)}` : ''}`);
+        node.setAttribute('aria-label', `${stage.id}, ${stage.name}${stage.boss ? ', boss' : ''}${done ? `, cleared${time ? ` in ${clock(time)}` : ''}` : ''}`);
         node.addEventListener('focus', () => pick(stage));
         return node;
     }
@@ -48,14 +48,14 @@ window.createMazeScreens = function (game) {
     function pick(stage) {
         picked = stage;
         ui.screens.querySelectorAll('.maze-level').forEach(node => node.classList.toggle('is-picked', node.dataset.level === stage.id));
-        const best = progress.best(stage.index), time = progress.time(stage.index);
+        const time = progress.time(stage.index);
         detail.name.textContent = `${stage.id} ${stage.name}`; detail.hint.textContent = stage.hint;
-        detail.best.textContent = `Practice best: ${best ? points(best) : 'none yet'}${time ? `. Best time in a game: ${clock(time)}` : ''}`;
+        detail.best.textContent = time ? `Best time: ${clock(time)}` : 'Not cleared yet';
         detail.cast.replaceChildren(...people(stage).map(kind => el('li', '', `${kind.nick}. ${kind.note || ''}`)));
         detail.hang.hidden = stage === KILL; detail.hang.setAttribute('aria-pressed', String(home.id === stage.id));
     }
-    const practise = () => { if (picked && isOpen(picked)) play({practice: true, index: picked.index, difficulty: progress.difficulty}); };
-    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', practice: 'Practice level', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', tube: '', warning: 'Seizure warning'}[act]); node.dataset.act = act; return node; };
+    const go = () => { if (picked && isOpen(picked)) play({index: picked.index, difficulty: progress.difficulty}); };
+    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', from: 'Start', continue: 'Continue', end: 'Back', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', tube: '', warning: 'Seizure warning'}[act]); node.dataset.act = act; return node; };
 
     /* ---------- The start street, and what stands on it ---------- */
 
@@ -95,7 +95,7 @@ window.createMazeScreens = function (game) {
         if (isOpen(KILL)) grid.append(world(KILL.name, [KILL]));
         const box = el('div', 'maze-detail');
         detail = {name: el('p', 'maze-detail-name'), hint: el('p'), best: el('p', 'maze-detail-best'), cast: el('ul', 'maze-cast'), hang: start('hang')};
-        box.append(detail.name, detail.hint, detail.best, detail.cast, start('practice'), detail.hang, el('p', '', 'Practice on any level does not count for the high scores.'));
+        box.append(detail.name, detail.hint, detail.best, detail.cast, start('from'), detail.hang, el('p', '', 'A run may start on any open level. Its score starts at zero.'));
         ui.screens.append(el('h3', '', 'Levels'), start('title'), grid, box, window.ArcadeCodes.form(unlock).element);
         pick(picked && isOpen(picked) ? picked : furthest());
         ui.screens.querySelector(`[data-level="${picked.id}"]`).focus({preventScroll: true});
@@ -111,8 +111,9 @@ window.createMazeScreens = function (game) {
         else if (name === 'mode') { progress.difficulty = value; const mode = DIFFICULTIES.find(d => d.key === value); open('title'); say(`${mode.name}. ${mode.note}`); }
         else if (name === 'street') { home.turn(id => byId(id).world); ui.screens.querySelector('[data-act="street"]').textContent = `Home street: ${homeName()}`; theme(); menu.refresh(); say(homeName()); }
         else if (name === 'hang') { home.set(picked.id); detail.hang.setAttribute('aria-pressed', 'true'); menu.refresh(); say(`The start screen is now on ${WORLDS[picked.world].name}.`); }
-        else if (name === 'practice') practise();
-        else if (name === 'stop') { const stage = ALL.find(s => s.id === value), before = aimed || picked; aimed = null; if (stage === before) practise(); else { pick(stage); menu.refresh(); } }
+        else if (name === 'from') go();
+        else if (name === 'end') end();
+        else if (name === 'stop') { const stage = ALL.find(s => s.id === value), before = aimed || picked; aimed = null; if (stage === before) go(); else { pick(stage); menu.refresh(); } }
         else if (name === 'clear') scores({ask: true});
         else if (name === 'yes') { board.clear(); say('High scores cleared.'); scores(); }
         else if (name === 'no') scores();
@@ -128,7 +129,7 @@ window.createMazeScreens = function (game) {
         const state = now(), open = WORLDS.map((w, i) => ({name: w.name, stages: STAGES.slice(i * 3, i * 3 + 3)})).filter(w => w.stages.some(isOpen)); if (isOpen(KILL)) open.push({name: KILL.name, stages: [KILL]});
         return {
             ...state, streetOf, home: byId(home.id), difficulty: progress.difficulty, difficulties: DIFFICULTIES.map(({key, name, note}) => ({id: key, name, note})), more: !isOpen(STAGES.at(-1)), rows: board.list(), place, touch: coarse.matches, demo,
-            worlds: open.map(({name, stages}) => ({name, roof: stages[0].theme.primary, stops: stages.map(s => ({id: s.id, name: s.name, boss: !!s.boss, open: isOpen(s), cleared: progress.isCleared(s.index), cast: people(s).filter(kind => !kind.boss).map(kind => kind.look), facts: [progress.best(s.index) && `Best ${points(progress.best(s.index))}`, progress.time(s.index) && `Time ${clock(progress.time(s.index))}`].filter(Boolean)}))})),
+            worlds: open.map(({name, stages}) => ({name, roof: stages[0].theme.primary, stops: stages.map(s => ({id: s.id, name: s.name, boss: !!s.boss, open: isOpen(s), cleared: progress.isCleared(s.index), cast: people(s).filter(kind => !kind.boss).map(kind => kind.look), facts: [progress.time(s.index) && `Time ${clock(progress.time(s.index))}`].filter(Boolean)}))})),
             get chosen() { return picked?.id; }, choose(id) { pick(ALL.find(s => s.id === id)); }
         };
     }
@@ -149,7 +150,7 @@ window.createMazeScreens = function (game) {
         typed = (typed + digit).slice(-3);
         if (typed !== '256' || isOpen(KILL)) return;
         secret = true; picked = KILL; typed = '';
-        sound.play('overflow'); open('map'); say('Level 256 is open for practice.'); note('256 KB ought to be enough.');
+        sound.play('overflow'); open('map'); say('Level 256 is open.'); note('256 KB ought to be enough.');
     }
 
     /* ---------- Scores and awards ---------- */
@@ -157,9 +158,9 @@ window.createMazeScreens = function (game) {
     let place = 0;
     function scores({place: at = 0, ask = false} = {}) {
         place = at; ui.screens.replaceChildren();
-        const again = start('play'), empty = !board.list().length, tools = ask ? [el('p', 'maze-ask', 'Clear all high scores on this device?'), start('yes'), start('no')] : [again, start('clear')];
+        const {lost} = now(), again = start(lost ? 'continue' : 'play'), empty = !board.list().length, tools = ask ? [el('p', 'maze-ask', 'Clear all high scores on this device?'), start('yes'), start('no')] : [again, start('clear')];
         if (!ask) tools[1].hidden = empty;
-        ui.screens.append(el('h3', '', 'High scores'), start('title'), window.ArcadeScores.table(board.list(), {place}), ...tools);
+        ui.screens.append(el('h3', '', 'High scores'), start(lost ? 'end' : 'title'), window.ArcadeScores.table(board.list(), {place}), ...tools);
         tools.at(ask ? -1 : 0).focus({preventScroll: true});
         if (menu.m.name === 'scores') menu.show('scores');
         if (place) say(`Saved. You are number ${place}.`);
@@ -193,7 +194,7 @@ window.createMazeScreens = function (game) {
     }
 
     /* Back to the screen before; false on the start street, where there is nothing to go back to. */
-    const back = () => { if (shown === 'title') return false; act('title'); return true; };
+    const back = () => { if (shown === 'title') return false; act(shown === 'scores' && now().lost ? 'end' : 'title'); return true; };
 
     /* ---------- Small notes over the maze ---------- */
 

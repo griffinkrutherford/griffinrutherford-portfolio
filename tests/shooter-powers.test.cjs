@@ -93,3 +93,15 @@ test('no power-up takes the point out of the last boss: silence still starves it
         step(g, 20, still, hold); assert.equal(g.boss.phase, 1, `${id}: silence starves it`);
     }
 });
+
+test('a heap of shots landing at once makes no more sparks than a steady stream, and what a shot falls into is drawn apart, under the boss', () => {
+    const effects = require('../js/shooter-effects.js').create(), look = require('../js/shooter-power-look.js').create(() => ({getContext: () => ({fillRect() {}})}));
+    const count = draw => { let n = 0; draw({fillRect() { n++; }, drawImage() { n++; }}); return n; }, sparks = () => count(ctx => effects.draw(ctx, {x: 0, y: 0}));
+    const land = n => { for (let i = 0; i < n; i++) effects.event({type: i & 1 ? 'deflect' : 'hit', x: 90, y: 60}); };
+    land(3); const few = sparks(); land(40); assert(few > 0); assert.equal(sparks(), few);
+    const g = start('3-B'), hues = ['#8fd0ff', '#ff9a6a']; let crumbs = 0;
+    while (g.state !== 'play' || g.boss.entering > 0 || !g.boss.on) step(g, STEP, still);
+    g.take('echo'); g.take('bloom'); step(g, 4, fire, g => { g.ship.safe = 9; crumbs = Math.max(crumbs, count(ctx => look.crumbs(ctx, g, hues))); });
+    assert(crumbs > 9, `${crumbs}`); for (const s of g.shots) if (s.loose) s.on = false;
+    assert.equal(count(ctx => look.crumbs(ctx, g, hues)), 0); assert(count(ctx => look.shots(ctx, g, hues)) > 0);
+});

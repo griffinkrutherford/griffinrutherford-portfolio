@@ -2,14 +2,14 @@
  * Level codes in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/arcade-codes.browser.cjs
  *   PART=maze|shooter|phone runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[];
  const shot=(page,name)=>shots&&page.screenshot({path:`${shots}/${name}.png`});
  const open=async(options={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);await page.evaluate(()=>localStorage.setItem('mazeMuted','true'));await ready(page);return {context,page};
  };
@@ -59,7 +59,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
     await page.locator('#maze-levels').tap();await fits();await shot(page,`maze-phone-${width}`);
     await page.locator('.arcade-code input').fill(await word(page,'maze','9-3'));await page.locator('.arcade-code button').tap();assert.equal((await usable(page,'.maze-level','level')).length,27);
     await page.getByRole('button',{name:'Practice level'}).tap();assert.equal(await page.locator('[data-hud="level"]').textContent(),'9-3');
-    await page.locator('.maze-dialog [data-act="close"]').tap();await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
+    await page.locator('.maze-dialog [data-act="pause"]').tap();assert(await page.locator('.maze-dialog [data-act="close"]').isVisible(),'Close is on the pause screen');await page.locator('.maze-dialog [data-act="close"]').tap();await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
     await page.locator('.arcade-bar .is-next').first().tap();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').tap();await page.locator('[data-act="map"]').last().tap();await page.waitForSelector('.kv-map');await fits();assert(await page.locator('.kv-screen').evaluate(el=>el.scrollWidth<=el.clientWidth+1),`the map fits ${width}`);await shot(page,`kv-phone-${width}`);
     await page.locator('.arcade-code input').fill(await word(page,'shooter','8-2'));await page.locator('.arcade-code button').tap();assert.equal((await usable(page,'.kv-stop','value')).at(-1),'8-2');await context.close();
    }

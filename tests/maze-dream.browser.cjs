@@ -3,14 +3,14 @@
  *   PART=boss|touch|still|end runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  * The last boss is beaten here with real input only: no key, then the Pause button and its phone, then Backspace, Enter, taps.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,browser=await engine.launch(),errors=[];
  const open=async(options={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);
   await page.evaluate(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');const make=PacmanCore.createGame;PacmanCore.createGame=options=>{const game=make(options);if(!options.pilot)window.run=game;return game;};});

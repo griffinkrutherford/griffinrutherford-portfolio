@@ -46,12 +46,64 @@
             onChange(run) { heard.add(run); return () => heard.delete(run); }
         };
     })();
-    window.Arcade = {pixels}; // the rest is added below, on pages with the arcade card
-    const VERSION = '18';
+    /* A game on a phone or a tablet has the whole screen while its dialog is open. The back gesture runs `back`: it pauses,
+       or goes one screen back, as Escape does. Leaving full screen runs `pause`. */
+    const full = (() => {
+        const touch = matchMedia('(pointer: coarse)'), meta = document.querySelector('meta[name="viewport"]'), plain = meta?.content;
+        let back = null, pause = null, going = false, wide = false, timer = 0;
+        const mark = () => { if (!going && !history.state?.arcade) history.pushState({arcade: true}, ''); };
+        const ask = () => { // only Android: iPhones have no full screen for a page, and iPads lay a button over it
+            if (!back || document.fullscreenElement || !/Android/.test(navigator.userAgent)) return;
+            document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.(screen.orientation.type.split('-')[0])).catch(() => {});
+        };
+        window.addEventListener('popstate', () => {
+            const ours = going; going = false;
+            if (back && !ours) back();
+            if (back) mark();
+        });
+        document.addEventListener('fullscreenchange', () => { const left = wide && !document.fullscreenElement; wide = !!document.fullscreenElement; if (left && back) pause?.(); });
+        const drop = () => { timer = setTimeout(() => { if (history.state?.arcade) { going = true; history.back(); } }); }; // not when a game opens at once
+        return {
+            /* For a page in front of a game, or over one: back runs onBack until the returned function gives it back. */
+            hold(onBack) {
+                if (!touch.matches) return () => {};
+                clearTimeout(timer); const under = back; back = onBack; mark();
+                return () => { back = under; if (!under) drop(); };
+            },
+            take(onBack, onLeave) { if (!touch.matches) return; clearTimeout(timer); back = onBack; pause = onLeave; if (meta) meta.content = `${plain}, viewport-fit=cover`; mark(); ask(); },
+            ask,
+            leave() {
+                if (!back) return;
+                back = null; if (meta) meta.content = plain;
+                if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+                drop();
+            }
+        };
+    })();
+    /* watchSize(run, ...boxes)  calls run(size of the first box) in the next frame after a box has really changed. A game sets sizes in answer
+       to a size: done inside the observer itself, that is an endless loop to Safari, so every box of both games is watched through this.
+       Returns a function that stops it. */
+    function watchSize(run, ...boxes) {
+        const now = new Map(), told = new Map(); let frame = 0;
+        const look = () => {
+            frame = 0;
+            if (boxes.every(box => told.get(box)?.width === now.get(box)?.width && told.get(box)?.height === now.get(box)?.height)) return;
+            for (const box of boxes) told.set(box, now.get(box));
+            run(now.get(boxes[0]));
+        };
+        const observer = new ResizeObserver(entries => {
+            for (const {target, contentRect} of entries) now.set(target, contentRect);
+            frame ||= requestAnimationFrame(look);
+        });
+        for (const box of boxes) observer.observe(box);
+        return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+    }
+    window.Arcade = {pixels, full, watchSize}; // the rest is added below, on pages with the arcade card
+    const VERSION = '29';
     const shooter = ['dream-rules', 'powers', 'squad', 'luna', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'effects', 'credits', 'music', 'pilot'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160], biggest: ratio => 3 * ratio},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], biggest: ratio => Math.ceil(350 / 270 * ratio), styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-samples.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
+        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-samples.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
     ];
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
@@ -258,7 +310,7 @@
     }) || null;
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
-    window.Arcade = {pixels,
+    window.Arcade = {pixels, full, watchSize,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
         pick,

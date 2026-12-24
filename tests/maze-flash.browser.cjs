@@ -4,7 +4,7 @@
  * Frames are stepped, not timed: the page's own clock is replaced, 60 pictures a second. The meter is the one of
  * shooter-flash.browser.cjs, which explains it and checks it against flicker whose answer is known.
  */
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs'),path=require('node:path');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',LIMIT=3,SPEED=!!process.env.SPEED;
 const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'utf8'),start=source.indexOf('function meterSource()'),meter=source.slice(start,source.indexOf('\n}\n',start)+2);
 const films=(process.env.ONLY||'1-3,2-3,3-3,4-3,5-3,6-3,7-1,7-2,7-3,8-1,8-2,8-3,9-1,9-2,9-3,9-3 swallowed').split(',');
@@ -12,7 +12,7 @@ const films=(process.env.ONLY||'1-3,2-3,3-3,4-3,5-3,6-3,7-1,7-2,7-3,8-1,8-2,8-3,
 /* Plays one level through the game's own loop and measures every picture. */
 async function film({name,seconds,speed,luna}){
  const [id,way]=name.split(' ');
- localStorage.setItem('arcadeCodes.maze','9-3');document.querySelector('#maze-levels').click();document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click();
+ localStorage.setItem('arcadeCodes.maze','9-3');document.querySelector('#maze-levels').click();document.querySelector('.arcade-warning[open] [data-warning="go"]')?.click();document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click();
  const canvas=document.querySelector('.maze-stage canvas'),game=window.run,brain=PacmanCore.createPilot(game.maze,{goals:!!game.stage.boss});
  if(way!=='swallowed')game.pilot=game.stage.autoplay?game.stage.autoplay(brain):brain;
  const W=canvas.width,H=canvas.height,c=canvas.getContext('2d'),m=speed?null:createMeter(W,H,19,15,4,4,60),worst={general:0,red:0,at:0,redAt:0,times:[]};
@@ -37,7 +37,7 @@ async function film({name,seconds,speed,luna}){
  const browser=await chromium.launch(),errors=[];
  try{
   for(const name of films){
-   const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+   const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
    await page.goto(new URL('index.html',root).href);await page.addScriptTag({content:meter+'meterSource();'});
    await page.evaluate(()=>{localStorage.setItem('mazeMuted','true');const make=PacmanCore.createGame;PacmanCore.createGame=o=>{const g=make(o);if(!o.pilot)window.run=g;return g;};});
@@ -52,6 +52,6 @@ async function film({name,seconds,speed,luna}){
    if(SPEED){const t=r.times.slice(30).sort((a,b)=>a-b),at=k=>t[Math.floor(t.length*k)].toFixed(1);console.log(`${name}: median ${at(.5)} ms, 95% ${at(.95)} ms, 99% ${at(.99)} ms (${t.length} frames)`);assert(Number(at(.95))<=20,name);}
    else{console.log(`${name}: ${r.general} flashes a second${r.general?` (at ${r.at.toFixed(1)} s)`:''}, red ${r.red}${r.red?` (at ${r.redAt.toFixed(1)} s)`:''}, ${r.time.toFixed(0)} s filmed${r.phase?`, phase ${r.phase}`:''}`);assert(r.general<=LIMIT&&r.red<=LIMIT,name);}
   }
-  assert.deepEqual(errors,[]);
+  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

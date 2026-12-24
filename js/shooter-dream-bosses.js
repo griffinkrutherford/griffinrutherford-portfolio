@@ -47,6 +47,7 @@
                 return !pane ? (ax < 1 ? WOOD[4] : WOOD[1]) : tone(GLASS, .55 + (x * .6 + y) / 70 + (abs((x - y) % 17) < 2 ? -.4 : 0), ...at(x, y));
             });
             function sqrtArch(u) { return Math.sqrt(max(0, 1 - u * u)); }
+            const ROOM = 200, upright = once(() => { const c = document.createElement('canvas'); c.width = c.height = ROOM; return c; });
             const art = once(() => [body(false), body(true)]), shade = once(() => paint(26, 18, (x, y) => abs(x) < 6 + (y + 9) * .4 ? tone(['#fff6d0', '#ffd070', '#d88838', '#8a4a28'], .15 + (y + 9) / 24 + abs(x) / 40, x + 40, y + 40) : null));
 
             const forks = {id: 'forks', tell: .8, length: 3.8, rest: .9, step(t, dt, api) {
@@ -121,20 +122,22 @@
                     }
                     if (dying > .92) return;
                     const spin = r.fall < 1 ? r.fall * r.fall : 1, a0 = TURN[r.from], turn = ((TURN[r.wall] - a0 + PI * 5) % TAU) - PI, picture = art()[wide ? 1 : 0];
-                    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(round(x), round(y)); ctx.rotate(a0 + turn * spin);
-                    if (dying > 0) waver(ctx, picture, 0, 0, dying * 20, t, dying);
+                    /* The room is put together upright, then turned as one picture in sixteenths of a turn, pixel for pixel. */
+                    const page = upright(), to = page.getContext('2d'), angle = round((a0 + turn * spin) / TAU * 16) / 16 * TAU, c = round(cos(angle) * 1e6) / 1e6, s = round(sin(angle) * 1e6) / 1e6;
+                    to.setTransform(1, 0, 0, 1, 0, 0); to.clearRect(0, 0, ROOM, ROOM); to.translate(ROOM / 2, ROOM / 2);
+                    if (dying > 0) waver(to, picture, 0, 0, dying * 20, t, dying);
                     else {
-                        const step = calm ? 0 : floor(t * 5) & 1; put(ctx, picture, 0, step && r.fall >= 1 && !wide ? 1 : 0);
+                        const step = calm ? 0 : floor(t * 5) & 1; put(to, picture, 0, step && r.fall >= 1 && !wide ? 1 : 0);
                         /* A standard lamp for a head, and it nods. */
-                        put(ctx, shade(), -24 + (calm ? 0 : sin(t * 1.7) * 2), -36); put(ctx, shade(), 24 + (calm ? 0 : sin(t * 1.7 + 1) * 2), -36);
+                        put(to, shade(), -24 + (calm ? 0 : sin(t * 1.7) * 2), -36); put(to, shade(), 24 + (calm ? 0 : sin(t * 1.7 + 1) * 2), -36);
                     }
                     if (!dying || dying < .4) {
                         /* Behind the glass somebody has been sitting very still. Open, one sees it was looking. */
                         const look = clamp(((boss.ship || 90) - x) / 50, -1, 1) * (r.wall === 0 ? -1 : 0), up = r.wall === 0 ? -.8 : .2;
-                        if (wide) eye(ctx, 0, 0, 16, 14, clamp(1 - dying * 2.5), look, up, boss.hurt > .4 ? '#ffc0c8' : '#fff6e0', '#e0503c', '#14060a', '#96345c');
-                        else { const nervous = max(...r.wake) > 0 ? sin(t * 16) * .7 : look; eye(ctx, -11, -3, 6, 5, telling(boss) ? 1 : .55, nervous, up, '#fff6e0', '#2f7a68', '#14060a', '#4878a8'); eye(ctx, 11, -3, 6, 5, telling(boss) ? 1 : .55, nervous, up, '#fff6e0', '#2f7a68', '#14060a', '#4878a8'); }
+                        if (wide) eye(to, 0, 0, 16, 14, clamp(1 - dying * 2.5), look, up, boss.hurt > .4 ? '#ffc0c8' : '#fff6e0', '#e0503c', '#14060a', '#96345c');
+                        else { const nervous = max(...r.wake) > 0 ? sin(t * 16) * .7 : look; eye(to, -11, -3, 6, 5, telling(boss) ? 1 : .55, nervous, up, '#fff6e0', '#2f7a68', '#14060a', '#4878a8'); eye(to, 11, -3, 6, 5, telling(boss) ? 1 : .55, nervous, up, '#fff6e0', '#2f7a68', '#14060a', '#4878a8'); }
                     }
-                    ctx.restore();
+                    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.transform(c, s, -s, c, round(x), round(y)); ctx.drawImage(page, -ROOM / 2, -ROOM / 2); ctx.restore();
                     if (telling(boss)) gather(ctx, x, y + 14, boss.attack.p, t, '#a8ffd8', 26);
                 }
             };
@@ -200,7 +203,7 @@
                 phases: [{hp: 58, parts: [mouth], attacks: [say, spit]}, {hp: 72, parts: [mouth], attacks: [say, chew, say, spit]}],
                 start(api, phase) { const b = api.boss; if (!b.phase) b.speech = {text: '', said: 0, back: 0, longer: 0, next: 0, open: 0, jaw: .34, choke: 0, stuck: 0, eaten: 0}; b.speech.stuck = 0; },
                 steer(api, phase, out, dt) {
-                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); s.jaw += clamp(max(s.open, s.choke * .7, telling(api.boss) ? api.boss.attack.p * .35 : 0, .34) - s.jaw, -dt * .7, dt * 1.7); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
+                    const s = api.boss.speech; s.open = max(0, s.open - dt * 2.6); s.jaw += clamp(max(s.open, s.choke * .7, telling(api.boss) ? api.boss.attack.p * .35 : 0, .34) - s.jaw, -dt * .28, dt * .9); if (s.choke > 0) s.choke = max(0, s.choke - dt * 1.4); if (!api.boss.entering) s.stuck += dt;
                 },
                 hit(api, part, shot) {
                     const s = api.boss.speech; s.open = max(s.open, .5);
@@ -217,7 +220,7 @@
                 draw(ctx, boss, t, calm) {
                     const s = boss.speech || {jaw: .34, choke: 0}, {dying} = boss;
                     const open = dying ? clamp(.6 + dying) * (1 - dying) : clamp(s.jaw + (calm ? 0 : .04 * sin(t * 2))), n = round(open * (FRAMES - 1)), picture = art()[n];
-                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 9) * 1.5 * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
+                    const x = boss.x, y = boss.y + (s.choke > 0 && !calm ? round(sin(t * 5) * s.choke) : 0), look = clamp(((boss.ship || 90) - x) / 60, -1, 1);
                     if (dying) { waver(ctx, picture, x, y, dying * 26, t, dying); return; }
                     put(ctx, picture, x, y);
                     /* Down there is somebody who would rather not hear it. */

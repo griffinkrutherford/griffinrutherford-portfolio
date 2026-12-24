@@ -42,6 +42,7 @@
             return set;
         }
         const stamp = (ctx, picture, x, y) => ctx.drawImage(picture, round(x - picture.width / 2), round(y - picture.height / 2));
+        const crumb = s => s.loose && !s.p.name; // what a shot falls into has no name of its own
         /* The tails go under every head. */
         function tail(ctx, s, hues) {
             const {tail: long} = s.p; if (!long) return;
@@ -61,8 +62,12 @@
         return {
             shape,
             shots(ctx, g, hues) {
-                for (const s of g.shots) if (s.on && s.p.look) tail(ctx, s, hues);
-                for (const s of g.shots) if (s.on && s.p.look) head(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues);
+            },
+            /* Under the boss: sixty petals at once in front of a bright one flicker. */
+            crumbs(ctx, g, hues) {
+                for (const s of g.shots) if (s.on && s.p.look && crumb(s)) { tail(ctx, s, hues); head(ctx, s, hues); }
             },
             /* What is beside the ship. `ghost` is the echo's picture. */
             around(ctx, g, time, calm, ghost, place) {
@@ -71,7 +76,7 @@
                 if (p.aura) for (let k = 0; k < 3; k++) ringOfDots(ctx, ship.x, ship.y, 46 - k * 13, 46 - k * 13, 44 - k * 12, t * (k & 1 ? -.3 : .3), p.inks[k]);
                 if (p.near && !p.charge) ringOfDots(ctx, ship.x, ship.y, 19, 19, 16, t * .6, p.inks[1]);
                 if (p.charge) for (let k = 0; k < p.charge; k++) { const a = k / p.charge * TAU - PI / 2, x = round(ship.x + cos(a) * 20), y = round(ship.y + sin(a) * 20), lit = k < power.charge || ship.halo; ctx.fillStyle = DARK; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = lit ? p.inks[1] : p.inks[2]; ctx.fillRect(x - 1, y - 1, 3, 3); }
-                if (p.echo) for (const e of echoes) if (e.on) { ctx.globalAlpha = .62; place(ghost, e.x, e.y, g.rules.wrap); ctx.globalAlpha = 1; if (p.echo.kind !== 'trail') ringOfDots(ctx, e.x, e.y, 10, 10, 8, t * 2, p.inks[1]); }
+                if (p.echo) for (const e of echoes) if (e.on) { place(ghost, e.x, e.y, g.rules.wrap); if (p.echo.kind !== 'trail') ringOfDots(ctx, e.x, e.y, 10, 10, 8, t * 2, p.inks[1]); }
                 if (p.ring && p.ring.kind !== 'echo') for (let i = 0; i < p.ring.n; i++) {
                     const o = guards[i]; if (o.rest > 0) { ctx.fillStyle = p.inks[2]; ctx.fillRect(round(o.x), round(o.y), 1, 1); continue; }
                     if (p.ring.kind === 'comet') for (let k = 7; k > 0; k--) { const a = Math.atan2((o.y - ship.y) / .8, o.x - ship.x) - k * .13, r = 27 + (ship.ships - 1) * 7; ctx.fillStyle = k > 4 ? p.inks[2] : p.inks[1]; ctx.fillRect(round(ship.x + cos(a) * r) - 1, round(ship.y + sin(a) * 27 * .8) - 1, k > 4 ? 2 : 3, k > 4 ? 2 : 3); }

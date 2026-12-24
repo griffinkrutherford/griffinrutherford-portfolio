@@ -15,7 +15,7 @@
  * The meter is checked first against flicker whose answer is known.
  */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,LIMIT=3;
 
 /* Runs in the page. cellsX x cellsY cells; a field is fw x fh cells. */
@@ -109,7 +109,7 @@ async function film({high,difficulty,seed,from}){
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch({headless:true}),errors=[];
  const open=async(options={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.addInitScript(meterSource);
   if(options.clock)await page.clock.install({time:0});

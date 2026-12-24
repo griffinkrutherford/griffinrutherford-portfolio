@@ -117,6 +117,18 @@ test('the ship flies forward and back, from the starting line to the middle, and
     g.ship.x = 90; g.ship.y = 200; run(g, 10 * STEP, {...still, drag: 1, lift: 1}); assert(Math.abs(g.ship.x - 100) < 1e-6 && Math.abs(g.ship.y - 190) < 1e-6, 'a finger moves it one to one');
     run(g, 10 * STEP, {...still, drag: -9, lift: -9}); assert(Math.abs(Math.hypot(g.ship.x - 100, g.ship.y - 190) - 24) < .01, 'but not faster than it can follow');
 });
+test('a finger with reach moves the ship at once, and jumps over nothing', () => {
+    const g = start('1-3'), fast = {...still, reach: 24};
+    run(g, 3, still); g.ship.safe = 1e9; g.ship.x = 60; g.ship.y = 200;
+    g.step({...fast, drag: 18, lift: 8}); assert(Math.abs(g.ship.x - 78) < 1e-6 && Math.abs(g.ship.y - 192) < 1e-6, 'all of it in one step');
+    g.step({...fast, drag: 90}); assert(Math.abs(g.ship.x - 102) < 1e-6, 'up to its reach');
+    for (const [dx, dy, bx, by, hit] of [[24, 0, 72, 200, true], [-24, 0, 48, 200, true], [0, 24, 60, 188, true], [17, 17, 68, 192, true], [24, 0, 72, 180, false], [17, 17, 76, 199, false], [24, 0, 40, 200, false]]) {
+        for (const b of g.bullets) b.on = false; for (const e of g.enemies) e.state = 0;
+        g.state = 'play'; g.lives = 9; g.ship.ships = 1; g.ship.halo = false; g.ship.dead = g.ship.safe = g.ship.taken = 0; g.ship.x = 60; g.ship.y = 200;
+        const b = g.bullets[0]; Object.assign(b, {on: true, near: true, x: bx, y: by, vx: 0, vy: 0, t: 0, accel: 0, turn: 0, wobble: 0, size: 1.5});
+        g.step({...fast, drag: dx, lift: dy}); assert.equal(g.lives < 9, hit, `${[dx, dy, bx, by]}`);
+    }
+});
 test('every stage starts on the same line, and a new ship arrives there', () => {
     const g = core.createGame({data, seed: 3}); g.state = 'play'; g.ship.y = 160; g.ship.home = false; g.begin('1-2'); run(g, 1.2, {...still, climb: 1}); assert(g.ship.y < SHIP_Y, 'after it is back the player may fly on');
     g.begin('1-3'); run(g, .8); assert.equal(g.ship.y, SHIP_Y); g.timer = 0; run(g, .1); g.ship.y = 160; g.ship.safe = 0; bullet(g, g.ship.x, 159, 0, 20); run(g, .1); assert.equal(g.lives, 2); run(g, 1.8); assert.equal(g.ship.y, SHIP_Y);

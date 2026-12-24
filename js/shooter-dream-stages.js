@@ -27,7 +27,7 @@
     const STAGES = [
         /* World 8: a house at night. The walls take turns being the floor. */
         {id: '8-1', world: 'w8', kind: 'formation', name: 'Nobody Upstairs', intensity: .3, rules: {room: {first: 6, every: 7.5, walls: [3, 0, 1, 2]}}, dives: .9, fire: .8, next: '8-2',
-            grid: ['..kcck..', '.wwhhww.', 'wggggggw', 'gggssggg'], entries: [e('swoop'), e('~swoop'), e(['dive', '~dive']), e(['snake', '~snake'])]},
+            grid: ['..kcck..', '.wwhhww.', 'wggggggw', 'gggssggg'], entries: [e('swoop', 8, .24, 1.6), e('~swoop', 8, .24, 1.6), e(['dive', '~dive'], 8, .24, 1.6), e(['snake', '~snake'], 8, .24)]},
         {id: '8-2', world: 'w8', kind: 'scroll', name: 'The Long Hall', intensity: .55, rules: {room: {}}, fire: .9, speed: 64, next: '8-3',
             waves: [w(0, 'drifter', 'weave', 6, .34, {wall: 0}), w(1.2, 'wing', '~hook', 6, .26), w(5, 'wing', 'weave', 7, .28, {wall: 1}), w(6.4, 'drifter', 'cross', 6, .3), w(9.4, 'rock', null, 3, .6, {xs: [60, 110, 80]}), w(12, 'splitter', '~weave', 5, .44, {wall: 3}), w(13.6, 'wing', '~cross', 7, .24), w(16, 'heavy', 'cross', 2, 1), w(19.5, 'courier', 'slide', 2, .8, {wall: 0}), w(20.4, 'heavy', '~slide', 3, .8), w(23, 'rock', null, 4, .5, {xs: [30, 150, 70, 110], wall: 2}), w(24, 'drifter', 'plunge', 7, .3), w(25.6, 'drifter', '~plunge', 7, .3)]},
         {id: '8-3', world: 'w8', kind: 'dance', name: 'Table for Forty', intensity: .5, rules: {room: {}}, next: '8-B',
@@ -36,7 +36,7 @@
 
         /* World 9: inside something that is made of eyes, letters and teeth. Holding fire is a weapon here. */
         {id: '9-1', world: 'w9', kind: 'formation', name: 'First Bite', intensity: .4, rules: {swallow: true}, dives: 1, fire: .9, next: '9-2',
-            grid: ['..k..k..', 'w.hwwh.w', '.gg..gg.', 'g.gccg.g', '.ss..ss.'], entries: [e('coil'), e('~coil'), e(['side', '~side']), e(['fall', '~fall'], 6)]},
+            grid: ['..k..k..', 'w.hwwh.w', '.gg..gg.', 'g.gccg.g', '.ss..ss.'], entries: [e('coil', 8, .24, 1.6), e('~coil', 8, .24, 1.6), e(['side', '~side'], 8, .24, 1.6), e(['fall', '~fall'], 6, .24)]},
         {id: '9-2', world: 'w9', kind: 'scroll', name: 'Going Down', intensity: .65, rules: {swallow: true, throat: true}, fire: 1, speed: 78, next: '9-3',
             waves: [w(0, 'drifter', 'gulp', 6, .4), w(3, 'wing', '~gulp', 7, .3), w(6.5, 'splitter', 'weave', 5, .5), w(9.5, 'rock', null, 3, .7, {xs: [90, 60, 120]}), w(12, 'heavy', 'gulp', 3, .9), w(15.5, 'wing', 'weave', 7, .26), w(17.4, 'wing', '~weave', 7, .26), w(20.5, 'courier', 'gulp', 2, .8), w(22.5, 'heavy', '~gulp', 3, .9), w(26, 'drifter', 'gulp', 5, .34), w(26.2, 'drifter', '~gulp', 5, .34)]},
         {id: '9-3', world: 'w9', kind: 'dance', name: 'Chew', intensity: .6, rules: {swallow: true}, next: '9-B',

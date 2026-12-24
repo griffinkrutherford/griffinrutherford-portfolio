@@ -2,14 +2,14 @@
  * Luna as a power-up, in a real page. Serve the site, then: SITE_URL=http://127.0.0.1:8796/ node tests/luna-powers.browser.cjs
  *   PART=shooter|maze|calm|phone runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  */
-const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[],away=[];
  const shot=(page,name,on='canvas:visible')=>shots&&(on?page.locator(on).last():page).screenshot({path:`${shots}/${name}.png`});
  const open=async(options={})=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
   page.on('request',r=>{if(/lunesynth/.test(r.url()))away.push(r.url());});
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.goto(new URL('index.html',root).href);
@@ -59,6 +59,6 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
      assert.ok(await page.evaluate(()=>{const {luna}=ShooterGame.game;return luna.x>8&&luna.x<172&&luna.y>8&&luna.y<262;}),`she is in the picture, ${way}`);await context.close();}
    }
   });
-  assert.equal(errors.join('; '),'');assert.deepEqual(away,[],'nothing is asked of lunesynth.com');
+  assert.equal(errors.join('; '),'');assert.deepEqual(away,[],'nothing is asked of lunesynth.com');console.log('PASS');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

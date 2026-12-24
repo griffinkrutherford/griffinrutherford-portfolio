@@ -1,6 +1,6 @@
 /* The shooter and the game selector. Serve the site, then: node tests/shooter.browser.cjs  (BROWSER=webkit for Safari's engine) */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict');
+const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium;
@@ -8,7 +8,7 @@ const fs=require('node:fs');
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/shooter-review';fs.mkdirSync(out,{recursive:true});
  const errors=[],only=process.env.PART;
  const open=async(options={},setup)=>{
-  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];
+  const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control/.test(m.text()))errors.push(m.text());});
   page.on('request',r=>asked.push(r.url()));page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
@@ -97,7 +97,7 @@ const fs=require('node:fs');
   await part('touch',async()=>{
    const {context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3});
    await title(page);await page.screenshot({path:`${out}/phone-title.png`});await play(page);
-   const inside=async(w,h)=>{for(const b of await page.locator('.kv-tools button, .kv-stage canvas, .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
+   const inside=async(w,h)=>{for(const b of await page.locator('.kv-tools button:visible, .kv-stage canvas, .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
    await inside(390,844);
    const x=await game(page,g=>g.ship.x);
    await page.locator('.kv-panel').evaluate(async el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:780,bubbles:true}));el.setPointerCapture=()=>{};go('pointerdown',200);for(let i=1;i<=10;i++){go('pointermove',200+i*8);await new Promise(r=>setTimeout(r,16));}go('pointerup',280);});
@@ -183,7 +183,7 @@ const fs=require('node:fs');
     assert(await p.page.evaluate(()=>{const s=document.querySelector('.kv-screen');return s.scrollWidth<=s.clientWidth+1&&[...s.querySelectorAll('.kv-mix')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=44);}),`the page of mixtures fits ${viewport.width}`);
     await p.page.locator('.is-mixtures [data-act="title"]').tap();await p.page.locator('.kv-dialog [data-act="play"]').tap();await p.page.waitForFunction(()=>ShooterGame.game.state==='play');
     await game(p.page,g=>{g.lives=9;g.ship.safe=1e9;g.take('lantern');g.take('comet');});await p.page.waitForFunction(()=>/Needle/.test(document.querySelector('[data-hud="power"] b').textContent));
-    const box=await p.page.locator('[data-hud="power"]').boundingBox(),close=await p.page.locator('[data-act="close"]').boundingBox();assert(box.x>=0&&box.x+box.width<=viewport.width&&close.y+close.height<=viewport.height+1,`power box fits ${viewport.width}`);
+    const box=await p.page.locator('[data-hud="power"]').boundingBox(),close=await p.page.locator('.kv-tools [data-act="pause"]').boundingBox();assert(box.x>=0&&box.x+box.width<=viewport.width&&close.y+close.height<=viewport.height+1,`power box fits ${viewport.width}`);
     await p.page.screenshot({path:`${out}/power-${viewport.width}.png`});await p.context.close();
    }
    const b=await open({},blocked);

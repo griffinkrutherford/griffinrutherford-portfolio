@@ -13,7 +13,7 @@
  */
 window.ArcadeCabinets = (function () {
     'use strict';
-    const VERSION = '1', TURN_TIME = 1150, PARKED = {x: .66, deep: .8, yaw: -24}, DIM = .42, GRIP = .34; // GRIP: how far from its axis one takes hold of a machine
+    const VERSION = '2', TURN_TIME = 1150, PARKED = {x: .66, deep: .8, yaw: -24}, DIM = .42, GRIP = .34; // GRIP: how far from its axis one takes hold of a machine
     const LABELS = {stick: 'Joystick', fire: 'Fire button', color: 'Color button', left: 'Left button', right: 'Right button', coin: 'Coin slot: insert a coin and play', sign: 'Lamp behind the name', side: 'Side of the machine: knock'};
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const mixed = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -58,7 +58,7 @@ window.ArcadeCabinets = (function () {
     /*
      * card      the element with the arrows, the stage and the buttons
      * before    the stage goes in front of this element
-     * games     [{id, screen: [w, h], biggest(ratio)}] in the order of the arrows
+     * games     [{id, screen: [w, h]}] in the order of the arrows
      * hostFor   gives the element the game draws in; it lives behind the glass from now on
      * onPick(id, by), onPlay(), say(text)   what the visitor did
      */
@@ -70,52 +70,73 @@ window.ArcadeCabinets = (function () {
         let current = null, parked = null, view = null, turning = 0, finish = null, sheets = null, near = false, dead = false, ratio = 1, painter;
 
         for (const game of games) {
-            const layer = document.createElement('div'), plate = document.createElement('div'), front = new Image(), light = document.createElement('i'), touch = document.createElement('div');
+            const layer = document.createElement('div'), plate = document.createElement('div'), front = new Image(), light = document.createElement('i'), touch = document.createElement('div'), copy = document.createElement('canvas');
             layer.className = 'arcade-machine'; layer.dataset.machine = game.id; plate.className = 'arcade-plate'; front.className = 'arcade-front'; light.className = 'arcade-light'; touch.className = 'arcade-touch';
             touch.setAttribute('role', 'group'); touch.setAttribute('aria-label', 'Parts of the machine');
             front.alt = ''; front.draggable = false; for (const el of [front, light]) el.setAttribute('aria-hidden', 'true');
+            copy.className = 'arcade-copy'; copy.hidden = true; copy.setAttribute('aria-hidden', 'true'); plate.append(copy);
             layer.append(plate, front, light, touch); canvas.before(layer);
-            machines.set(game.id, {game, layer, plate, front, light, touch, sheet: null, solid: null, files: new Map(), parts: {}});
+            machines.set(game.id, {game, layer, plate, copy, front, light, touch, sheet: null, solid: null, files: new Map(), parts: {}});
         }
+        const liveOf = machine => machine.plate.querySelector('canvas:not(.arcade-copy)');
         const adopt = machine => { const host = hostFor(machine.game.id); if (host && host.parentElement !== machine.plate) machine.plate.append(host); };
 
         /* ---------- How much of the machine fits ---------- */
 
-        /* With room for it the whole machine shows, at the whole-number size nearest to this many pixels per metre. */
-        const TALL = 2.2, SIZE = 520;
-        const whole = metre => { const step = metre / (devicePixelRatio || 1); return Math.max(1, Math.floor(SIZE / step)); };
-        const setHeight = () => { const {screen: [w]} = games[0], metre = 500; stage.style.setProperty('--tall', `${Math.round(TALL * whole(metre) * metre / (devicePixelRatio || 1))}px`); return w; };
+        /* The whole machine shows, from the roof to the feet. A large window takes the whole number of the display's pixels per game pixel
+           nearest to SIZE pixels per metre. In the hand the machine and its buttons share one screen: a whole number there too, but where that
+           would leave much of the height empty, a size in between (see copies). The game itself, once it is played, always has whole pixels. */
+        const TALL = 2.2, BODY = [.96, 2.08], SIZE = 520, METRE = 500; // METRE: game pixels in a metre, the same for every machine; BODY: metres, wide enough and high enough for any of them
+        const inHand = matchMedia('(max-width: 900px), (pointer: coarse)'), under = matchMedia('(max-width: 699px)');
+        const ruler = document.createElement('i'); ruler.className = 'arcade-ruler'; stage.append(ruler); // as high as the window with all its bars showing
+        const TOP = 8, air = size => Math.max(12, size * .04); // pixels over the roof, and beside or below the machine
+        const most = () => {
+            const step = METRE / (devicePixelRatio || 1); if (!inHand.matches) return Math.max(1, Math.floor(SIZE / step));
+            const high = (ruler.offsetHeight || document.documentElement.clientHeight) - (under.matches ? 152 : 22) - TOP; // what the card needs besides the machine
+            const fits = Math.min((high - air(high)) / BODY[1], (stage.clientWidth * .96 - 8) / BODY[0] || Infinity) / step, whole = Math.floor(fits + .03);
+            return whole >= fits * .8 ? whole : Math.max(.5, fits);
+        };
+        const tall = k => { const body = BODY[1] * k * METRE / (devicePixelRatio || 1) + TOP; return body + air(body); };
+        const setHeight = () => { stage.style.setProperty('--tall', `${Math.round(inHand.matches ? tall(most()) : TALL * most() * METRE / (devicePixelRatio || 1))}px`); };
+        addEventListener('resize', setHeight); // before the page is laid out again, so that the observer below finds the height settled
         setHeight();
 
         /* The window onto the plane of the glass for one machine: pixels per metre and the metres at the left and top edge. */
         function windowFor(machine) {
-            const {sheet, game} = machine, W = stage.clientWidth, H = stage.clientHeight, [w, h] = game.screen, step = 1 / ratio, metre = w / sheet.screen[0], unit = k => k * step * metre;
-            const snapped = (size, left, top, k) => { const snap = v => Math.round(v * size * ratio) / ratio / size; return {k, unit: size, left: snap(left + sheet.screen[0] / 2) - sheet.screen[0] / 2, top: snap(top + sheet.screen[1] / 2) - sheet.screen[1] / 2, height: sheet.height}; }; // the game's pixels start on the display's pixels
-            if (W >= 560) {
-                // The buttons of the card may lie over the left of the picture (--aside).
-                const k = whole(metre), size = unit(k), aside = parseFloat(getComputedStyle(stage).getPropertyValue('--aside')) || 0, room = (W - aside) / size;
-                return snapped(size, sheet.edge - aside / size - clamp((room - 1.3) / 2, .02, .16), Math.min(sheet.crown - .04, sheet.spots.floor[1] + .26 - H / size), k);
-            }
-            // A phone stands closer: the largest whole-number size that still shows the marquee and the deck, but never a tiny game.
-            let k = Math.max(1, Math.floor(game.biggest(ratio)));
-            while (k > 1 && (unit(k) * (sheet.screen[0] + .07) > W || H / unit(k) < sheet.screen[1] + .03 || (H / unit(k) < .9 && (k - 1) * step >= 1.3))) k--;
-            const size = unit(k), wide = W / size, tall = H / size, crown = sheet.crown - .02, sign = sheet.spots.sign[1] - .062, deck = .56;
-            const top = tall > deck - crown ? crown - (tall - deck + crown) * .3 : Math.max(clamp(deck - tall, crown, sign), sheet.screen[1] / 2 + .012 - tall); // rather less of the name than less of the game
-            const spare = (wide - sheet.screen[0]) / 2 - .02; // close up, the name reaches further to the left than the glass does
-            return snapped(size, -wide / 2 - clamp(spare, 0, .05), top, k);
+            const {sheet, game} = machine, W = stage.clientWidth, H = stage.clientHeight, step = 1 / ratio, metre = game.screen[0] / sheet.screen[0], k = most(), size = k * step * metre;
+            const snap = v => Math.round(v * size * ratio) / ratio / size, on = (at, half) => snap(at + half) - half; // the game's pixels start on the display's pixels
+            // The buttons of the card may lie over the left of the picture (--aside). The other machine takes the room that is left at the right.
+            const aside = parseFloat(getComputedStyle(stage).getPropertyValue('--aside')) || 0, room = (W - aside) / size, spare = clamp((room - (inHand.matches ? 1.7 : 1.3)) / 2, .02, inHand.matches ? 1 : .16);
+            if (inHand.matches) { const [side, , , foot] = sheet.outline, space = Math.max(spare, air(W - aside) / size); return {k, unit: size, left: on(side - aside / size - space, sheet.screen[0] / 2), top: on(foot + air(H) / size - H / size, sheet.screen[1] / 2), height: sheet.height}; }
+            return {k, unit: size, left: on(sheet.edge - aside / size - spare, sheet.screen[0] / 2), top: on(Math.min(sheet.crown - .04, sheet.outline[3] + .05 - H / size), sheet.screen[1] / 2), height: sheet.height};
         }
         function fitHosts() {
             for (const machine of machines.values()) {
                 if (!machine.sheet) continue;
                 machine.window = windowFor(machine); adopt(machine);
-                const [w, h] = machine.game.screen, size = machine.window.k / ratio, {unit} = machine.window;
+                const [w, h] = machine.game.screen, whole = Math.ceil(machine.window.k - .001), size = whole / ratio, {unit} = machine.window; // laid out at the next whole size, then made smaller
+                stage.classList.toggle('is-small', unit < 220); // its buttons are too close together for a finger
                 machine.plate.style.width = `${w * size}px`; machine.plate.style.height = `${h * size}px`;
+                machine.shrink = machine.window.k / whole; machine.plate.style.setProperty('--shrink', machine.shrink); machine.plate.classList.toggle('is-between', machine.shrink < 1);
+                machine.copy.hidden = true; machine.copy.width = w * whole; machine.copy.height = h * whole;
                 // Half a pixel to spare, so that rounding never costs the game a whole size.
                 machine.plate.style.setProperty('--wide', `${w * size + .5}px`); machine.layer.style.setProperty('--metre', `${unit}px`);
                 machine.sheet.rest.box.forEach((v, i) => { machine.front.style[['left', 'top', 'width', 'height'][i]] = `${v * unit}px`; });
             }
+            copies();
             const sharp = Math.min(ratio, 2);
             canvas.width = Math.round(stage.clientWidth * sharp); canvas.height = Math.round(stage.clientHeight * sharp);
+        }
+
+        /* At a size in between, the glass shows a copy of the game: enlarged by a whole number first and then smoothly made a little smaller,
+           so that every line keeps the same weight. */
+        let copying = 0;
+        function copies() {
+            cancelAnimationFrame(copying);
+            if (!near || !current?.sheet || current.shrink >= 1) return;
+            copying = requestAnimationFrame(copies);
+            const {copy} = current, source = liveOf(current); if (turning || !source?.width || source.dataset.running === undefined) return;
+            const g = copy.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(source, 0, 0, copy.width, copy.height); copy.hidden = false;
         }
 
         /* ---------- Putting machines in the room ---------- */
@@ -124,7 +145,7 @@ window.ArcadeCabinets = (function () {
         room.style.width = `${ROOM[2] * ROOM_DOTS}px`; room.style.height = `${ROOM[3] * ROOM_DOTS}px`;
         /* Hands the machine's screen to the renderer: every frame while the game runs, once when it rests. */
         function screenOf(machine) {
-            const live = machine.plate.querySelector('canvas'), source = live?.width && live.dataset.running !== undefined ? live : machine.still;
+            const live = liveOf(machine), source = live?.width && live.dataset.running !== undefined ? live : machine.still;
             if (!source || source === machine.shown && live?.dataset.running !== 'true') return;
             machine.shown = source; painter.show(machine.solid, source);
         }
@@ -134,7 +155,8 @@ window.ArcadeCabinets = (function () {
         function look(seen, poses, facing = null) {
             view = seen;
             const {unit, left, top} = seen, [x, y] = ROOM;
-            room.style.transform = `translate(${((x - left) * unit).toFixed(2)}px, ${((y - top) * unit).toFixed(2)}px) scale(${(unit / ROOM_DOTS).toFixed(5)})`;
+            const grow = Math.max(1, stage.clientWidth / unit / 3.1), at = (from, still) => still + (from - still) * grow; // a small machine in a wide window needs more wall
+            room.style.transform = `translate(${((at(x, .2) - left) * unit).toFixed(2)}px, ${((at(y, 1.2) - top) * unit).toFixed(2)}px) scale(${(unit * grow / ROOM_DOTS).toFixed(5)})`;
             const list = [];
             for (const machine of machines.values()) {
                 const pose = poses.find(([m]) => m === machine)?.[1], {layer, plate, sheet, solid} = machine, still = machine === facing;
@@ -142,7 +164,7 @@ window.ArcadeCabinets = (function () {
                 if (!pose || !sheet) continue;
                 if (still) {
                     layer.style.zIndex = 120; layer.style.transform = `translate(${-left * unit}px, ${-top * unit}px)`;
-                    const [w, h] = sheet.screen; plate.style.transform = `translate(${-w / 2 * unit}px, ${-h / 2 * unit}px)`; plate.style.visibility = '';
+                    const [w, h] = sheet.screen; plate.style.transform = `translate(${-w / 2 * unit}px, ${-h / 2 * unit}px)${machine.shrink < 1 ? ` scale(${machine.shrink})` : ''}`; plate.style.visibility = '';
                     continue;
                 }
                 if (!solid) continue;
@@ -151,7 +173,6 @@ window.ArcadeCabinets = (function () {
                 layer.style.zIndex = 60; plate.style.visibility = 'hidden'; screenOf(machine);
             }
             if (painter) painter.draw(list.sort((a, b) => b.deep - a.deep), [left, top, stage.clientWidth / unit, stage.clientHeight / unit]);
-            for (const item of list) want(item.machine.owner, item.seenAt);
         }
         const follower = machine => { const list = [...machines.values()].filter(m => m.solid); return list.length > 1 ? list[(list.indexOf(machine) + 1) % list.length] : null; };
         function rest() {
@@ -159,7 +180,7 @@ window.ArcadeCabinets = (function () {
             window.Arcade?.pixels?.snap(stage); // the glass counts from here
             parked = follower(current); spin.yaw = spin.speed = 0; spin.mode = '';
             look(current.window, [[current, front], ...(parked ? [[parked, back]] : [])], current);
-            stage.classList.remove('is-turned');
+            stage.classList.remove('is-turned'); copies(); if (stage.dataset.turns) fill();
         }
 
         /* ---------- Changing places ---------- */
@@ -204,14 +225,15 @@ window.ArcadeCabinets = (function () {
         /* ---------- Turning a machine by hand ---------- */
 
         const spin = {yaw: 0, speed: 0, goal: 0, mode: '', frame: 0, wait: 0, last: 0};
-        const canSpin = () => current?.solid && painter && !turning && !finish;
+        let wished = 0; // a turn asked for before every side was there
+        const canSpin = () => full(current) && painter && !turning && !finish;
         function turned() {
             stage.classList.add('is-turned');
             // On a phone, where the machine stands closer than it fits, one steps back to see it turn.
             const near = current.window, W = stage.clientWidth, H = stage.clientHeight; let seen = near;
             if (W < 560) {
-                const t = clamp(Math.abs(((spin.yaw % 360) + 540) % 360 - 180) / 50, 0, 1), e = t * t * (3 - 2 * t), unit = Math.exp(mixed(Math.log(near.unit), Math.log(H / 2.1), e)), {crown} = current.sheet;
-                const x = mixed(near.left + W / near.unit / 2, .02, e), y = mixed(near.top + H / near.unit / 2, crown + .98, e);
+                const t = clamp(Math.abs(((spin.yaw % 360) + 540) % 360 - 180) / 50, 0, 1), e = t * t * (3 - 2 * t), unit = Math.exp(mixed(Math.log(near.unit), Math.log(Math.min(near.unit, H / 2.32)), e)), {crown} = current.sheet;
+                const x = mixed(near.left + W / near.unit / 2, .02, e), y = mixed(near.top + H / near.unit / 2, crown + 1.07, e);
                 seen = {...near, unit, left: x - W / unit / 2, top: y - H / unit / 2};
             }
             look(seen, [[current, {...front, yaw: spin.yaw}], ...(parked ? [[parked, back]] : [])]);
@@ -235,7 +257,7 @@ window.ArcadeCabinets = (function () {
         }
         const SIDES = ['Front', 'Right-hand side', 'Back', 'Left-hand side'];
         function stepTurn(by) {
-            if (!canSpin()) return;
+            if (!canSpin()) { wished = by; return; }
             spin.goal = (spin.mode === 'step' || spin.mode === 'held' ? spin.goal : Math.round(spin.yaw / 15) * 15) + by;
             const side = ((Math.round(-spin.goal / 90) % 4) + 4) % 4; say(`${SIDES[side]} of the machine`);
             if (still.matches) { spin.yaw = spin.goal; spin.mode = 'held'; turned(); goHome(6000); } else run('step');
@@ -259,7 +281,8 @@ window.ArcadeCabinets = (function () {
                 hold.on = true; stage.setPointerCapture?.(event.pointerId); stage.classList.add('is-held');
                 if (hold.machine && canSpin()) { spin.mode = 'held'; clearTimeout(spin.wait); cancelAnimationFrame(spin.frame); }
             }
-            if (!hold.on || !hold.machine || !canSpin()) return;
+            if (!hold.on || !hold.machine) return;
+            if (!canSpin()) { hold.x = event.clientX; hold.yaw = spin.yaw; return; } // it follows from where the hand is once it can
             hold.trail.push([event.timeStamp, event.clientX]); if (hold.trail.length > 6) hold.trail.shift();
             spin.yaw = hold.yaw + dx / current.window.unit / GRIP * 180 / Math.PI;
             if (!hold.asked) { hold.asked = true; requestAnimationFrame(() => { if (hold) hold.asked = false; if (canSpin() && spin.mode === 'held') turned(); }); }
@@ -343,7 +366,7 @@ window.ArcadeCabinets = (function () {
 
         const at = (id, file) => `${folder}${id}/${file}?v=${VERSION}`;
         const got = async (url, kind) => { const response = await fetch(url); if (!response.ok) throw new Error(`Missing: ${url}`); return response[kind](); };
-        function give(error) { if (dead) return; dead = true; finish?.(); clearInterval(shining); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); for (const watcher of watchers) watcher.disconnect(); stage.replaceWith(...[...machines.keys()].map(hostFor).filter(Boolean)); card.classList.remove('has-cabinets'); fail(error); console.warn('The arcade machines could not be shown.', error); }
+        function give(error) { if (dead) return; dead = true; finish?.(); clearInterval(shining); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); for (const watcher of watchers) watcher.disconnect(); unwatch(); stage.replaceWith(...[...machines.keys()].map(hostFor).filter(Boolean)); card.classList.remove('has-cabinets'); fail(error); console.warn('The arcade machines could not be shown.', error); }
         async function loadSheets() {
             const first = current;
             await Promise.all([...machines.values()].map(async machine => {
@@ -358,16 +381,31 @@ window.ArcadeCabinets = (function () {
             await Promise.all([...machines.values()].filter(m => m !== first).map(async machine => { machine.front.src = (await picture(at(machine.game.id, 'rest.avif'))).src; }));
             if (near) loadTurns();
         }
-        /* Pictures are kept as they came and unpacked when the machine is about to show that side. */
+        /* Pictures are kept as they came. The machine in front has every side on the graphics chip before it can be turned, so that nothing
+           arrives late and jumps; the one behind keeps only the sides it shows there and on its way to the front. */
+        const NEARBY = 4, beside = (machine, i) => Math.min(i, machine.solid.views.length - i) <= NEARBY;
+        const full = machine => !!machine?.solid && machine.solid.views.every(view => view.picture);
         async function unpack(machine, index) {
             const {solid, files} = machine, side = solid.views[index]; if (side.picture || side.busy || !files.has(index)) return;
             side.busy = true;
-            try { const file = files.get(index), image = await createImageBitmap(file); if (!dead) painter.add(solid, index, image); image.close(); } finally { side.busy = false; }
-            if (!turning && !finish && !dead && spin.mode !== 'coast') spin.yaw ? turned() : rest();
+            try { const image = await createImageBitmap(files.get(index)); if (!dead && painter) painter.add(solid, index, image); image.close(); } finally { side.busy = false; }
         }
-        function want(machine, yaw) {
-            const n = machine.solid.views.length, at = yaw / (360 / n), low = Math.floor(at);
-            for (const i of [low, low + 1, low + 2, low - 1]) { const side = machine.solid.views[((i % n) + n) % n]; if (!side.picture) unpack(machine, ((i % n) + n) % n); }
+        let filling = null;
+        async function fill() { // one side per frame, and none while something moves
+            const machine = current; if (!machine?.solid || filling === machine || !painter || full(machine) && stage.dataset.full === machine.game.id) return;
+            const off = i => Math.min(i, machine.solid.views.length - i);
+            filling = machine;
+            try {
+                for (const other of machines.values()) if (other !== machine && other.solid) painter.drop(other.solid, i => beside(other, i));
+                for (const i of machine.solid.views.map((view, i) => i).sort((a, b) => off(a) - off(b))) {
+                    while (finish && !dead) await new Promise(requestAnimationFrame);
+                    if (dead || !painter || current !== machine) return;
+                    if (machine.solid.views[i].picture) continue;
+                    await unpack(machine, i); await new Promise(requestAnimationFrame);
+                }
+            } finally { if (filling === machine) filling = null; }
+            if (!full(machine) || current !== machine) return;
+            stage.classList.add('has-turner'); stage.dataset.full = machine.game.id; const by = wished; wished = 0; if (by) stepTurn(by);
         }
         let turnsAsked = false;
         async function loadTurns() {
@@ -383,11 +421,12 @@ window.ArcadeCabinets = (function () {
                     const image = await createImageBitmap(face); painter.add(solid, 0, image); image.close(); machine.solid = solid;
                 }));
                 if (dead || !painter) return;
-                if (!finish) rest(); stage.classList.add('has-turner');
+                if (!finish) rest();
                 // Then all the other sides, the ones near the front first, four at a time, so that they never hold up the game.
                 const jobs = [...machines.values()].flatMap(machine => machine.sheet.turn.map((s, i) => [machine, i, s])).filter(([, i]) => i).sort((a, b) => Math.min(a[2].yaw, 360 - a[2].yaw) - Math.min(b[2].yaw, 360 - b[2].yaw));
-                const work = async () => { for (let job; (job = jobs.shift());) { const [machine, i, {file}] = job; machine.files.set(i, await got(at(machine.game.id, file), 'blob')); if (Math.min(i, machine.sheet.turn.length - i) <= 4) await unpack(machine, i); } };
-                await Promise.all([work(), work(), work(), work()]); stage.dataset.turns = 'ready';
+                const work = async () => { for (let job; (job = jobs.shift());) { const [machine, i, {file}] = job; machine.files.set(i, await got(at(machine.game.id, file), 'blob')); if (beside(machine, i)) await unpack(machine, i); } };
+                await Promise.all([work(), work(), work(), work()]); while (!dead && painter && !full(current)) { await fill(); await new Promise(requestAnimationFrame); } // again when another game came to the front meanwhile
+                stage.dataset.turns = 'ready';
             } catch (error) { console.warn('The arcade machines cannot turn.', error); } // they still change places with a plain fade
         }
 
@@ -395,15 +434,15 @@ window.ArcadeCabinets = (function () {
         const watchers = [
             // The machine itself comes well before the card does, its other sides once it is on screen.
             new IntersectionObserver(entries => { if (!asked && entries.at(-1).isIntersecting) { asked = true; loadSheets().catch(give); } }, {rootMargin: '1400px 0px'}),
-            new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } }),
-            new ResizeObserver(() => { setHeight(); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); })
+            new IntersectionObserver(entries => { near = entries.at(-1).isIntersecting; copies(); if (near) loadTurns(); else { finish?.(); if (spin.mode) { cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); rest(); } } })
         ];
         for (const watcher of watchers) watcher.observe(stage);
+        const unwatch = window.Arcade.watchSize(() => { setHeight(); if (!sheets || !stage.clientWidth) return; finish?.(); cancelAnimationFrame(spin.frame); clearTimeout(spin.wait); ratio = devicePixelRatio || 1; fitHosts(); rest(); }, stage);
 
         /* Once a second the buttons and the deck take on the colour of what the game shows. */
         const sip = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); sip.canvas.width = sip.canvas.height = 4;
         const shining = setInterval(() => {
-            const source = near && !turning && !document.hidden && current?.sheet && current.plate.querySelector('canvas');
+            const source = near && !turning && !document.hidden && current?.sheet && liveOf(current);
             if (!source?.width) return;
             sip.drawImage(source, 0, 0, 4, 4);
             const d = sip.getImageData(0, 0, 4, 4).data, sum = [0, 0, 0];

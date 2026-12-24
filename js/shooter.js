@@ -8,7 +8,7 @@
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES} = data;
     const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual} = window.ShooterSquad;
-    const stillMotion = matchMedia('(prefers-reduced-motion: reduce)'), fingers = matchMedia('(pointer: coarse)');
+    const warning = window.ArcadeWarning, stillMotion = warning.motion('shooter'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
     /* ---------- Pictures, baked once ---------- */
@@ -73,8 +73,8 @@
 
     /* ---------- One screen: the playable game and every demo use it ---------- */
 
-    function createView(canvas) {
-        const ctx = canvas.getContext('2d', {alpha: false}), effects = window.ShooterEffects.create();
+    function createView(canvas, rim = null) {
+        const ctx = canvas.getContext('2d', {alpha: false}), edge = rim?.getContext('2d'), effects = window.ShooterEffects.create();
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
@@ -115,11 +115,18 @@
                 ctx.fillStyle = world.palette.hues[0];
                 for (let ring = 0; ring < 3; ring++) {
                     const r = 30 - ((time * (sight.calm ? 2 : 9) + ring * 9) % 27), n = 10 + ring * 3;
-                    ctx.globalAlpha = Math.min(.75, (30 - r) / 14);
+                    ctx.globalAlpha = steps(Math.min(.75, (30 - r) / 14));
                     for (let k = 0; k < n; k++) { const a = k / n * 6.2832 + time * .5 + 9 / r; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
                 }
                 ctx.globalAlpha = 1;
             }
+        }
+        /* Seen through: every second pixel of a colour, or every fourth. Fades go in whole steps. */
+        const steps = v => Math.round(Math.max(0, Math.min(1, v)) * 6) / 6, dots = new Map();
+        function dotted(colour, thick) {
+            const key = colour + thick; let made = dots.get(key);
+            if (!made) { const c = makeCanvas(2, 2), to = c.getContext('2d'); to.fillStyle = colour; to.fillRect(0, 0, 1, 1); if (thick) to.fillRect(1, 1, 1, 1); dots.set(key, made = ctx.createPattern(c, 'repeat')); }
+            return made;
         }
         function drawSnare(g, e, time) {
             const reach = Math.min(1, Math.max(0, (e.snare - .5) / .6)) * (e.carry ? 0 : Math.min(1, Math.max(0, (3.4 - e.snare) / .3)));
@@ -127,10 +134,9 @@
             const top = e.y + 8, end = top + (Math.max(top, g.ship.y + 8) - top) * reach;
             for (let y = 0; top + y < end; y++) {
                 const wide = 3 + y * .115, band = Math.floor((y - time * 14) / 5) & 1;
-                ctx.globalAlpha = band ? .5 : .24; ctx.fillStyle = world.palette.hues[band];
+                ctx.fillStyle = dotted(world.palette.hues[band], band);
                 ctx.fillRect(Math.round(e.x - wide), Math.round(top + y), Math.round(wide * 2), 1);
             }
-            ctx.globalAlpha = 1;
         }
         /* In the house everybody keeps their feet on the wall that is down. */
         const TURNS = [2, 3, 0, 1], turnedArt = new Map();
@@ -298,13 +304,13 @@
             if (!layer) layer = makeCanvas(W, H).getContext('2d');
             layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, W, H);
             b.def.draw(layer, b, b.t, calm);
-            layer.globalCompositeOperation = 'source-atop'; layer.globalAlpha = shade; layer.fillStyle = '#0a0618'; layer.fillRect(0, 0, W, H); layer.globalAlpha = 1;
+            layer.globalCompositeOperation = 'source-atop'; layer.globalAlpha = steps(shade); layer.fillStyle = '#0a0618'; layer.fillRect(0, 0, W, H); layer.globalAlpha = 1;
             ctx.drawImage(layer.canvas, 0, 0);
         }
         /* The last one arrives as the sky giving way, and after it the picture warms up again from black. */
         function drawWhole(g, time, calm) {
             const b = g.boss;
-            if (b.entering > 0) { sky(ctx, world, time, intensity, sight); ctx.globalAlpha = Math.min(1, (1 - b.entering) * 1.6); }
+            if (b.entering > 0) { sky(ctx, world, time, intensity, sight); ctx.globalAlpha = steps((1 - b.entering) * 1.6); }
             if (b.entering > 0) { if (!layer) layer = makeCanvas(W, H).getContext('2d'); layer.globalCompositeOperation = 'source-over'; b.def.draw(layer, b, b.t, calm); ctx.drawImage(layer.canvas, 0, 0); ctx.globalAlpha = 1; } else b.def.draw(ctx, b, b.t, calm);
         }
         /* Over the page: the ship beside the picture, under a number with something behind it. `to` is a clear canvas of
@@ -343,6 +349,31 @@
             }
         }
 
+        /* On a phone the sky goes on past the picture, folded back at its edges as in a kaleidoscope. Nothing flies there, so a tall
+           screen shows more sky but never more of the fight; it is darker, so that the edges can be seen. */
+        let around = null;
+        const FOLDS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        function surround(cols, rows, left, top) {
+            if (!cols) { around = null; rim.hidden = true; return; }
+            if (around && around.cols === cols && around.rows === rows && around.left === left && around.top === top) return;
+            const shade = makeCanvas(cols, rows), c = shade.getContext('2d'), image = c.createImageData(cols, rows);
+            for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+                const far = Math.max(left - x, x - left - W + 1, top - y, y - top - H + 1);
+                if (far > 0) image.data.set([5, 2, 12, far === 1 ? 205 : 88 + Math.floor(Math.min(3, far / 26) + FOLDS[(y % 4) * 4 + x % 4] / 16) * 28], (y * cols + x) * 4);
+            }
+            c.putImageData(image, 0, 0);
+            around = {cols, rows, left, top, shade}; rim.hidden = false; rim.width = cols; rim.height = rows;
+        }
+        function drawAround() {
+            const {cols, rows, left, top, shade} = around, right = Math.ceil((cols - left) / W), low = Math.ceil((rows - top) / H);
+            for (let j = -Math.ceil(top / H); j < low; j++) for (let i = -Math.ceil(left / W); i < right; i++) {
+                if (!i && !j) continue;
+                const turnX = i & 1 ? -1 : 1, turnY = j & 1 ? -1 : 1;
+                edge.setTransform(turnX, 0, 0, turnY, left + (i + (turnX < 0 ? 1 : 0)) * W, top + (j + (turnY < 0 ? 1 : 0)) * H); edge.drawImage(canvas, 0, 0);
+            }
+            edge.setTransform(1, 0, 0, 1, 0, 0); edge.drawImage(shade, 0, 0);
+        }
+
         function draw(g, time, credits) {
             if (g.world !== world) enter(g.world);
             const calm = stillMotion.matches, aim = g.stage.intensity;
@@ -352,12 +383,14 @@
             const whole = g.boss.on && g.boss.def.whole; // it is the picture
             if (whole) drawWhole(g, time, calm);
             else { sky(ctx, world, time, intensity, sight); world.under?.(ctx, g, time, STATES.SLOT, calm); }
+            if (around) drawAround();
             if (g.rules.throat) drawThroat(g);
             drawWells(g, time);
             if (credits) credits.draw(ctx);
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
+            powerLook.crumbs(ctx, g, world.palette.hues);
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             drawBeams(g);
@@ -372,19 +405,21 @@
             for (const b of g.bullets) if (b.on) place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap);
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);
-            if (g.outcome && g.state === 'clear') { ctx.globalAlpha = Math.max(0, Math.min(1, g.timer / 1.6)); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
+            if (g.outcome && g.state === 'clear') { ctx.globalAlpha = steps(g.timer / 1.6); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the set warms up
             if (g.rules.swallow && g.state !== 'clear') drawTeeth(g);
             if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying && !(whole && g.boss.last.off)) drawBossBar(g);
         }
 
         return {
-            draw, drawOutside, prepare: enter,
+            draw, drawOutside, surround, prepare: enter,
             fit(width, height) {
                 const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
                 if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
                 canvas.style.width = `${W * scale}px`; canvas.style.height = `${H * scale}px`;
-                canvas.parentElement.style.setProperty('--pixel', `${scale}px`);
+                // The tube's lines and grille lie on whole pixels of the screen too: a dark line at the foot of every row of game pixels.
+                const n = Math.max(1, Math.round(scale * ratio)), box = canvas.parentElement.style;
+                box.setProperty('--pixel', `${scale}px`); box.setProperty('--lit-rows', `${(n - Math.max(1, Math.round(n / 3))) / ratio}px`); box.setProperty('--third', `${Math.max(1, Math.floor(n / 3)) / ratio}px`);
                 return scale;
             },
             show(event, g) {
@@ -405,19 +440,23 @@
 
     /* Fixed 120 Hz steps. Frame times close to a whole number of steps are rounded, so 60 and 120 Hz screens stay even. */
     function createLoop(tick) {
-        let frame = 0, last = 0, spare = 0;
+        let frame = 0, last = 0, spare = 0, owed = 0;
         const run = now => {
             frame = requestAnimationFrame(run);
             let passed = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
             const whole = Math.round(passed / STEP);
-            if (whole && Math.abs(passed - whole * STEP) < .0016) passed = whole * STEP;
+            if (whole && Math.abs(passed - whole * STEP) < .0016) {
+                // Rounding always the same way would make the game slower than its music: more than one part in a hundred is paid back.
+                owed += passed - whole * STEP; owed -= Math.sign(owed) * Math.min(Math.abs(owed), passed / 100); passed = whole * STEP;
+                if (Math.abs(owed) >= STEP) { const step = Math.sign(owed) * STEP; owed -= step; passed += step; }
+            }
             spare += passed;
             let steps = 0;
             while (spare >= STEP - 1e-6) { spare -= STEP; steps++; }
             tick(steps, now / 1000);
         };
         return {
-            start() { if (!frame) { last = performance.now(); spare = 0; frame = requestAnimationFrame(run); } },
+            start() { if (!frame) { last = performance.now(); spare = owed = 0; frame = requestAnimationFrame(run); } },
             stop() { cancelAnimationFrame(frame); frame = 0; },
             get running() { return frame !== 0; }
         };
@@ -451,9 +490,10 @@
             // The smallest whole-number size that is still a proper picture.
             let k = Math.ceil(350 / H * ratio); while (k > 1 && W * k / ratio > width) k--;
             view.fit(W * k / ratio + .5, H * k / ratio + .5); host.style.height = `${Math.ceil(H * k / ratio)}px`;
+            window.Arcade?.pixels.snap(canvas.parentElement);
             if (!loop.running) view.draw(demo.game, 5);
         };
-        new ResizeObserver(size).observe(host); size();
+        window.Arcade.watchSize(size, host); size();
         return {
             start() { if (stillMotion.matches) { canvas.dataset.running = 'false'; view.draw(demo.game, 5); return; } canvas.dataset.running = 'true'; loop.start(); },
             stop() { canvas.dataset.running = 'false'; loop.stop(); }
@@ -465,18 +505,18 @@
     const sound = {
         context: null, music: null, out: null, muted: setting('mazeMuted') === 'true',
         wake() {
-            const Audio = window.AudioContext || window.webkitAudioContext;
-            if (!Audio) return;
-            if (!this.context) {
-                try { this.context = new Audio(); } catch (error) { return; }
-                this.out = this.context.createGain(); this.level(); this.out.connect(this.context.destination);
-                this.music = window.ShooterMusic.create(this.context, this.out, window.ArcadeSamples);
-            }
-            this.context.resume().catch(() => {});
+            this.keeper = this.keeper || window.ArcadeAudio?.keep({
+                needed: () => state === 'closed' ? null : state !== 'paused', muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
+                build: (context, exit) => {
+                    this.context = context; this.out = context.createGain(); this.level(); this.out.connect(exit);
+                    const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from); if (from && this.last) this.music.cue(this.last);
+                }
+            });
+            this.keeper?.wake();
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { this.context?.suspend().catch(() => {}); }, // even while it is still waking
-        play(type, value, kind) { if (this.music && !this.muted) this.music.sound(type, value, kind); },
+        rest() { this.keeper?.rest(); },
+        play(type, value, kind) { if (this.music && !this.muted && this.keeper.live) this.music.sound(type, value, kind); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
 
@@ -498,7 +538,7 @@
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
     let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
-    const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
+    const input = {move: 0, climb: 0, drag: 0, lift: 0, reach: 24, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
     const LOGO = '<span aria-hidden="true">Kaleido</span><span aria-hidden="true">void</span><span class="visually-hidden">Kaleidovoid</span>';
     function build() {
@@ -530,6 +570,7 @@
                         <button type="button" class="glass-btn" data-act="close">Close</button>
                     </div>
                 </div>
+                <canvas class="kv-around" aria-hidden="true" hidden></canvas>
                 <div class="kv-stage" tabindex="0" role="application" aria-label="Space shooter. Arrow keys or W, A, S, D fly in every direction, Space fires, Shift changes color, F fuses two fighters, P pauses.">
                     <canvas aria-hidden="true"></canvas>
                     <div class="kv-banner" hidden><strong></strong><span></span><p></p></div>
@@ -546,40 +587,52 @@
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
         ui.colorKey = find('.kv-color-key');
-        view = createView(find('.kv-stage canvas')); demo = createDemo(view); loop = createLoop(tick);
+        ui.lives.style.setProperty('--ship', `url(${squadLook.plain('', 1, 0, 0, 0, 0, '', 0).toDataURL()})`);
+        view = createView(find('.kv-stage canvas'), find('.kv-around')); demo = createDemo(view); loop = createLoop(tick);
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
         dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
         dialog.addEventListener('close', onClosed);
         dialog.addEventListener('click', event => { const target = event.target.closest('[data-act]'); if (target) act(target.dataset.act, target.dataset.value, target); });
         hold(); watch();
-        new ResizeObserver(fit).observe(ui.side);
+        window.Arcade.watchSize(fit, ui.side);
         window.addEventListener('resize', () => { if (state !== 'closed') fit(); });
+        window.Arcade?.pixels.onChange(() => { if (state !== 'closed') fit(); }); ui.panel.addEventListener('animationend', event => { if (event.target === ui.panel) fit(); });
         document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (state !== 'closed') { loop.stop(); sound.rest(); } } else if (state !== 'closed' && state !== 'paused') loop.start(); });
         window.addEventListener('blur', pause); window.addEventListener('pagehide', pause);
     }
 
-    /* Fingers and mouse: drag anywhere on the panel, one to one. A new touch fires at once, so tapping can hit the beat. */
+    /* Fingers and mouse: drag anywhere on the screen, one to one. The first finger flies, the others tap and change color.
+       A new touch fires at once, so tapping can hit the beat. */
+    const fingersDown = new Map(), flying = event => state === 'playing' && !event.target.closest('button');
+    let flown = setting('shooterFlown') === 'true', travelled = 0;
     function hold() {
-        const fingersDown = new Map();
-        ui.panel.addEventListener('pointerdown', event => {
-            if (state !== 'playing' || event.target.closest('button')) return;
+        ui.dialog.addEventListener('pointerdown', event => {
+            if (!flying(event)) return;
+            if (event.isPrimary) fingersDown.clear();
             fingersDown.set(event.pointerId, {x: event.clientX, y: event.clientY});
-            ui.panel.setPointerCapture?.(event.pointerId);
             pressed.tap = true; held.touch = true;
+            try { ui.panel.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ }
         });
-        ui.panel.addEventListener('pointermove', event => {
+        ui.dialog.addEventListener('pointermove', event => {
             const from = fingersDown.get(event.pointerId);
             if (from === undefined) return;
-            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2);
-            drag += (event.clientX - from.x) * scale; lift += (from.y - event.clientY) * scale;
+            const scale = 1.15 / (parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2), dx = event.clientX - from.x, dy = from.y - event.clientY;
             from.x = event.clientX; from.y = event.clientY;
+            if (fingersDown.keys().next().value !== event.pointerId) return;
+            drag += dx * scale; lift += dy * scale;
+            if (!flown && (travelled += Math.hypot(dx, dy)) > 30) { flown = true; setting('shooterFlown', 'true'); }
         });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.panel.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.dialog.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; });
+        // Browsers make no click of a second finger, so Pause, sound and Fuse are pressed here while the first one flies.
+let thumb = false; // came down while the first one flew, even if that one lifts sooner
+        ui.side.addEventListener('pointerdown', () => { thumb = state === 'playing' && fingersDown.size > 0; });
+        ui.side.addEventListener('touchend', event => { const button = event.target.closest('button'); if (button && thumb && state === 'playing') { thumb = false; event.preventDefault(); button.click(); } }, {passive: false});
         ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); pressed.shift = true; });
         ui.fuses[1].addEventListener('pointerdown', event => { event.preventDefault(); pressed.fuse = true; });
         ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
         ui.stage.addEventListener('contextmenu', event => event.preventDefault());
         ui.dialog.addEventListener('touchmove', event => { if (state === 'playing') event.preventDefault(); }, {passive: false});
+        ui.dialog.addEventListener('touchstart', event => { if (flying(event)) event.preventDefault(); }, {passive: false}); // or Safari takes it for its back gesture or a zoom
     }
     function watch() {
         window.Arcade?.swipe(ui.screen, by => { if (state === 'title') window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by); });
@@ -639,7 +692,7 @@
         const key = event.key.toLowerCase();
         if (LEFTS.has(key)) held.left = false; if (RIGHTS.has(key)) held.right = false; if (UPS.has(key)) held.up = false; if (DOWNS.has(key)) held.down = false; if (FIRES.has(key)) held.fire = false; if (STILLS.has(key)) held.still = false;
     }
-    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; };
+    const letGo = () => { held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; fingersDown.clear(); };
 
     /* ---------- Screens ---------- */
 
@@ -654,6 +707,7 @@
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
+        fit(); queueMicrotask(snug); // some screens add their table or list right after this
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
@@ -662,7 +716,7 @@
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">${LOGO}</p>
-            <p class="kv-line">One small ship, and more sky than there should be.</p>
+            <p class="kv-line">${fingers.matches ? autoFire ? 'Drag one finger anywhere to fly. The ship fires by itself.' : 'Drag one finger anywhere to fly.' : 'One small ship, and more sky than there should be.'}</p>
             <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
             <p class="kv-mode-line"></p>
             <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');
@@ -681,7 +735,7 @@
             <h3>Level select</h3>
             <p class="kv-note">Practice only: not scored, not saved.</p>
             <ol class="kv-map">${rows}</ol>
-            <p class="kv-legend"><span class="is-formation"></span>Fight <span class="is-scroll"></span>Flight <span class="is-dance"></span>Dance <span class="is-boss"></span>Boss</p>
+            <p class="kv-legend"><b><span class="is-formation"></span>Fight</b> <b><span class="is-scroll"></span>Flight</b> <b><span class="is-dance"></span>Dance</b> <b><span class="is-boss"></span>Boss</b></p>
             <p class="kv-pick" role="status"></p>
             <div class="kv-actions">${button('practice', 'Practice', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
         const form = window.ArcadeCodes.form(unlock);
@@ -729,12 +783,14 @@
                 <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
                 <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
     }
-    /* A power-up as a picture, twice its size on the page. */
+    /* A picture on the page, as large as its pixels say (css/shooter.css). */
+    const sized = c => { c.classList.add('kv-icon'); c.style.setProperty('--w', c.width); c.style.setProperty('--h', c.height); return c; };
+    /* A power-up as a picture. */
     function icon(kind, to) {
-        const c = to || makeCanvas(12, 12), ctx = c.getContext('2d'), art = look(`item-${kind}`, ['#ffffff', '#ffffff']).plain[0];
+        const c = sized(to || makeCanvas(12, 12)), ctx = c.getContext('2d'), art = look(`item-${kind}`, ['#ffffff', '#ffffff']).plain[0];
         ctx.clearRect(0, 0, 12, 12); if (kind) ctx.drawImage(art, 1, 1);
         return c;
     }
@@ -745,7 +801,7 @@
     function toMixtures() {
         const list = (part, label) => `<div class="kv-mixtures" role="group" aria-label="${label}">${part.all.map(id => {
             const found = part.found.has(id), {name} = part.of[id], of = madeOf(id);
-            return `<button type="button" class="kv-mix${found ? ' is-found' : hinted(id) ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${name}${of && `: ${of}`}` : hinted(id) ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${name.replace('Kaleidoscope', 'Kaleido\u00adscope').replace('Gatekeeper', 'Gate\u00adkeeper')}</b>` : ''}</button>`;
+            return `<button type="button" class="kv-mix${found ? ' is-found' : hinted(id) ? ' is-hinted' : ''}" data-act="mixture" data-value="${id}" aria-label="${found ? `${name}${of && `: ${of}`}` : hinted(id) ? `Not found yet: ${of}` : 'Not found yet'}"><span></span>${found ? `<b>${name.replace('Kaleidoscope', 'Kaleido\u00adscope').replace('Gatekeeper', 'Gate\u00adkeeper').replace('Sleepwalker', 'Sleep\u00adwalker')}</b>` : ''}</button>`;
         }).join('')}</div>`;
         showScreen('mixtures', `
             <h3>Mixtures</h3>
@@ -780,15 +836,15 @@
     function play() {
         state = 'playing'; ui.dialog.dataset.state = 'playing';
         ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
-        fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
+        window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
     }
     /* The Pause button, P and Start: while the last boss is the picture, that is its switch. Losing the window always pauses. */
     const pauseOrPower = () => { if (state === 'paused') resume(); else if (game?.state === 'credits') skipCredits = true; else if (borrowed.power) { pressed.power = true; ui.stage.focus({preventScroll: true}); } else pause(); };
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
-        ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou()));
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${game.stage.id} ${nameOf(game.stage)}${practice ? '. Practice: not scored' : ''}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('calm', '')}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }
     const resume = () => { if (state === 'paused') play(); };
@@ -863,6 +919,7 @@
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
+        if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') showMixture(value);
         if (name === 'stop') choose(value);
@@ -903,7 +960,7 @@
     function showPower() {
         const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), key = `${power.id}${time}${halo}`;
         if (key === powerKey) return;
-        powerKey = key; ui.power.hidden = !power.a && !halo;
+        const was = ui.power.hidden; powerKey = key; ui.power.hidden = !power.a && !halo; if (was !== ui.power.hidden) fit();
         const [one, two, name, bar] = ui.power.children, spec = power.b ? MIXTURES[power.id] : POWERS[power.a];
         icon(power.a || 'halo', one); two.hidden = !power.b; if (power.b) icon(power.b, two);
         name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : 'Halo'; ui.power.classList.toggle('is-mix', !!power.b);
@@ -918,10 +975,11 @@
         if (key === squadKey) return;
         squadKey = key; ui.squad.hidden = !list.length; ui.squad.firstElementChild.replaceChildren(...rowsOf(list));
         for (const b of ui.fuses) b.hidden = !game.fusable;
+        fit();
         if (game.fusable && !fighters.size) ui.status.textContent = 'Press F to fuse your two fighters, or keep both.';
     }
     /* A fighter as a picture. */
-    function face(id) { const c = makeCanvas(26, 26), art = squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((26 - art.width) / 2), Math.round((26 - art.height) / 2)); return c; }
+    function face(id) { const c = sized(makeCanvas(26, 26)), art = squadLook.picture(id); c.getContext('2d').drawImage(art, Math.round((26 - art.width) / 2), Math.round((26 - art.height) / 2)); return c; }
     function showBanner() {
         let title = '', small = '', text = '';
         if (game.state === 'ready') {
@@ -961,9 +1019,11 @@
 
     /* What it has taken: the Sound button while it lives there, the Pause button while it is a switch, the room beside the picture. */
     const borrowed = {sound: null, power: false, out: false, key: ''};
+    const FRAMED = ['frame', 'voice', 'power']; // these need the score, the sound or the switch beside the picture
     const lastPhase = () => game && game.boss.on && game.boss.def.whole && !game.boss.dying ? game.boss.last.kind : '';
     function borrow() {
         const {last} = game.boss, kind = lastPhase(), ready = kind && game.boss.entering <= 0;
+        if (full !== fills()) fit();
         if (kind === 'voice') { if (borrowed.sound === null) borrowed.sound = sound.muted; } else returnSound();
         const power = kind === 'power' && !last.off;
         const key = `${kind}${power}${ready && game.hint}${last?.off > 0}`;
@@ -1009,6 +1069,7 @@
     /* Said until it has been done once on this device. */
     function lesson() {
         if (game.state !== 'play' || game.stage.kind === 'boss') return '';
+        if (!flown && fingers.matches) return 'Drag anywhere to fly.';
         if (!fighters.size && game.enemies.some(e => e.state !== STATES.OFF && e.cargo && e.y > 20)) return 'A captor holds a fighter. Shoot the captor down, and the fighter is yours.';
         if (game.fusable && !fused()) return fingers.matches ? 'Fuse makes your two fighters one of another kind. Or keep both.' : 'F fuses your two fighters into one of another kind. Or keep both.';
         return '';
@@ -1018,7 +1079,7 @@
     function dress() {
         const {world, stage} = game;
         if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
-        const tip = game.rules.beat ? 'Drag anywhere to fly. Tap on the beat for double.' : 'Drag anywhere to fly.';
+        const tip = game.rules.beat ? 'Tap on the beat for double.' : '';
         if (ui.tip.textContent !== tip) ui.tip.textContent = tip;
         ui.shift.hidden = ui.colorKey.hidden = !game.rules.hue;
         if (game.rules.hue) ui.shift.style.setProperty('--hue', world.palette.hues[game.ship.hue]);
@@ -1036,7 +1097,7 @@
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id;
         for (let i = 0; i < steps; i++) {
-            const far = Math.hypot(drag, lift), share = far > 2.4 ? 2.4 / far : 1, part = drag * share; // as fast as the ship may follow a finger
+            const share = Math.min(1 / (steps - i), input.reach / (Math.hypot(drag, lift) || 1)), part = drag * share; // all of it within this frame
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
             drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; input.fuse = pressed.fuse; pressed.tap = pressed.shift = pressed.fuse = false;
@@ -1067,29 +1128,78 @@
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }
     }
 
+    const canvasElement = () => ui.stage.querySelector('canvas');
+    /* A menu that is wider than its place, or a title that is taller, draws closer together, step by step (css/shooter.css, data-snug). */
+    function snug() {
+        const {screen} = ui, over = () => screen.scrollWidth > screen.clientWidth + 1 || state === 'title' && innerWidth >= 700 && screen.scrollHeight > screen.clientHeight + 1;
+        screen.dataset.snug = '0'; if (screen.hidden) return;
+        for (let n = 1; n < 4 && over(); n++) screen.dataset.snug = String(n);
+    }
+    /* The panel beside the picture never grows out of the window: first the list of keys goes, then what each fighter does, then the space between. */
+    function trim() {
+        ui.side.dataset.trim = '0';
+        for (let n = 1; n < 4 && ui.panel.offsetHeight > innerHeight; n++) ui.side.dataset.trim = String(n);
+    }
+    /* On a phone or a tablet the picture is the screen: the sky runs to every edge, with one line over it. */
+    let full = false;
+    const fills = () => fingers.matches && !FRAMED.includes(lastPhase());
+    /* Where the playfield lies on the stage, in CSS pixels: --play-x, --play-y, --play-w and --play-h. Always 180 to 270, in menus too. */
+    function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) ui.stage.style.setProperty(`--play-${name}`, `${v}px`); }
+    function fillScreen() {
+        const {clientWidth: width, clientHeight: height} = ui.dialog, scale = view.fit(width, height), cols = Math.ceil(width / scale - .01), rows = Math.ceil(height / scale - .01), spare = rows - H;
+        ui.stage.style.width = ui.stage.style.height = ui.stage.style.translate = ui.panel.style.translate = '';
+        // Upright, most of the spare sky lies below: that is where the thumb is, and the color button.
+        const line = Math.ceil((ui.side.offsetTop + parseFloat(ui.dialog.style.getPropertyValue('--tap'))) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.max(line, Math.round(spare * .3)))) : spare >> 1, picture = canvasElement();
+        view.surround(cols, rows, left, top);
+        picture.style.translate = `${left * scale}px ${top * scale}px`; // left and top would be rounded to 1/64 of a pixel
+        placed(left * scale, top * scale, scale);
+        const rim = ui.panel.querySelector('.kv-around'); rim.style.width = `${cols * scale}px`; rim.style.height = `${rows * scale}px`;
+    }
     function fit() {
         if (!ui || state === 'closed') return;
+        full = fills(); ui.dialog.toggleAttribute('data-full', full);
+        const unit = window.Arcade?.pixels.ui || 1.5; ui.dialog.style.setProperty('--tap', `${Math.ceil(44 / unit + .01) * unit}px`);
+        ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * unit);
+        if (full) {
+            ui.dialog.removeAttribute('data-spread'); ui.side.dataset.trim = '0'; fillScreen();
+            ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight}px`);
+            snug(); if (!loop.running) view.draw(game || demo.game, 5);
+            return;
+        }
+        view.surround(0); canvasElement().style.translate = '';
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
-        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + 32 + (getComputedStyle(ui.pad).gridColumnStart === '3' ? 150 + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? 32 : 0 : ui.side.offsetHeight + 60 + gap * 2);
+        const spare = Math.ceil(16 / unit) * 2 * unit;
+        const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);
         const scale = view.fit(roomX, roomY);
-        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; ui.stage.style.setProperty('--pixel', `${scale}px`);
+        ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; placed(0, 0, scale);
+        const spread = wide && W * scale < 250 * unit, picture = canvasElement(); ui.dialog.toggleAttribute('data-spread', spread); ui.panel.style.setProperty('--beside', `${ui.side.offsetLeft + ui.side.offsetWidth + gap}px`);
+        if (wide) trim(); else ui.side.dataset.trim = '0';
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
+        window.Arcade?.pixels.snap(ui.panel); // a moved stage would hold the menus that lie beside it
+        const free = (spread || !wide) && state !== 'playing'; (free ? ui.stage : picture).style.translate = 'none'; window.Arcade?.pixels.snap(free ? picture : ui.stage);
+        snug();
         if (borrowed.out) placeOutside();
         if (!loop.running) view.draw(game || demo.game, 5);
     }
 
-    function open({focus} = {}) {
-        if (state !== 'closed') return;
+    /* Every way into the game leads past the warning. */
+    let asking = false;
+    function open(options) {
+        if (state !== 'closed' || asking) return;
+        asking = true;
+        warning.before('shooter', () => { asking = false; enterGame(options); }, () => { asking = false; window.Arcade?.closed(); });
+    }
+    function enterGame({focus} = {}) {
         if (!ui) build();
         document.documentElement.style.setProperty('--scrollbar-gap', `${innerWidth - document.documentElement.clientWidth}px`);
         document.documentElement.classList.add('maze-open');
         state = 'title'; sound.muted = setting('mazeMuted') === null ? sound.muted : setting('mazeMuted') === 'true'; sound.wake(); sound.level(); sound.last = '';
-        ui.dialog.showModal(); showMute(); toTitle(focus); fit();
+        window.Arcade?.full.take(() => state === 'playing' ? pause() : back(), pause); ui.dialog.showModal(); showMute(); toTitle(focus); fit();
     }
     function onClosed() {
         giveBack(); loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
         document.documentElement.classList.remove('maze-open');
-        window.Arcade?.closed();
+        window.Arcade?.full.leave(); window.Arcade?.closed();
     }
 
     window.ShooterGame = {open, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};

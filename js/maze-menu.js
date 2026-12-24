@@ -329,12 +329,12 @@ window.MazeMenu = (() => {
 
         const HOUSE = ['Cinder', 'Violet', 'Minty', 'Custard', 'Echo', 'Brix', 'Peep', 'Twofer', 'Bolt', 'Doze'];
         function receipt(pen, m) {
-            const tall = upright(m), w = 172, x = tall ? 4 : Math.max(m.tap, 52) + 6, top = tall ? Math.max(m.tap, 18) + 6 : 0, h = tall ? Math.min(286, m.H - top - 40) : 164, row = Math.min(21, Math.floor((h - (tall ? 48 : 40)) / 10));
+            const tall = upright(m), w = 160, x = tall ? 10 : Math.max(m.tap, 52) + 6, top = tall ? Math.max(m.tap, 18) + 6 : 0, h = tall ? Math.min(286, m.H - top - 40) : 164, row = Math.min(21, Math.floor((h - (tall ? 48 : 40)) / 10));
             still(pen, m, 'counter', (p, area) => { planks(p, area, ['#6b3f30', '#4a2822', '#5c342a']); p.box(x + 3, top, w, h + 3, '#3a1c1c'); p.box(x, top, w, h, '#f7edd4'); for (let i = 0; i < w; i++) p.box(x + i, top + h, 1, Math.abs(i % 8 - 4), '#f7edd4'); });
             pen.text('The best ten', x + w / 2, top + 7, WINE, CENTER); pen.line(x + 6, top + 19, x + w - 6, top + 19, WINE, 3, 2);
             ranks(m.info.rows, HOUSE).forEach((line, i) => {
                 const y = top + 25 + i * row, now = line.place && line.place === m.info.place; if (now) pen.box(x + 3, y - 2, w - 6, 12, GOLD);
-                pen.text(String(i + 1), x + 21, y, RUST, {align: 'right'}); pen.text(line.name, x + 28, y, line.place ? '#2a1018' : '#8a6a5c'); pen.text(count(line.score), x + 142, y, line.place ? '#2a1018' : '#8a6a5c', {align: 'right'}); if (line.level) pen.text(line.level, x + w - 3, y, now ? WINE : RUST, {align: 'right'});
+                pen.text(String(i + 1), x + 21, y, RUST, {align: 'right'}); pen.text(line.name, x + 28, y, line.place ? '#2a1018' : '#8a6a5c'); pen.text(count(line.score), x + 126, y, line.place ? '#2a1018' : '#8a6a5c', {align: 'right'}); if (line.level) pen.text(line.level, x + w - 3, y, now ? WINE : RUST, {align: 'right'});
             });
             if (h > 160) pen.text('No refunds', x + w / 2, top + h - 11, RUST, CENTER);
         }
@@ -392,8 +392,9 @@ window.MazeMenu = (() => {
                 weather(pen, m, here.weather);
                 here.cast.slice(0, 4).forEach((kind, i) => stand(pen, someone(kind).walk[lost ? window.PacmanCore.RIGHT : 2][m.still ? 0 : Math.floor(t * 4 + i) % 2], hx - 14 - i * 16 + (lost ? Math.min(8, t * 6) : 0), foot + (tall ? 3 : 18))); // they take it home; where the window is low, along the road
                 const px = 22; stand(pen, lost ? clasp.lose[Math.min(clasp.lose.length - 1, Math.floor(t * 5))] : clasp.walk[2][0], px, foot + 20); if (lost) for (let i = 0; i < 7; i++) if (t > i * .12) coin(pen, px + 14 + i * 9, foot + 17 - Math.abs(Math.sin(i * 1.1)) * (8 - i) * 1.3, i);
-                const words = lost ? tall ? ['Pockets', 'empty'] : ['Pockets empty'] : [m.words('.maze-overlay-title')]; let y = tall ? 34 : 14; // under Close and the sound
-                for (const line of words) { const size = line.length * 16 > m.W ? 1 : 2; pen.text(line, m.W / 2, y, lost ? '#ff7a5c' : LIT, {...SHADED, size}); y += 9 * size + (tall ? 2 : 0); }
+                // The title stays clear of Close and the sound. On a low screen those are as high as a finger needs, and only a small title fits beside them.
+                const words = lost ? tall ? ['Pockets', 'empty'] : ['Pockets empty'] : [m.words('.maze-overlay-title')]; let y = tall ? Math.max(34, m.tap + 8) : 14;
+                for (const line of words) { const size = line.length * 16 > m.W || !tall && m.tap > 14 ? 1 : 2; pen.text(line, m.W / 2, y, lost ? '#ff7a5c' : LIT, {...SHADED, size}); y += 9 * size + (tall ? 2 : 0); }
                 const share = m.still ? 1 : Math.min(1, m.t / 1.1); pen.text(count(Math.round(m.info.score * share)), m.W / 2, y + (tall ? 2 : 1), LIT, {...SHADED, size: tall ? 2 : 1}); y += tall ? 24 : 11;
                 pen.text(`Reached ${m.info.stage?.id || ''}`, m.W / 2, y + 2, CREAM, SHADED); if (m.info.code) pen.text(m.info.code, m.W / 2, y += 12, LIT, SHADED); if (m.info.lost) pen.lines('Your score starts again at zero.', m.W / 2, y + 14, m.W - 20, CREAM, SHADED);
                 for (const item of m.items) if (item.box) tag(pen, m, item, (m.info.lost ? LOST : OVER).includes(item.act));

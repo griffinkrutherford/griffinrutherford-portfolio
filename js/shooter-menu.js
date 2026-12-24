@@ -394,7 +394,7 @@ window.ShooterMenu = (() => {
                 });
             }
             pen.disc(MID, 94, 74, INK); ring(pen, MID, 94, 74, m.won ? SUN : m.info.hues[1]);
-            let y = 36; y += pen.lines(m.words('h3'), MID, y, 116, WHITE, PLAIN) + 4;
+            let y = 36; y += pen.lines(m.words('h3'), MID, y, 116, WHITE, CENTER) + 4;
             const share = m.still ? 1 : Math.min(1, m.t / 1.1), points = count(Math.round(m.info.score * share)); pen.text(points, MID, y, SUN, {align: 'center', size: points.length > 8 ? 1 : 2}); y += 22;
             pen.text(`${m.info.stage}  Chain ${m.info.chain}`, MID, y, ICE, PLAIN); y += 13;
             const code = /Code for \S+: ([^.]+)/i.exec(m.words('.kv-note')); if (code) pen.text(code[1].trim(), MID, y, ICE, PLAIN);
@@ -406,7 +406,7 @@ window.ShooterMenu = (() => {
     const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-';
     function initials(pen, m) {
         const slots = [...m.items[0].el.closest('.arcade-slots').children], on = slots.findIndex(s => s.classList.contains('is-active')), save = m.items.find(i => i.el.classList.contains('arcade-save')), saving = save.el === document.activeElement;
-        backdrop(pen, m, m.info.stage, .5); pen.lines(m.words('h3'), MID, 28, 160, ICE, CENTER); pen.text(count(m.info.score), MID, 52, WHITE, {...CENTER, size: 2});
+        backdrop(pen, m, m.info.stage, .5); const low = m.tap > 24; pen.lines(m.words('h3'), MID, low ? 40 : 28, 160, ICE, CENTER); pen.text(count(m.info.score), MID, low ? 56 : 52, WHITE, {...CENTER, size: 2});
         slots.forEach((slot, i) => {
             const letter = slot.querySelector('.arcade-letter').textContent, x = MID + (i - 1) * 58, live = i === on && !saving, r = live ? 28 : 25;
             wheel(pen, x, 150, r, 'drift', live && !m.still ? m.t * 2 : 1 + LETTERS.indexOf(letter) * .6, {seed: 30 + i * 3}); if (!live) pen.veil(x - r, 150 - r, r * 2 + 1, r * 2 + 1, INK, .4);

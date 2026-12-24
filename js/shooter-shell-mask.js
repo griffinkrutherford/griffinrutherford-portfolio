@@ -116,8 +116,8 @@
                 /* The kaleidoscope: mirrored pieces round the forehead that slide outward. It ends in points, like a crown pulled too low. */
                 { const du = u - fu, dv = (v - fv) * 1.3, r = hypot(du, dv), a = atan2(dv, du) / TAU * 14 + .15 * sin(t * .22), k = abs(a - round(a)) * 2, low = v - (-.47 + .2 * abs(u) ** 1.6 + .1 * (k - .5) - (abs(u) > .5 ? 0 : .05)); const brow = v - face.brow(u < 0 ? -1 : 1, clamp((abs(u) - .13) / .56));
                     if (low < 0 && brow < -.055) { const q = r * 6.2 - t * .16 * wild, ring = floor(q + k * .8), f = q + k * .8 - ring, piece = ((ring % 5) + 5) % 5; ink = ['sea', 'plum', 'gold', 'sea', 'ink'][piece]; if (f < .13 || k < .06 && piece !== 2) { ink = 'gold'; tone += .06; } else tone = tone * (.62 + .3 * f) + (piece === 4 ? 0 : .03); if (low > -.022) { ink = 'gold'; tone += .05; } if (r < .075) { ink = r < .042 ? 'ink' : 'gold'; } } }
-                /* Cheeks: a spiral on one side, a star on the other. */
-                { const du = u + .56, dv = (v - .19 + .05 * m.cheek) * 1.3, r = hypot(du, dv), a = atan2(dv, du) / TAU; if (r < .155) { const q = r / .155 * 2.3 - a + t * .1 * wild, f = q - floor(q); if (f < .56) { ink = 'coral'; tone *= .92; } } }
+                /* Cheeks: a flower on one side, a star on the other. */
+                { const du = u + .63, dv = (v - .12 + .05 * m.cheek) * 1.3, r = hypot(du, dv), a = atan2(dv, du) / TAU; const p = .5 + .5 * cos((a * 5 + t * .05 * wild) * TAU); if (r < .075 + .07 * p) { ink = r < .04 ? 'gold' : r < .05 + .045 * p ? 'coral' : 'plum'; tone *= .95; } }
                 { const du = u - .58, dv = (v - .17 + .05 * m.cheek) * 1.3, r = hypot(du, dv), a = atan2(dv, du) / TAU * 8 + t * .06 * wild, k = abs(a - round(a)) * 2; if (r < .17 * (1 - .52 * k)) { ink = r < .05 ? 'gold' : a - round(a) < 0 ? 'sea' : 'plum'; tone *= .95; } }
                 /* Make-up round the eyes. */
                 if (eye < (side < 0 ? 1.55 : 1.42) && ink === 'bone') { ink = side < 0 ? 'sea' : 'plum'; tone *= .9; }

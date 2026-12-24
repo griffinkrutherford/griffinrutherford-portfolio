@@ -62,6 +62,7 @@
                     case 'capture': ring(e.x, e.y, 34, '#b48cff'); burst(e.x, e.y, 8, 40, SHIP, true); break;
                     case 'rescue': case 'extraLife': burst(e.x, e.y, 18, 80, GIFT, true); break;
                     case 'capsule': case 'item': burst(e.x, e.y, 6, 52, GIFT, true); break;
+                    case 'shatter': burst(e.x, e.y, 24, 100, GIFT, true); break;
                     case 'perfect': for (let i = 0; i < 5; i++) burst(34 + i * 28, 100 + (i & 1) * 26, 12, 74, GIFT, true); break;
                     case 'mix': ring(e.x, e.y, 30, '#ffd93d'); ring(e.x, e.y, 20, '#ff6ad5'); burst(e.x, e.y, 12, 90, GIFT, true); break;
                     case 'luna': case 'lunaBye': ring(e.x, e.y, 26, '#ffbe70'); burst(e.x, e.y, 10, 70, GIFT, true); break;

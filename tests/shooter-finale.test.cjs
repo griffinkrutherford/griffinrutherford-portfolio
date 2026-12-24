@@ -9,11 +9,11 @@ test('the kaleidoscope is reached only from the end of the journey on Abyss, and
     const last = data.STAGES.find(s => s.final && !s.onward); assert(X2.leads(last, 'abyss', 'out')); for (const level of LEVELS.slice(0, 3)) assert(!X2.leads(last, level, 'out')); assert(!X2.leads(last, 'abyss', '')); assert(!X2.leads(data.STAGES[0], 'abyss', 'out'));
     for (const id of ['x2']) { assert(!data.STAGES.some(s => s.id === id || s.next === id)); assert(data.ASIDE.some(s => s.id === id)); const own = codes.create({game: id, levels: [id], storage: () => ({getItem: () => null, setItem() {}})}); assert(own.code(id)); assert(!own.isOpen(id)); assert.equal(own.enter(own.code(id)), id); assert(own.isOpen(id)); }
 });
-test('its name changes only for the four patterns, one half at a time, and less than a fifth of the fight', () => {
+test('its name changes only for the four patterns and the ring (shooter-collide.test.cjs), one half at a time, and less than a fifth of the fight', () => {
     for (const difficulty of LEVELS) {
-        let lit = 0, all = 0; const seen = new Set(), said = [];
-        const g = fly('x2', difficulty, {}, (g, e) => { const s = g.boss.wake; if (e) { if (e.type === 'wallDown') said.push(e.role); return; } if (!s || g.state !== 'play' || g.boss.dying) return; all++; assert(['', 'a', 'c'].includes(s.lit)); if (s.lit) { lit++; seen.add(s.key + s.lit); assert(s.wall, 'only in a pattern'); } });
-        assert.equal(g.state, 'done', difficulty); assert.equal(g.stage.id, 'x2', 'whoever does not look for more has won, and that is all'); assert.equal(g.outcome, ''); assert.deepEqual(said, ['1', '2', '3', '4']); assert.equal(seen.size, 8, [...seen].join()); /* so everybody has seen COLLIDE lit four times */ assert(lit / all < .2, `${difficulty}: ${(lit / all * 100).toFixed(1)}%`);
+        let lit = 0, ring = 0, all = 0; const seen = new Set(), said = [];
+        const g = fly('x2', difficulty, {}, (g, e) => { const s = g.boss.wake; if (e) { if (e.type === 'wallDown') said.push(e.role); return; } if (!s || g.state !== 'play' || g.boss.dying) return; all++; assert(['', 'a', 'c'].includes(s.lit)); if (s.lit && s.full.on) ring++; else if (s.lit) lit++; if (s.lit) { if (s.full.on) { assert.equal(s.lit, 'c'); assert(!s.wall); return; } seen.add(s.key + s.lit); assert(s.wall, 'only in a pattern'); } });
+        assert.equal(g.state, 'done', difficulty); assert.equal(g.stage.id, 'x2', 'whoever does not look for more has won, and that is all'); assert.equal(g.outcome, ''); assert.deepEqual(said, ['1', '2', '3', '4']); assert.equal(seen.size, 8, [...seen].join()); /* so everybody has seen COLLIDE lit four times */ assert(lit / all < .2, `${difficulty}: ${(lit / all * 100).toFixed(1)}%`); assert((lit + ring) / all < .25, `${difficulty}: with the ring ${((lit + ring) / all * 100).toFixed(1)}%`);
         assert(!g.rules.wrap && !g.safety && !g.boss.wake.wrap, 'the edges are back');
     }
 });

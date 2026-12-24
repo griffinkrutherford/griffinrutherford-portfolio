@@ -13,11 +13,12 @@
  *   one       a single huge slow thing                                         lead it round
  *   rise      bubbles from below                                               look down
  *   doors     three arms go round, each with a door                            go through at the right height
+ * A thirteenth, that nobody can fly round, is in shooter-x2-collide.js.
  * A shot says with b.hue what it is (look()), with b.n, b.u and b.v what it still means to do (mind()).
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterX2Attacks = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-x2-collide.js')); else root.ShooterX2Attacks = make(root.ShooterX2Collide);
+})(typeof self !== 'undefined' ? self : this, function (collide) {
     'use strict';
     const {sin, cos, abs, min, max, floor, hypot, atan2, sqrt, PI} = Math, DOWN = PI / 2, TAU = PI * 2, W = 180, H = 270, X = 90, Y = 104, TOP = 29;
     const clamp = (v, low = 0, high = 1) => v < low ? low : v > high ? high : v;
@@ -124,15 +125,16 @@
     }
     /* Three for each stretch between two losses; afterwards some come again that fit the dark. */
     const PLAY = [['garland', 'lace', 'light'], ['fingers', 'eyes', 'echo'], ['shards', 'mirrors', 'tube'], ['one', 'rise', 'doors'], ['rise', 'doors', 'eyes', 'shards', 'one']];
-    const ALL = {garland, lace, light, fingers, eyes, echo, shards, mirrors, tube, one, rise, doors}, LIST = Object.values(ALL);
+    const ALL = {garland, lace, light, fingers, eyes, echo, shards, mirrors, tube, one, rise, doors}, LIST = [...Object.values(ALL), collide.ATTACK];
     /* The next one: from a bag that is shaken when it is empty, and never the last one again. */
     function next(s, random) {
-        const list = PLAY[min(4, s.solved)]; if (s.bagOf !== s.solved || !s.bag.length) { s.bag = [...list]; s.bagOf = s.solved; } let k = floor(random() * s.bag.length); if (s.bag[k] === s.did && s.bag.length > 1) k = (k + 1) % s.bag.length; else if (s.bag[k] === s.did) { s.bag = list.filter(v => v !== s.did || list.length < 2); k = floor(random() * s.bag.length); }
+        const list = PLAY[min(4, s.solved)]; if (s.bagOf !== s.solved) s.drawnIn = 0; if (collide.due(s)) return LIST.length - 1; s.drawnIn++;
+        if (s.bagOf !== s.solved || !s.bag.length) { s.bag = [...list]; s.bagOf = s.solved; } let k = floor(random() * s.bag.length); if (s.bag[k] === s.did && s.bag.length > 1) k = (k + 1) % s.bag.length; else if (s.bag[k] === s.did) { s.bag = list.filter(v => v !== s.did || list.length < 2); k = floor(random() * s.bag.length); }
         s.did = s.bag.splice(k, 1)[0]; return LIST.indexOf(ALL[s.did]);
     }
     /* A new one begins: what it needs to know, and how long it is announced. The core's own clock for that is slowed or hurried. */
-    function begin(api, s) { const b = api.boss, id = b.attack.id; s.now = {}; b.level = api.level; s.lasts = WARN[api.level] + ((s.seen ||= {})[id] ? 0 : FIRST); s.seen[id] = true; ALL[id]?.plan?.(s.now, api); }
-    function hurry(api, s, dt) { const b = api.boss, own = ALL[b.attack.id].tell * (api.mode.warn || 1); b.attack.t += dt * (own / s.lasts - 1); }
+    function begin(api, s) { const b = api.boss, id = b.attack.id; s.ran = id; s.now = {}; b.level = api.level; s.lasts = WARN[api.level] + ((s.seen ||= {})[id] ? 0 : FIRST); s.seen[id] = true; ALL[id]?.plan?.(s.now, api); }
+    function hurry(api, s, dt) { if (!ALL[api.boss.attack.id]) return; const b = api.boss, own = ALL[b.attack.id].tell * (api.mode.warn || 1); b.attack.t += dt * (own / s.lasts - 1); }
     function marks(g) { const b = g.boss, def = ALL[b.attack.id], s = b.wake; return def?.marks && s.now ? def.marks(s.now, b, g).map(o => ({p: b.attack.state === 'tell' ? b.attack.p : 1, now: b.attack.state === 'tell' && (1 - b.attack.p) * s.lasts < .25, ...o})) : []; }
     /* Where the pilot steers: to what a player sees coming. Under the light, and into the nearest stretch of the tube. */
     function goal(g) {

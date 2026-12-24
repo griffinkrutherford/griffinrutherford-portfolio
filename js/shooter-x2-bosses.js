@@ -6,13 +6,14 @@
  *   2 twins   five of them hang in the mirrors. One moves the way you do
  *   3 halves  a splinter is half an O. Where two halves meet, they are whole
  *   4 before  the last seconds come again exactly, and in the glass somebody flies as you did
+ * Three times before the third it asks for something else: a ring that only somebody with a piece of its gold gets through (shooter-x2-collide.js).
  * After the fourth it can be shot to nothing; what follows is in shooter-x2-after.js.
  * What is lost with each stays lost: two mirrors, the colors, the tube, the last mirror. Then its rules begin to fail:
  * the picture has no edges (boss.wake.wrap), things lie in the wrong order (.order), an end that is none (.end). They are off when it is.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(() => require('./shooter-x2-look.js'), () => require('./shooter-x2-attacks.js'), () => require('./shooter-x2-void-acts.js'), () => null, () => require('./shooter-x2-glitch.js'), () => null, () => require('./shooter-x2-after.js'), () => [require('./shooter-last.js'), require('./shooter-host.js'), require('./shooter-voice.js')]); else root.ShooterX2Bosses = make(() => root.ShooterX2Look, () => root.ShooterX2Attacks, () => root.ShooterX2VoidActs, () => root.ShooterX2VoidLook, () => root.ShooterX2Glitch, () => root.ShooterX2GlitchLook, () => root.ShooterX2After, () => [root.ShooterLast, root.ShooterHost, root.ShooterVoice]);
-})(typeof self !== 'undefined' ? self : this, function (looks, does, soul, soulLook, all, allLook, after, somebody) {
+    if (typeof module === 'object' && module.exports) module.exports = make(() => require('./shooter-x2-look.js'), () => require('./shooter-x2-attacks.js'), () => require('./shooter-x2-void-acts.js'), () => null, () => require('./shooter-x2-glitch.js'), () => null, () => require('./shooter-x2-after.js'), () => [require('./shooter-last.js'), require('./shooter-host.js'), require('./shooter-voice.js')], () => require('./shooter-x2-collide.js'), () => null); else root.ShooterX2Bosses = make(() => root.ShooterX2Look, () => root.ShooterX2Attacks, () => root.ShooterX2VoidActs, () => root.ShooterX2VoidLook, () => root.ShooterX2Glitch, () => root.ShooterX2GlitchLook, () => root.ShooterX2After, () => [root.ShooterLast, root.ShooterHost, root.ShooterVoice], () => root.ShooterX2Collide, () => root.ShooterX2CollideLook);
+})(typeof self !== 'undefined' ? self : this, function (looks, does, soul, soulLook, all, allLook, after, somebody, full, fullLook) {
     'use strict';
     const {sin, cos, abs, min, max, floor, round, hypot, atan2, PI} = Math, DOWN = PI / 2, TAU = PI * 2, W = 180, H = 270, X = 90, Y = 104, BIG = {size: 2};
     const clamp = (v, low = 0, high = 1) => v < low ? low : v > high ? high : v, ease = v => (v = clamp(v)) * v * (3 - 2 * v);
@@ -22,7 +23,7 @@
     const thing = () => ({on: false, kind: '', x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0, t: 0, k: 0, side: 1, near: 0});
     function fresh(seed) {
         return {solved: 0, wall: 0, key: '', t: 0, age: 0, stuck: 0, broke: 0, lit: '', was: '', since: -9, seed, turn: 0, round: 0, step: '', stepT: 0, stepN: 0, held: 0, seam: 90,
-            things: Array.from({length: 12}, thing), path: new Float32Array(1024), n: 0, dice: 0, ghost: {on: false, x: 0, y: 0, near: 0}, gone: 0, inside: 0, wrap: false, warn: 0, order: 0, end: 0, met: 0, calmT: 0, rest: 0, now: {}, bag: [], bagOf: -1, did: '', drawn: -1, pick: 0};
+            things: Array.from({length: 12}, thing), path: new Float32Array(1024), n: 0, dice: 0, ghost: {on: false, x: 0, y: 0, near: 0}, gone: 0, inside: 0, wrap: false, warn: 0, order: 0, end: 0, met: 0, calmT: 0, rest: 0, now: {}, full: full().fresh(), bag: [], bagOf: -1, drawnIn: 0, ran: '', did: '', drawn: -1, pick: 0};
     }
     const say = (api, s, lit) => { if (s.lit === lit) return; s.was = s.lit; s.lit = lit; s.since = s.age; api.emit('name', X, 16, lit === 'c' ? 1 : lit === 'a' ? 2 : 0); };
     /* A part of a pattern: what the name says in it, and how long ago it began. */
@@ -114,7 +115,7 @@
         const b = api.boss; s.wall = s.solved + 1; s.t = s.stuck = 0; s.key = WALL[s.wall].key; b.hp = max(.5, b.maxHp * LIMITS[s.solved]); b.attack.state = 'rest'; b.attack.t = 0; s.order = s.end = 0; clearThings(s); s.rest = 1.6; api.emit('wallUp', X, Y, s.wall);
     }
     function fall(api, s) {
-        const {g, boss: b} = api, n = s.wall; clearThings(s); s.solved = n; s.wall = 0; s.key = ''; s.step = ''; s.broke = 1; s.stuck = 0; s.calmT = 0; say(api, s, ''); b.hurt = 1; api.clear(); g.ship.safe = max(g.ship.safe, 1.8); b.attack.state = 'rest'; b.attack.t = -1.6;
+        const {g, boss: b} = api, n = s.wall; clearThings(s); s.solved = n; s.wall = 0; s.key = ''; s.step = ''; s.broke = 1; s.ran = ''; s.stuck = 0; s.calmT = 0; say(api, s, ''); b.hurt = 1; api.clear(); g.ship.safe = max(g.ship.safe, 1.8); b.attack.state = 'rest'; b.attack.t = -1.6;
         api.emit('wallDown', X, Y, api.gain(5000 * n), String(n)); g.checkpoint = {id: g.stage.id, part: 0, score: g.score, danced: 0, wall: n}; if (n === 3) api.endPhase();
     }
     /* What does not hold any more once the tube is gone. Each is seen a while before it counts, and not while a pattern asks for something. */
@@ -131,7 +132,7 @@
     }
 
     function bosses(brushes) {
-        const attacks = does(), look = looks()?.create(brushes, {X, Y, ACTS: attacks.ALL, LOOKS: attacks.LOOKS, marks: b => b.game ? attacks.marks(b.game) : [], SOCKET, HALF, TURN, STRIP, LIMITS}), heart = {id: 'heart', x: 0, y: 0, w: 60, h: 40, weak: true};
+        const attacks = does(), turn = full(), look = looks()?.create(brushes, {X, Y, collide: fullLook()?.create(brushes, turn), ACTS: attacks.ALL, LOOKS: attacks.LOOKS, marks: b => b.game ? attacks.marks(b.game) : [], SOCKET, HALF, TURN, STRIP, LIMITS}), heart = {id: 'heart', x: 0, y: 0, w: 60, h: 40, weak: true};
         const steer = (g, x, y, worth = 260) => ({worth, x, y});
         const voids = soulLook()?.create(brushes, soul()), everybody = allLook()?.create(brushes, all(), {prepare: voids.prepare, trace: soulLook().trace}); let ready = 0; const [last, hosts, voice] = somebody();
         return {xl: last.boss({id: 'xl', host: hosts.host(brushes), back: voice.BACK}), x3: soul().boss(voids), xg: all().boss(everybody), x2: {
@@ -153,37 +154,38 @@
             dies: () => after().AT.end,
             die(api, dt) { const s = api.boss.wake, {g} = api; if (!s.gone) { clearThings(s); s.wrap = false; s.warn = s.order = s.end = 0; g.rules = g.stage.rules || {}; g.ship.x = clamp(g.ship.x, 9, 171); } after().step(api, s, {X, Y, say}, dt); },
             steer(api, phase, out, dt) {
-                const b = api.boss, s = b.wake; s.age += dt; s.broke = max(0, s.broke - dt * .7); attacks.mind(api, dt); choose(api, s, dt); b.game = api.g;
+                const b = api.boss, s = b.wake; s.age += dt; s.broke = max(0, s.broke - dt * .7); attacks.mind(api, dt); choose(api, s, dt); b.game = api.g; if (b.entering <= 0) turn.run(api, s, dt, say, LIMITS);
                 for (const q of api.g.bullets) if (q.on && q.y < STRIP) q.on = false; // that is where its name stands
                 if (b.entering > 0) return; if (b.ease <= 0 && !s.wall) s.calmT += dt; failing(api, s, dt); if (!s.wall || b.ease > 0) return;
                 b.attack.state = 'rest'; b.attack.t = 0; s.t += dt; if (s.rest > 0) { s.rest -= dt; if (s.rest <= 0) WALL[s.wall].open(api, s); return; } s.stuck += dt; s.stepT += dt; if (s.step !== 'pause') WALL[s.wall].step(api, s, dt); else if (s.stepT < 11) (phase ? hush : rose).step(s.stepT, dt, api); else if (s.stepT > 12.5) { if (s.wall === 2) WALL[2].open(api, s); else go(api, s, FIRST[s.wall], 'a'); }
             },
             shot(api, shot) {
-                const b = api.boss, s = b.wake; if (b.entering > 0 || b.ease > 0 || shot.y > Y + 60) return false;
+                const b = api.boss, s = b.wake; if (b.entering > 0 || b.ease > 0) return false; if (turn.shot(api, s, shot)) return true; if (shot.y > Y + 60) return false;
                 const d = hypot(shot.x - X, shot.y - Y); if (d > 26) return false; if (b.attack.id === 'echo' && b.attack.state === 'fire') attacks.ALL.echo.shot(api, shot);
                 if (s.wall) { api.emit('deflect', shot.x, shot.y); return true; }
                 b.hurt = 1; b.hp -= (shot.weight || 1) * WEAR[api.level]; api.gain(10 * api.g.multiplier); api.emit('hit', shot.x, shot.y, 1, 'boss');
-                if (s.solved === 4 ? b.hp <= 0 : b.hp <= b.maxHp * LIMITS[s.solved] + .5) { if (s.solved === 4) api.endPhase(); else open(api, s); }
+                if (s.full.on || s.solved < turn.STRETCHES && s.full.n <= s.solved) turn.hold(s, b, LIMITS); /* the wall waits for the ring of its stretch */ else if (s.solved === 4 ? b.hp <= 0 : b.hp <= b.maxHp * LIMITS[s.solved] + .5) { if (s.solved === 4) api.endPhase(); else open(api, s); }
                 return true;
             },
             /* Nobody loses the last ship to a thing they have not been told. The last hint comes after a minute. */
-            mercy: b => !!b.wake?.wall && b.wake.stuck < 66,
+            mercy: b => !!b.wake && (!!b.wake.wall && b.wake.stuck < 66 || turn.mercy(b.wake)),
             stuck: b => b.wake.stuck, hintsAt: () => [20, 40, 60],
             /* How the pilot plays it: the same hands, a moment after it could have seen it. It has not found the way on. */
             hand(g, input) { input.exact = false; },
             goal(g) {
-                const s = g.boss.wake, {ship} = g; if (!s || g.boss.entering > 0 || g.boss.dying) return null; if (!s.wall) return attacks.goal(g); if (s.stepT < .4) return null;
+                const s = g.boss.wake, {ship} = g; if (!s || g.boss.entering > 0 || g.boss.dying) return null; if (s.full.on) return turn.goal(g, s); if (!s.wall) return attacks.goal(g); if (s.stepT < .4) return null;
                 if (s.step === 'gap') { const o = s.things.find(q => q.on); return o && steer(g, o.x, o.y); }
                 if (s.step === 'open') { if (s.stepT < 1.6) return steer(g, s.held + 16 * sin(s.stepT * 4), 236); const o = s.things.filter(q => q.on)[s.seam]; return o && (abs(ship.x - o.x) > 6 && ship.y < o.y + 14 ? steer(g, o.x, 238) : steer(g, o.x, o.y)); }
                 if (s.wall === 3) return steer(g, s.seam, s.things[0].near ? HALF.y : HALF.y + 18);
                 if (s.step === 'again' && s.stepT > 1) { const i = min(s.n - 1, floor((s.stepT + .3) * 60)) * 2; return steer(g, W - s.path[i], s.path[i + 1]); }
                 return null;
             },
-            dangers(g, danger) { const s = g.boss.wake; if (!s) return; attacks.dangers(g, danger); for (const o of s.things) if (o.on && (o.kind === 'twin' && (s.step === 'closed' || !o.near) || o.kind === 'half' && !o.near)) danger(o.x, o.y, 0, 0, 4, 5, 900); },
+            dangers(g, danger) { const s = g.boss.wake; if (!s) return; attacks.dangers(g, danger); turn.dangers(s, danger); for (const o of s.things) if (o.on && (o.kind === 'twin' && (s.step === 'closed' || !o.near) || o.kind === 'half' && !o.near)) danger(o.x, o.y, 0, 0, 4, 5, 900); },
             targets(g, consider) { const b = g.boss, s = b.wake; if (b.entering > 0 || !s) return; if (!s.wall) consider(X, Y, 0, 80, -1); },
             draw(ctx, b, t, calm) { look?.draw(ctx, b, t, calm); if (everybody && t > ready + .9 || t < ready) { ready = t; everybody.prepare(b); } }, // the skies of the fight after this one, one at a time
             over(ctx, b, t, calm) { look?.over(ctx, b, t, calm); },
             under(ctx, q) { look?.under(ctx, q); }, shard(ctx, q, b) { look?.shard(ctx, q, b); }, // its shots have a shape of their own
+            orb: (ctx, b, x, y) => !!look?.orb(ctx, b, x, y), // gold while it wears a shell
             bar: (ctx, b, color, t, calm) => look ? (look.bar(ctx, b, t, calm), true) : false
         }};
     }

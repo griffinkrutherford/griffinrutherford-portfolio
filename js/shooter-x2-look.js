@@ -56,7 +56,7 @@
         function signs(ctx, b, s, t) {
             if (s.wall || b.attack.state === 'rest') return; const {trace} = window.ShooterX2VoidLook;
             if (b.attack.id === 'eyes') { const up = b.attack.state === 'tell' ? b.attack.p : 1; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3, on = s.now.marks?.some(q => q.eye === i); put(ctx, art.watchers[i][min(3, round(up * (on ? 3 : 1.4)))], F.X + cos(a) * 58, F.Y + sin(a) * 44); } }
-            for (const o of F.marks(b, s)) trace(ctx, o.pts, clamp(o.p), o.now, t, o.soft);
+            F.collide?.under(ctx, b, s.full, t, art.thorn, trace); for (const o of F.marks(b, s)) trace(ctx, o.pts, clamp(o.p), o.now, t, o.soft);
         }
         function things(ctx, s, t, calm) {
             const beat = calm ? 1 : 1 + round(.5 + .5 * sin(t * 4));
@@ -82,7 +82,7 @@
         }
         /* What should be behind the ship and is not, the loose edges, and an end that nobody has to believe. */
         function over(ctx, b, t, calm) {
-            const s = b.wake; if (!s) return; if (s.gone) { after.words(ctx, s); bar(ctx, b, t, calm); return; }
+            const s = b.wake; if (!s) return; F.collide?.over(ctx, b, s.full, b.game?.ship, t, calm); if (s.gone) { after.words(ctx, s); bar(ctx, b, t, calm); return; }
             if (s.order > .05 || !calm && wrong(s) === 'over') { ctx.fillStyle = '#06040e'; const x = round(b.x), k = s.order || 1; for (let i = 0; i < 7; i++) { const at = round((i * 31 + t * 9) % 210 - 14); for (let y = 186; y < H; y++) { const w = round((8 + 5 * sin(y * .09 + i)) * k); ctx.fillRect(at + round(4 * sin(y * .05 + i * 2)) - (w >> 1), y, w, 1); } } }
             if (s.warn > 0) { ctx.fillStyle = '#8fb4e8'; for (let y = F.STRIP; y < H; y += 3) if (hash(y, calm ? 1 : floor(t * 2)) < s.warn * .8) { const o = calm ? 0 : max(0, round(2 * sin(y * .2 + t * 3))); ctx.fillRect(1 + o, y, 1, 2); ctx.fillRect(W - 2 - o, y, 1, 2); } }
             if (s.end > 0) { const text = 'ALL SHIPS LOST'; [...text].forEach((c, i) => { if (c !== ' ') window.ShooterLetters.write(ctx, c, 12 + i * 12, 138 + round(max(0, s.end - 1.6 - hash(i, 3)) ** 2 * 60 * (calm ? .2 : 1)), i < s.end * 14 ? PALE : DIM, {size: 2}); }); }
@@ -101,7 +101,7 @@
             for (let i = 0; i < 12; i++) {
                 const now = (hint ? HINT : NAME)[odd === 'mirror' && !hint ? 11 - i : i], old = (had ? HINT : NAME)[i], start = (i * 5 % 12) / 12 * .62, q = clamp((k - start) / .38), turns = now !== old && k < 1, ch = q >= 1 || !turns ? now : q < .34 ? old : q < .67 ? BETWEEN[i * 3 % 8] : now, tall = turns && q > 0 && q < 1 ? abs(cos(q * 3 * PI)) : 1;
                 if (ch === ' ' || torn && hash(i, calm ? 2 : floor(t * 1.6)) < .2 || b.entering > 0 && i / 12 > (1 - b.entering) * 1.5) continue;
-                const mine = lit === (i < 7 ? 'c' : 'a'), ink = hint && k > .5 ? mine ? i < 7 ? GOLD : PINK : DIM : PALE, x = 24 + i * 11 + (i < 7 ? 6 - gap : gap - 6), g = window.ShooterLetters.letter(ch, ink, 2, K), h = max(2, round(g.height * tall));
+                const mine = lit === (i < 7 ? 'c' : 'a'), ink = hint && k > .5 ? mine ? i < 7 ? s.full.on && s.full.help && sin(t * PI) > 0 ? '#fff2b0' : GOLD : PINK : DIM : PALE, x = 24 + i * 11 + (i < 7 ? 6 - gap : gap - 6), g = window.ShooterLetters.letter(ch, ink, 2, K), h = max(2, round(g.height * tall));
                 if (s?.inside) { // they go after the ship, the lit ones last
                     const p = clamp((s.inside - .5 - (i < 7 ? .5 + i * .09 : (i - 7) * .09)) / .9), e = p * p; if (p >= 1) continue; const lit_ = i < 7 && s.inside < .5 ? window.ShooterLetters.letter(ch, '#fff6d8', 2, GOLD) : g, w = max(1, round(g.width * (1 - e * .8)) ), tall_ = max(1, round(g.height * (1 - e * .8)));
                     ctx.drawImage(lit_, 0, 0, g.width, g.height, round(x + (F.X - 6 - x) * e + 14 * sin(p * PI) * (i & 1 ? 1 : -1)), round(9 + (F.Y - 15) * e), w, tall_); continue;
@@ -110,7 +110,7 @@
             }
         }
         const under = (ctx, q) => window.ShooterX2Shots.under(ctx, q, F.LOOKS); // before all of them
-        return {draw, over, under, shard, bar};
+        return {draw, over, under, shard, bar, orb: (ctx, b, x, y) => F.collide?.orb(ctx, b.wake?.full, x, y)};
     }
     return {create};
 });

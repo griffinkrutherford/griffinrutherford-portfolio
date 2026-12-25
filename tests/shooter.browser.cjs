@@ -43,9 +43,7 @@ const fs=require('node:fs');
    await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>localStorage.getItem('arcadeGame')==='shooter');
    await page.reload();assert.equal(await page.locator('.arcade-name strong').first().textContent(),'Kaleidovoid','the last choice is remembered');
    await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForSelector('.arcade-screen[data-state="ready"]');
-   await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[open]');
-   // The arrows move the cursor from choice to choice; past the last one on the left stands the other game.
-   for(let i=0;i<4&&await page.locator('.kv-dialog').evaluate(d=>d.open);i++){await page.keyboard.press('ArrowLeft');await page.waitForTimeout(200);}await page.waitForFunction(()=>!document.querySelector('.kv-dialog').open&&document.querySelector('.maze-dialog')?.open);
+   await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[open]');await page.keyboard.press('ArrowLeft');await page.waitForFunction(()=>!document.querySelector('.kv-dialog').open&&document.querySelector('.maze-dialog')?.open);
    await context.close();
   });
   await part('game',async()=>{
@@ -54,7 +52,7 @@ const fs=require('node:fs');
    await title(page);await page.screenshot({path:`${out}/title.png`});
    assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),'play');
    const top=await page.evaluate(()=>scrollY);
-   await page.locator('.kv-screen [data-act="modes"]').click();await page.locator('[data-value="fever"]').click();await page.locator('.kv-screen [data-act="modes"]').click();assert.equal(await page.locator('[data-value="fever"]').getAttribute('aria-pressed'),'true');await page.locator('.kv-screen [data-act="title"]').click();
+   await page.locator('[data-value="fever"]').click();assert.equal(await page.locator('[data-value="fever"]').getAttribute('aria-pressed'),'true');
    await play(page);assert(await page.locator('.kv-stage').evaluate(el=>document.activeElement===el));
    await page.waitForFunction(()=>themes.at(-1)===ShooterWorlds.WORLDS[0].palette.primary,null,{timeout:3000}); // the world lends its colors, a frame later
    const grid=await page.locator('.kv-stage canvas').evaluate(c=>c.getBoundingClientRect().width*devicePixelRatio/c.width);assert(Math.abs(grid-Math.round(grid))<.02,'whole-number scale');
@@ -83,7 +81,7 @@ const fs=require('node:fs');
    await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>document.activeElement.dataset.value),'1-2');await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.dataset.value),/^2-/);
    await page.screenshot({path:`${out}/map.png`});
    const board=await page.evaluate(()=>localStorage['arcadeScores.shooter']);
-   await page.locator('[data-value="1-1"]').click();await page.locator('[data-value="1-3"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');assert.equal(await game(page,g=>g.score),0);
+   await page.locator('[data-value="1-3"]').click();await page.locator('[data-act="from"]').click();assert.equal(await game(page,g=>g.score),0);
    await game(page,g=>{g.score=999990;g.state='clear';g.timer=0;});await page.waitForFunction(()=>ShooterGame.game.stage.id!=='1-3');
    assert.equal(await page.locator('.kv-dialog').getAttribute('data-state'),'playing');assert.equal(await page.evaluate(()=>localStorage['arcadeScores.shooter']),board,'nothing is saved before the end');
    await game(page,g=>{g.state='over';});await page.waitForSelector('.arcade-entry');assert.match(await page.locator('.kv-note').textContent(),/^999,990 points/);await page.locator('[data-act="end"]').click();
@@ -113,7 +111,7 @@ const fs=require('node:fs');
    for(const [width,height] of [[320,568],[768,1024],[1440,700]]){
     const {context,page}=await open({viewport:{width,height},hasTouch:width<800});
     await pick(page);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),`no overflow at ${width}`);
-    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-screen [data-act="more"]').click();await page.locator('[data-act="help"]').click();await page.locator('[data-act="title"]').click();await play(page);
+    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('[data-act="help"]').click();await page.locator('[data-act="title"]').click();await play(page);
     assert(await page.locator('.kv-panel').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-.5&&b.right<=innerWidth+.5&&b.top>=-.5&&b.bottom<=innerHeight+.5;}),`the game fits ${width}x${height}`);
     await page.screenshot({path:`${out}/size-${width}.png`});await context.close();
    }
@@ -163,7 +161,7 @@ const fs=require('node:fs');
   });
   await part('power',async()=>{
    const {context,page}=await open();await title(page);
-   await page.locator('.kv-screen [data-act="more"]').click();await page.locator('[data-act="mixtures"]').click();await page.waitForSelector('.kv-screen.is-mixtures');
+   await page.locator('[data-act="mixtures"]').click();await page.waitForSelector('.kv-screen.is-mixtures');
    assert.equal(await page.locator('.kv-mixtures').first().locator('.kv-mix').count(),28);assert.equal(await page.locator('.kv-mix.is-found, .kv-mix.is-hinted').count(),0);assert.match(await page.locator('.kv-note').first().textContent(),/0 of 28/);
    await page.keyboard.press('Escape');await page.waitForSelector('.kv-dialog[data-state="title"]');await play(page);
    await page.waitForFunction(()=>ShooterGame.game.state==='play');assert(await page.locator('[data-hud="power"]').isHidden(),'nothing caught, nothing shown');
@@ -204,7 +202,7 @@ const fs=require('node:fs');
    await page.keyboard.press('p');await page.waitForSelector('.kv-screen.is-paused');assert.match(await page.locator('.kv-crew').textContent(),/Pop-Up Book.*goes back up/);
    assert.equal(await page.evaluate(()=>localStorage.shooterFighters),'star,book,star+book');
    await page.keyboard.press('p');await give(page,'crab','bell');await page.waitForFunction(()=>ShooterGame.game.ship.ships===3);await page.keyboard.press('p');
-   await page.locator('[data-act="leave"]').click();await page.locator('.kv-screen [data-act="more"]').click();await page.locator('[data-act="mixtures"]').click();const squares=page.locator('.kv-mixtures').nth(1).locator('.kv-mix');
+   await page.locator('[data-act="leave"]').click();await page.locator('[data-act="mixtures"]').click();const squares=page.locator('.kv-mixtures').nth(1).locator('.kv-mix');
    assert.equal(await squares.count(),27);assert(await squares.locator('nth=0').evaluate(b=>b.matches('.is-found')));await page.locator('[data-value="star+book"]').focus();assert.match(await page.locator('.kv-pick').textContent(),/^Pop-Up Book \(Starfish and Book\)/);
    await page.locator('[data-value="star+star"]').focus();assert.match(await page.locator('.kv-pick').textContent(),/Try two of Starfish/);await page.locator('[data-value="ring"]').focus();assert.equal(await page.locator('.kv-pick').textContent(),'Not found yet.');await context.close();
    // A pad's shoulder button, and the button under a thumb.

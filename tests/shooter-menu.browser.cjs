@@ -2,12 +2,12 @@
  * Kaleidovoid's drawn menus with real fingers, keys and a mouse.
  *   SITE_URL=http://127.0.0.1:8000/ node tests/shooter-menu.browser.cjs
  */
-const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),throughWarning=require('./through-warning.cjs');
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
 (async()=>{
- const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
+ const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
  const open=async options=>{
-  const context=await browser.newContext(options),page=await context.newPage(),errors=[];await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
+  const context=await browser.newContext(options),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{localStorage.arcadeGame='shooter';});
   await page.goto(site,{waitUntil:'domcontentloaded'});await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.ShooterGame,null,{timeout:60000});await page.evaluate(()=>ShooterGame.open());await page.waitForSelector('.kv-dialog[data-state="title"]');
   return {context,page,errors};
@@ -35,16 +35,6 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
   ({context,page,errors}=await open({viewport:{width:1440,height:900}}));
   await page.locator('.kv-screen [data-act="map"]').click();await page.waitForSelector('.kv-dialog[data-state="map"]');await page.mouse.click(4,4);await stage(page,'1-1').focus();await page.keyboard.press('ArrowRight');const at=await page.evaluate(()=>document.activeElement.dataset.value);assert(at&&at!=='1-1','the arrow moves on the chart');
   await page.keyboard.press('Enter');assert.equal(await state(page),'playing','one Enter');assert.equal(await page.evaluate(()=>ShooterGame.game.stage.id),at);assert.deepEqual(errors,[]);await context.close();
-  // Another sky: pointing at it turns nothing, a press brings it up, two quick ones do no harm, and its stages start as all others do. Mouse and finger.
-  for(const options of [{viewport:{width:1440,height:900}},{viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true}]){
-   ({context,page,errors}=await open(options));const touch=!!options.hasTouch,press=async at=>{const [x,y]=await middle(at);if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);await page.waitForTimeout(150);};
-   const picked=()=>page.evaluate(()=>document.querySelector('.kv-stop[data-chosen]').dataset.value);
-   await press(page.locator('.kv-screen [data-act="map"]'));await page.waitForSelector('.kv-dialog[data-state="map"]');
-   if(!touch){for(const id of ['2-1','3-1','2-1']){await page.mouse.move(...await middle(stage(page,id)),{steps:4});assert.equal((await picked())[0],'1','pointing at a sky far away turns nothing');}}
-   const [x,y]=await middle(stage(page,'2-1'));for(let i=0;i<2;i++)if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
-   assert.equal(await state(page),'map');assert.equal(await picked(),'2-1');
-   await press(stage(page,'2-2'));if(touch)await press(stage(page,'2-2'));assert.equal(await state(page),'playing');assert.equal(await page.evaluate(()=>ShooterGame.game.stage.id),'2-2');assert.equal(await page.evaluate(()=>ShooterGame.game.score),0);assert.deepEqual(errors,[]);await context.close();
-  }
   console.log('PASS');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

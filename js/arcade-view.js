@@ -118,7 +118,7 @@ window.ArcadeView = (() => {
             for (const [act, [x, y, w, h]] of Object.entries(view.keys)) {
                 const el = actor(act), bw = dots(w * unit), bh = dots(h * unit), tw = Math.max(44, bw), th = Math.max(44, bh); if (!el) continue;
                 css(el, dots(cx + (x + w / 2) * unit - tw / 2) - line.x, dots(Math.min(low(y), innerHeight - th)) - line.y, tw, th);
-                el.style.setProperty('--plate-w', `${bw}px`); el.style.setProperty('--plate-h', `${bh}px`); el.style.fontSize = `${8 * Math.max(1, Math.floor((bw - 10) / 48))}px`;
+                el.style.setProperty('--plate-w', `${bw}px`); el.style.setProperty('--plate-h', `${bh}px`); el.style.fontSize = `${8 * Math.max(1, Math.floor((bw - 10) / (act === 'pause' ? 48 : 40)))}px`;
             }
             // Text pages without a drawing may be larger than the glass: they hang in front of the machine.
             const u = window.Arcade?.pixels?.ui || 1.5, mw = Math.min(innerWidth - 16, Math.max(gw, 300 * u)), mh = Math.min(innerHeight - 16, Math.max(gh, 330 * u));

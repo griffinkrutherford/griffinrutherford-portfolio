@@ -9,7 +9,7 @@ const fs=require('node:fs');
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,part=process.env.PART;
  const browser=await engine.launch({headless:true,...(engine===chromium?{channel:'chromium',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']}:{})});
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/arcade-view-review';fs.mkdirSync(out,{recursive:true});
- const errors=[],GAMES={maze:{dialog:'.maze-dialog',canvas:'.maze-stage canvas',size:[270,160],start:async()=>{}},shooter:{dialog:'.kv-dialog',canvas:'.kv-stage canvas',size:[180,270],start:async page=>{await page.locator('.kv-screen [data-act="play"]').click();}}};
+ const errors=[],GAMES={maze:{dialog:'.maze-dialog',canvas:'.maze-stage canvas',size:[270,160],start:async page=>{await page.locator('.maze-screens [data-act="play"]').click();}},shooter:{dialog:'.kv-dialog',canvas:'.kv-stage canvas',size:[180,270],start:async page=>{await page.locator('.kv-screen [data-act="play"]').click();}}};
  const open=async(game,{setup,block,view,...options}={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
   page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack);});
@@ -20,7 +20,7 @@ const fs=require('node:fs');
   if(!setup)assert.equal(asked.length,0,'nothing for playing is fetched before somebody plays');
   return {context,page,asked};
  };
- const play=async(page,game)=>{if(await page.evaluate(()=>window.Arcade.current)!==game)await page.evaluate(g=>window.Arcade.pick(g),game);await page.locator('#play-game').evaluate(b=>b.click());await page.locator(GAMES[game].dialog).waitFor({state:'visible'});await page.waitForFunction(d=>['playing','title'].includes(document.querySelector(d).dataset.state),GAMES[game].dialog,{timeout:20000});await GAMES[game].start(page);await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',GAMES[game].dialog);};
+ const play=async(page,game)=>{if(await page.evaluate(()=>window.Arcade.current)!==game)await page.evaluate(g=>window.Arcade.pick(g),game);await page.locator('#play-game').evaluate(b=>b.click());await page.locator(GAMES[game].dialog).waitFor({state:'visible'});await page.waitForFunction(d=>['title','screen'].includes(document.querySelector(d).dataset.state),GAMES[game].dialog,{timeout:20000});await GAMES[game].start(page);await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',GAMES[game].dialog);};
  const score=(page,game)=>page.evaluate(g=>{const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;return JSON.stringify([x.score,x.lives,x.time]);},game);
  const view=(page,game)=>page.locator(GAMES[game].dialog).evaluate(d=>d.dataset.view||'standard');
  const settled=async(page,game,want)=>{await page.waitForFunction(([d,w])=>(document.querySelector(d).dataset.view||'standard')===w,[GAMES[game].dialog,want],{timeout:15000});await page.waitForTimeout(550);};
@@ -28,7 +28,7 @@ const fs=require('node:fs');
  const check=async(page,game,label)=>{
   const {dialog,canvas,size:[w,h]}=GAMES[game];
   const seen=await page.evaluate(([dialog,canvas])=>{const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.width,b.height];},d=document.querySelector(dialog),c=document.querySelector(canvas),shown=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden',side=d.querySelector('.maze-hud, .kv-side');
-   return {canvas:box(c),picture:box(d.querySelector('.arcade-booth img')),ratio:devicePixelRatio,line:box(side),dark:box(d.querySelector('.arcade-dark')),words:[...side.querySelectorAll('dd')].filter(shown).map(e=>({text:e.textContent,box:box(e)})),buttons:[...side.querySelectorAll('button')].filter(shown).map(e=>({act:e.dataset.act||'view',name:(e.getAttribute('aria-label')||e.textContent).trim(),box:box(e)})),width:innerWidth,height:innerHeight};},[dialog,canvas]);
+   return {canvas:box(c),picture:box(d.querySelector('.arcade-booth img')),ratio:devicePixelRatio,line:box(side),dark:box(d.querySelector('.arcade-dark')),says:!!side.querySelector('.arcade-says:not([hidden])'),words:[...side.querySelectorAll('dd, .arcade-says:not([hidden])')].filter(shown).map(e=>({text:e.textContent,box:box(e)})),buttons:[...side.querySelectorAll('button')].filter(shown).map(e=>({act:e.dataset.act||'view',name:(e.getAttribute('aria-label')||e.textContent).trim(),box:box(e)})),width:innerWidth,height:innerHeight};},[dialog,canvas]);
   const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),game),k=seen.canvas[2]*seen.ratio/w;
   assert(k>=1&&Math.abs(k-Math.round(k))<.02,`${label}: whole pixels, not ${k}`);assert(Math.abs(seen.canvas[3]*seen.ratio/h-k)<.02,`${label}: square pixels`);
   for(const v of seen.canvas.slice(0,2))assert(Math.abs(v*seen.ratio-Math.round(v*seen.ratio))<.05,`${label}: on the display's own pixels, not ${v}`);
@@ -37,7 +37,7 @@ const fs=require('node:fs');
   assert(inside(seen.canvas,glass),`${label}: behind the glass (${glass} against ${seen.canvas})`);assert(Math.abs(seen.canvas[1]+seen.canvas[3]-glass[1]-glass[3])<1,`${label}: down to the foot of the glass`);
   // The owner's rule: everything the game says is on the machine. Kaleidovoid's score is on the glass; the maze has a lit display between sign and glass.
   if(game==='shooter')assert(inside(seen.line,glass),`${label}: the score is on the glass (${seen.line} in ${glass})`);else assert(seen.line[1]+seen.line[3]<=glass[1]+1&&seen.line[1]>glass[1]-glass[3]*.35&&inside([seen.line[0],0,seen.line[2],1],[glass[0]-1,0,glass[2]+2,1]),`${label}: the display is right above the glass (${seen.line})`);
-  assert(!over(seen.line,seen.canvas),`${label}: the score never covers play`);assert(seen.words.length>=4,`${label}: score, best, level and lives are shown`);
+  assert(!over(seen.line,seen.canvas),`${label}: the score never covers play`);assert(seen.words.length>=(seen.says?3:4),`${label}: score, best, level and lives are shown, or score, best and a hint (${seen.words.map(w=>w.text)})`);
   for(const w of seen.words)assert(inside(w.box,seen.line,2),`${label}: "${w.text}" is on the display (${w.box} in ${seen.line})`);
   for(const a of seen.words)for(const b of seen.words)if(a!==b)assert(!over(a.box,b.box),`${label}: ${a.text} and ${b.text} do not touch`);
   assert.deepEqual(seen.buttons.map(b=>b.act),game==='shooter'?['pause','mute','view','close']:['pause','close'],`${label}: the buttons on the panel`);
@@ -83,7 +83,7 @@ const fs=require('node:fs');
     const {context,page}=await open(game,{view:'cabinet',viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});await play(page,game);await settled(page,game,'cabinet');
     const {dialog}=GAMES[game],cdp=await context.newCDPSession(page),touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
     const stick=()=>page.evaluate(d=>[...document.querySelectorAll(`${d} .arcade-booth .arcade-part`)].filter(p=>/play-(stick|eye)/.test(p.style.backgroundImage)&&p.style.visibility!=='hidden').map(p=>p.style.backgroundPosition).join(),dialog);
-    assert.equal(await page.locator(dialog).getAttribute('data-full'),null,'the machine takes the place of full screen');if(game==='maze')assert(!await page.locator('.maze-pad').isVisible(),'no arrows over the machine');
+    if(game==='shooter')assert.equal(await page.locator(dialog).getAttribute('data-full'),null,'the machine takes the place of full screen');else assert.equal(await page.locator(dialog).getAttribute('data-tall'),'','upright, the maze has a tall glass'); // and inside it the near view of the full screenif(game==='maze')assert(!await page.locator('.maze-pad').isVisible(),'no arrows over the machine');
     await page.waitForTimeout(1200);assert.equal(await page.locator(dialog).getAttribute('data-state'),'playing');assert.equal(await stick(),'','the stick stands');
     const seen=[];for(const way of [-1,1]){await touch('touchStart',195,640);for(let i=1;i<=6;i++){await touch('touchMove',195+way*i*12,640);await page.waitForTimeout(16);}seen.push(await stick());await touch('touchEnd');await page.waitForTimeout(80);assert.equal(await stick(),'',`${game}: the stick springs back`);}
     assert(seen[0]&&seen[1]&&seen[0]!==seen[1],`${game}: the stick leans to the side the finger goes (${seen})`);await context.close();
@@ -109,19 +109,19 @@ const fs=require('node:fs');
     await context.close();
    }
   },
-  /* The same seed and the same keys give the same run in both views: the clock is held, and every picture is one sixtieth of a second later. */
+  /* The same seed and the same keys give the same run in both views: the clock is held, and every picture is a hair over two whole steps of the game later, so the moment Start is pressed makes no difference. */
   async same(){
    for(const game of ['maze','shooter']){
     const runs=[];for(const way of ['cabinet','standard']){
      const {context,page}=await open(game,{view:way});await page.addInitScript(([g,dialog])=>{
       const start=1e9;let now=0,frames=0,hold=false;const real=window.requestAnimationFrame.bind(window),plain=performance.now.bind(performance);
-      performance.now=()=>hold?now:plain();Date.now=()=>1700000000000;window.requestAnimationFrame=f=>real(t=>f(hold?now:t));
+      window.holdClock=()=>{hold=true;now=1e6;};performance.now=()=>hold?now:plain();Date.now=()=>1700000000000;window.requestAnimationFrame=f=>real(t=>f(hold?now:t));
       const keys={maze:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'],shooter:['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']}[g];let last='';
       const send=(type,key)=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent(type,{key,bubbles:true,cancelable:true}));
-      window.runs={trace:[]};const beat=()=>{real(beat);const d=document.querySelector(dialog);if(!d||d.dataset.state!=='playing')return;const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;if(!x)return;if(!hold){hold=true;now=plain();}
-       if(runs.trace.length>=60)return;now+=1000/60;frames++;if(frames%37===1){if(last)send('keyup',last);last=keys[(frames/37|0)*7%4];send('keydown',last);}if(frames%15===0){const p=x.ship||x.pac;runs.trace.push([frames,x.score,x.lives,+x.time.toFixed(4),p&&+(p.x??p.t??0).toFixed?.(3)]);}};real(beat);
+      window.runs={trace:[]};const beat=()=>{real(beat);if(hold)now+=1000/60+.0002;const d=document.querySelector(dialog);if(!d||d.dataset.state!=='playing')return;const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;if(!x)return;
+       if(runs.trace.length>=60)return;frames++;if(frames%37===1){if(last)send('keyup',last);last=keys[(frames/37|0)*7%4];send('keydown',last);}if(frames%15===0){const p=x.ship||x.pac;runs.trace.push([frames,x.score,x.lives,+x.time.toFixed(4),p&&+(p.x??p.t??0).toFixed?.(3)]);}};real(beat);
      },[game,GAMES[game].dialog]);
-     await page.reload();await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);await play(page,game);await page.waitForFunction(()=>window.runs.trace.length>=60,null,{timeout:60000});assert.equal(await view(page,game),way);runs.push(await page.evaluate(()=>window.runs.trace));await context.close();
+     await page.reload();await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);await page.locator('#play-game').evaluate(b=>b.click());await page.locator(GAMES[game].dialog).waitFor({state:'visible'});await settled(page,game,way);await page.evaluate(()=>holdClock());await GAMES[game].start(page);await page.waitForFunction(()=>window.runs.trace.length>=60,null,{timeout:60000});assert.equal(await view(page,game),way);runs.push(await page.evaluate(()=>window.runs.trace));await context.close();
     }
     assert(runs[0].at(-1)[1]>0,`${game}: something happened in the run`);assert.deepEqual(runs[0],runs[1],`${game}: the same run in both views`);console.log(`${game}: 900 pictures, ${runs[0].at(-1)[1]} points in both views`);
    }

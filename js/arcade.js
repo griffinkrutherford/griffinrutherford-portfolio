@@ -150,10 +150,10 @@
     const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160],
-            view: {dialog: '.maze-dialog', panel: '.maze-panel', stage: '.maze-stage', side: '.maze-hud', sign: .45, whole: .8, grow: [-.1, .02, .36], reach: [.336, .262, .21], keep: .7, display: [-.25, -.2055, .5, .04],
+            view: {dialog: '.maze-dialog', panel: '.maze-panel', stage: '.maze-stage', side: '.maze-hud', sign: .66, whole: .8, crown: -.206, grow: [-.1, .02, .36], reach: [.336, .262, .21], keep: .7, display: [-.25, -.2055, .5, .04],
                 keys: {pause: [-.158, .214, .1, .038], close: [.07, .214, .1, .038]}, buttons: {left: ['enter'], right: ['p', 'm']}}},
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270],
-            view: {dialog: '.kv-dialog', panel: '.kv-panel', stage: '.kv-stage', side: '.kv-side', follow: true, sign: .543, whole: .72, reach: [.385, .36, .28], keep: .66, strip: 20,
+            view: {dialog: '.kv-dialog', panel: '.kv-panel', stage: '.kv-stage', side: '.kv-side', follow: true, sign: .55, whole: .72, crown: -.278, ticker: '.kv-hint', reach: [.385, .36, .28], keep: .66, strip: 20,
                 keys: {pause: [-.267, .302, .1, .036], mute: [-.104, .302, .1, .036], view: [.014, .302, .09, .036], close: [.17, .302, .09, .036]}, buttons: {fire: [' ', 'z', 'j', 'touch'], color: ['shift', 'x', 'k']}},
             styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-samples.js', 'js/arcade-synth.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
     ];

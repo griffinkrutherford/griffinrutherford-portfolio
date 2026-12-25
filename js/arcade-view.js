@@ -78,13 +78,15 @@ window.ArcadeView = (() => {
         /* The largest whole size at which the machine shows all it has to: sign, score, glass and the buttons on its panel. Nothing stands beside
            it. `strip` (game pixels) is the score line at the top of the glass, above the game's own picture; the glass is larger by that much.
            Distances are in metres from the middle of the glass. */
+        /* On a phone the sign is a little smaller than the machine it stands on, so that its name has air on both sides. */
+        const crown = unit => innerWidth < 700 && innerHeight > innerWidth ? Math.min(1, (innerWidth - 16) / (view.sign * unit)) : 1;
         function layout() {
             const [w, h] = game.screen, [wide, high] = sheet.screen, step = 1 / (devicePixelRatio || 1), W = innerWidth, H = innerHeight, strip = view.strip || 0, metre = (h + strip) / high;
             if (stretched()) { // the machine as wide as the phone, and its glass as tall as the sign and the panel leave it
-                const snap = v => Math.round(v / step) * step, gw = snap(W * .93), unit = gw / wide, gh = snap(Math.min(gw * 2, H - (view.reach[0] + view.grow[2] - high) * unit)), spare = H - (view.reach[0] + view.grow[2] - high) * unit - gh, cy = snap(spare / 2 + view.reach[0] * unit), left = snap((W - gw) / 2);
+                const snap = v => Math.round(v / step) * step, gw = snap(W * .93), unit = gw / wide, above = (view.reach[0] + view.crown) * crown(unit) - view.crown, rest = H - 6 - (above + view.grow[2] - high) * unit, gh = snap(Math.min(gw * 2, rest)), cy = snap((rest - gh) / 2 + 6 + above * unit), left = snap((W - gw) / 2);
                 return {unit, size: Math.max(1, Math.floor(unit * high / h / step + .01)) * step, left, top: cy - high * unit / 2, gw, gh, cx: left + gw / 2, cy, extra: gh - high * unit};
             }
-            const upright = H > W, across = upright ? W >= 700 ? view.whole : view.sign : 0, [top, foot, least] = view.reach; // a tablet shows the machine from side to side, a phone the name on the sign
+            const upright = H > W, across = upright ? W >= 700 ? view.whole : view.sign * .86 : 0, [top, foot, least] = view.reach; // a tablet shows the machine from side to side, a phone the name on the sign
             const fits = (k, above, wide) => k * step * metre * (above + foot) <= H && w * k * step <= W && k * step * metre * wide <= W;
             const most = above => { let k = 0; while (fits(k + 1, above, across)) k++; return W < 700 && w * k * step < W * .55 && fits(k + 1, above, 0) ? k + 1 : k; }; // rather a letter less on the sign than half a glass
             const all = most(top), near = most(least), k = all >= near * view.keep ? all : near; // a low window comes closer to the glass
@@ -108,7 +110,7 @@ window.ArcadeView = (() => {
                 place = layout(); if (place) dialog.dataset.glass = place.gw < 420 ? 'tiny' : place.gw < 900 ? 'small' : 'large';
             }
             if (!now || !place) { if (on) { on = false; place = null; delete dialog.dataset.view; dialog.removeAttribute('data-tall'); side.removeAttribute('style'); for (const act in view.keys) actor(act)?.removeAttribute('style'); rest(); refit(); } return; }
-            const {unit, size, left, top, gw, gh, cx, cy, extra = 0} = place, low = y => cy + y * unit + (y > 0 ? extra : 0), box = sheet.close.box, [wide, high] = sheet.screen, css = (el, x, y, w, h) => Object.assign(el.style, {left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`}), dots = v => Math.round(v * devicePixelRatio) / devicePixelRatio;
+            const {unit, size, left, top, gw, gh, cx, cy, extra = 0} = place, q = crown(unit), low = y => cy + y * unit + (y > 0 ? extra : 0), edge = cy + view.crown * unit, box = sheet.close.box, [wide, high] = sheet.screen, css = (el, x, y, w, h) => Object.assign(el.style, {left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`}), dots = v => Math.round(v * devicePixelRatio) / devicePixelRatio;
             for (const [name, v] of Object.entries({'glass-left': left, 'glass-top': top, 'glass-wide': gw, 'glass-high': gh, 'glass-pixel': size})) dialog.style.setProperty(`--${name}`, `${v}px`);
             dialog.toggleAttribute('data-tall', !!extra); css(dark, cx - wide * unit / 2, cy - high * unit / 2, wide * unit, high * unit + extra);
             // The score: at the top of the glass, or on a lit display of its own.
@@ -117,15 +119,14 @@ window.ArcadeView = (() => {
             // The buttons on the panel. What a finger may touch is never smaller than 44 pixels, even where the button is.
             for (const [act, [x, y, w, h]] of Object.entries(view.keys)) {
                 const el = actor(act), bw = dots(w * unit), bh = dots(h * unit), tw = Math.max(44, bw), th = Math.max(44, bh); if (!el) continue;
-                css(el, dots(cx + (x + w / 2) * unit - tw / 2) - line.x, dots(Math.min(low(y), innerHeight - th)) - line.y, tw, th);
+                css(el, dots(clamp(cx + (x + w / 2) * unit - tw / 2, 6, innerWidth - 6 - tw)) - line.x, dots(Math.min(low(y), innerHeight - th)) - line.y, tw, th);
                 el.style.setProperty('--plate-w', `${bw}px`); el.style.setProperty('--plate-h', `${bh}px`); el.style.fontSize = `${8 * Math.max(1, Math.floor((bw - 10) / (act === 'pause' ? 48 : 40)))}px`;
             }
             // Text pages without a drawing may be larger than the glass: they hang in front of the machine.
             const u = window.Arcade?.pixels?.ui || 1.5, mw = Math.min(innerWidth - 16, Math.max(gw, 300 * u)), mh = Math.min(innerHeight - 16, Math.max(gh, 330 * u));
             for (const [name, v] of Object.entries({left: clamp(cx - mw / 2, 8, innerWidth - 8 - mw), top: clamp(top + gh / 2 - mh / 2, 8, innerHeight - 8 - mh), wide: mw, high: mh})) dialog.style.setProperty(`--menu-${name}`, `${dots(v)}px`);
-            const image = booth.firstChild; css(image, cx + box[0] * unit, cy + box[1] * unit, box[2] * unit, box[3] * unit); grow(image, extra, unit, box);
-            for (const {el, box: b} of Object.values(parts)) css(el, cx + b[0] * unit, low(b[1]), b[2] * unit, b[3] * unit);
-            dialog.toggleAttribute('data-aside', innerWidth - cx - view.whole / 2 * unit >= 262); // room for Luna's card in the dark on the right
+            const image = booth.firstChild; css(image, cx + box[0] * unit, cy + box[1] * unit, box[2] * unit, box[3] * unit); grow(image, extra, unit, box); sign(image, q, edge, cx);
+            for (const {el, box: b} of Object.values(parts)) if (b[1] + b[3] / 2 < view.crown) css(el, cx + b[0] * unit * q, edge + (b[1] - view.crown) * unit * q, b[2] * unit * q, b[3] * unit * q); else css(el, cx + b[0] * unit, low(b[1]), b[2] * unit, b[3] * unit);
             on = true; if (waiting) return;
             if (!shining) { shining = setInterval(shine, 1000); shine(); }
             if (!walked && state === 'playing') {
@@ -133,10 +134,17 @@ window.ArcadeView = (() => {
             }
             refit();
         }
+        let top = null;
+        function sign(image, q, edge, cx) {
+            const at = edge - parseFloat(image.style.top); if (q === 1) { if (top) top.hidden = true; return; }
+            if (!top) { top = image.cloneNode(); image.after(top); }
+            top.hidden = false; Object.assign(top.style, {left: image.style.left, top: image.style.top, width: image.style.width, height: image.style.height, clipPath: `inset(0 0 ${parseFloat(image.style.height) - at}px 0)`, transformOrigin: `${cx - parseFloat(image.style.left)}px ${at}px`, transform: `scale(${q})`});
+            const foot = /inset\(0(?:px)? 0(?:px)? ([\d.]+)px/.exec(image.style.clipPath)?.[1] || 0; image.style.clipPath = `inset(${at}px 0 ${foot}px 0)`;
+        }
         /* The taller machine: its picture is cut at the glass, the lower part moves down, and the frame of the glass is repeated in between. Drawn once. */
         let lower = null, between = null;
         function grow(image, extra, unit, box) {
-            if (!extra) { if (lower) { lower.hidden = between.hidden = true; image.style.clipPath = ''; } return; }
+            image.style.clipPath = ''; if (!extra) { if (lower) lower.hidden = between.hidden = true; return; }
             if (!lower) { lower = image.cloneNode(); between = document.createElement('canvas'); image.after(between, lower); }
             const [from, to] = view.grow, ratio = devicePixelRatio || 1, high = parseFloat(image.style.height), at = (to - box[1]) * unit, dots = v => Math.round(v * ratio) / ratio, top = dots(parseFloat(image.style.top) + at), tall = dots(extra);
             lower.hidden = between.hidden = false; Object.assign(lower.style, {left: image.style.left, width: image.style.width, height: image.style.height, top: `${top - at + tall}px`, clipPath: `inset(${at}px 0 0 0)`}); image.style.clipPath = `inset(0 0 ${high - at}px 0)`;
@@ -156,6 +164,20 @@ window.ArcadeView = (() => {
             sip.clearRect(0, 0, 4, 4); sip.drawImage(canvas, 0, 0, 4, 4);
             const d = sip.getImageData(0, 0, 4, 4).data, sum = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) sum[i % 4] += d[i];
             const high = Math.max(...sum, 1), low = Math.min(...sum); booth.style.color = `rgb(${sum.map(v => Math.round(50 + 205 * (v - low * .8) / (high - low * .8 || 1))).join()})`;
+        }
+
+        /* What the game has to say runs on the lit line, a few words at a time, instead of over the game. */
+        const hint = view.ticker && find(view.ticker), says = document.createElement('p'); let page = 0, turning = 0, told = '';
+        if (hint) { says.className = 'arcade-says'; says.hidden = true; says.setAttribute('aria-hidden', 'true'); side.append(says); new MutationObserver(tell).observe(hint, {attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true}); }
+        function tell() {
+            const text = hint.hidden ? '' : hint.textContent.trim(); if (text === told) return; told = text; clearInterval(turning); page = 0; says.hidden = !text; side.toggleAttribute('data-says', !!text); if (!text) return;
+            const lines = []; // one clause at a time, and a long one in parts of about the same length
+            for (const clause of text.match(/[^.,!?]+[.,!?]*/g) || [text]) {
+                const all = clause.trim(); let most = all.length <= 22 ? 22 : Math.min(22, Math.ceil(all.length / Math.ceil(all.length / 22)) + 2), line = '';
+                for (const word of all.split(/\s+/)) if (line && (line + ' ' + word).length > most) { lines.push(line); line = word; } else line = (line + ' ' + word).trim();
+                if (line) lines.push(line);
+            }
+            says.textContent = lines[0]; if (lines.length > 1) turning = setInterval(() => { if (dialog.dataset.state === 'playing') says.textContent = lines[page = (page + 1) % lines.length]; }, 1500);
         }
 
         /* ---------- The player's hands ---------- */
@@ -180,6 +202,14 @@ window.ArcadeView = (() => {
         }, true);
         for (const type of ['pointerup', 'pointercancel']) dialog.addEventListener(type, letGo, true);
         addEventListener('blur', letGo);
+        // A gamepad has no events: while the game is played, the machine looks at it now and then.
+        let gripped = '';
+        setInterval(() => {
+            const pad = on && dialog.dataset.state === 'playing' && !document.hidden && navigator.getGamepads?.().find?.(Boolean); if (!pad) return;
+            const at = i => !!pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes, ways = [at(14) || x < -.4 ? 'l' : '', at(15) || x > .4 ? 'r' : '', at(12) || y < -.4 ? 'u' : '', at(13) || y > .4 ? 'd' : ''].join(''), now = `${ways} ${at(0)} ${at(1) || at(2)}`;
+            if (now === gripped) return; gripped = now; held.clear(); for (const way of ways) held.add(way); stick();
+            const names = Object.keys(view.buttons || {}); pose(names[0], at(0) ? 'down' : ''); if (names[1]) pose(names[1], at(1) || at(2) ? 'down' : '');
+        }, 60);
 
         /* ---------- When to look again ---------- */
 

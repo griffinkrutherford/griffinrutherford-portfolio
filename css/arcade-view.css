@@ -110,10 +110,8 @@ dialog[data-view="cabinet"]:has(:is(.maze-stage, .kv-stage):focus-visible) .arca
 
 /* On the glass a swipe is the only way to walk, unless the arrows are out already. */
 .maze-dialog[data-view="cabinet"] .maze-overlay [data-act="pad"] { display: none; }
-/* Luna's card stands beside the machine, never on its glass; where there is no room beside it, it stays away. */
+/* Nothing stands beside the machine or over its glass; Luna's card is on the full screen. */
 dialog[data-view="cabinet"] .luna-card { display: none !important; }
-.kv-dialog[data-view="cabinet"][data-aside] .kv-stage:has(.luna-card), .kv-dialog[data-view="cabinet"][data-aside] .kv-screen[data-drawn]:has(.luna-card) { overflow: visible; }
-.kv-dialog[data-view="cabinet"][data-aside] .kv-screen[data-drawn] > .luna-card { display: grid !important; left: calc(100vw - 258px - var(--glass-left)); right: auto; top: auto; bottom: 0; width: 240px; }
 /* aMAZEment on an upright phone: a taller glass, and the game's near view in it (js/maze-camera.js). */
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-stage { inset: var(--glass-top) auto auto var(--glass-left); overflow: hidden; }
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-around { display: none; } /* the machine is what stands around it */
@@ -125,3 +123,8 @@ dialog[data-view="cabinet"] .luna-card { display: none !important; }
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-hud > .maze-stats > div { display: block; }
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-hud > .maze-stats [data-hud="score"] { font-size: calc(var(--dot) * 8); }
 [data-view="cabinet"][data-tall] .maze-swipe { top: 0; bottom: auto; } /* the map lies at the foot */
+/* Hints on the lit line: they take the place of the ship's own numbers for a moment. */
+.arcade-says { display: none; }
+[data-view="cabinet"][data-view] .arcade-says:not([hidden]) { display: block; position: absolute; left: 0; right: 0; bottom: 0; margin: 0; color: #ffe7a3; font: 400 calc(var(--dot) * 8)/calc(var(--dot) * 10) var(--pixel-font); text-align: center; white-space: nowrap; }
+[data-view="cabinet"][data-view] [data-says] > .kv-stats > div:nth-child(n+3) { visibility: hidden; }
+.kv-dialog[data-view="cabinet"] .kv-hint { visibility: hidden; }

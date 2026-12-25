@@ -1292,7 +1292,9 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * unit);
         if (full) {
             ui.dialog.removeAttribute('data-spread'); ui.side.dataset.trim = '0'; fillScreen();
-            ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight}px`);
+            // On a wide window the buttons of a menu hang beside the picture, out of their bar: what is only text starts below them.
+            const line = ui.side.offsetTop + ui.side.offsetHeight, hangs = state === 'playing' ? 0 : ui.side.querySelector('[data-act="close"]').getBoundingClientRect().bottom - ui.panel.getBoundingClientRect().top;
+            ui.panel.style.setProperty('--below', `${Math.max(line, Math.ceil(hangs))}px`);
             snug(); if (!loop.running) view.draw(game || demo.game, 5);
             menu.fit();
             return;

@@ -153,7 +153,7 @@ window.MazeMenu = (() => {
         const DOORWAY = ['play', 'modes', 'map', 'scores', 'more'], NAMES = {play: 'Play', modes: 'Skill', map: 'Map', scores: 'Scores', more: 'More'};
         /* Where every house or floor is; the same numbers place the buttons. */
         function plan(m) {
-            const {W, H} = m, foot = H - (upright(m) ? 34 : 30);
+            const {W, H} = m, foot = H - (upright(m) ? 46 : 30); // upright the street has room for a line of its own above the way to the next street
             if (!upright(m)) return {foot, homes: DOORWAY.map((act, i) => ({act, x: 2 + i * 57, y: [70, 84, 76, 88, 80][i], w: 54, foot}))};
             const top = Math.max(96, Math.min(112, Math.round(H * .26))), low = Math.floor((foot - top) * .27), floor = (foot - top - low) / 4;
             return {foot, top, homes: DOORWAY.map((act, i) => { const y = i ? Math.round(top + (4 - i) * floor) : foot - low; return {act, x: 12, y, w: 156, foot: i ? Math.round(top + (5 - i) * floor) : foot}; })};
@@ -203,7 +203,7 @@ window.MazeMenu = (() => {
                     if (el.dataset.step && box) pen.arrow(el.dataset.step === '-1' ? 3 : m.W - 4, arrowY(m), el.dataset.step === '-1' ? 'left' : 'right', on ? LIT : CREAM, 6);
                     if (act === 'street' && box) { const x = box[0] + box[2] / 2, y = m.H - 17; pen.box(x - 1, y + 8, 3, 9, INK); sign(pen, 'Home street', x, y - 4, on); } // to the next street
                 }
-                if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Press start', tall ? 6 : m.W / 2 - 12, m.H - (tall ? 36 : 14), LIT, tall ? {edge: INK} : SHADED);
+                if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Press start', tall ? m.W / 2 : m.W / 2 - 12, m.H - (tall ? 36 : 14), LIT, SHADED);
             }
         };
         /* Nobody there: the game plays by itself, then hangs out its table, then waits again. */
@@ -375,6 +375,7 @@ window.MazeMenu = (() => {
             place: m => place(m, tags(m, ['resume'], PAUSED, {...(upright(m) ? {x: 6, w: 168, cols: 2} : {x: 3, w: 282, cols: 4}), y: arch(m).tall + 24, foot: m.H - 26})),
             draw(pen, m) {
                 stitched(pen, m); heap(pen, m); purseMouth(pen, m, m.frozen);
+                if (upright(m)) { const {left, right, top} = m.out, strap = Math.ceil(m.tap * 1.25); pen.box(-left, -top, left + m.W + right, strap, INK); pen.box(-left, strap - top, left + m.W + right, 2, BRASS); } // the strap: Sound and Close lie on it, not on the maze
                 for (const item of m.items) if (item.box) tag(pen, m, item, item.act === 'resume');
                 const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean).join('  '), y = m.H - 22; pen.box(-m.out.left, y - 3, m.out.left + m.W + m.out.right, m.info.code ? 25 : 14, INK); pen.text(facts, m.W / 2, y, CREAM, CENTER); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
             }

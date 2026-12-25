@@ -87,7 +87,7 @@
 
         /* World 3: two colours. */
         {id: '3-1', world: 'w3', kind: 'formation', name: 'Red Ink, Blue Ink', intensity: .25, rules: {beat: true, hue: 'rows'}, dives: .9, fire: .8, next: '3-2',
-            grid: ['...hh...', '.wkwwkw.', 'wggggggw', 'gggccggg'], entries: [e('swoop'), e('~swoop'), e('dive', 6), e('~dive', 6)]},
+            grid: ['...hh...', '.wkwwkw.', 'wggggggw', 'gggccggg'], entries: [e('swoop', 8, .24), e('~swoop', 8, .24), e('dive', 6), e('~dive', 6)]},
         {id: '3-2', world: 'w3', kind: 'dance', name: 'Partners', intensity: .4, rules: {hue: 'halves'}, next: '3-3', waves: dance([['petals', '~petals'], 'ribbon', ['eight', '~eight'], 'spiral', ['knot', '~knot']])},
         {id: '3-3', world: 'w3', kind: 'scroll', name: 'Falling Shelves', intensity: .6, rules: {beat: true, hue: 'waves'}, fire: 1, speed: 80, next: '3-B',
             waves: [w(0, 'drifter', 'weave', 7, .3, {hue: 0}), w(3, 'drifter', '~weave', 7, .3, {hue: 1}), w(6, 'rock', null, 4, .5, {xs: [150, 110, 70, 30]}), w(8, 'wing', 'cross', 7, .22, {hue: 0}), w(9.6, 'wing', '~cross', 7, .22, {hue: 1}), w(12, 'heavy', 'slide', 3, .7, {hue: 1}), w(14, 'courier', '~slide', 2, .7), w(15, 'splitter', 'plunge', 5, .45, {hue: 0}), w(18, 'splitter', '~plunge', 5, .45, {hue: 1}), w(21, 'rock', null, 3, .4, {xs: [50, 90, 130]}), w(22.5, 'wing', 'hook', 8, .22, {hue: 1}), w(24.5, 'wing', '~hook', 8, .22, {hue: 0}), w(27, 'drifter', 'arch', 8, .26, {hue: 0})]},
@@ -123,7 +123,7 @@
 
         /* World 7: everything at once. */
         {id: '7-1', world: 'w7', kind: 'formation', name: 'The Shape of the Hole', intensity: .6, rules: {beat: true, dark: true, hue: 'rings', wells: [{x: 90, y: 150, pull: 1000, sway: 50, rate: .4}]}, dives: 1.1, fire: 1, next: '7-2',
-            grid: ['.hkhhkh.', 'wwwwwwww', 'wsggggsw', '.gsggsg.'], entries: [e(['coil', '~coil'], 8, .2), e(['orbit', '~orbit'], 8, .2), e(['snake', '~snake'], 7), e('dive', 7)]},
+            grid: ['.hkhhkh.', 'wwwwwwww', 'wsggggsw', '.gsggsg.'], entries: [e(['coil', '~coil'], 8, .32), e(['orbit', '~orbit'], 8, .32), e(['snake', '~snake'], 7), e('dive', 7)]},
         {id: '7-2', world: 'w7', kind: 'dance', name: 'Dance for Nobody', intensity: .75, rules: {wrap: true, hue: 'halves'}, next: '7-B', waves: dance(['spiral', ['knot', '~knot'], ['petals', '~petals'], 'rose', ['spiral', '~spiral']])},
         {id: '7-B', world: 'w7', kind: 'boss', boss: 'b7', name: 'Boss', intensity: .9, rules: {beat: true}, next: '7-F'},
         {id: '7-F', world: 'w7', kind: 'boss', boss: 'final', name: 'Boss', intensity: 1, final: true, rules: {beat: true}, next: null, onward: '8-1'}

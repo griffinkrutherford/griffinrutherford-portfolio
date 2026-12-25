@@ -709,12 +709,14 @@
     }
 
     /* A small gamepad reader: the stick or the cross steers, A presses, B goes back, Start pauses. */
-    let padTimer = 0, padWas = '';
+    let padTimer = 0, padWas = '', padMenu = false;
     function readPad() {
         const pad = [...(navigator.getGamepads?.() || [])].find(Boolean);
-        if (!pad || screens?.drawn) return; // a drawn menu reads it itself
+        if (!pad) return;
+        if (screens?.drawn) { padMenu = true; return; } // a drawn menu reads it itself
         const on = i => pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes;
         const now = on(12) || y < -0.55 ? 'ArrowUp' : on(13) || y > 0.55 ? 'ArrowDown' : on(14) || x < -0.55 ? 'ArrowLeft' : on(15) || x > 0.55 ? 'ArrowRight' : on(0) ? 'a' : on(1) ? 'b' : on(9) ? 'start' : '';
+        if (padMenu) { padMenu = false; padWas = now; return; } // what is still held was pressed for the menu
         if (now === padWas) return;
         padWas = now;
         const active = ui.dialog.contains(document.activeElement) ? document.activeElement : ui.stage;

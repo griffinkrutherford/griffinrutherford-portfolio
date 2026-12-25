@@ -699,6 +699,11 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* Any standard pad: stick or cross flies, A fires, B or X changes colour, a shoulder button fuses, Start pauses. */
     let padSeen = false;
     window.addEventListener('gamepadconnected', () => { padSeen = true; });
+    /* Whatever is held as the flight begins was pressed for the menu: it counts only once it is pressed again. */
+    function holdPad() {
+        const pad = navigator.getGamepads?.().find?.(Boolean); if (!pad) return; padSeen = true;
+        const on = i => !!pad.buttons[i]?.pressed; [on(0) || on(7), on(1) || on(2), on(9), on(3), on(8), on(4) || on(5)].forEach((down, i) => { padNow[i] = down; });
+    }
     function readPad() {
         padRise = 0;
         if (!padSeen) return 0;
@@ -952,7 +957,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function play() {
         state = 'playing'; ui.dialog.dataset.state = 'playing';
         menu.hide(); ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
-        window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
+        window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); holdPad(); loop.start();
     }
     /* The Pause button, P and Start: while the last boss is the picture, that is its switch. Losing the window always pauses. */
     const pauseOrPower = () => { if (state === 'paused') resume(); else if (game?.state === 'credits') skipCredits = true; else if (borrowed.power) { pressed.power = true; ui.stage.focus({preventScroll: true}); } else pause(); };

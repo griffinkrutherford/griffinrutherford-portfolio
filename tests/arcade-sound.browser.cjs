@@ -101,7 +101,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    const go=id=>page.evaluate(id=>{const g=ShooterGame.game;g.lives=9;g.begin(id);g.ship.safe=1e9;},id);
    for(const [id,file] of [['2-1','void/w2'],['2-B','void/boss'],['6-1','void/w6'],['10-1','void/w10'],['10-F','void/last']]){const t=Date.now();await go(id);await until(page,file,60000);console.log(`  ${id}: its own music after ${((Date.now()-t)/1000).toFixed(1)} s`);}
    const void_=await told();console.log('  Kaleidovoid, ms: quiet after Play',void_.first,'longest silence later',void_.gap);assert(void_.gap<250,'the music never stops again');
-   await page.evaluate(()=>{clearInterval(ear);ShooterGame.close();});await page.locator('.arcade-bar .is-next').click();await watch();await page.locator('#play-game').click();await until(page,'maze/street',60000);await page.waitForTimeout(500);
+   await page.evaluate(()=>{clearInterval(ear);ShooterGame.close();});await page.locator('.arcade-bar .is-next').click();await watch();await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').waitFor();await page.locator('.maze-screens [data-act="play"]').click();await until(page,'maze/street',60000);await page.waitForTimeout(500);
    const maze=await told();console.log('  aMAZEment, ms: quiet after Play',maze.first,'longest silence later',maze.gap);assert(maze.gap<250);await context.close();
   });
   /* One direction may end at a wall, sooner on a busy machine: keep turning until enough coins are eaten, whatever the maze. */

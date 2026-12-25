@@ -118,9 +118,9 @@ const fs=require('node:fs');
    for(let i=0;i<2;i++){await page.locator('#play-game').tap();await up(true);await back();await up(false);await wait(200);assert.equal(page.url(),here);assert.equal(await page.locator(`${box}[open]`).count(),0,'no game behind it');assert.equal(await mark(),false,'nothing stays in the history');}
    await page.locator('#play-game').tap();await up(true);await wait(450);await page.locator('[data-warning="go"]').tap();await page.waitForSelector(`${box}[open]`);await wait(200);assert.equal(await mark(),true,'the game has the gesture now');
    if(game==='shooter'){
-    await page.locator('.kv-screen [data-act="help"]').tap();await page.locator('.kv-screen [data-act="warning"]').tap();await up(true);await back();await up(false);await page.waitForSelector('.kv-dialog[open][data-state="help"]');await wait(100);assert.equal(await mark(),true);
+    await page.locator('.kv-screen [data-act="more"]').tap();await page.locator('.kv-screen [data-act="warning"]').tap();await up(true);await back();await up(false);await page.waitForSelector('.kv-dialog[open][data-state="more"]');await wait(100);assert.equal(await mark(),true);
     await back();await page.waitForSelector('.kv-dialog[open][data-state="title"]');
-   }else{await back();await page.waitForSelector('.maze-dialog[data-state="paused"]');}
+   }else{await page.locator('.maze-screens [data-act="play"]').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await back();await page.waitForSelector('.maze-dialog[data-state="paused"]');}
    await back();await page.waitForFunction(box=>!document.querySelector(box).open,box);await wait(200);assert.equal(page.url(),here);assert.equal(await mark(),false);await context.close();
   }
   assert.deepEqual(errors,[]);console.log(`PASS (${tag})`);

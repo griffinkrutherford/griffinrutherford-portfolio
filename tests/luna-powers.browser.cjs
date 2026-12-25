@@ -18,7 +18,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  };
  const fly=async(page,id)=>{
   await page.locator('.arcade-bar .is-next').first().click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');
-  await page.locator('.kv-screen [data-act="map"]').click();await page.locator(`[data-value="${id}"]`).click();await page.locator('[data-act="from"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');
+  await page.locator('.kv-screen [data-act="map"]').click();await page.locator(`[data-value="${id}"]`).click();if(await page.evaluate(()=>document.querySelector('.kv-dialog').dataset.state==='map'))await page.locator('[data-act="from"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');
   await page.evaluate(()=>{const g=ShooterGame.game;g.lives=9;g.ship.safe=1e9;});
  };
  const helmet=page=>page.evaluate(()=>{const g=ShooterGame.game;Object.assign(g.items[0],{on:true,kind:'luna',x:g.ship.x,y:g.ship.y-60,t:0,high:false});});

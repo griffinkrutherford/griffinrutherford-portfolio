@@ -34,7 +34,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
  const pick=async(page,name)=>{for(let i=0;i<3;i++){if((await page.locator('.maze-card .arcade-bar .arcade-name').innerText()).toLowerCase().includes(name))break;await page.locator('.maze-card .arcade-bar .is-next').click();await page.waitForTimeout(900);}};
  const title=async page=>{await pick(page,'kaleido');await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');};
  const flying=async page=>{await title(page);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;});await sounding(page);};
- const walking=async page=>{await pick(page,'amaze');await page.locator('#play-game').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await sounding(page);};
+ const walking=async page=>{await pick(page,'amaze');await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await sounding(page);};
  const heardAgain=async(page,what,most=4000)=>{const ms=await sounding(page,8000);console.log(`   ${what}: ${ms<0?'silent for good':`heard again after ${ms} ms`}`);check(`${what} comes back`,ms>=0&&ms<most+400);};
  try{
   await part('outside',async()=>{

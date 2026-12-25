@@ -802,6 +802,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         get stage() { return game?.stage.id || home.id; }, get label() { return label(stageOf(this.stage)); }, get won() { return !!game && game.state === 'ending'; }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
         get hues() { const {palette} = worldOf(stageOf(state === 'over' ? this.stage : home.id)); return [palette.bullet, palette.hues[0], palette.hues[1], bright(palette.primary, 210), bright(palette.secondary, 210)]; },
         get worlds() { return WORLDS.filter(w => STAGES.some(s => s.world === w.id && codes.isOpen(s.id))).map(w => ({id: w.id, name: w.name, hue: bright(w.palette.primary, 210), stops: STAGES.filter(s => s.world === w.id).map(s => ({id: s.id, name: nameOf(s), kind: s.kind, high: s.id.endsWith('+'), open: codes.isOpen(s.id), cleared: cleared.has(s.id)}))})).concat(PLACES.map(place => ({id: place.id, name: place.name, hue: bright(place.palette.primary, 210), stops: ASIDE.filter(s => (s.place || s.world) === place.id && isOpen(s.id)).map(s => ({id: s.id, label: label(s), name: nameOf(s), kind: s.kind, high: false, open: true, cleared: cleared.has(s.id)}))})).filter(place => place.stops.length)); },
+        fighter: id => squadLook.picture(id), met: id => fighters.has(id),
         choose: id => choose(id), sky: paintSky, scene(ctx, id, time) { paintSky(ctx, stageOf(id).world, time); }
     };
 
@@ -860,19 +861,20 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${lost() ? button('continue', 'Continue', '', true) : place ? button('new', 'New game', '', true) : ''}${lost() ? button('end', 'Back') : button('title', 'Back')}</div>`);
         ui.screen.querySelector('.kv-board').append(window.ArcadeScores.table(board.list(), {place}));
     }
+    const topic = (id, text) => `<button type="button" class="kv-topic" data-act="topic" data-value="${id}">${text}</button>`;
     function toHelp() {
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are. Only the small light in the middle of your ship can be hit.</li>
-                <li><b>Chain</b> Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
-                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
-                <li><b>Captors</b> Shoot one down, and the fighter it holds flies beside you.</li>
-                <li><b>Fuse</b> ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
-                <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
-                <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
+                <li>${topic('fly', 'Fly')} ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are. Only the small light in the middle of your ship can be hit.</li>
+                <li>${topic('chain', 'Chain')} Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
+                <li>${topic('beat', 'Beat')} From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
+                <li>${topic('captors', 'Captors')} Shoot one down, and the fighter it holds flies beside you.</li>
+                <li>${topic('fuse', 'Fuse')} ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
+                <li>${topic('power', 'Power-ups')} Catch a second one while the first still works, and they mix.</li>
+                <li>${topic('capsules', 'Capsules')} Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`);
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -1031,6 +1033,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
+        if (name === 'topic') target.focus({preventScroll: true}); // Safari does not do it on a click
         if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') showMixture(value);

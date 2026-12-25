@@ -6,11 +6,11 @@
  *   ArcadeMenu.create({look: ShooterMenu.create(), info: () => ({...})})
  *     info: {scene(ctx, id, time) paints the sky of a stage, sky(ctx, worldId, time) that of a world, frame: the game's canvas, ship, best, home: a stage id,
  *            hues: five colors, difficulty, difficulties: [{id, name, lives}], worlds: [{id, name, stops: [{id, name, kind, high, open, cleared, clean}]}],
- *            more: is anything still locked, chosen, stage, place, rows, score, chain, touch, first, run: the game itself}
+ *            fighter(id): its picture, met(id): was it ever won, more: is anything still locked, chosen, stage, place, rows, score, chain, touch, first, run: the game itself}
  */
 window.ShooterMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash, ranks} = window.ArcadeMenu;
+    const {canvas, createPen, dither, hash, ranks, fold} = window.ArcadeMenu;
     const W = 180, H = 270, MID = W / 2;
     const INK = '#07040f', NIGHT = '#0a0820', SUN = '#ffd93d', ICE = '#7ffcff', WHITE = '#ffffff', PALE = '#cfc8e6', DIM = '#8a86c8', RIM = '#4a4680', RED = '#ff5c5c';
     const GLASS = {
@@ -435,11 +435,100 @@ window.ShooterMenu = (() => {
         draw(pen, m) { night(pen, m); wheel(pen, MID, 70, 46, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 70, 47, SUN); choices(pen, m, extras(m)); back(pen, m); }
     };
 
+    /* ---------- How to play: seven things, each shown by the thing itself ---------- */
+
+    const NARROW = 11; // from one row of a longer text to the next
+    /* A switch at the foot of a screen: its name and a small box, filled when it is on. */
+    function toggle(pen, m, item, text) {
+        const [x, y, w, h] = item.box, on = item === m.items[m.at], wide = text.length * 8 + 13, left = Math.round(x + (w - wide) / 2), ty = y + (h >> 1) - 4, ink = on ? INK : item.el.disabled ? DIM : WHITE;
+        if (on) pen.box(left - 4, ty - 5, wide + 8, 18, SUN);
+        pen.text(text, left, ty, ink, on ? {} : EDGE); pen.box(left + wide - 9, ty - 1, 9, 9, ink); pen.box(left + wide - 8, ty, 7, 7, on ? SUN : INK); if (item.el.getAttribute('aria-pressed') === 'true') pen.box(left + wide - 7, ty + 1, 5, 5, on ? INK : SUN);
+    }
+    const capsule = (pen, x, y, full = true) => { pen.box(x - 5, y - 3, 11, 7, INK); pen.box(x - 4, y - 2, 9, 5, full ? SUN : RIM); pen.box(x - 3, y - 1, 3, 1, full ? WHITE : DIM); pen.box(x, y - 2, 1, 5, INK); };
+    /* Somebody nobody has won yet is only an outline. */
+    const guest = (m, id) => m.info.met(id) ? m.info.fighter(id) : once(`guest ${id}`, () => { const from = m.info.fighter(id), c = canvas(from.width, from.height), g = c.getContext('2d'); g.drawImage(from, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = DIM; g.fillRect(0, 0, c.width, c.height); return c; });
+    /* The small sign on each of the seven tiles. */
+    const SIGNS = {
+        fly(pen, x, y, ink) { pen.arrow(x, y - 8, 'up', ink, 4); pen.arrow(x, y + 8, 'down', ink, 4); pen.arrow(x - 8, y, 'left', ink, 4); pen.arrow(x + 8, y, 'right', ink, 4); pen.box(x - 1, y - 1, 3, 3, ink); },
+        chain(pen, x, y, ink) { pen.text('x8', x, y - 4, ink, PLAIN); },
+        beat(pen, x, y, ink) { ring(pen, x, y, 8, ink); pen.disc(x, y, 2, ink); },
+        captors(pen, x, y, ink) { ring(pen, x, y - 1, 8, ink); pen.box(x - 3, y - 3, 7, 4, ink); pen.box(x - 1, y - 5, 3, 8, ink); },
+        fuse(pen, x, y, ink) { pen.disc(x - 6, y - 4, 2, ink); pen.disc(x + 6, y - 4, 2, ink); pen.line(x - 4, y - 2, x, y + 3, ink); pen.line(x + 4, y - 2, x, y + 3, ink); pen.disc(x, y + 5, 3, ink); },
+        power(pen, x, y, ink) { for (let i = -7; i <= 7; i++) { const w = 7 - Math.abs(i); pen.box(x - w, y + i, w * 2 + 1, 1, ink); } pen.box(x, y - 7, 1, 15, INK); pen.box(x - 7, y, 15, 1, INK); },
+        capsules(pen, x, y, ink) { for (const dy of [-5, 4]) { pen.box(x - 6, y + dy - 2, 13, 5, ink); pen.box(x, y + dy - 2, 1, 5, INK); } }
+    };
+    /* What happens, in a window w by h: its middle is (0, 0), t runs on, and `sky` is behind it. */
+    const LESSONS = {
+        fly(pen, m, w, h, t) {
+            const x = Math.sin(t * 1.1) * w * .3, y = h / 2 - 14 - (1 + Math.sin(t * .8)) * (h - 28) * .22;
+            for (let i = 0; i < 4; i++) { const far = (t * 1.6 + i / 4) % 1; pen.box(x - 1, y - 12 - far * h, 2, 5, ICE); }
+            pen.center(m.info.ship, x, y); ring(pen, x, y, 6 + Math.round((1 + Math.sin(t * 3)) * 1.5), SUN); pen.box(x - 1, y - 1, 3, 3, WHITE);
+        },
+        chain(pen, m, w, h, t) {
+            const at = m.still ? 5 : Math.floor(t * 1.6) % 8, part = m.still ? 0 : t * 1.6 % 1;
+            for (let i = 0; i < 8; i++) { const x = (i - 3.5) * 20; if (i > at) { pen.disc(x, 6, 5, GLASS.drift[i % 7]); pen.box(x - 2, 3, 2, 2, WHITE); } else if (i === at) for (let k = 0; k < 6; k++) pen.box(x + Math.cos(k * 1.05) * (3 + part * 9), 6 + Math.sin(k * 1.05) * (3 + part * 9), 2, 2, GLASS.drift[(i + k) % 7]); }
+            pen.text(`x${at + 1}`, (at - 3.5) * 20, -14, SUN, CENTER);
+        },
+        beat(pen, m, w, h, t) {
+            const part = m.still ? .95 : t * .9 % 1, r = Math.round(6 + (1 - part) * (h / 2 - 8)), hit = part > .88 || part < .1; ring(pen, 0, 2, 7, DIM); ring(pen, 0, 2, r, hit ? SUN : ICE); pen.center(m.info.ship, 0, 2);
+            for (const side of [-1, 1]) for (let i = 1; i < 5; i++) pen.box(side * (18 + i * 12), 2 - i % 2 * 2, 2, 5, RIM); if (hit) pen.text('x2', 30, -4, SUN, EDGE);
+        },
+        captors(pen, m, w, h, t) {
+            const part = m.still ? .8 : t * .28 % 1, free = part > .5, k = Math.min(1, Math.max(0, part - .5) * 4), x = -44, y = h / 2 - 14, bx = 34, by = -h / 2 + 15;
+            pen.center(m.info.ship, x, y); pen.center(guest(m, 'star'), bx + (x + 20 - bx) * k, by + (y - by) * k);
+            if (!free) { ring(pen, bx, by, 13, ICE); const far = part * 2; pen.line(x, y - 8, x + (bx - x) * far, y - 8 + (by - y + 8) * far, ICE, 2, 5); } else if (k < 1) for (let i = 0; i < 9; i++) pen.box(bx + Math.cos(i * .7) * (12 + k * 9), by + Math.sin(i * .7) * (12 + k * 9), 2, 1, ICE);
+        },
+        fuse(pen, m, w, h, t) {
+            const part = m.still ? 0 : t * .3 % 1, near = Math.min(1, part * 2), one = part > .5;
+            if (one) { wheel(pen, 0, 0, Math.min(18, (h >> 1) - 3), 'drift', t, {seed: 12}); pen.disc(0, 0, 8, INK); pen.text('?', 1, -4, SUN, PLAIN); return; }
+            pen.center(guest(m, 'star'), -14 - (1 - near) * 34, 0); pen.center(guest(m, 'crab'), 14 + (1 - near) * 34, 0); if (near < .8) pen.text('+', 0, -4, WHITE, CENTER);
+        },
+        power(pen, m, w, h, t) {
+            const part = m.still ? 0 : t * .3 % 1, near = Math.min(1, part * 2), r = Math.min(13, (h >> 1) - 5);
+            if (part > .5) { wheel(pen, 0, 0, r + 5, 'drift', t * 2, {seed: 5}); ring(pen, 0, 0, r + 5, SUN); return; }
+            for (const [side, id] of [[-1, 'calm'], [1, 'fever']]) { const x = side * (r - 3 + (1 - near) * 40); wheel(pen, x, 0, r, id, t, {seed: 9}); ring(pen, x, 0, r, WHITE); }
+        },
+        capsules(pen, m, w, h, t) {
+            const have = m.still ? 2 : Math.floor(t * .8) % 4, open = have > 1, low = h / 2 - 9, high = -h / 2 + 9;
+            pen.line(-70, low, 72, low, WHITE, 2, 1); pen.line(-18, low, 12, high, open ? SUN : RIM, 2, 2); pen.line(12, high, 72, high, open ? SUN : RIM, 2, 2);
+            for (const x of [-18, 30, 66]) pen.disc(x, low, 3, WHITE); for (const x of [30, 66]) pen.disc(x, high, 3, open ? SUN : RIM); for (let i = 0; i < 2; i++) capsule(pen, -60 + i * 16, high + 4, i < have);
+        }
+    };
+    const TOPICS = Object.keys(LESSONS), topicOf = m => m.items.find(item => item.act === 'topic' && item.value === m.topic);
+    const lesson = m => { const cols = m.tap * 7 > W - 4 ? 4 : 7, h = Math.max(m.tap, 24), y = Math.max(m.tap, 24) + 6; return {cols, w: Math.floor((W - 4) / cols), h, y, under: y + Math.ceil(7 / cols) * h + 5, foot: H - Math.max(m.tap, 24) - 2}; };
+    const help = {
+        enter(m) { m.topic = TOPICS[0]; },
+        follow(m) { const {act, value} = m.items[m.at]; if (act === 'topic') m.topic = value; return false; },
+        place(m) {
+            const {cols, w, h, y, foot} = lesson(m), low = H - foot - 2;
+            return m.items.map(({act, value}) => {
+                if (act === 'topic') { const i = TOPICS.indexOf(value), row = Math.floor(i / cols), many = Math.min(cols, 7 - row * cols); return [Math.round((W - many * w) / 2) + i % cols * w, y + row * h, w, h]; }
+                return act === 'title' ? backBox(m) : act === 'auto' ? [2, foot, 100, low] : act === 'tube' ? [106, foot, 70, low] : null;
+            });
+        },
+        step(m, from, way) { const {act, value} = m.items[from], to = TOPICS[TOPICS.indexOf(value) + (way === 'left' ? -1 : 1)]; return act === 'topic' && (way === 'left' || way === 'right') && to ? m.items.findIndex(item => item.act === 'topic' && item.value === to) : -1; },
+        draw(pen, m) {
+            const {ctx} = pen, {under, foot} = lesson(m), item = topicOf(m), said = item.el.parentElement.textContent.trim().slice(item.text.length), rows = fold(said, W - 8), text = foot - 4 - rows.length * NARROW, name = text - 20, h = Math.min(74, name - under - 5), mid = under + Math.floor((name - 5 - under) / 2), w = W - 8;
+            night(pen, m);
+            for (const {act, value, box} of m.items) if (act === 'topic') {
+                const x = box[0] + (box[2] >> 1), y = box[1] + (box[3] >> 1), on = value === m.topic; pen.box(x - 12, y - 11, 24, 23, on ? SUN : RIM); pen.box(x - 11, y - 10, 22, 21, on ? SUN : INK); SIGNS[value](pen, x, y, on ? INK : ICE);
+            }
+            if (h > 19) { // a small window with large buttons has room for the words only
+            const top = mid - (h >> 1); m.info.sky(paneCtx, m.info.worlds[0].id, m.still ? 5 : m.t + 5); ctx.drawImage(pane, 4, 90, w, h, 4, top, w, h); pen.veil(4, top, w, h, INK, .35);
+            ctx.save(); ctx.beginPath(); ctx.rect(4, top, w, h); ctx.clip(); ctx.translate(MID, mid); LESSONS[m.topic](pen, m, w, h, m.still ? 1 : m.t); ctx.restore();
+            for (const y of [top - 1, top + h]) pen.box(4, y, w, 1, RIM); for (const x of [3, 4 + w]) pen.box(x, top, 1, h, RIM);
+            }
+            pen.text(item.text, MID, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => pen.text(row, MID, text + i * NARROW, WHITE, PLAIN));
+            for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire'); else if (it.act === 'tube') toggle(pen, m, it, 'CRT');
+            back(pen, m);
+        }
+    };
+
     /* From one screen to the next: the old picture closes like the end of a tube. */
     function pass(pen, before, share) {
         const {ctx} = pen, {width, height} = before, reach = Math.hypot(width, height) / 2 * (1 - share);
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
     }
 
-    return {create: () => ({title, modes, map, paused, scores, over, more, pass})};
+    return {create: () => ({title, modes, map, paused, scores, over, more, help, pass})};
 })();

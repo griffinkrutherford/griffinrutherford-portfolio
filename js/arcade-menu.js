@@ -53,6 +53,13 @@
         return runs;
     }
 
+    /* Whole words in rows of at most `wide` pixels. */
+    function fold(text, wide) {
+        const rows = [''];
+        for (const word of String(text).trim().split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
+        return rows;
+    }
+
     /* Draws only whole pixels. */
     function createPen(ctx) {
         const veils = new Map();
@@ -74,9 +81,8 @@
             dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase())) for (let i = 0; i < w; i++) each(x + i, y); },
             /* Whole words in lines of at most `wide` pixels; returns the height used. */
             lines(text, x, y, wide, colour, more = {}) {
-                const gap = more.gap || 12, rows = ['']; let used = 0;
-                for (const word of String(text).split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
-                for (const row of rows) { this.text(row, x, y + used, colour, more); used += gap; }
+                const gap = more.gap || 12; let used = 0;
+                for (const row of fold(text, wide)) { this.text(row, x, y + used, colour, more); used += gap; }
                 return used;
             },
             /* Darkens by leaving out pixels: 0 nothing, 1 everything. */
@@ -255,5 +261,5 @@
     /* Ten rows for a table of scores: the player's own and, below or between them, the house's. The house plays badly, and its names are never saved. */
     const ranks = (rows, house) => [...rows.map((r, i) => ({name: r.initials, score: r.score, level: r.level, place: i + 1})), ...house.map((name, i) => ({name, score: 1000 - i * 100, level: '', place: 0}))].sort((a, b) => b.score - a.score || (b.place ? 1 : 0) - (a.place ? 1 : 0)).slice(0, 10);
 
-    return {create, createPen, createHome, ranks, nearest, canvas, dither, hash};
+    return {create, createPen, createHome, ranks, fold, nearest, canvas, dither, hash};
 });

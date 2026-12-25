@@ -80,7 +80,7 @@
 .kv-new { color: #7dffb0; }
 .kv-board { width: min(100%, calc(var(--u) * 347)); }
 .kv-help { display: grid; gap: calc(var(--u) * 8); margin: 0; padding: 0; list-style: none; text-align: left; max-width: 50ch; line-height: 1.625; }
-.kv-help b { color: #ffd93d; font-weight: 400; margin-right: .5em; }
+.kv-topic { min-height: 44px; margin-right: .5em; padding: 0; border: 0; background: none; color: #ffd93d; font: inherit; }
 
 .kv-map { display: grid; gap: calc(var(--u) * 3); margin: 0; padding: 0; list-style: none; width: min(100%, calc(var(--u) * 313)); }
 .kv-map li { display: grid; gap: 0 calc(var(--u) * 9); grid-template-columns: calc(var(--u) * 120) 1fr; align-items: center; text-align: left; padding: calc(var(--u) * 1) calc(var(--u) * 4) calc(var(--u) * 1) calc(var(--u) * 7); background: linear-gradient(90deg, color-mix(in srgb, var(--sky) 46%, #07040f) 25%, color-mix(in srgb, var(--sky) 34%, #07040f) 0 50%, color-mix(in srgb, var(--glow) 18%, #07040f) 0 75%, color-mix(in srgb, var(--glow) 26%, #07040f) 0); }

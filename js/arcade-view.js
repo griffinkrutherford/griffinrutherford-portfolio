@@ -19,10 +19,9 @@ window.ArcadeView = (() => {
     const NAMES = {cabinet: 'In the cabinet', standard: 'Full screen'}, booths = new Map();
     let choice = null, folder = '', games = [];
 
-    const roomy = () => innerWidth >= 1000 && innerHeight >= 640;
     function chosen() {
         if (choice === null) { try { choice = localStorage.getItem(KEY); } catch (error) { /* storage is blocked */ } choice = choice || ''; }
-        return choice || (roomy() ? 'cabinet' : 'standard');
+        return choice === 'cabinet' ? 'cabinet' : 'standard'; // the plain window until the player asks for the machine
     }
     function choose(value) {
         choice = value; try { localStorage.setItem(KEY, value); } catch (error) { /* only for this visit then */ }
@@ -72,7 +71,16 @@ window.ArcadeView = (() => {
                     booth.append(el); parts[name] = {el, ways, box};
                 }
                 sheet = found; update();
-            } catch (error) { lost = true; console.warn('The cabinet view could not be loaded; the game goes on in the standard view.', error); }
+            } catch (error) { fail(error); }
+        }
+        /* Whatever goes wrong with the machine, the game goes on in the plain window: the same run, the same score. */
+        function fail(error) {
+            if (lost) return; lost = true; console.warn('The cabinet view failed; the game goes on in the standard view.', error);
+            dialog.dataset.noCabinet = ''; leave();
+        }
+        function leave() {
+            const was = on || dialog.dataset.view; on = false; place = null; rest(); delete dialog.dataset.view; if (!was) return;
+            dialog.removeAttribute('data-tall'); side.removeAttribute('style'); for (const act in view.keys) actor(act)?.removeAttribute('style'); refit();
         }
 
         /* The largest whole size at which the machine shows all it has to: sign, score, glass and the buttons on its panel. Nothing stands beside
@@ -101,16 +109,17 @@ window.ArcadeView = (() => {
         const tall = () => !stretched() && canvas.height > canvas.width && game.screen[0] > game.screen[1]; // a maze made for a phone held upright does not suit this glass
         let place = null;
         /* waiting: the dialog is closed; it is laid out for the next game already, because a maze is built for the stage it finds. */
-        function update(waiting = false) {
-            if (!dialog.open && !waiting) return;
+        function update(waiting = false) { try { arrange(waiting); } catch (error) { fail(error); } }
+        function arrange(waiting) {
+            if (lost || !dialog.open && !waiting) return;
             const state = waiting ? '' : dialog.dataset.state, wanted = chosen() === 'cabinet';
-            if (wanted && !asked) load(); if (waiting && !sheet) return;
+            if (wanted && !asked) load(); // (a failed load ends in fail()) if (waiting && !sheet) return;
             const now = wanted && !!sheet && !view.plain?.includes(state) && !(tall() && ['playing', 'paused', 'scene'].includes(state));
             if (now) {
                 dialog.dataset.view = 'cabinet'; dialog.removeAttribute('data-full'); // the machine takes the place of a phone's full screen
                 place = layout(); if (!place && !on) { delete dialog.dataset.view; dialog.removeAttribute('data-tall'); refit(); } if (place) dialog.dataset.glass = place.gw < 420 ? 'tiny' : place.gw < 900 ? 'small' : 'large';
             }
-            if (!now || !place) { if (on) { on = false; place = null; delete dialog.dataset.view; dialog.removeAttribute('data-tall'); side.removeAttribute('style'); for (const act in view.keys) actor(act)?.removeAttribute('style'); rest(); refit(); } return; }
+            if (!now || !place) { if (on) leave(); return; }
             const {unit, size, left, top, gw, gh, cx, cy, extra = 0} = place, q = crown(unit), low = y => cy + y * unit + (y > 0 ? extra : 0), edge = cy + view.crown * unit, box = sheet.close.box, [wide, high] = sheet.screen, css = (el, x, y, w, h) => Object.assign(el.style, {left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`}), dots = v => Math.round(v * devicePixelRatio) / devicePixelRatio;
             for (const [name, v] of Object.entries({'glass-left': dots(left), 'glass-top': dots(top), 'glass-wide': gw, 'glass-high': gh, 'glass-pixel': size})) dialog.style.setProperty(`--${name}`, `${v}px`);
             dialog.toggleAttribute('data-tall', !!extra); css(dark, cx - wide * unit / 2, cy - high * unit / 2, wide * unit, high * unit + extra);
@@ -162,6 +171,9 @@ window.ArcadeView = (() => {
         const sip = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); sip.canvas.width = sip.canvas.height = 4;
         function shine() {
             if (document.hidden || !canvas.width) return;
+            try { colour(); } catch (error) { fail(error); }
+        }
+        function colour() {
             sip.clearRect(0, 0, 4, 4); sip.drawImage(canvas, 0, 0, 4, 4);
             const d = sip.getImageData(0, 0, 4, 4).data, sum = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) sum[i % 4] += d[i];
             const high = Math.max(...sum, 1), low = Math.min(...sum); booth.style.color = `rgb(${sum.map(v => Math.round(50 + 205 * (v - low * .8) / (high - low * .8 || 1))).join()})`;
@@ -227,10 +239,12 @@ window.ArcadeView = (() => {
         return {update, dialog, stretched, get waits() { return !!sheet && !on && dialog.open && tall(); }, get lost() { return lost; }, room: () => on && place ? [place.gw + .5, place.gh + .5] : null};
     }
 
+    const BARE = {update() {}, room: () => null, stretched: () => false, waits: false, lost: true, dialog: {contains: () => false}};
     /* The games build their dialogs when they are first opened. */
     function create({games: list, folder: where}) {
         folder = where; games = list;
-        const look = () => { for (const game of games) if (game.view && !booths.has(game.id)) { const dialog = document.querySelector(game.view.dialog); if (dialog) booths.set(game.id, attach(game, dialog)); } };
+        const look = () => { for (const game of games) if (game.view && !booths.has(game.id)) { const dialog = document.querySelector(game.view.dialog); if (dialog) try { booths.set(game.id, attach(game, dialog)); } catch (error) { booths.set(game.id, BARE); dialog.dataset.noCabinet = ''; delete dialog.dataset.view; console.warn('The cabinet view could not start; the game is played in the standard view.', error); } } };
+        if (!window.MutationObserver || !HTMLImageElement.prototype.decode || !window.CSS?.supports('width', 'calc(var(--a, 1px) * 2)')) return; // too old a browser: only the plain window
         new MutationObserver(look).observe(document.body, {childList: true}); look();
     }
     return {create, control, button, choose, get chosen() { return chosen(); }, /* The room for a game's picture in the cabinet, or null. */ room: id => booths.get(id)?.room() || null,

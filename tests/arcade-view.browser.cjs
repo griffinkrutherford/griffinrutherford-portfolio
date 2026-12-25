@@ -1,6 +1,6 @@
 /*
  * Playing in the cabinet and on the full screen: the same game, with everything it says and every button on the machine itself. Serve the site, then: node tests/arcade-view.browser.cjs
- * PART=maze|shooter|phone|finger|menus|same|warning|lost|quiet runs one part; without it all of them run.
+ * PART=maze|shooter|phone|default|finger|menus|same|warning|lost|fallback|quiet runs one part; without it all of them run.
  */
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
@@ -20,7 +20,8 @@ const fs=require('node:fs');
   if(!setup)assert.equal(asked.length,0,'nothing for playing is fetched before somebody plays');
   return {context,page,asked};
  };
- const play=async(page,game)=>{if(await page.evaluate(()=>window.Arcade.current)!==game)await page.evaluate(g=>window.Arcade.pick(g),game);await page.locator('#play-game').evaluate(b=>b.click());await page.locator(GAMES[game].dialog).waitFor({state:'visible'});await page.waitForFunction(d=>['title','screen'].includes(document.querySelector(d).dataset.state),GAMES[game].dialog,{timeout:20000});await GAMES[game].start(page);await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',GAMES[game].dialog);};
+ const menu=async(page,game)=>{if(await page.evaluate(()=>window.Arcade.current)!==game)await page.evaluate(g=>window.Arcade.pick(g),game);await page.locator('#play-game').evaluate(b=>b.click());await page.locator(GAMES[game].dialog).waitFor({state:'visible'});await page.waitForFunction(d=>['title','screen'].includes(document.querySelector(d).dataset.state),GAMES[game].dialog,{timeout:20000});};
+ const play=async(page,game)=>{await menu(page,game);await GAMES[game].start(page);await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',GAMES[game].dialog);};
  const score=(page,game)=>page.evaluate(g=>{const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;return JSON.stringify([x.score,x.lives,x.time]);},game);
  const view=(page,game)=>page.locator(GAMES[game].dialog).evaluate(d=>d.dataset.view||'standard');
  const settled=async(page,game,want)=>{await page.waitForFunction(([d,w])=>(document.querySelector(d).dataset.view||'standard')===w,[GAMES[game].dialog,want],{timeout:15000});await page.waitForTimeout(550);};
@@ -48,7 +49,7 @@ const fs=require('node:fs');
  const both=async game=>{
   const {dialog,canvas}=GAMES[game];
   for(const [width,height,deviceScaleFactor] of [[1440,900,1],[1440,900,2],[1920,1080,1],[1024,768,1]]){
-   const {context,page}=await open(game,{viewport:{width,height},deviceScaleFactor});await play(page,game);
+   const {context,page}=await open(game,{view:'cabinet',viewport:{width,height},deviceScaleFactor});await play(page,game);
    await settled(page,game,'cabinet');const seen=await check(page,game,`${game} at ${width}x${height}@${deviceScaleFactor}`);await page.screenshot({path:`${out}/${game}-${width}x${height}@${deviceScaleFactor}.png`});
    if(game==='maze')assert(await page.evaluate(()=>{const [a,b]=['.maze-title-card','.maze-ready'].map(s=>document.querySelector(s).getBoundingClientRect());return !a.height||!b.height||a.bottom<=b.top+1;}),`${width}x${height}: the level's name and the call to start do not cover each other`);
    if(width===1440){
@@ -77,6 +78,16 @@ const fs=require('node:fs');
      await settled(page,game,'standard');assert.equal(await page.locator('.kv-dialog :is([data-view-choice], [data-view-switch], [data-act="view"]):visible').count(),0,'sideways there is no choice of view');const box=await page.locator(GAMES[game].canvas).boundingBox();assert(box.height>=height*.9,`sideways the game has the whole height, not ${box.height}`);await page.screenshot({path:`${out}/${game}-${width}x${height}.png`});await context.close();continue;
     }
     await settled(page,game,'cabinet');const seen=await check(page,game,`${game} on ${width}x${height}`);if(game==='maze'&&width<450){assert(seen.tall,`${width}: a tall glass`);assert(seen.dark[2]>=width*.9,`${width}: the glass fills the width, not ${seen.dark[2]}`);assert(seen.canvas[2]+seen.wide/seen.ratio>seen.dark[2],`${width}: one whole pixel more would not fit (${seen.canvas[2]} of ${seen.dark[2]})`);};await page.screenshot({path:`${out}/${game}-${width}x${height}.png`});await context.close();
+   }
+  },
+  /* A new visitor plays in the plain window, on a large screen too. The choice stands on the start screen and is kept on the device. */
+  async default(){
+   for(const game of ['maze','shooter']){
+    const {context,page,asked}=await open(game),{dialog}=GAMES[game];await menu(page,game);await page.waitForTimeout(700);
+    assert.equal(await view(page,game),'standard',`${game}: the standard view until another is chosen`);assert.equal(asked.length,0,'nothing is fetched for the machine');
+    await page.locator(`${dialog} [data-view-choice="standard"]:visible`).waitFor();assert.equal(await page.locator(`${dialog} [data-view-choice]:visible`).count(),2,`${game}: both views are offered on the start screen`);assert.equal(await page.locator(`${dialog} [data-view-choice="standard"]`).getAttribute('aria-pressed'),'true');
+    await page.locator(`${dialog} [data-view-choice="cabinet"]`).click();await settled(page,game,'cabinet');assert.equal(await page.evaluate(()=>localStorage.getItem('arcadeView')),'cabinet');
+    await page.reload();await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);await menu(page,game);await settled(page,game,'cabinet');await context.close();
    }
   },
   /* One finger on the glass or anywhere else steers, and the machine's stick leans with it. Only Chromium takes real touches from a test. */
@@ -156,10 +167,30 @@ const fs=require('node:fs');
    }
   },
   async lost(){
-   for(const game of ['maze','shooter']){const {context,page}=await open(game,{block:/play\.avif/});await play(page,game);await page.waitForTimeout(900);assert.equal(await view(page,game),'standard','without its picture the game goes on as always');assert.equal(await page.locator(GAMES[game].dialog).getAttribute('data-state'),'playing');await context.close();}
+   for(const game of ['maze','shooter']){const {context,page}=await open(game,{view:'cabinet',block:/play\.avif/});await play(page,game);await page.waitForTimeout(900);assert.equal(await view(page,game),'standard','without its picture the game goes on as always');assert.equal(await page.locator(GAMES[game].dialog).getAttribute('data-state'),'playing');await context.close();}
+  },
+  /* The machine throws: as it is built, or in the middle of a run. The game goes on in the plain window with the same run and score. */
+  async fallback(){
+   for(const game of ['maze','shooter']){
+    const {dialog,canvas}=GAMES[game],gone=async(page,why)=>{assert.equal(await view(page,game),'standard',`${game}, ${why}: the standard view`);assert.equal(await page.locator(`${dialog} :is([data-view-choice], [data-view-switch], [data-act="view"]):visible`).count(),0,`${game}, ${why}: no choice that cannot be kept`);
+     const box=await page.locator(canvas).boundingBox(),size=page.viewportSize();assert(box.height>size.height*.5&&box.x>=-1&&box.y>=-1&&box.x+box.width<=size.width+1&&box.y+box.height<=size.height+1,`${game}, ${why}: the game is large and on the screen (${Object.values(box).map(Math.round)})`);assert.equal(await page.locator(`${dialog} .arcade-booth:visible`).count(),0);await page.screenshot({path:`${out}/${game}-fallback-${why}.png`});};
+    // As it is built.
+    let {context,page}=await open(game,{view:'cabinet',setup:()=>{const after=Element.prototype.after;Element.prototype.after=function(...all){if(all[0]?.className==='arcade-booth')throw new Error('forced');return after.apply(this,all);};}});
+    await play(page,game);await page.waitForTimeout(700);await gone(page,'start');await context.close();
+    // As the picture is opened.
+    ({context,page}=await open(game,{view:'cabinet',setup:()=>{HTMLImageElement.prototype.decode=()=>Promise.reject(new Error('forced'));}}));
+    await play(page,game);await page.waitForTimeout(700);await gone(page,'picture');await context.close();
+    // In the middle of a run.
+    ({context,page}=await open(game,{view:'cabinet'}));await play(page,game);await settled(page,game,'cabinet');await page.waitForTimeout(1500);
+    await page.keyboard.press('p');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog);await page.waitForTimeout(400);const before=await score(page,game);
+    await page.locator(dialog).evaluate(d=>{const set=d.style.setProperty.bind(d.style);d.style.setProperty=(name,value)=>{if(/^--(glass|menu)-/.test(name))throw new Error('forced');set(name,value);}; /* only the machine's own */});await page.setViewportSize({width:1366,height:820});await settled(page,game,'standard');
+    assert.equal(await score(page,game),before,`${game}: the same run and score`);await gone(page,'run');
+    await page.keyboard.press('p');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog);await page.waitForFunction(([g,t])=>(g==='maze'?window.MazeGame:window.ShooterGame).game.time>t,[game,JSON.parse(before)[2]],{timeout:8000}); // the run goes on
+    await context.close();
+   }
   },
   async quiet(){
-   const {context,page}=await open('maze',{reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});await play(page,'maze');await settled(page,'maze','cabinet');
+   const {context,page}=await open('maze',{reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});await menu(page,'maze');await page.locator('.maze-dialog [data-view-choice="cabinet"]').click();await settled(page,'maze','cabinet');await GAMES.maze.start(page);await settled(page,'maze','cabinet');
    assert.equal(await page.locator('.maze-panel').evaluate(p=>getComputedStyle(p).animationName),'none','no camera move');await page.keyboard.press('p');await page.waitForTimeout(300);await page.locator('.maze-dialog [data-act="view"]').click();await settled(page,'maze','standard');await context.close();
   }
  };

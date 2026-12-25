@@ -6,6 +6,7 @@
 .arcade-bar .arcade-view, .maze-games .arcade-view, .kv-cabinet .arcade-view { grid-column: 1 / -1; }
 [data-view-switch] > svg { display: block; margin: -3px auto; }
 .arcade-booth { display: none; }
+dialog[data-no-cabinet] :is(.arcade-view, [data-view-switch], [data-view-choice], [data-act="view"]) { display: none !important; }
 
 dialog[data-view="cabinet"] { background: #07040f; }
 dialog[data-view="cabinet"]::backdrop { background: #07040f; }

@@ -193,7 +193,7 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
    for(const difficulty of process.env.LEVEL?[process.env.LEVEL]:['calm','drift','fever','abyss']){
     const seen=[];for(const seed of process.env.SEED?[+process.env.SEED]:only?[1,2,3,4,5,6,7,8,9,10]:[7,8]){
      const [flashes,red]=await page.evaluate(async({difficulty,seed})=>{
-      const {PLAY}=ShooterX2Attacks,home=PLAY.findIndex(l=>l.includes('tube')),before=PLAY[home],canvas=Object.assign(document.createElement('canvas'),{width:180,height:270}),ctx=canvas.getContext('2d',{willReadFrequently:true});PLAY[home]=['tube'];
+      const {PLAY}=ShooterX2Attacks,home=PLAY.findIndex(l=>l.includes('tube')),before=PLAY[home],box=document.body.appendChild(document.createElement('div')),canvas=box.appendChild(Object.assign(document.createElement('canvas'),{width:180,height:270})),ctx=canvas.getContext('2d',{willReadFrequently:true});PLAY[home]=['tube'];
       const g=ShooterCore.createGame({data:{...ShooterStages,...ShooterWorlds,...ShooterBosses},difficulty,seed,start:'x2',practice:true,half:home}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(180,270,10,15,4,3,60);let hit=false,top=0,reds=0;
       for(let f=1;f<=75*60;f++){
        g.lives=9;if(g.boss.wake&&g.boss.entering<=0)g.boss.hp=g.boss.maxHp*.3; // it stays in the stretch the tube belongs to
@@ -201,7 +201,7 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
        g.step(pilot.fly(g));g.step(pilot.fly(g));for(let i=0;i<g.eventCount;i++)view.show(g.events[i],g);g.drain();view.step(1/60,g);view.draw(g,f/60);
        const [general,r]=meter.add(ctx.getImageData(0,0,180,270).data);top=Math.max(top,general.flashes);reds=Math.max(reds,r.flashes);if(f%240===0)await new Promise(r=>setTimeout(r));
       }
-      PLAY[home]=before;return [top,reds];
+      PLAY[home]=before;box.remove();return [top,reds];
      },{difficulty,seed});
      seen.push(flashes);assert(flashes<=FINE&&red===0,`the tube, ${difficulty}, seed ${seed}: ${flashes} flashes a second, red ${red}`);
     }

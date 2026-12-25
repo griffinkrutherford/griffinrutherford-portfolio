@@ -55,6 +55,7 @@
     function run(api, s, dt, say, limits) {
         const q = s.full, {g, boss: b} = api, {ship} = g, a = b.attack; if (a.id !== ATTACK.id || a.state === 'rest') { if (q.on) end(api, s, say); return; }
         if (!q.on) begin(api, s, say); q.t += dt; a.t = min(a.t, 1); const {t} = q;
+        if (t >= AT.GLOW && t - dt < AT.GLOW) api.emit('gold', X, Y);
         if (t < 1) for (const shot of g.bullets) if (shot.on && (t > .5 || api.random() < dt * 5)) shot.on = false;
         if (ship.dead > 0 && !q.met) { q.met = 'lost'; q.metAt = t; } // whoever has just lost a ship is left alone
         for (const o of q.pieces) {

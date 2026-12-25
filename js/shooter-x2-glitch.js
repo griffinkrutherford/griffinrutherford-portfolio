@@ -64,6 +64,9 @@
                 const b = api.boss, s = b.wake, p = b.parts[0]; if (b.entering > 0) { s.age += dt; return; } step(api, s, dt); const q = s.now; if (!q) return;
                 spot(q.body, q.body.t, out); q.body.x = out.x; q.body.y = out.y; if (q.half) { q.half.x = out.x; q.half.y = out.y; } q.body.hurt = b.hurt; p.w = q.body.def.w * .7; p.h = q.body.def.h * .8;
             },
+            /* For the sounds (shooter-ears.js): who is here, who is drawn already, and how long before. */
+            guests: Object.entries(CAST).map(([boss, [, attack]]) => ({boss, attack})), lead: g => LEAD[g.level],
+            guest(b) { const s = b.wake, as = q => q && {n: q.n, boss: q.by, attack: q.attack.id}; return s ? {now: as(s.now), next: as(s.next), lead: s.lead} : null; },
             hit(api) { return api.boss.wake.now ? '' : 'pass'; }, stuck: () => 0,
             dies: () => 2.2, die(api, dt) { const s = api.boss.wake; s.end += dt / 2.2; s.age += dt; for (const q of api.g.bullets) q.on = false; },
             draw(ctx, b, t, calm) { look?.draw(ctx, b, t, calm); }, shard(ctx, q, b) { look?.shard(ctx, q, b); }, title: (b, t, calm) => look?.title(b, t, calm)

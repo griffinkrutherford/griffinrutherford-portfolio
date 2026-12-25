@@ -136,7 +136,7 @@
         const steer = (g, x, y, worth = 260) => ({worth, x, y});
         const voids = soulLook()?.create(brushes, soul()), everybody = allLook()?.create(brushes, all(), {prepare: voids.prepare, trace: soulLook().trace}); let ready = 0; const [last, hosts, voice] = somebody();
         return {xl: last.boss({id: 'xl', host: hosts.host(brushes), back: voice.BACK}), x3: soul().boss(voids), xg: all().boss(everybody), x2: {
-            id: 'x2', name: 'Kaleidovoid', line: 'You have looked at it all this time.', w: 60, h: 40, enter: 5, trick: true, slow: true, whole: true,
+            id: 'x2', gold: true, name: 'Kaleidovoid', line: 'You have looked at it all this time.', w: 60, h: 40, enter: 5, trick: true, slow: true, whole: true,
             hints: {
                 piece: ['Every slice of it is the same. One place in it is empty.', 'All its rings leave the same place free.', 'Fly into the empty place and stay there for a moment.'],
                 twins: ['Four of them are only mirrors.', 'Move, and watch which one goes the way you go.', 'When they are open, touch the one that moves with you.'],

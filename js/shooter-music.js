@@ -2,6 +2,7 @@
  * Music and sounds of the homepage shooter. All music is recorded and comes from js/arcade-samples.js; while a loop is on
  * its way the one before it plays on. Effects are recorded too, with a sound made here behind each of them.
  * Loops follow the game's own beat, so firing on the beat can be heard.
+ * The ship's shots and the attacks of the enemies come from js/shooter-ears.js; the recorded shot is played until those are made.
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(require('./arcade-samples.js').music, () => require('./shooter-worlds.js').WORLDS); else root.ShooterMusic = make(name => root.ArcadeSamples?.music(name), () => root.ShooterWorlds?.WORLDS || []);
@@ -62,7 +63,7 @@
         playerHit: ['boom', 1], mirror: ['mirror', 0.6], wall: ['wall', 0.8, 1, 0.04, 0.4], crash: ['crash', 0.9], time: ['time', 0.6], swallow: ['gulp', 0.4, 1.3, 0.15, 0.06], hatch: ['hatch', 0.5, 1, 0.1, 0.05], choke: ['choke', 0.7, 1, 0.12, 0.08],
         murmur: ['murmur', 0.4, 0.9, 0.08, 0.8], say: ['said', 0.75, 1, 0.08, 0.1], feed: ['gulp', 0.5, 0.7, 0.1, 0.09], starve: ['howl', 0.9], squeeze: ['squeeze', 0.7], exit: ['portal', 0.8], scoreHit: ['capsule', 0.45, 1.25, 0.05, 0.05], repay: ['repay', 0.8],
         /* Behind the glass. */
-        name: ['key', 0.5, 0.7, 0, 0.3, {tone: [420, 630, 0.3]}], collide: ['award', 0.7, 0.8, 0, 0, {tone: [520, 1040, 0.4]}], turn: ['wall', 0.6, 0.8, 0, 0, {tone: [110, 220, 0.9]}], shatter: ['boss-hurt', 0.8, 1.2, 0.03, 0, {tone: [700, 1400, 0.5]}], wrong: ['hit', 0.8, 0.5, 0, 0, {tone: [220, 110, 0.4]}], again: ['mirror', 0.6, 0.6, 0, 0, {tone: [900, 300, 0.6]}], edges: ['hush', 0.6, 0.6, 0, 0, {tone: [260, 90, 0.8]}], end: ['hush', 0.4, 0.5, 0.05, 0, {tone: [120, 60, 1]}], noend: ['over', 0.5, 0.7, 0, 0, {tone: [300, 80, 1.2]}], change: ['wall', 0.35, 1.5, 0.12, 0.3, {tone: [140, 90, 0.2]}],
+        gold: ['award', 0.5, 0.9, 0, 0, {tone: [392, 784, 0.6]}], name: ['key', 0.5, 0.7, 0, 0.3, {tone: [420, 630, 0.3]}], collide: ['award', 0.7, 0.8, 0, 0, {tone: [520, 1040, 0.4]}], turn: ['wall', 0.6, 0.8, 0, 0, {tone: [110, 220, 0.9]}], shatter: ['boss-hurt', 0.8, 1.2, 0.03, 0, {tone: [700, 1400, 0.5]}], wrong: ['hit', 0.8, 0.5, 0, 0, {tone: [220, 110, 0.4]}], again: ['mirror', 0.6, 0.6, 0, 0, {tone: [900, 300, 0.6]}], edges: ['hush', 0.6, 0.6, 0, 0, {tone: [260, 90, 0.8]}], end: ['hush', 0.4, 0.5, 0.05, 0, {tone: [120, 60, 1]}], noend: ['over', 0.5, 0.7, 0, 0, {tone: [300, 80, 1.2]}], change: ['wall', 0.35, 1.5, 0.12, 0.3, {tone: [140, 90, 0.2]}],
         thud: ['wall', 0.6, 0.45, 0.06, 0.2, {tone: [90, 45, 0.35]}], wallUp: ['wall', 0.8, 0.6, 0, 0, {tone: [180, 60, 0.7]}], wallDown: ['boss-hurt', 0.9, 0.8, 0.03, 0, {tone: [300, 900, 0.8]}], taken: ['beam', 0.6, 0.6, 0, 0, {tone: [120, 480, 1.6]}], spared: ['hush', 0.6, 1.3, 0, 0.3, {tone: [500, 260, 0.3]}], tuned: ['tube', 0.7, 0.8, 0, 0, {tone: [90, 420, 0.5]}],
         hush: ['hush', 0.7], power: ['tube', 0.9], dot: ['dot', 0.7], dotOut: ['tube', 0.5, 1.5], dotKept: ['kept', 0.8],
         stage: ['mirror', 0.4, 0.8], clear: ['clear', 0.8], perfect: ['award', 0.9], boss: ['boss-in', 1], bossPart: ['boss-hurt', 0.8, 1.2], bossPhase: ['boss-hurt', 0.9], bossDown: ['boss-down', 1], start: ['start', 0.8], over: ['over', 0.9], menu: ['menu', 0.4, 1, 0, 0.04]
@@ -70,7 +71,7 @@
     const MUSIC_LEVEL = 1.4, EFFECT_LEVEL = 1.6;
 
     /* Samples is window.ArcadeSamples, or nothing: then every sound is made here. `from` is the one this replaces: its loaded music moves over. */
-    function create(context, output, Samples = null, from = null) {
+    function create(context, output, Samples = null, from = null, Ears = null) {
         const master = context.createDynamicsCompressor(), band = context.createGain(), fx = context.createGain(), hallIn = context.createGain(), echo = context.createDelay(1), again = context.createGain(), echoOut = context.createGain();
         master.threshold.value = -14; master.ratio.value = 5; master.connect(output);
         band.gain.value = 0.62; band.connect(master); fx.gain.value = 0.8; fx.connect(master);
@@ -200,8 +201,12 @@
             asked = true; first.then(() => samples.effects.load([...new Set(Object.values(RECORDED).map(([file]) => file))]));
         }
         if (samples && !from) want(soon('title'));
+        /* The shots and the attacks are made by js/shooter-ears.js, in the key of whatever is heard, with a way out of their own: they never press the music down. */
+        let ears = Ears && Ears.create(context, output, {key: () => (taped || cue || CUES.w1).root, from: from?.ears});
         return {
-            samples,
+            samples, get ears() { return ears; },
+            /* Every frame of a game that is played, or null when it is not. */
+            hear(game) { try { ears?.hear(game); } catch (error) { ears = null; console.error('The shots are silent from here:', error); } }, // a sound must never stop the game
             cue(next) {
                 if (next === name) return;
                 name = next; cue = CUES[next] || null; started = -1; hallIn.gain.setTargetAtTime(cue && cue.hall || 0.12, now(), 0.3);
@@ -215,8 +220,8 @@
                 if (!samples) return;
                 if (name && name !== 'off' && playing) roll(beat, bpm); else { tapeOn = false; if (name !== 'off') samples.music.stop(0.15); }
             },
-            sound(type, value, kind) { if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
-            stop() { cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
+            sound(type, value, kind) { if (ears?.takes(type)) return; if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
+            stop() { ears?.hear(null); cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
         };
     }
     return {create, CUES, VOICES, loopOf, RECORDED, POWERS, noteOf, soon};

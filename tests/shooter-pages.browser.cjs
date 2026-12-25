@@ -1,13 +1,14 @@
 /*
  * Kaleidovoid's reading pages: How to play, the mixtures and fighters, the endings. Everything on them can be reached with keys, a mouse and a finger.
- *   SITE_URL=http://127.0.0.1:8000/ [PART=help|mixtures|ending] [SHOTS=dir] node tests/shooter-pages.browser.cjs
+ *   SITE_URL=http://127.0.0.1:8000/ [PART=help|mixtures|ending|turning|flash] [SHOTS=dir] node tests/shooter-pages.browser.cjs
  */
 const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),throughWarning=require('./through-warning.cjs');
 const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:1440,height:900}},phone=(width,height,more)=>({viewport:{width,height},deviceScaleFactor:2,hasTouch:true,isMobile:true,...more});
 (async()=>{
  const browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
- const open=async options=>{
+ const open=async (options,first)=>{
   const context=await browser.newContext(options),page=await context.newPage(),errors=[];await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
+  if(first)await page.addInitScript(first);
   await page.addInitScript(()=>{Object.assign(localStorage,{arcadeGame:'shooter',shooterMixtures:'prism+echo',shooterPowers:'prism,echo',shooterFighters:'star'});});
   await page.goto(site,{waitUntil:'domcontentloaded'});await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.ShooterGame,null,{timeout:60000});await page.evaluate(()=>ShooterGame.open());await page.waitForSelector('.kv-dialog[data-state="title"]');
   // Presses the middle of what is seen, as a hand does; a covered button would not hear it.
@@ -75,6 +76,37 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:
     while(await page.locator('.kv-screen [data-act="turn"]').textContent()==='Next'&&turns<9){await press('.kv-screen [data-act="turn"]');turns++;await shot(page,`ending-${id}-${name}-${turns+1}`);}
     assert(turns>=2&&turns<6,`${turns} turns`);assert.equal(await focus(page),acts[0],'then the choice');assert.deepEqual(await page.locator('.kv-screen p').allTextContents(),whole);
     /* an ending does not hear a press in its first moments */await press('.kv-screen [data-act="finish"]');assert.notEqual(await state(page),'ending');await done();
+   }
+  },
+  async turning(){
+   // Side is the ending whose first choice starts a new round: quick presses on Next must stop at the choice. Enter, the pad and a finger.
+   const ended=async(page,press,outcome)=>{await press('.kv-screen [data-act="play"]');await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(o=>{ShooterGame.game.outcome=o;ShooterGame.game.state='ending';},outcome);await page.waitForSelector('.kv-dialog[data-state="ending"]');await page.waitForTimeout(1300);};
+   const word=page=>page.locator('.kv-screen [data-act="turn"]').textContent();
+   const pad=()=>{const buttons=Array.from({length:17},()=>({pressed:false,value:0}));window.hold=on=>{buttons[0].pressed=on;};navigator.getGamepads=()=>[{axes:[0,0,0,0],buttons,mapping:'standard'}];};
+   for(const [how,options,first] of [['Enter',DESK],['pad',DESK,pad],['finger',phone(390,844)]]){
+    const {page,press,done}=await open(options,first);await ended(page,press,'');
+    const go=how==='Enter'?()=>page.keyboard.press('Enter'):how==='pad'?async()=>{await page.evaluate(()=>window.hold(true));await page.waitForTimeout(70);await page.evaluate(()=>window.hold(false));await page.waitForTimeout(70);}:()=>press('.kv-screen [data-act="turn"]');
+    for(let i=0;i<9&&await word(page)==='Next';i++)await go();
+    assert.equal(await word(page),'Read again',how);if(how!=='finger'){await go();await page.waitForTimeout(100);}
+    assert.equal(await state(page),'ending',`${how}: a quick second press starts nothing`);assert.equal(await focus(page),'again');assert.equal(await page.evaluate(()=>ShooterGame.game.loop),0);
+    await page.waitForTimeout(1000);if(how==='finger')await press('.kv-screen [data-act="again"]');else await go();await page.waitForFunction(()=>ShooterGame.game.loop===1);await done();
+   }
+  },
+  async flash(){
+   // The light of 20 by 30 fields of the picture, frame by frame: a flash is up and down again by a tenth of full light. At most two a second in any field.
+   for(const outcome of ['','free','out','kept',null]){
+    const {page,press,done}=await open(DESK,()=>{const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){const root=attach.call(this,o);if(this.className==='arcade-menu')window.sheet=root;return root;};});
+    await press('.kv-screen [data-act="play"]');await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(o=>{const g=ShooterGame.game;if(o===null)g.begin('7-F');else g.outcome=o;g.state='ending';},outcome);
+    if(outcome===null){await page.waitForTimeout(800);await page.keyboard.press('Enter');}await page.waitForSelector('.kv-dialog[data-state="ending"]');
+    const {most,frames}=await page.evaluate(async()=>{
+     const W=20,H=30,c=new OffscreenCanvas(W,H),x=c.getContext('2d',{willReadFrequently:true}),fields=Array.from({length:W*H},()=>({low:9,high:-1,way:0,at:[]})),lin=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;let most=0,frames=0;
+     for(const start=performance.now();performance.now()-start<5000;){const now=await new Promise(requestAnimationFrame);x.drawImage(window.sheet.querySelector('canvas'),0,0,W,H);const d=x.getImageData(0,0,W,H).data;frames++;
+      fields.forEach((f,i)=>{const l=.2126*lin(d[i*4])+.7152*lin(d[i*4+1])+.0722*lin(d[i*4+2]);f.low=Math.min(f.low,l);f.high=Math.max(f.high,l);
+       if(f.way<=0&&l-f.low>=.1){if(f.way)f.at.push(now);f.way=1;f.low=f.high=l;}else if(f.way>=0&&f.high-l>=.1){if(f.way)f.at.push(now);f.way=-1;f.low=f.high=l;}
+       most=Math.max(most,f.at.filter(t=>now-t<1000).length/2);});}
+     return {most,frames};
+    });
+    console.log(`flash ${outcome===null?'woke':outcome||'side'}: ${most} a second at most, ${frames} frames`);assert(frames>30,'enough frames to see one');assert(most<=2);await done();
    }
   }
  };

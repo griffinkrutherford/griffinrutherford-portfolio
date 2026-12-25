@@ -1021,11 +1021,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function turnPage(button) {
         const {m} = menu; if (!m.pages) return;
         m.page = (m.page + 1) % m.pages.length; const last = m.page === m.pages.length - 1;
-        button.textContent = last ? 'Read again' : 'Next'; (last ? button.nextElementSibling : button).focus({preventScroll: true});
+        button.textContent = last ? 'Read again' : 'Next'; if (last) early = performance.now() + 900; // a second quick press was still meant for Next
+        (last ? button.nextElementSibling : button).focus({preventScroll: true});
     }
     let early = 0; // until then a press was meant for the picture before
     function act(name, value, target, event) {
-        if (['finish', 'again', 'turn'].includes(name) && performance.now() < early) return;
+        if (['finish', 'again', 'onward', 'turn'].includes(name) && performance.now() < early) return;
         if (name === 'turn') turnPage(target);
         if (name === 'pause') pauseOrPower();
         if (name === 'mute') { sound.muted = !sound.muted; if (borrowed.sound === null) setting('mazeMuted', String(sound.muted)); sound.level(); showMute(); if (state === 'playing') ui.stage.focus(); }

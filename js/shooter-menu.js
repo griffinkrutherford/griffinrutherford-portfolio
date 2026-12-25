@@ -585,7 +585,7 @@ window.ShooterMenu = (() => {
         woke(pen, m, r) { wheel(pen, 0, 0, r + 8, 'drift', m.still ? 3 : m.t * .5 + 3, {hole: r, seed: 4}); LAST.marble(pen, m, r); },
         /* Everybody falls out of the hole one looks in through. */
         free(pen, m, r) {
-            const t = m.still ? 1.2 : m.t; for (let i = 0; i < 46; i++) { const a = hash(i, 4) * 6.283, part = (hash(4, i) + t * .22) % 1, d = r * .5 + part * (r * .5 + Math.max(8, r * .6)); pen.box(Math.cos(a) * d, Math.sin(a) * d * .8, part > .5 ? 3 : 2, part > .5 ? 3 : 2, GLASS.drift[i % 7]); }
+            const t = m.still ? 1.2 : m.t; for (let i = 0; i < 34; i++) { const a = hash(i, 4) * 6.283, part = (hash(4, i) + t * .09) % 1, d = r * .5 + part * (r * .5 + Math.max(8, r * .6)); pen.box(Math.cos(a) * d, Math.sin(a) * d * .8, part > .5 ? 3 : 2, part > .5 ? 3 : 2, GLASS.drift[i % 7]); }
             ring(pen, 0, 0, r, SUN); pen.disc(0, 0, r - 4, WHITE); ring(pen, 0, 0, r - 3, ICE);
         },
         /* A dark screen with the last dot of light, and a plug that lies beside it. */
@@ -622,7 +622,7 @@ window.ShooterMenu = (() => {
             const list = m.items.filter(item => item.box && item.act !== 'turn'), turn = m.items.find(item => item.act === 'turn'), {rows, ink} = m.pages[m.page], name = m.words('h3'), big = name.length < 12 ? 2 : 1, [, text] = turn.box, top = text - big * 8 - 6;
             backdrop(pen, m, m.info.home, m.info.ending === 'out' ? .9 : .55);
             // Close and the sound keep the upper right corner, unless they stand above the picture.
-            const high = m.out.top > 30 && m.tap < 31 ? 26 - m.out.top : m.tap > 30 ? 32 : 24, room = top - 4 - high, r = Math.min(50, (room >> 1) - 9);
+            const high = m.out.top > 30 && m.tap < 31 ? 26 - m.out.top : m.tap > 30 ? 32 : 24, room = top - 4 - high, r = Math.min(m.info.ending === 'out' ? 42 : 50, (room >> 1) - 9); // the plug beside the screen needs its room
             if (r > 9) { pen.ctx.save(); pen.ctx.translate(MID, high + (room >> 1)); LAST[m.info.ending](pen, m, r); pen.ctx.restore(); }
             pen.veil(0, top - 4, W, H - top + 4, INK, .9); pen.box(0, text - 1, W, 78, INK);
             pen.text(name, MID, top, SUN, {...CENTER, size: big}); rows.forEach((row, i) => pen.text(row, MID, text + 3 + i * NARROW, ink, PROSE));

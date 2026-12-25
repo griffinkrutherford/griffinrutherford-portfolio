@@ -136,6 +136,8 @@ window.createMazeScreens = function (game) {
     const drawn = (screen, change) => window.ArcadeMenu.create({screen, motion: window.ArcadeWarning.motion('maze'), look: window.MazeMenu.create({figures: kit.figures}), info, frame: () => window.MazeMenu.frame(ui.stage), cue: () => sound.play('menu'), change});
     const menu = drawn(ui.screens, (by, name) => { if (name === 'title') window.Arcade?.change('maze', window.Arcade.neighbour('maze', by), by); }), pane = drawn(ui.overlay);
 
+    window.MazeMenu.plate(ui.card, ui.canvas);
+
     function unlock(text) {
         if (text.trim() === '256') { picked = KILL; if (isOpen(KILL)) open('map'); else [...'256'].forEach(type); return ''; }
         const id = codes.enter(text);
@@ -170,11 +172,12 @@ window.createMazeScreens = function (game) {
         const all = progress.list(), list = el('ul', 'maze-awards'), back = start('title');
         for (const prize of all) {
             const item = el('li', prize.done ? 'is-done' : ''), words = el('div');
-            words.append(el('b', '', prize.name), el('p', '', prize.note));
+            const name = el('button', 'maze-award'); Object.assign(name, {type: 'button'}); Object.assign(name.dataset, {act: 'award', value: prize.key}); name.append(el('b', '', prize.name)); name.addEventListener('click', () => name.focus({preventScroll: true}));
+            words.append(name, el('p', '', prize.note));
             item.append(picture(prize.done ? art.award : kit.sprite(kit.pixels.FRUIT.star, new Proxy({}, {get: () => '#3a3350'}))), words, el('span', 'visually-hidden', prize.done ? 'Earned' : 'Not yet earned'));
             list.append(item);
         }
-        ui.screens.append(head(`Awards ${all.filter(p => p.done).length} of ${all.length}`, back, button('Close', close)), list);
+        ui.screens.append(head(`Awards ${all.filter(p => p.done).length} of ${all.length}`, back), list);
         back.focus({preventScroll: true});
     }
 

@@ -41,16 +41,23 @@
     const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const FACE = "8px 'Portfolio Pixel Display'";
     const glyphs = new Map();
-    /* The font's own 8x8 pixels, on or off: the browser would smooth their edges. */
+    /* The font's own pixels, on or off, and two rows below the line for a g or a y: the browser would smooth their edges. */
     function glyph(letter) {
         const found = glyphs.get(letter);
         if (found) return found;
-        const c = canvas(8, 8), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
+        const c = canvas(8, 10), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
         ctx.font = FACE; ctx.fillStyle = '#fff'; ctx.fillText(letter, 0, 8);
-        const {data} = ctx.getImageData(0, 0, 8, 8), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
+        const {data} = ctx.getImageData(0, 0, 8, 10), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
+        for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
         if (document.fonts.check(FACE)) glyphs.set(letter, runs);
         return runs;
+    }
+
+    /* Whole words in rows of at most `wide` pixels. */
+    function fold(text, wide) {
+        const rows = [''];
+        for (const word of String(text).trim().split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
+        return rows;
     }
 
     /* Draws only whole pixels. */
@@ -61,9 +68,9 @@
             box(x, y, w, h, colour) { ctx.fillStyle = colour; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
             put(picture, x, y) { ctx.drawImage(picture, Math.round(x), Math.round(y)); },
             center(picture, x, y) { ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2)); },
-            /* Capitals, 8 pixels each; `edge` draws a dark line around them so that they stay readable over any picture. */
-            text(text, x, y, colour, {align = 'left', size = 1, edge = ''} = {}) {
-                const letters = [...String(text).toUpperCase()], wide = letters.length * 8 * size - size;
+            /* Capitals, 8 pixels each, or with `mixed` as they are written, for longer texts; `edge` draws a dark line around them so that they stay readable over any picture. */
+            text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false} = {}) {
+                const letters = [...(mixed ? String(text) : String(text).toUpperCase())], wide = letters.length * 8 * size - size;
                 x = Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x); y = Math.round(y);
                 const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
                 if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) run(dx * size, dy * size, edge);
@@ -74,9 +81,8 @@
             dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase())) for (let i = 0; i < w; i++) each(x + i, y); },
             /* Whole words in lines of at most `wide` pixels; returns the height used. */
             lines(text, x, y, wide, colour, more = {}) {
-                const gap = more.gap || 12, rows = ['']; let used = 0;
-                for (const word of String(text).split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
-                for (const row of rows) { this.text(row, x, y + used, colour, more); used += gap; }
+                const gap = more.gap || 12; let used = 0;
+                for (const row of fold(text, wide)) { this.text(row, x, y + used, colour, more); used += gap; }
                 return used;
             },
             /* Darkens by leaving out pixels: 0 nothing, 1 everything. */
@@ -138,13 +144,16 @@
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
         function lay() {
             for (const item of m.items) item.far = false;
-            const boxes = drawn().place(m), {pixel} = size, corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            const boxes = drawn().place(m), {pixel} = size;
+            // First all of them leave or join the page, then each is measured: one that goes moves those after it.
             m.items.forEach((item, i) => {
                 const {style} = item.el, box = item.box = boxes[i] || null;
                 item.el.classList.toggle('is-laid', !!box); if (!box) return;
                 style.left = style.top = '0'; style.width = `${box[2] * pixel}px`; style.height = `${box[3] * pixel}px`;
-                const at = item.el.getBoundingClientRect(); style.left = `${home.left + box[0] * pixel - at.left}px`; style.top = `${home.top + box[1] * pixel - at.top}px`;
             });
+            const laid = m.items.filter(item => item.box).map(item => ({...item, at: item.el.getBoundingClientRect()}));
+            const corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            for (const {el, box, at} of laid) { el.style.left = `${home.left + box[0] * pixel - at.left}px`; el.style.top = `${home.top + box[1] * pixel - at.top}px`; }
         }
         function find() {
             const at = m.items.findIndex(item => item.el === document.activeElement);
@@ -214,7 +223,7 @@
             refresh() { if (!m.name) return; m.info = info(); collect(); m.at = -1; menu.fit(); find(); },
             hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); sheet.remove(); },
             fit() {
-                if (!m.name) return;
+                if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
                 m.W = size.W; m.H = size.H; m.tap = Math.ceil(44 / pixel - .01);
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
@@ -255,5 +264,5 @@
     /* Ten rows for a table of scores: the player's own and, below or between them, the house's. The house plays badly, and its names are never saved. */
     const ranks = (rows, house) => [...rows.map((r, i) => ({name: r.initials, score: r.score, level: r.level, place: i + 1})), ...house.map((name, i) => ({name, score: 1000 - i * 100, level: '', place: 0}))].sort((a, b) => b.score - a.score || (b.place ? 1 : 0) - (a.place ? 1 : 0)).slice(0, 10);
 
-    return {create, createPen, createHome, ranks, nearest, canvas, dither, hash};
+    return {create, createPen, createHome, ranks, fold, nearest, canvas, dither, hash};
 });

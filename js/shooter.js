@@ -819,6 +819,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         get stage() { return game?.stage.id || home.id; }, get label() { return label(stageOf(this.stage)); }, get won() { return !!game && game.state === 'ending'; }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
         get hues() { const {palette} = worldOf(stageOf(state === 'over' ? this.stage : home.id)); return [palette.bullet, palette.hues[0], palette.hues[1], bright(palette.primary, 210), bright(palette.secondary, 210)]; },
         get worlds() { return WORLDS.filter(w => STAGES.some(s => s.world === w.id && codes.isOpen(s.id))).map(w => ({id: w.id, name: w.name, hue: bright(w.palette.primary, 210), stops: STAGES.filter(s => s.world === w.id).map(s => ({id: s.id, name: nameOf(s), kind: s.kind, high: s.id.endsWith('+'), open: codes.isOpen(s.id), cleared: cleared.has(s.id)}))})).concat(PLACES.map(place => ({id: place.id, name: place.name, hue: bright(place.palette.primary, 210), stops: ASIDE.filter(s => (s.place || s.world) === place.id && isOpen(s.id)).map(s => ({id: s.id, label: label(s), name: nameOf(s), kind: s.kind, high: false, open: true, cleared: cleared.has(s.id)}))})).filter(place => place.stops.length)); },
+        ending: 'marble', fighter: id => squadLook.picture(id), met: id => fighters.has(id),
         choose: id => choose(id), sky: paintSky, scene(ctx, id, time) { paintSky(ctx, stageOf(id).world, time); }
     };
 
@@ -877,19 +878,20 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${lost() ? button('continue', 'Continue', '', true) : place ? button('new', 'New game', '', true) : ''}${lost() ? button('end', 'Back') : button('title', 'Back')}</div>`);
         ui.screen.querySelector('.kv-board').append(window.ArcadeScores.table(board.list(), {place}));
     }
+    const topic = (id, text) => `<button type="button" class="kv-topic" data-act="topic" data-value="${id}">${text}</button>`;
     function toHelp() {
         showScreen('help', `
             <h3>How to play</h3>
             <ul class="kv-help">
-                <li><b>Fly</b> ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are. Only the small light in the middle of your ship can be hit.</li>
-                <li><b>Chain</b> Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
-                <li><b>Beat</b> From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
-                <li><b>Captors</b> Shoot one down, and the fighter it holds flies beside you.</li>
-                <li><b>Fuse</b> ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
-                <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
-                <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
+                <li>${topic('fly', 'Fly')} ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are. Only the small light in the middle of your ship can be hit.</li>
+                <li>${topic('chain', 'Chain')} Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
+                <li>${topic('beat', 'Beat')} From the second sky on, a fresh ${fingers.matches ? 'tap' : 'press'} on the beat scores double.</li>
+                <li>${topic('captors', 'Captors')} Shoot one down, and the fighter it holds flies beside you.</li>
+                <li>${topic('fuse', 'Fuse')} ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
+                <li>${topic('power', 'Power-ups')} Catch a second one while the first still works, and they mix.</li>
+                <li>${topic('capsules', 'Capsules')} Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`);
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -916,7 +918,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <h3>Fighters</h3>
             <p class="kv-note">Shoot down a captor to win the fighter it holds. Two of them can be fused. Found: ${fighters.size} of ${PARTS.fighter.all.length}.</p>
             ${list(PARTS.fighter, 'Captured and fused fighters')}
-            <div class="kv-foot"><p class="kv-pick" role="status"></p><div class="kv-actions">${button('title', 'Back', '', true)}</div></div>`, '[data-act="title"]');
+            <div class="kv-foot"><p class="kv-pick" role="status"></p><div class="kv-actions">${button('leaf', 'Previous', 'data-value="-1"')}${button('leaf', 'Next', 'data-value="1"')}${button('title', 'Back', '', true)}</div></div>`, '[data-act="title"]');
         for (const b of ui.screen.querySelectorAll('.kv-mix')) {
             const id = b.dataset.value, part = partOf(id), found = part.found.has(id), at = b.firstElementChild;
             if (found && part === PARTS.fighter) at.append(face(id)); else if (found || hinted(id)) at.append(...id.split('+').map(part.art)); else at.textContent = '?';
@@ -1004,12 +1006,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (credits.done || skipCredits) { credits = null; game.state = 'ending'; toFalseEnd(); }
     }
     function toFalseEnd() {
-        letGo(); sound.cue('ending');
+        letGo(); sound.cue('ending'); shown.ending = 'woke';
         showScreen('ending', `<h3>You woke up</h3>
             <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Then why is there still a picture behind the credits?</p>
             <p class="kv-note">${game.score.toLocaleString('en-US')} points so far. This is an ending. You may stop here.</p>
-            <div class="kv-actions">${button('onward', 'Keep flying', '', true)}${button('finish', 'Stop here')}${button('again', `Round ${game.loop + 2}, faster`)}</div>`);
+            <div class="kv-actions">${button('turn', 'Next')}${button('onward', 'Keep flying', '', true)}${button('finish', 'Stop here')}${button('again', `Round ${game.loop + 2}, faster`)}</div>`);
     }
     const TRUE_ENDINGS = {
         free: ['Nobody is missing', 'The dark in the middle was only the hole one looks in through. You left by it, and everyone it ever held fell out behind you, whole.', 'Somewhere a child puts down a cardboard tube and rubs one eye.'],
@@ -1017,12 +1019,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         kept: ['It is small now', 'It followed you out. It weighs about as much as a marble, and it is warm.', 'It only wanted someone to watch with. You leave a lamp on for it.']
     };
     function toEnding() {
-        const last = TRUE_ENDINGS[game.outcome];
+        const last = TRUE_ENDINGS[game.outcome]; shown.ending = last ? game.outcome : 'marble';
         if (last) {
             letGo(); sound.cue('ending'); if (game.outcome === 'free') early = performance.now() + 1000; // there somebody is still flying and firing when it comes
             showScreen('ending', `<h3>${last[0]}</h3><p>${last[1]}</p><p>${last[2]}</p>
                 <p class="kv-note">${game.score.toLocaleString('en-US')} points. That is the real number. It always was.</p>
-                <div class="kv-actions">${button('finish', 'The end', '', true)}${button('again', `Fly on: round ${game.loop + 2}, faster`)}</div>`);
+                <div class="kv-actions">${button('turn', 'Next')}${button('finish', 'The end', '', true)}${button('again', `Fly on: round ${game.loop + 2}, faster`)}</div>`);
             return;
         }
         letGo(); sound.cue('ending');
@@ -1030,12 +1032,20 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Somebody dropped it, and you caught it.</p>
             <p class="kv-note">${game.score.toLocaleString('en-US')} points so far.</p>
-            <div class="kv-actions">${button('again', `Fly on: round ${game.loop + 2}, faster`, '', true)}${button('finish', 'Stop here')}</div>`);
+            <div class="kv-actions">${button('turn', 'Next')}${button('again', `Fly on: round ${game.loop + 2}, faster`, '', true)}${button('finish', 'Stop here')}</div>`);
     }
 
+    /* An ending is told a few rows at a time (js/shooter-menu.js); after the last of them the choice is next. */
+    function turnPage(button) {
+        const {m} = menu; if (!m.pages) return;
+        m.page = (m.page + 1) % m.pages.length; const last = m.page === m.pages.length - 1;
+        button.textContent = last ? 'Read again' : 'Next'; if (last) early = performance.now() + 900; // a second quick press was still meant for Next
+        (last ? button.nextElementSibling : button).focus({preventScroll: true});
+    }
     let early = 0; // until then a press was meant for the picture before
     function act(name, value, target, event) {
-        if ((name === 'finish' || name === 'again') && performance.now() < early) return;
+        if (['finish', 'again', 'onward', 'turn'].includes(name) && performance.now() < early) return;
+        if (name === 'turn') turnPage(target);
         if (name === 'pause') pauseOrPower();
         if (name === 'mute') { sound.muted = !sound.muted; if (borrowed.sound === null) setting('mazeMuted', String(sound.muted)); sound.level(); showMute(); if (state === 'playing') ui.stage.focus(); }
         if (name === 'close') ui.dialog.close();
@@ -1049,9 +1059,11 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
+        if (name === 'topic') target.focus({preventScroll: true}); // Safari does not do it on a click
         if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
-        if (name === 'mixture') showMixture(value);
+        if (name === 'mixture') { showMixture(value); target.focus({preventScroll: true}); }
+        if (name === 'leaf') { const {leaves = [ui.screen.querySelectorAll('.kv-mix')].map(all => [...all].map(el => ({el}))), leaf = 0} = menu.m; leaves[(leaf + Number(value) + leaves.length) % leaves.length][0].el.focus({preventScroll: true}); }
         if (name === 'stop') { if (value === (aimed ?? chosen) && menu.m.name) begin(value); else { choose(value); target.focus({preventScroll: true}); } aimed = null; }
         if (name === 'locked') { fetching = ''; ready(); tell(`Stage ${target.dataset.stage.replace('+', ' high road')} is locked. Type its code.`, true); }
         if (name === 'from') begin(chosen);

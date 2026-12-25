@@ -12,7 +12,7 @@
  */
 window.MazeMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash, ranks} = window.ArcadeMenu, street = window.MazeStreet;
+    const {canvas, createPen, dither, hash, ranks, fold} = window.ArcadeMenu, street = window.MazeStreet;
     const INK = '#1b0a10', LIT = '#ffc94d', GLOW = '#ffe9a8', CREAM = '#f3e2c8', GOLD = '#f2b63c', BRASS = '#a8701c', WINE = '#5a2a30', RUST = '#a8604c', STONE = '#c9a08c';
     const DOWN = 2, CENTER = {align: 'center'}, SHADED = {align: 'center', edge: INK};
     const COIN_STREET = [['#a8503f', '#7c3436', '#c46a50'], ['#7d4a78', '#5a3260', '#96608e'], ['#b56a44', '#874a36', '#cf8658'], ['#5f4a86', '#44345f', '#7a62a4']];
@@ -444,12 +444,70 @@ window.MazeMenu = (() => {
             }
         };
 
+        /* ---------- Awards: a pawnbroker's cabinet ---------- */
+
+        const cabinet = m => {
+            const tall = upright(m), cols = tall ? 4 : 7, w = tall ? 43 : 39, rows = tall ? 4 : 2, y = tall ? Math.max(m.tap, 20) + 22 : 27, foot = m.H - (tall ? 78 : 55), h = Math.min(tall ? 72 : 49, Math.floor((foot - y) / rows)), left = (m.W - cols * w) >> 1;
+            return {rows, w, h, left, y, under: y + rows * h, spot: i => { const row = Math.floor(i / cols), many = Math.min(cols, 14 - row * cols); return [left + (((cols - many) * w) >> 1) + i % cols * w, y + row * h, w, h]; }};
+        };
+        /* What stands there for each of them: small things of this street, twice as large as in it, around (x, y). */
+        const big = (pen, picture, x, y) => { pen.ctx.imageSmoothingEnabled = false; pen.ctx.drawImage(picture, Math.round(x) - picture.width, Math.round(y) - picture.height, picture.width * 2, picture.height * 2); };
+        /* Somebody with their feet on the shelf; their pictures are padded below (js/maze-figures.js). */
+        const onShelf = (pen, picture, x, foot, size = 2) => { const tall = Math.min(picture.height, (picture.height + 10) >> 1); pen.ctx.imageSmoothingEnabled = false; pen.ctx.drawImage(picture, Math.round(x - picture.width * size / 2), Math.round(foot) - tall * size, picture.width * size, picture.height * size); };
+        const PRIZES = {
+            first(pen, x, y) { big(pen, figures.treats.ticket, x, y); },
+            four(pen, x, y) { for (const [dx, dy] of [[-7, -8], [7, -8], [-7, 6], [7, 6]]) big(pen, figures.leaf[0], x + dx, y + dy); },
+            chain(pen, x, y) { for (let i = 0; i < 5; i++) big(pen, figures.coins[i % 3], x - 14 + i * 7, y + Math.round(Math.sin(i * 1.4) * 6)); },
+            calm(pen, x, y, foot) { onShelf(pen, figures.of(0).walk[2][0], x, foot); },
+            boss(pen, x, y) { big(pen, figures.treats.stamp, x, y); },
+            bosses(pen, x, y) { for (let i = 0; i < 6; i++) big(pen, figures.token[0], x - 7 + i % 3 * 7, y - 6 + (i > 2 ? 10 : 0)); },
+            fruit(pen, x, y) { big(pen, figures.treats.button, x + 5, y + 4); big(pen, figures.treats.spoon, x - 5, y - 3); },
+            eater(pen, x, y, foot) { onShelf(pen, clasp.win[0], x, foot); },
+            end(pen, x, y) { big(pen, figures.treats.key, x, y); },
+            byte(pen, x, y) { pen.text('256', x, y - 4, LIT, SHADED); pen.box(x - 13, y + 7, 26, 2, LIT); },
+            cork(pen, x, y) { big(pen, figures.treats.marble, x, y); },
+            past(pen, x, y, foot) { onShelf(pen, clasp.idle[0], x, foot - 3); pen.veil(x - 17, foot - 35, 34, 35, '#5a2140', .6); onShelf(pen, clasp.idle[0], x, foot, 1); },
+            help(pen, x, y, foot) { [1, 3, 2].forEach((look, i) => onShelf(pen, figures.of(look).walk[2][0], x + [-8, 8, 0][i], foot - [13, 13, 0][i], 1)); },
+            home(pen, x, y) { pen.disc(x, y, 12, INK); pen.disc(x, y, 11, '#8b83a8'); pen.disc(x - 1, y - 1, 10, '#d9cfe6'); pen.disc(x - 2, y - 2, 6, '#fff3d8'); }
+        };
+        const awards = {
+            enter(m) { m.prize = ''; },
+            follow(m) { const {act, value} = m.items[m.at]; if (act === 'award') m.prize = value; return false; },
+            place(m) { const {spot} = cabinet(m); let i = 0; return m.items.map(item => item.act === 'award' ? spot(i++) : item.act === 'title' ? backBox(m) : null); },
+            step: (m, from, way) => way === 'up' && m.items[from].act === 'award' && m.items[from].box[1] === cabinet(m).y ? index(m, 'title') : -1,
+            draw(pen, m) {
+                const all = m.items.filter(item => item.act === 'award'), done = item => item.el.closest('li').classList.contains('is-done'), {h, y, under, left} = cabinet(m), mid = m.W / 2;
+                stitched(pen, m);
+                still(pen, m, `cabinet ${all.map(item => +done(item)).join('')}`, p => {
+                    p.box(left - 5, y - 6, m.W - left * 2 + 10, under - y + 12, INK); p.box(left - 4, y - 5, m.W - left * 2 + 8, under - y + 10, '#7c4a32'); p.box(left - 4, y - 5, m.W - left * 2 + 8, 1, '#c98a58');
+                    for (const item of all) {
+                        const [x, top, w] = item.box, lit = done(item); p.box(x + 1, top + 1, w - 2, h - 5, INK); p.box(x + 2, top + 2, w - 4, h - 7, lit ? '#5a2140' : '#2a1220');
+                        if (lit) for (let j = 0; j < h - 11; j++) { const half = 4 + Math.round(j * .32); p.box(x + (w >> 1) - half, top + 4 + j, half * 2, 1, '#6b2c4c'); }
+                        p.box(x + (w >> 1) - 3, top + 1, 6, 2, lit ? GLOW : WINE); p.box(x, top + h - 4, w, 3, '#c98a58'); p.box(x, top + h - 1, w, 1, '#4a2a24');
+                        // An empty place: only where the dust did not settle.
+                        const foot = top + h - 5; if (!lit) for (let i = 0; i < w - 6; i++) if (Math.abs(i - (w - 6) / 2) > 7 && hash(i, x + top) > .35) p.box(x + 3 + i, foot, 1, 1, RUST);
+                    }
+                });
+                for (const item of all) {
+                    const [x, top, w] = item.box, on = item === m.items[m.at]; if (done(item)) { pen.ctx.save(); pen.ctx.beginPath(); pen.ctx.rect(x + 2, top + 2, w - 4, h - 6); pen.ctx.clip(); PRIZES[item.value](pen, x + (w >> 1), top + h - 22, top + h - 4); pen.ctx.restore(); }
+                    if (on) { pen.box(x, top, w, 2, LIT); pen.box(x, top + h - 4, w, 2, LIT); pen.box(x, top, 2, h - 2, LIT); pen.box(x + w - 2, top, 2, h - 2, LIT); }
+                }
+                pen.text(m.words('h3'), upright(m) ? mid : mid - 7, upright(m) ? y - 18 : 9, CREAM, SHADED);
+                const chosen = all.find(item => item.value === m.prize), at = under + 9;
+                if (chosen) {
+                    const li = chosen.el.closest('li'), rows = fold(li.querySelector('p').textContent, m.W - 8), size = chosen.text.length * 16 <= m.W - 8 && (upright(m) || rows.length < 2) ? 2 : 1;
+                    pen.text(chosen.text, mid, at, LIT, {...SHADED, size}); rows.forEach((row, i) => pen.text(row, mid, at + size * 8 + 5 + i * 11, CREAM, {...SHADED, mixed: true})); pen.text(li.querySelector('.visually-hidden').textContent, mid, at + size * 8 + 7 + rows.length * 11, done(chosen) ? '#8ff0a2' : STONE, SHADED);
+                }
+                back(pen, m);
+            }
+        };
+
         /* From one screen to the next: a door swings shut over the old picture and opens on the new one. */
         function pass(pen, before, share) {
             const {width, height} = before, {ctx} = pen, half = Math.round(width / 2 * (1 - share)); if (half <= 0) return;
             ctx.drawImage(before, 0, 0, half, height, 0, 0, half, height); ctx.drawImage(before, width - half, 0, half, height, width - half, 0, half, height); pen.box(half, 0, 2, height, INK); pen.box(width - half - 2, 0, 2, height, INK);
         }
-        return {title, modes, map, scores, paused, over, initials, more, pass};
+        return {title, modes, map, scores, paused, over, initials, more, awards, pass};
     }
 
     /* Who looks out of the windows: the neighbors of the level, never a boss. */
@@ -462,5 +520,40 @@ window.MazeMenu = (() => {
         return {bricks: first ? COIN_STREET : tones, roofs: first ? ROOFS : [palette.dark, palette.light, mix(palette.dark, wall, .5)].map(c => [mix(c, '#2a1a30', .3), mix(c, '#1b0a10', .6), mix(c, '#fff0dc', .15)]), sky, far: [mix(sky[1], '#1b1030', .55), mix(sky[2], '#ffc94d', .4)], ground: FLOORS[own.ground] || FLOORS[stage.art] || FLOORS.street, weather: own.weather || null, cast: residents(stage)};
     }
 
-    return {create, frame, streetOf, COIN_STREET};
+    /* The card between levels: an enamel street sign on two chains, in the pixels of the maze it hangs in front of. Its words stay on the page
+       under the picture, and the picture follows them. Before a new world (is-scene) there is a scene behind the words, so they have no plate. */
+    function plate(card, maze) {
+        const host = document.createElement('div'), sheet = canvas(1, 1), ctx = sheet.getContext('2d'), pen = createPen(ctx), motion = matchMedia('(prefers-reduced-motion: reduce)'), CHAIN = 9;
+        host.className = 'maze-plate'; host.setAttribute('aria-hidden', 'true'); sheet.style.cssText = 'position: absolute; left: 0; top: 0; image-rendering: pixelated;'; host.attachShadow({mode: 'closed'}).append(sheet);
+        let hung = ''; // the level whose sign already hangs
+        function draw() {
+            if (card.hidden) { hung = ''; return; }
+            const box = maze.getBoundingClientRect(), around = card.parentElement.getBoundingClientRect(), one = box.width / maze.width; if (!one || !around.width) return;
+            const ratio = window.devicePixelRatio || 1, pixel = one * Math.max(1, Math.ceil(9 / (one * 8))), scene = card.classList.contains('is-scene'); // letters at least 9 pixels high
+            const [name, hint, code] = [...card.querySelectorAll('p')].map(p => p.hidden ? '' : p.textContent.trim()), most = Math.min(272, Math.floor((around.width - 20) / pixel) - 24);
+            const heads = fold(name, most), texts = fold(hint, most), codes = code ? fold(code, most) : [], top = scene ? 0 : CHAIN, tall = size => top + 8 + heads.length * 9 * size + 4 + texts.length * 11 + (codes.length ? 3 + codes.length * 11 : 0) + 6;
+            // It ends above the sign that says when to go: it hangs higher, and where that is not enough, its name is smaller.
+            const ready = card.parentElement.querySelector('.maze-ready')?.getBoundingClientRect(), foot = !scene && ready?.height ? ready.top - 4 : Infinity, size = name.length * 16 <= most && around.top + tall(2) * pixel <= foot ? 2 : 1, widest = Math.max(...heads.map(row => row.length * 8 * size), ...[...texts, ...codes].map(row => row.length * 8));
+            const w = widest + 24, h = tall(size), mid = w >> 1;
+            sheet.width = w; sheet.height = h; card.toggleAttribute('data-plate', true);
+            Object.assign(card.style, {width: `${w * pixel}px`, height: `${h * pixel}px`}); Object.assign(sheet.style, {width: `${w * pixel}px`, height: `${h * pixel}px`});
+            if (!scene) {
+                const rim = getComputedStyle(card).getPropertyValue('--ink-primary').trim() || GOLD;
+                for (const x of [14, w - 17]) for (let y = 0; y < top; y += 3) { pen.box(x, y, 3, 3, INK); pen.box(x + 1, y, 1, 2, BRASS); }
+                for (const [d, colour] of [[0, INK], [1, rim], [2, INK], [3, '#1d1636']]) { pen.box(d + 1, top + d, w - d * 2 - 2, h - top - d * 2, colour); pen.box(d, top + d + 1, w - d * 2, h - top - d * 2 - 2, colour); }
+                pen.box(5, top + 4, w - 10, 1, '#3a2f5c'); for (const x of [6, w - 8]) for (const y of [top + 6, h - 8]) { pen.box(x, y, 2, 2, STONE); pen.box(x, y, 1, 1, CREAM); }
+            }
+            let y = top + 8; for (const row of heads) { pen.text(row, mid, y, LIT, {...SHADED, size}); y += 9 * size; }
+            y += 4; for (const row of texts) { pen.text(row, mid, y, CREAM, {...SHADED, mixed: true}); y += 11; } if (codes.length) y += 3; for (const row of codes) { pen.text(row, mid, y, '#8ff0a2', SHADED); y += 11; }
+            // It hangs on the maze's own pixels.
+            const at = card.getBoundingClientRect(), whole = (v, from) => Math.round((from + Math.round((v - from) / pixel) * pixel) * ratio) / ratio - v; sheet.style.left = `${whole(at.left, box.left)}px`; sheet.style.top = `${whole(at.top, box.top) - Math.ceil(Math.max(0, at.bottom - foot) / pixel) * pixel}px`;
+            if (!scene && hung !== name && !motion.matches) sheet.animate([{transform: `translateY(${-16 * pixel}px)`}, {transform: 'none'}], {duration: 260, easing: 'steps(16, end)'});
+            hung = scene ? '' : name;
+        }
+        card.prepend(host);
+        new MutationObserver(draw).observe(card, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class']});
+        new ResizeObserver(draw).observe(maze); new ResizeObserver(draw).observe(card.parentElement); draw();
+    }
+
+    return {create, frame, plate, streetOf, COIN_STREET};
 })();

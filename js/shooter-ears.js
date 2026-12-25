@@ -137,7 +137,7 @@
                 const material = materialOf(boss); want('shell');
                 for (const list of [...boss.def.phases.map(p => p.attacks), boss.attacks || []]) for (const a of list) { const spec = cry(boss, a, a.id); if (spec.family !== 'collide') for (const seconds of boss.def.tells?.(a.id, game.level) || [a.tell]) want(`warn:${boss.def.id}:${a.id}:${tidy(seconds)}`, spec); want(`hit:${boss.def.id}:${a.id}`, spec); if (spec.family === 'laser') { want(`whine:${material}:${WHINE}`); want(`beam:${material}:${BEAM}`); } }
             }
-            if (boss?.on && boss.def.id === 'x3') for (const [id, [material, family, , seconds]] of Object.entries(Attacks.VOID)) { const spec = Attacks.find('x3', id); want(`warn:x3:${id}:${seconds}`, spec); if (family === 'laser') want(`beam:${material}:${VOID_BEAM}`); else want(`hit:x3:${id}`, spec); }
+            if (boss?.on && Attacks.CALLED[boss.def.id]) for (const [id, [material, family, , seconds]] of Object.entries(Attacks.CALLED[boss.def.id])) { const who = boss.def.id, spec = Attacks.find(who, id); want(`warn:${who}:${id}:${seconds}`, spec); if (family === 'laser') want(`beam:${material}:${VOID_BEAM}`); else want(`hit:${who}:${id}`, spec); }
             if (boss?.on && boss.tuned && !boss.own) for (const id of Attacks.LAYERS) want(`warn:${boss.def.id}:${id}:${LAYER}`, Attacks.find(boss.def.id, id, game.stage?.world));
             if (boss?.on && boss.def.guest) for (const g of boss.def.guests) { const spec = Attacks.find(g.boss, g.attack); want(`warn:${g.boss}:${g.attack}:${tidy(boss.def.lead(game))}`, spec); want(`hit:${g.boss}:${g.attack}`, spec); }
             if (boss?.on && boss.def.gold) want(`warn:${boss.def.id}:gold:${GOLD}`, {material: materialOf(boss), family: 'collide', step: 0});
@@ -178,16 +178,16 @@
             if (id !== attack) { attack = id; play(`warn:${next.boss}:${next.attack}:${tidy(lead)}`, 'warn', {x: boss.x, cents: 0}); duck(['own', 'mate', 'small'], -4, Math.min(lead, 0.7)); }
             if (is && fresh.boss) { const {family} = Attacks.find(is.boss, is.attack); if (every(`hit ${is.attack}`, GAPS[family])) play(`hit:${is.boss}:${is.attack}`, 'big', {x: fresh.bossX / fresh.boss, gain: Math.min(1, 0.55 + 0.12 * Math.sqrt(fresh.boss)) * (GAPS[family] < 0.14 ? 0.7 : 1)}); }
         }
-        /* Void: each thing it does is announced with its own warning, which ends when it hurts, and then sounds itself. */
+        /* Void, and those who look after its shell: each thing they do is announced with its own warning, which ends when it hurts, and then sounds itself. What is called off falls silent. */
         let calls = -1; const due = [];
         function voids() {
-            const {boss} = game, s = boss?.on && boss.def?.id === 'x3' && boss.wake;
+            const {boss} = game, who = boss?.def?.id, table = Attacks.CALLED[who], s = boss?.on && table && boss.wake;
             if (!s || boss.dying > 0 || s.end) { if (due.length) { for (const one of due) if (one.voice) end(one.voice, 0.1); due.length = 0; } return; }
             const t = now();
-            for (const c of s.calls) if (c.n > calls) { calls = c.n; due.push({at: t + c.seconds, id: c.id, voice: play(`warn:x3:${c.id}:${Attacks.VOID[c.id][3]}`, 'warn', {x: boss.x, cents: 0, end: c.seconds, room: 4})}); }
-            for (let i = due.length - 1; i >= 0; i--) if (t >= due[i].at) {
+            for (const c of s.calls) if (c.n > calls) { calls = c.n; due.push({at: t + c.seconds, id: c.id, call: c, voice: play(`warn:${who}:${c.id}:${table[c.id][3]}`, 'warn', {x: boss.x, cents: 0, end: c.seconds, room: 4})}); }
+            for (let i = due.length - 1; i >= 0; i--) if (due[i].call.off) { const [one] = due.splice(i, 1); if (one.voice) end(one.voice, 0.1); } else if (t >= due[i].at) {
                 const [{id}] = due.splice(i, 1);
-                if (Attacks.VOID[id][1] === 'laser') play(`beam:${Attacks.VOID[id][0]}:${VOID_BEAM}`, 'beam', {x: boss.x, cents: 0}); else play(`hit:x3:${id}`, 'big', {x: boss.x});
+                if (table[id][1] === 'laser') play(`beam:${table[id][0]}:${VOID_BEAM}`, 'beam', {x: boss.x, cents: 0}); else play(`hit:${who}:${id}`, 'big', {x: boss.x});
             }
         }
         /* One sound for all the beams that begin together. It starts and ends with what is seen. */

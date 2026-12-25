@@ -43,12 +43,13 @@
     const loops = {title: {file: 'void/theme', free: true}, ending: {file: 'void/theme', free: true}, last: {file: 'void/last', free: true}, b10: {file: 'void/last', free: true}, w10back: {file: 'void/w10', back: true}, final: {file: 'void/boss'}};
     for (let w = 1; w <= 9; w++) loops[`b${w}`] = {file: 'void/boss'};
     for (const cue of ['host', 'hostwrong', 'x2', 'x2a', 'x2b', 'x2c', 'x2d', 'x2e', 'x2g']) loops[cue] = {file: `void/${cue}`, free: true};
+    loops.xs = loops.x2; // what lies before Void keeps the tune of the first phase, so that the new one begins when the shell is open
     loops.x3 = {file: 'void/third', free: true}; // the third phase has a piece of its own // behind the glass everything keeps its own time
     const loopOf = cue => loops[cue] || (loops[cue] = known(`void/${cue}`) ? {file: `void/${cue}`} : null);
     /* What will be needed soon, most urgent first: this cue, the boss of its world, the world, and the one after it. */
     const soon = name => {
         const all = worlds(), i = all.findIndex(w => name === w.music || name === w.bossMusic || name === `${w.music}back`), world = all[i];
-        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : /^host/.test(name) ? [name, 'hostwrong', 'last'] : /^x2/.test(name) ? [name, 'x2', 'x2a', 'x2c', 'x2d', 'x2b', ...(name === 'x2b' ? ['x3'] : [])] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
+        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : /^host/.test(name) ? [name, 'hostwrong', 'last'] : /^x2/.test(name) ? [name, 'x2', 'x2a', 'x2c', 'x2d', 'x2b', ...(name === 'x2b' ? ['x3'] : [])] : name === 'xs' ? ['xs', 'x3'] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
         return [...new Set(cues.map(cue => loopOf(cue)?.file).filter(Boolean))];
     };
     /* Every power-up has its own note, so the ear knows which one it was: half tones up or down. A kind that is not named finds one by its letters. */

@@ -577,7 +577,7 @@
     const cleared = new Set((setting('shooterCleared') || '').split(',').filter(id => stageOf(id)));
     const codes = window.ArcadeCodes.create({game: 'shooter', levels: STAGES.map(s => s.id)});
     /* The places beside the road open with a code of their own, or once somebody has been there. The later parts of a fight open with its first. */
-    const asideCodes = window.ArcadeCodes.create({game: 'x2', levels: ['x2']}), label = stage => stage.no || stage.id;
+    const asideCodes = window.ArcadeCodes.create({game: 'x2', levels: ['x2']}), hushed = stage => !!stage.quiet && !met.has(stage.id), label = stage => hushed(stage) ? stage.quiet[0] : stage.no || stage.id; // quiet: what is said of a place before somebody has been there
     const isAside = id => ASIDE.some(s => s.id === id), codeOf = id => isAside(id) ? asideCodes.code(id) : codes.code(id), isOpen = id => isAside(id) ? asideCodes.isOpen('x2') || met.has(id) : codes.isOpen(id);
     /* A counted run earns the code of every later stage it reaches. */
     const codeLine = () => { const code = game && codeOf(game.stage.id); return code ? `Code for ${label(game.stage)}: ${code}` : ''; };
@@ -586,7 +586,7 @@
     const known = saved('shooterPowers', KINDS), mixed = saved('shooterMixtures', ORDER), fighters = saved('shooterFighters', Object.keys(FIGHTERS)), met = saved('shooterMet', ASIDE.map(s => s.id));
     function learn(set, key, id) { if (set.has(id)) return; set.add(id); setting(key, [...set].join()); }
     const bossOf = stage => data.BOSSES[stage.boss] || data.BEHIND[stage.boss];
-    const nameOf = stage => stage.kind === 'boss' ? bossOf(stage).name : stage.name;
+    const nameOf = stage => hushed(stage) ? stage.quiet[1] : stage.kind === 'boss' ? bossOf(stage).name : stage.name;
     const worldOf = stage => [...WORLDS, ...PLACES].find(w => w.id === stage.world);
     /* The sky behind the first screen: any open stage. */
     const isOpenStage = s => codes.isOpen(s.id), home = window.ArcadeMenu.createHome({key: 'shooterHome', open: () => STAGES.filter(isOpenStage).map(s => s.id), reached: () => STAGES.filter(s => cleared.has(s.id)).at(-1)?.id});
@@ -1138,7 +1138,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
             text = stage.fine ? `${bossOf(stage).line} ${fingers.matches ? 'A second finger on the glass' : 'Shift'} makes the ship slow and exact.` : stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => game.newRules.length > 2 ? RULES[r][2] : `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? bossOf(stage).line : '';
         } else if (game.state === 'clear') {
             const perfect = game.dancers && game.danced === game.dancers;
-            title = game.stage.kind === 'dance' ? perfect ? 'Perfect' : `${game.danced} of ${game.dancers}` : game.outcome === 'kept' ? 'It is with you' : game.outcome ? 'It is off' : game.stage.kind === 'boss' ? 'It is gone' : 'Clear';
+            title = game.stage.kind === 'dance' ? perfect ? 'Perfect' : `${game.danced} of ${game.dancers}` : game.outcome === 'kept' ? 'It is with you' : game.outcome ? 'It is off' : game.stage.clear || (game.stage.kind === 'boss') ? game.stage.clear || 'It is gone' : 'Clear';
             small = game.bonus ? `Bonus ${game.bonus.toLocaleString('en-US')}` : '';
         } else if (game.mirrorWarn) { title = 'Mirror'; small = `Left is right in ${Math.ceil(game.mirrorLeft)}`; }
         else if (game.mirrored && game.mirrorLeft > 5) { title = 'Mirror'; small = 'Left is right'; }

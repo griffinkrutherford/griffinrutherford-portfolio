@@ -17,7 +17,7 @@
     const AT = {GLOW: .3, HOLD: 1, SIGN: 1.8, CUTS: 2.4, LINES: 3, WALL: 3.5};
     const GOLD = [5, 4, 3, 3], PINK = [0, 1, 2, 3], SWAY = [.5, .8, 1.1, 1.4], SECOND = [4, 3, 3, 3]; // by difficulty
     const RING = {from: 40, half: 4, slow: 46, speed: 62, out: 240}, REACH = 8, LARGE = 11, CUT = 5, BLOW = .07, STRETCHES = 3, LET_GO = 1.2; // out: beyond every corner
-    const ATTACK = {id: 'turn', suite: 'glass', tell: .05, length: 60, rest: 2.4, step() {}}; // the rest after it is the time to recover
+    const ATTACK = {id: 'turn', sound: 'collide', suite: 'glass', tell: .05, length: 60, rest: 2.4, step() {}}; // the rest after it is the time to recover
 
     const piece = () => ({on: false, gold: true, x: 90, y: 0, x0: 90, y0: 0, k: 0, push: 0, r: REACH, gone: 0});
     const fresh = () => ({on: false, t: 0, n: 0, missed: 0, first: false, help: false, shell: false, met: '', metAt: 0, metX: 90, metY: 246, r: 0, pieces: Array.from({length: 6}, piece)});

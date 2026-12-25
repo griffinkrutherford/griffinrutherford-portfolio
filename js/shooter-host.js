@@ -48,12 +48,12 @@
             s.shown += dt;
             if (s.shown > .3 - api.level * .03 && s.tapeF[i] || s.shown > .8) { s.shown = 0; api.shoot(s.ghostX - api.boss.x, s.ghostY + 9 - api.boss.y, DOWN, 92); }
         }};
-        const HA = ['#.#.###', '#.#.#.#', '###.###', '#.#.#.#', '#.#.#.#'];
+        const HA = ['#.#.###', '###.#.#', '#.#.###', '#.#.#.#']; // four close rows: more of them, or wider apart, flicker where they pass
         const laugh = {id: 'laugh', tell: .9, length: 4.2, rest: 1, step(t, dt, api) {
             /* Laughter from nobody, said in shots. */
             if (!api.every(t, dt, 1.9 - api.level * .14)) return;
             const s = api.boss.last, x = clamp(api.ship + (api.random() - .5) * 60, 42, 138) - api.boss.x; s.laughs++;
-            for (let r = 0; r < 5; r++) for (let c = 0; c < 7; c++) if (HA[r][c] === '#') api.shoot(x + (c - 3) * 8.5, 8 + r * 8.5 - 24, DOWN, 50);
+            for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) if (HA[r][c] === '#') api.shoot(x + (c - 3) * 8.5, 8 + r * 6 - 24, DOWN, 50);
         }};
         const wrongCards = {...cards, id: 'wrong cards', step(t, dt, api) {
             if (!api.every(t, dt, 1.05 - api.level * .08)) return;

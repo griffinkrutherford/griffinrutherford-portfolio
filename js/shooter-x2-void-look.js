@@ -109,8 +109,9 @@
         function over(ctx, b, t, calm) {
             const s = b.wake; if (s?.end && b.off) { off(ctx, s, calm); return; } if (!s || !(s.torn > 0) || calm) return; const n = floor(s.age * 5); for (let i = 0; i < 3 * s.torn; i++) { const y = STRIP + 4 + floor(hash(n, i) * 110), h = 3 + floor(hash(i, n) * 7), by = round((hash(n + i, 4) - .5) * 16 * s.torn); ctx.drawImage(ctx.canvas, 0, y, W, h, by, y, W, h); }
         }
+        /* Splinters grow out of it one after the other: all of them at once would flash. */
         function shard(ctx, q, b) {
-            if (!art) return; if (q.hue === F.SHARD) put(ctx, art.shards[((q.order | 0) % 3 + 3) % 3][(round(q.a / TAU * 24) % 24 + 24) % 24], q.x, q.y); else if (q.hue === F.FACE) { const c = art.body.face(q.u, q.n === 2 ? min(3, floor(max(0, 1 - q.v * 2) * 4)) : 3), z = round(23 * q.size / 7); ctx.drawImage(c, round(q.x - z / 2), round(q.y - z / 2), z, z); } else put(ctx, q.size > 1 ? art.large : art.small, q.x, q.y);
+            if (!art) return; if (q.hue === F.SHARD) { const c = art.shards[((q.order | 0) % 3 + 3) % 3][(round(q.a / TAU * 24) % 24 + 24) % 24], z = q.n === 1 ? round(23 * clamp(.4 + ((q.t ?? 1) - ((q.order | 0) & 3) * .04) * 4, .4, 1)) : 23; if (z > 22) put(ctx, c, q.x, q.y); else ctx.drawImage(c, round(q.x - z / 2), round(q.y - z / 2), z, z); } else if (q.hue === F.FACE) { const c = art.body.face(q.u, q.n === 2 ? min(3, floor(max(0, 1 - q.v * 2) * 4)) : 3), z = round(23 * q.size / 7); ctx.drawImage(c, round(q.x - z / 2), round(q.y - z / 2), z, z); } else put(ctx, q.size > 1 ? art.large : art.small, q.x, q.y);
         }
         /* Its name. The O looks at the ship. */
         function bar(ctx, b, t, calm) {

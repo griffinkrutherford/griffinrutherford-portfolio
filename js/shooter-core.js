@@ -142,7 +142,7 @@
             g.scrollSpeed = stage.speed || (stage.kind === 'boss' ? 26 : 16);
             for (const list of [g.shots, g.bullets, g.items, g.beams, g.wells]) for (const thing of list) thing.on = false;
             for (const e of g.enemies) e.state = OFF;
-            luna.begin(stage); boss.on = false; flank.clear(); flank.settle(); cargo = captives && Squad.CARGO[id] || ''; nextItem = 0; itemAt = 7; force = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
+            owed = repay = turn = 0; luna.begin(stage); boss.on = false; flank.clear(); flank.settle(); cargo = captives && Squad.CARGO[id] || ''; nextItem = 0; itemAt = 7; force = 0; g.roof = HIGH; ship.home = true; g.mirrored = g.mirrorWarn = false; g.mirrorLeft = 0;
             (rules.wells || []).forEach((w, i) => { const well = g.wells[i]; well.on = true; well.x = well.x0 = w.x; well.y = w.y; well.pull = w.pull; well.sway = w.sway || 0; well.rate = w.rate || 0; well.t = 0; well.left = Infinity; });
             entries = []; formationOrder = []; g.left = 0; squad = 0; hunt = false;
             dream.begin(); g.hint = 0; g.checkpoint = null; g.out = g.safety = false; g.outcome = ''; // out: the ship has left the picture; outside: the room it has there
@@ -250,22 +250,51 @@
             return b;
         }
         const aim = (x, y) => Math.atan2(ship.y - y, ship.x - x);
+        /* Whether a shot from here would join a crowd, now or a little later: many bright bullets in one place flicker on every point they pass,
+           and nobody can read them. A foe holds its fire then, and another one that has room sends the shot a little later; bosses keep their own patterns. */
+        const CROWD = 14, NEAR_X = 36, NEAR_Y = 27, LATER = [0, .5, 1], REPAY = .1;
+        let owed = 0, repay = 0, turn = 0; // shots held back, the time to the next try, and whose turn it is
+        function crowded(x, y, angle, speed) {
+            const vx = Math.cos(angle) * speed * mode.speed, vy = Math.sin(angle) * speed * mode.speed;
+            for (const t of LATER) {
+                let n = 0;
+                for (const b of g.bullets) if (b.on && Math.abs(b.x + b.vx * t - x - vx * t) <= NEAR_X && Math.abs(b.y + b.vy * t - y - vy * t) <= NEAR_Y && ++n >= CROWD) return true;
+                for (const e of g.enemies) if ((e.state === PATH || e.state === DIVE) && Math.abs(e.x - x - vx * t) <= NEAR_X && Math.abs(e.y - y - vy * t) <= NEAR_Y && ++n >= CROWD) return true; // foes in flight flicker too
+            }
+            return false;
+        }
         function enemyShot(e) {
-            if (e.y > 185 || e.y > ship.y - 40 || e.y < 6 || ship.dead > 0) return; // never from point-blank
+            if (e.y > 185 || e.y > ship.y - 40 || e.y < 6 || ship.dead > 0) return -1; // never from point-blank
             if (g.rules.room) {
-                if (g.wall === 2 && e.state === SLOT) { shoot(e.x, e.y - 5, -DOWN + (random() - .5) * 1.1, 96); return; } // up, and down again
-                shoot(e.x, e.y + 5, clamp(dream.aim(e.x, e.y, 80), DOWN - .95, DOWN + .95), 80);
-                return;
+                if (g.wall === 2 && e.state === SLOT) { shoot(e.x, e.y - 5, -DOWN + (random() - .5) * 1.1, 96); return 1; } // up, and down again
+                const to = clamp(dream.aim(e.x, e.y, 80), DOWN - .95, DOWN + .95);
+                if (crowded(e.x, e.y + 5, to, 80)) return 0;
+                shoot(e.x, e.y + 5, to, 80);
+                return 1;
             }
             const wide = .55 + .5 * height(), a = clamp(aim(e.x, e.y), DOWN - wide, DOWN + wide); // close by they turn further, or the upper corners would be out of reach
+            if (crowded(e.x, e.y + 5, a, 82)) return 0;
             shoot(e.x, e.y + 5, a, 82);
-            if (e.role === 'heavy' && mode.level > 0) { shoot(e.x, e.y + 5, a - .28, 78); shoot(e.x, e.y + 5, a + .28, 78); }
+            if (e.role === 'heavy' && mode.level > 0) { shoot(e.x, e.y + 5, a - .28, 78); shoot(e.x, e.y + 5, a + .28, 78); return 3; }
+            return 1;
+        }
+        const foeFires = e => { if (enemyShot(e) === 0) owed += e.role === 'heavy' && mode.level > 0 && !g.rules.room ? 3 : 1; };
+        /* What was held back comes from whoever has room, one foe at a time, and in worlds with a beat on the half beat. */
+        function payBack(dt) {
+            repay -= dt;
+            if (owed <= 0 || repay > 0 || g.reversed || g.rules.beat && !halfBeat) return;
+            repay = REPAY;
+            for (let i = 0; i < g.enemies.length; i++) {
+                const e = g.enemies[(turn + i) % g.enemies.length];
+                if (e.dancer || e.carry || ROLES[e.role].reload > 5 || !(e.state === SLOT || e.state === DIVE || e.state === PATH && (!e.home || mode.level > 1))) continue;
+                const sent = enemyShot(e); if (sent > 0) { owed = Math.max(0, owed - sent); turn = (turn + i + 1) % g.enemies.length; return; }
+            }
         }
         const press = () => tune.worldOf(g.world.id) * (1 + tune.foes * g.might); // how hard a formation goes at this ship
         let halfBeat = false; // true on the step that crosses a half beat
         function reload(e, dt, rate) {
             e.fire -= dt * rate * mode.fire * (g.stage.fire || 1) * (1 + (press() - 1) * .5);
-            if (e.fire <= 0 && (!g.rules.beat || halfBeat)) { e.fire = ROLES[e.role].reload * (.8 + random() * .5); enemyShot(e); }
+            if (e.fire <= 0 && (!g.rules.beat || halfBeat)) { e.fire = ROLES[e.role].reload * (.8 + random() * .5); foeFires(e); }
         }
 
         function startDive(e) {
@@ -305,7 +334,7 @@
             if (slotFire <= 0 && waiting && (!g.rules.beat || halfBeat)) {
                 slotFire = 1.9 + random();
                 let pick = Math.floor(random() * waiting);
-                for (const e of g.enemies) if (e.state === SLOT && pick-- === 0) { enemyShot(e); break; }
+                for (const e of g.enemies) if (e.state === SLOT && pick-- === 0) { foeFires(e); break; }
             }
         }
 
@@ -419,7 +448,7 @@
             if (e.role === 'courier') dropCapsule(e.x, e.y);
             else if (!e.dancer && e.role !== 'rock') {
                 g.kills++;
-                if (tune.last && g.might >= tune.layer && g.stage.kind !== 'boss' && g.kills % tune.last === 0) enemyShot(e); // its last shot
+                if (tune.last && g.might >= tune.layer && g.stage.kind !== 'boss' && g.kills % tune.last === 0) foeFires(e); // its last shot
                  if (++sinceItem >= tune.kills && !powers.resting()) { sinceItem = 0; dropItem(e.x, e.y); }
             }
             if (e.role === 'splitter') for (let side = -1; side <= 1; side += 2) {
@@ -808,6 +837,7 @@
                 if (Math.abs(e.y - ship.y) < 20 + Math.abs(sweptY)) flank.pass(e.x, e.y, r.w - 2, r.h - 2);
                 if (Math.abs(e.y - ship.y) < 20 + Math.abs(sweptY) && !(e.home && (e.state === PATH || e.state === JOIN)) && touches(e.x, e.y, r.w - 2, r.h - 2) && ship.safe <= 0 && ship.taken <= 0) { if (e.role !== 'rock') kill(e, false); struck(); }
             }
+            payBack(dt);
             moveShots(dt);
             if (boss.on) runBoss(dt);
             if (g.state !== 'play') return;

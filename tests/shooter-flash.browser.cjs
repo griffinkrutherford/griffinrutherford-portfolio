@@ -128,7 +128,7 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
   for(const [id,s] of Object.entries(r.stages)){const w=worlds[home(id)]||(worlds[home(id)]={flashes:0,area:0,stage:'',red:0,redArea:0,alone:0,sum:0,frames:0});if(s.flashes>w.flashes||(s.flashes===w.flashes&&s.area>w.area)){w.flashes=s.flashes;w.area=s.area;w.stage=id;}w.red=Math.max(w.red,s.red);w.redArea=Math.max(w.redArea,s.redArea);w.alone=Math.max(w.alone,s.alone);w.sum+=s.sum;w.frames+=s.frames;}
   console.log(`${name}: ${Object.keys(r.stages).length} stages, ${Math.round(r.time)} s, ${r.state}`);
   console.table(Object.fromEntries(Object.entries(worlds).map(([w,v])=>[w,{'flashes a second':v.flashes,'of the field':Math.round(v.area*100)+'%',stage:v.stage,'red a second':v.red,alone:v.alone,'mean share flashing':(v.sum/v.frames*100).toFixed(1)+'%'}])));
-  if(process.env.REPORT)for(const [id,s] of Object.entries(r.stages))if(s.flashes>1||s.red>1)console.log(id,`${s.flashes} (${Math.round(s.area*100)}%) red ${s.red} (${Math.round(s.redArea*100)}%) alone ${s.alone}`,`at ${s.at?.toFixed(1)} s`,s.state,s.attack,'|',s.near);
+  if(process.env.REPORT)for(const [id,s] of Object.entries(r.stages))if(s.flashes>1||s.red>1||process.env.REPORT==='all')console.log(id,`${s.flashes} (${Math.round(s.area*100)}%) red ${s.red} (${Math.round(s.redArea*100)}%) alone ${s.alone}`,`at ${s.at?.toFixed(1)} s`,s.state,s.attack,'|',s.near);
   if(process.env.REPORT)console.log(JSON.stringify(r.events));
   if(plan.plant)return r;
   if(!plan.to)assert.equal(r.state,'ending',name);
@@ -143,6 +143,42 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
    for(const name of ['small patch, 10 a second','faint, 10 a second','one lasting change'])assert.deepEqual(known[name],[0,0],name);}
   if(!only||only==='high')keep(await journey('high roads, Drift',{}, {high:true,difficulty:process.env.LEVEL||'drift',seed:+process.env.SEED||5,from:process.env.FROM}));
   if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9,from:process.env.FROM,ship:process.env.SHIP,to:process.env.TO,balance:process.env.BALANCE}));
+  // These once stood at 3 to 5 a second: strong ships on Abyss draw the thickest fire there. Two more seeds each time. SEED=
+  if(!only||only==='worst')for(const seed of process.env.SEED?[+process.env.SEED]:[1,5]){const r=await journey(`thickest fire, Abyss, seed ${seed}`,{},{high:false,difficulty:'abyss',seed,to:'7-2'});for(const id of ['2-1','4-B','5-2','6-1','7-1']){assert(r.stages[id],`${id} was filmed`);console.log(`WORST ${id} seed ${seed}: ${r.stages[id].flashes}, red ${r.stages[id].red}`);}}
+  // Foes arrive in streams that cross, and where they cross every point blinks. The first eight seconds of each formation, with a bare ship and with the strongest one, whose best mixture never runs out. LEVEL=, SEED=
+  if(!only||only==='arrive'){
+   const {context,page}=await ready({});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));
+   const ids=await page.evaluate(()=>[...ShooterStages.STAGES,...(ShooterWorlds.STAGES||[])].filter(s=>s.kind==='formation').map(s=>s.id).filter((id,i,all)=>all.indexOf(id)===i));assert(ids.includes('1-1')&&ids.includes('7-1')&&ids.includes('10-1'),`formations: ${ids}`);
+   for(const difficulty of process.env.LEVEL?[process.env.LEVEL]:['fever','abyss'])for(const id of ids){
+    const most=[];for(const wings of [[],['star+star','star+crab']])for(const seed of process.env.SEED?[+process.env.SEED]:[1,5,9])most.push(await page.evaluate(({id,difficulty,seed,wings})=>{
+     const box=document.body.appendChild(document.createElement('div')),canvas=box.appendChild(Object.assign(document.createElement('canvas'),{width:180,height:270})),ctx=canvas.getContext('2d',{willReadFrequently:true}),g=ShooterCore.createGame({data:{...ShooterStages,...ShooterWorlds,...ShooterBosses},difficulty,seed,start:id,wings,}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(180,270,10,15,4,3,60);let top=0,reds=0;
+     for(let f=1;f<=18*60&&g.stage.id===id&&g.stageTime<8.2;f++){g.lives=9;if(wings.length&&g.state==='play'&&!g.power.b&&!g.resting()&&f%30===0){g.take('echo');g.take('bloom');}g.step(pilot.fly(g));g.step(pilot.fly(g));for(let i=0;i<g.eventCount;i++)view.show(g.events[i],g);g.drain();view.step(1/60,g);view.draw(g,f/60);const [general,r]=meter.add(ctx.getImageData(0,0,180,270).data);top=Math.max(top,general.flashes);reds=Math.max(reds,r.flashes);}
+     box.remove();return [top,reds,g.stageTime];
+    },{id,difficulty,seed,wings}));
+    console.log(`ARRIVE ${difficulty} ${id}: ${most.map(m=>m[0]).join(' ')}, red ${Math.max(...most.map(m=>m[1]))}, filmed to ${Math.min(...most.map(m=>m[2])).toFixed(1)} s`);
+    for(const m of most)assert(m[0]<=LIMIT&&m[1]===0,`${id} on ${difficulty}: ${m[0]} flashes a second, red ${m[1]}`);
+   }
+   await context.close();
+  }
+  // Every boss against the strongest ship, whose shots break into the most splinters. What it does is cut down, so that the fight lasts. LEVEL=, SEED=, BOSS=
+  if(!only||only==='strong'){
+   const {context,page}=await ready({});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));
+   const difficulty=process.env.LEVEL||'abyss',less={x2:1,xl:3,xg:12,x3:30};
+   for(const id of process.env.BOSS?process.env.BOSS.split(','):['x3','xg','xl','x2','10-F','9-B','8-B','7-F','7-B','6-B','5-B','4-B','3-B','2-B','1-B'])for(const seed of process.env.SEED?[+process.env.SEED]:[1]){
+    const [flashes,red,at,time]=await page.evaluate(async({id,difficulty,seed,less})=>{
+     const box=document.body.appendChild(document.createElement('div')),canvas=box.appendChild(Object.assign(document.createElement('canvas'),{width:180,height:270})),ctx=canvas.getContext('2d',{willReadFrequently:true}),g=ShooterCore.createGame({data:{...ShooterStages,...ShooterWorlds,...ShooterBosses},difficulty,seed,start:id,practice:true,wings:['star+star','star+crab']}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(180,270,10,15,4,3,60);let top=0,reds=0,at='',was=0,f=0;
+     const step=()=>{g.step(pilot.fly(g));if(g.boss.hp<was)g.boss.hp=was-(was-g.boss.hp)/less;was=g.boss.on&&!g.boss.dying?g.boss.hp:0;};
+     for(f=1;f<=120*60&&g.stage.id===id&&g.state!=='done';f++){
+      g.lives=9;if(g.state==='play'&&!g.power.b&&!g.resting()&&f%60===0){g.take('echo');g.take('bloom');}
+      step();step();for(let i=0;i<g.eventCount;i++)view.show(g.events[i],g);g.drain();view.step(1/60,g);view.draw(g,f/60);
+      const [general,r]=meter.add(ctx.getImageData(0,0,180,270).data);if(general.flashes>top){top=general.flashes;at=`${(f/60).toFixed(1)} s, phase ${g.boss.phase+1} ${g.boss.attack.id}`;}reds=Math.max(reds,r.flashes);if(f%240===0)await new Promise(r=>setTimeout(r));
+     }
+     box.remove();return [top,reds,at,f/60];
+    },{id,difficulty,seed,less:less[id]||6});
+    console.log(`STRONG ${difficulty} ${id} seed ${seed}: ${flashes}, red ${red}, ${Math.round(time)} s ${at}`);assert(flashes<=LIMIT&&red===0,`${id} against the strongest ship: ${flashes} flashes a second, red ${red}`);
+   }
+   await context.close();
+  }
   if(!only){assert.equal(seen.size,46,'all stages were filmed, and what lies behind the last one');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
   // Behind the glass: from the stage before it and from the level select, through all four phases and into the ending. FROM=, LEVEL=, SEED=, CALM=1
   if(!only||only==='finale'){

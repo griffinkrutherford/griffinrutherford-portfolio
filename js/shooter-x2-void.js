@@ -217,7 +217,7 @@
             to += 60 + (loose ? 1.5 : 0) - (e.cut === 'facet' ? floor(turned * e.go + ring) : turned * e.go); const n = floor(to), part = to - n, hue = e.hues ? e.hues[(n + (loose ? 1 : 0)) % e.hues.length] : (n * 5 + floor(is.go * 2 + dot * .8)) % HUES;
             return hue * 4 + clamp(floor((1.12 - ring * .3 - (part < .14 ? .6 : 0)) * (.35 + .65 * top) * 4 + dot * .8), 0, 3);
         }
-        let now = 'crowd', before = 'crowd', change = 1, turned = 0; const NONE = [];
+        let now = 'crowd', before = 'crowd', change = 1, turned = 0, atX = 0, atY = 0, slidAt = -9; const NONE = [];
 
         function paint(ctx, t, s) {
             if (!tables) cut(); const {inks, deep, hot, iris, rowX, colY, grow} = tables, calm = !!s.calm, go = calm ? t * .25 : t;
@@ -226,20 +226,20 @@
             stir(go, voice, calm); if (s.skin && s.skin !== now) { before = now; now = s.skin; } change = s.change ?? 1; const guests = s.guests || NONE, second = s.second || null;
             Object.assign(is, {go, shipX, shipY, voice, load: s.load || 0, flatX: s.flat?.x || 0, flatY: s.flat?.y || 0, side: s.side || 1, tick: floor(t * (calm ? 4 : 15)), dim: 1 - (s.dim || 0), slit: now === 'holes' ? (s.load || 0) * change : 0});
             /* Everything it is swims, slowly in the middle and more at the rim. */
-            for (let y = 0; y < H; y++) rowX[y] = waver * (2.2 * sin(y * .085 + go * 1.9) + 1.3 * sin(y * .19 - go * 2.7)); for (let x = 0; x < W; x++) colY[x] = waver * (2 * sin(x * .08 - go * 1.6) + 1.2 * sin(x * .21 + go * 2.3));
-            const gone = clamp(t - last, 0, .1), dim = 1 - (s.dim || 0) * .5, whole = t <= last || t - last > .1; last = t; turned += gone * (calm ? .25 : 1 + (s.wild || 0)); // dim: it goes dark before it moves fast, for a bright skin that rushes past would flash
+            for (let y = 0; y < H; y++) rowX[y] = waver * (2.2 * sin((y + iy) * .085 + go * 1.9) + 1.3 * sin((y + iy) * .19 - go * 2.7)); for (let x = 0; x < W; x++) colY[x] = waver * (2 * sin((x + ix) * .08 - go * 1.6) + 1.2 * sin((x + ix) * .21 + go * 2.3)); // counted on the picture, like the grain below: counted on the sheet both would jump whenever it moves on by a pixel
+            const gone = clamp(t - last, 0, .1), dim = 1 - (s.dim || 0) * .5, slid = (ix !== atX || iy !== atY) && t - slidAt > .1, whole = t <= last || t - last > .1 || slid; last = t; atX = ix; atY = iy; if (whole) slidAt = t; turned += gone * (calm ? .25 : 1 + (s.wild || 0)); // dim: it goes dark before it moves fast, for a bright skin that rushes past would flash
             const A = cos(s.turn || 0), B = sin(s.turn || 0), C = cos(s.tilt || 0), D = sin(s.tilt || 0), lx = s.look?.x || 0, ly = s.look?.y || 0, lz = sqrt(max(.05, 1 - lx * lx - ly * ly)), hide = s.hide;
             const reach = ceil(buds.reduce((m, b) => max(m, sqrt(b.x * b.x + b.y * b.y) + b.r * 1.3), r) * max(long, thin, 1.1) + 8), x0 = max(0, floor(cx - reach)), x1 = min(W, floor(cx + reach)), y0 = max(0, floor(cy - reach)), y1 = min(H, floor(cy + reach));
             const ablaze = burning > .02; if (ablaze) burn(t, calm, s.cool || 3, s.coals || NONE); else if (burnt) { fire.fill(0); warm.fill(0); burnt = 0; }
             if (now === 'holes' || before === 'holes' && change < 1 || second?.skin === 'holes' || guests.some(o => o.skin === 'holes')) { const back = lz * A - lx * B; gather(lx * A + lz * B, ly * C - back * D, back * C + ly * D); }
-            /* Every second row now, the others next time: that halves the work, and nobody sees a sixtieth of a second. */
+            /* Every second row now, the others next time: that halves the work, and nobody sees a sixtieth of a second. All of them when the sheet has moved on. */
             odd ^= 1; for (let y = whole ? 0 : odd; y < H; y += whole ? 1 : 2) { out.fill(0, y * W, y * W + W); if (y < y0 || y >= y1) continue; for (let x = x0; x < x1; x++) {
                 const ax = x + .5 - cx + rowX[y], ay = y + .5 - cy + colY[x], p = (ax * LC + ay * LS) / long, q = (ay * LC - ax * LS) / thin, bx = p * LC - q * LS, by = q * LC + p * LS; let w = r * r / (bx * bx + by * by + .01), f = w, all = w * w, main = all, bud = false, u = bx / r * all, v = by / r * all;
                 for (let n = 0; n < buds.length; n++) { const b = buds[n], ex = bx - b.x, ey = by - b.y; w = b.r * b.r / (ex * ex + ey * ey + .01) * .8; f += w; w *= w; if (w > main) bud = true; u += ex / b.r * w; v += ey / b.r * w; } if (f < 1) continue;
                 const at = y * W + x, l = sqrt(u * u + v * v) || 1;
                 /* Its rim is always lit, so that one sees how large it is and where. */
                 if (f < 2 && (f - 1) * r < l * 2.6) { const an = floor((Math.atan2(by, bx) / TAU + 1) * 8 + go * .5 + rowX[y] * .1) & 7; out[at] = hot[an * 8 + 6]; continue; }
-                const d2 = 1 / f, k = sqrt(d2) / l; u *= k; v *= k; const z = sqrt(1 - d2), dot = DITHER[(y & 3) << 2 | x & 3], round_ = clamp(.5 - .42 * u - .5 * v) * .5 + z * .5; // the light comes from the upper left
+                const d2 = 1 / f, k = sqrt(d2) / l; u *= k; v *= k; const z = sqrt(1 - d2), dot = DITHER[(y + iy & 3) << 2 | x + ix & 3], round_ = clamp(.5 - .42 * u - .5 * v) * .5 + z * .5; // the light comes from the upper left
                 if (hide) { const ex = (x + .5 - cx - hide.x) / hide.w, ey = (y + .5 - cy - hide.y) / hide.h; if (ex * ex + ey * ey < .6) { out[at] = 0xff100814; continue; } } // the eye will lie here
                 /* The skin: which face is here, and what of it. */
                 const X = u * A + z * B, Z0 = z * A - u * B, Y = v * C - Z0 * D, Z = Z0 * C + v * D, m = abs(X) + abs(Y) + abs(Z); let a = X / m, b = Y / m; if (Z < 0) { const o = (1 - abs(b)) * (a < 0 ? -1 : 1); b = (1 - abs(a)) * (b < 0 ? -1 : 1); a = o; }

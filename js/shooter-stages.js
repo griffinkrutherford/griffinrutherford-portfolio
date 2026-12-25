@@ -78,7 +78,7 @@
 
         /* World 2: the beat. */
         {id: '2-1', world: 'w2', kind: 'formation', name: 'Sprung', intensity: .2, rules: {beat: true}, dives: .9, fire: .8, next: {low: '2-2', high: '2-2+'},
-            grid: ['..chhc..', '.wwwwww.', 'wggggggw', 'gggkkggg'], entries: [e('snake'), e('~snake'), e(['swoop', '~swoop'], 6), e('orbit')]},
+            grid: ['..chhc..', '.wwwwww.', 'wggggggw', 'gggkkggg'], entries: [e('snake'), e('~snake'), e(['swoop', '~swoop'], 6, .2), e('orbit')]},
         {id: '2-2', world: 'w2', kind: 'formation', name: 'Offbeat', intensity: .45, rules: {beat: true}, dives: 1, fire: .9, next: '2-B',
             grid: ['...kk...', 'wwhwwhww', '.gsggsg.', 'gggggggg'], entries: [e(['side', '~side']), e(['fall', '~fall']), e('dive', 7), e('~dive', 7)]},
         {id: '2-2+', world: 'w2', kind: 'formation', name: 'Overwound', intensity: .7, rules: {beat: true}, dives: 1.4, fire: 1.2, next: '2-B',
@@ -114,7 +114,7 @@
 
         /* World 6: mirrors. */
         {id: '6-1', world: 'w6', kind: 'formation', name: 'Your Other Left', intensity: .4, rules: {beat: true, mirror: {first: 9, every: 14, lasts: 6}}, dives: 1, fire: .9, next: {low: '6-2', high: '6-2+'},
-            grid: ['.chkkhc.', 'wwwwwwww', 'sggggggs', 'gggggggg'], entries: [e(['coil', '~coil'], 8, .2), e('orbit'), e('~orbit'), e(['snake', '~snake'])]},
+            grid: ['.chkkhc.', 'wwwwwwww', 'sggggggs', 'gggggggg'], entries: [e(['coil', '~coil'], 8, .26), e('orbit'), e('~orbit'), e(['snake', '~snake'])]},
         {id: '6-2', world: 'w6', kind: 'formation', name: 'It Looks Back', intensity: .6, rules: {beat: true, dark: true, mirror: {first: 14, every: 16, lasts: 6}}, dives: 1.1, fire: .9, next: '6-B',
             grid: ['h.hkkh.h', '.wwwwww.', 'ssggggss', '.gggggg.'], entries: [e(['fall', '~fall']), e('coil', 7), e(['side', '~side'], 7), e('~coil')]},
         {id: '6-2+', world: 'w6', kind: 'scroll', name: 'Through the Tear', intensity: .85, rules: {beat: true, mirror: {first: 8, every: 13, lasts: 6}}, fire: 1, speed: 110, next: '6-B',
@@ -123,7 +123,7 @@
 
         /* World 7: everything at once. */
         {id: '7-1', world: 'w7', kind: 'formation', name: 'The Shape of the Hole', intensity: .6, rules: {beat: true, dark: true, hue: 'rings', wells: [{x: 90, y: 150, pull: 1000, sway: 50, rate: .4}]}, dives: 1.1, fire: 1, next: '7-2',
-            grid: ['.hkhhkh.', 'wwwwwwww', 'wsggggsw', '.gsggsg.'], entries: [e(['coil', '~coil']), e(['orbit', '~orbit']), e(['snake', '~snake'], 7), e('dive', 7)]},
+            grid: ['.hkhhkh.', 'wwwwwwww', 'wsggggsw', '.gsggsg.'], entries: [e(['coil', '~coil'], 8, .2), e(['orbit', '~orbit'], 8, .2), e(['snake', '~snake'], 7), e('dive', 7)]},
         {id: '7-2', world: 'w7', kind: 'dance', name: 'Dance for Nobody', intensity: .75, rules: {wrap: true, hue: 'halves'}, next: '7-B', waves: dance(['spiral', ['knot', '~knot'], ['petals', '~petals'], 'rose', ['spiral', '~spiral']])},
         {id: '7-B', world: 'w7', kind: 'boss', boss: 'b7', name: 'Boss', intensity: .9, rules: {beat: true}, next: '7-F'},
         {id: '7-F', world: 'w7', kind: 'boss', boss: 'final', name: 'Boss', intensity: 1, final: true, rules: {beat: true}, next: null, onward: '8-1'}

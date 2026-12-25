@@ -43,3 +43,20 @@ test('for one second after it the buttons of the ending ignore every press, and 
     act('finish'); assert(did.length > 0, 'later it works');
 });
 module.exports = {fly};
+test('its grain stays on the picture when it drifts on by a pixel, and its second skin leaves as it came', () => {
+    const D = require('./shooter-draw.cjs'), window = D.load(false), canvas = () => new D.Canvas(), bright = d => Float32Array.from({length: 180 * 270}, (_, i) => .2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]);
+    const paint = (x, y) => { const c = canvas(), body = window.ShooterX2Void.create(canvas); body.paint(c.getContext('2d'), 5, {x, y, r: 42, ship: {x: 90, y: 236}, skin: 'crowd', turn: 0, tilt: 0}); return bright(c.data); };
+    const apart = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 20 ? 1 : 0), 0); // a hundredth of a pixel, over the place where it is rounded and beside it
+    const beside = apart(paint(93.3, 90), paint(93.31, 90)), across = apart(paint(93.495, 90), paint(93.505, 90)), down = apart(paint(93, 90.495), paint(93, 90.505)); console.log(`# changed: beside ${beside}, across ${across}, down ${down}`);
+    assert(across < beside + 150 && down < beside + 150, `${beside} beside, ${across} across, ${down} down`);
+    let was = null, gone = 0; fly('abyss', 4, g => { const s = g.boss.wake, two = s?.second; if (was && !two && !(s?.end)) { gone++; assert(was.k < .05, `the second skin went at ${was.k}`); } was = two ? {k: two.k} : null; }); assert(gone > 0);
+});
+test('every kind of shot is drawn from the first moment', () => {
+    const D = require('./shooter-draw.cjs'), window = D.load(false), {game: g, view, canvas: c} = (() => { const canvas = new D.Canvas(), game = window.ShooterCore.createGame({data: window.ShooterGame.data, difficulty: 'abyss', seed: 4, start: 'x3', practice: true}); return {game, canvas, view: window.ShooterGame.createView(canvas)}; })();
+    const pilot = window.ShooterPilot.create(), seen = {[SHOT]: 0, [SHARD]: 0, [FACE]: 0}; let time = 0;
+    while (time < 180 && Object.values(seen).some(n => n < 5)) {
+        g.lives = 9; g.step(pilot.fly(g)); time += 1 / 120; g.drain(); const fresh = g.bullets.find(b => b.on && b.hue in seen && seen[b.hue] < 5 && b.t < .02); if (!fresh || !g.boss.wake) continue;
+        view.draw(g, time); const {ctx} = c; ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, 180, 270); g.boss.def.shard(ctx, {...fresh, x: 90, y: 135}, g.boss); let lit = 0; for (let i = 0; i < c.data.length; i += 4) if (c.data[i] + c.data[i + 1] + c.data[i + 2] > 60) lit++; assert(lit >= 4, `a shot of kind ${fresh.hue} shows ${lit} pixels`); seen[fresh.hue]++;
+    }
+    assert(Object.values(seen).every(n => n >= 5), JSON.stringify(seen));
+});

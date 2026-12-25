@@ -30,7 +30,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await until(page,'void/theme');assert(asked.slice(0,2).includes('void/theme'),'the title theme first');
    await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1');
    // On the beat: where the tape is against where the game is, right after a frame.
-   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,span=own.long?240/own.bpm:own.seconds,d=((due-p.place)%span+span*1.5)%span-span/2; // a whole piece is held to the barreturn d*1000;});
+   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,lap=own.long?240/own.bpm:own.seconds,d=((due-p.place)%lap+lap*1.5)%lap-lap/2;return d*1000;});
    const off=[];
    // A page that stood still puts the music back at the first bar line after a smooth second. So measure once the page has run without a stop for a second and a bar, and say how long that took.
    const calm=await page.evaluate(()=>new Promise(done=>{const from=performance.now();let last=from,since=from;const go=now=>{now=performance.now();if(now-last>100)since=now;last=now;if(now-since>3600)done(now-from);else if(now-from>40000)done(-1);else requestAnimationFrame(go);};requestAnimationFrame(go);}));assert(calm>0,'this machine never lets the page run for 3.6 s without a stop: nothing can be measured');console.log(`  smooth after ${((calm-3600)/1000).toFixed(1)} s`);

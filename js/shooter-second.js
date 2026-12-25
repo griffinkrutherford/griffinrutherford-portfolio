@@ -32,7 +32,7 @@
             'eedfc4 eadabd e4d3b3 dccaa8', '403868 3c3464 383060 342c5a',
             'cfccc6 e6c0a8', '4c4c84 5c4468',
             'bfe4ff 5fa8f0 2f5fc0 1c2f78', 'e0f8ff 7cd4ff 3c94e0 2458a8',
-            'ffd0b0 ff7a4a c04e48 6a1a34', 'ffecc4 ffa85c e86c3c a83a34',
+            'ffd0b0 ff7a4a c04e48 6a1a34', 'ffecc4 ffac64 dc7c4c 985040',
             'b8485a 8a2a3c 551a34 33102a', 'f6ecd2 dcc89e a88e68 5e4a40',
             'd9a04a 3a1428', '9c4058 6c5444'),
         /* Moonflowers. They open blue and close violet, on leaves of silver sage, and the eye is amber. */

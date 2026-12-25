@@ -22,10 +22,11 @@
 <main></main>
 <aside id="fight" aria-label="The fight you hear"><canvas width="180" height="270"></canvas><button id="leave">Stop the fight</button></aside>
 <!-- scripts --><script>
-    for (const name of ['arcade-sound-list', 'arcade-treatments', 'arcade-samples', 'arcade-synth', 'luna-sprites', ...'dream-rules powers squad luna core dream-stages stages dream-enemies enemies art letters power-look fleet-art hull-art squad-look luna-look dream-skies worlds dream-bosses last-look last bosses effects credits pews attack-sounds ears music pilot'.split(' ').map(n => `shooter-${n}`)]) document.write(`<script src="../js/${name}.js"><\/script>`);
+    for (const name of ['arcade-sound-list', 'arcade-treatments', 'arcade-samples', 'arcade-synth', 'luna-sprites', ...'dream-rules balance layers powers squad luna x2 core dream-stages stages dream-enemies enemies art letters power-look fleet-art hull-art squad-look luna-look dream-skies worlds dream-bosses last-look last bosses effects credits pews attack-sounds ears music pilot pixels bullets bullet-families voice host x2-skies x2-glass x2-void x2-look x2-shots x2-collide x2-collide-look x2-attacks x2-void-look x2-void-acts x2-glitch x2-glitch-look x2-after x2-bosses'.split(' ').map(n => `shooter-${n}`)]) document.write(`<script src="../js/${name}.js"><\/script>`);
 </script><!-- /scripts -->
 <script>
-    const W = 180, H = 270, find = s => document.querySelector(s), main = find('main'), data = {...ShooterStages, ...ShooterWorlds, ...ShooterBosses}, {POWERS, MIXTURES, KINDS, ORDER} = ShooterPowers, {FIGHTERS} = ShooterSquad, Attacks = ShooterAttackSounds;
+    ShooterBosses.join(ShooterX2Bosses);
+    const W = 180, H = 270, find = s => document.querySelector(s), main = find('main'), data = {...ShooterStages, ...ShooterWorlds, ...ShooterBosses}, {POWERS, MIXTURES, KINDS, ORDER} = ShooterPowers, {FIGHTERS} = ShooterSquad, Attacks = ShooterAttackSounds, ALL = {...data.BOSSES, ...data.BEHIND}, TUNE = ShooterBalance.pick(undefined, 3), lengthOf = (boss, a) => ALL[boss].tells?.(a.id, 3)?.[1] || a.tell;
     const KEY = 'kaleidovoidSounds', votes = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (error) { return {}; } })(), names = {};
     const THUMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h4v11H2zM8 21h9.2a3 3 0 0 0 2.9-2.2l1.8-6.6A2.6 2.6 0 0 0 19.4 9H14l.9-4.6A2.1 2.1 0 0 0 11.200 2.600L8 9.500z"/></svg>';
 
@@ -54,7 +55,7 @@
     }
     async function fighter(id, mine) { const ears = await ready([[`wing:${id}`], [`act:${id}`]]); for (let i = 0; i < 4 && mine === job; i++) { ears.play(`wing:${id}`, 'own'); await rest(i ? 0.33 : 0.6); } await rest(0.4); if (mine === job) ears.play(`act:${id}`, 'own', {gain: 1.2}); }
     async function attack(boss, a, mine) {
-        const spec = Attacks.find(boss, a.id, null, a.sound), length = Math.round(a.tell * 20) / 20, ears = await ready([[`warn:${boss}:${a.id}:${length}`, spec], [`hit:${boss}:${a.id}`, spec], [`whine:${spec.material}:1.2`], [`beam:${spec.material}:2.4`]]);
+        const spec = Attacks.find(boss, a.id, null, a.sound), length = spec.family === 'collide' ? 1.6 : Math.round(lengthOf(boss, a) * 20) / 20, ears = await ready([[`warn:${boss}:${a.id}:${length}`, spec], [`hit:${boss}:${a.id}`, spec], [`whine:${spec.material}:1.2`], [`beam:${spec.material}:2.4`]]);
         ears.play(`warn:${boss}:${a.id}:${length}`, 'warn', {cents: 0}); await rest(length); if (mine !== job) return;
         if (spec.family === 'laser') { ears.play(`whine:${spec.material}:1.2`, 'beam', {cents: 0, gain: 0.8, end: 0.9}); await rest(0.9); if (mine === job) ears.play(`beam:${spec.material}:2.4`, 'beam', {cents: 0, until: 1.1}); return; }
         for (let i = 0; i < 4 && mine === job; i++) { ears.play(`hit:${boss}:${a.id}`, 'big'); await rest(Math.max(0.24, ShooterEars.GAPS[spec.family] * 2)); }
@@ -68,16 +69,16 @@
 
     /* ---------- In a fight: the real game, flown by the pilot ---------- */
     const TICK = 1 / 120;
-    function begin(stage, {kind = null, wings = [], until = null, from = 9, seconds = 12} = {}) {
+    function begin(stage, {kind = null, wings = [], until = null, from = 9, seconds = 12, more = null} = {}) {
         for (let seed = 5; seed < 60; seed += 6) {
             const game = ShooterCore.createGame({data, difficulty: 'abyss', seed, start: stage, practice: true, wings}), pilot = ShooterPilot.create({fuses: false}); game.lives = 99;
-            const give = () => { if (kind && game.power.id !== kind) for (const k of kind.split('+')) game.take(k); else if (kind) game.power.t = game.power.full; }, step = () => { game.step(pilot.fly(game)); give(); };
+            const alter = () => more?.(game), give = () => { if (kind && game.power.id !== kind) for (const k of kind.split('+')) game.take(k); else if (kind) game.power.t = game.power.full; }, step = () => { game.step(pilot.fly(game)); give(); alter(); };
             let found = false; for (let i = 0; i < 160 / TICK && game.state !== 'done' && game.state !== 'over'; i++) { step(); game.drain(); if (until ? until(game) : game.time > from && game.state === 'play') { found = true; break; } }
-            if (found) { game.lives = 99; return {game, step, left: seconds, stage: game.stage}; }
+            if (found) { more = null; game.lives = 99; return {game, step, left: seconds, stage: game.stage}; }
         }
         return null;
     }
-    const cueOf = game => { const world = data.WORLDS.find(w => w.id === game.stage.world); return game.boss.last ? 'last' : game.stage.kind === 'boss' ? game.stage.final ? 'final' : world.bossMusic : world.music; };
+    const cueOf = game => { if (game.boss.def?.cue) return game.boss.def.cue(game.boss); const world = data.WORLDS.find(w => w.id === game.stage.world); return game.boss.last ? 'last' : game.stage.kind === 'boss' ? game.stage.final ? 'final' : world.bossMusic : world.music; };
     async function enter(made, mine) {
         if (!made) { say('This one could not be found in a fight. Hear it alone.'); return; }
         const cue = cueOf(made.game), file = ShooterMusic.loopOf(cue)?.file; music.cue(cue); for (let i = 0; i < 80 && !music.samples.music.ready(file); i++) await rest(0.05); if (mine !== job) return;
@@ -130,15 +131,25 @@
     grid = section('Ships at your side', 'In a fight they are quieter than your own ship and a little to their side. Last you hear what each one does by itself.');
     for (const [id, f] of Object.entries(FIGHTERS)) card(grid, `wing:${id}`, id === 'own' ? 'A second ship' : f.name, id.includes('+') ? `${id.split('+').map(k => FIGHTERS[k].name).join(' and ')}, fused.` : f.line, mine => fighter(id, mine), () => begin('2-B', {wings: [id]}));
 
-    const attacks = [...new Map(data.STAGES.filter(s => s.kind === 'boss').flatMap(s => data.BOSSES[s.boss].phases.flatMap(p => p.attacks.map(a => [`${s.boss} ${a.id}`, {stage: s.id, boss: s.boss, a}])))).values()], familyOf = o => Attacks.find(o.boss, o.a.id, null, o.a.sound).family;
-    const inFight = ({stage, boss, a}) => () => begin(stage, {wings: ['star+crab'], seconds: a.tell + a.length + 1, until: g => g.boss.on && !(g.boss.entering > 0) && !(g.boss.dying > 0) && !(g.boss.ease > 0) && (() => { const list = g.boss.def.phases[g.boss.phase].attacks, now = g.boss.attack; if (list.some(p => p.id === a.id)) g.boss.hp = g.boss.maxHp; /* it stays until it has shown this one */ const i = g.boss.fresh === g.boss.phase ? (now.index + 1) % list.length : now.index; return now.state === 'rest' && list[i].id === a.id && list[now.index].rest - now.t < 0.4; })()});
+    const X2 = ShooterX2Attacks, BEHIND = [ShooterX2.STAGE, ...ShooterX2.LATER].filter(s => s.boss !== 'xg' && s.boss !== 'x3'), all = [...new Map([...data.STAGES.filter(s => s.kind === 'boss'), ...BEHIND].flatMap(s => ALL[s.boss].phases.flatMap(p => p.attacks.map(a => [`${s.boss} ${a.id}`, {stage: s.id, boss: s.boss, a}])))).values()], attacks = all.filter(o => data.BOSSES[o.boss]), behind = all.filter(o => !data.BOSSES[o.boss]), familyOf = o => Attacks.find(o.boss, o.a.id, null, o.a.sound).family;
+    const nearly = g => g.boss.on && !(g.boss.entering > 0) && !(g.boss.dying > 0) && !(g.boss.ease > 0) && g.boss.attack.state === 'rest', stretch = id => Math.max(0, X2.PLAY.findIndex(list => list.includes(id)));
+    const inX2 = ({stage, a}) => () => begin(stage, {wings: ['star+crab'], seconds: Math.min(14, lengthOf('x2', a) + a.length + 1), more: g => { if (g.boss.wake && !g.boss.wake.seen) g.boss.wake.solved = stretch(a.id); }, until: g => nearly(g) && X2.LIST[g.boss.wake.pick]?.id === a.id && g.boss.wake.drawn === g.boss.wake.solved});
+    const onTop = id => () => begin('2-B', {kind: 'comet+bloom', wings: ['star+crab', 'moth+bell'], seconds: 7, more: g => { if (g.boss.on) g.boss.hp = g.boss.maxHp; }, until: g => g.boss.on && g.boss.attack.state === 'tell' && g.boss.attack.t > 0.3 && g.might >= g.tune.layer && ShooterLayers.TURNS[g.boss.turns % 3] === id && !g.boss.attacks[g.boss.attack.index].over});
+    const inFight = ({stage, boss, a}) => boss === 'x2' ? inX2({stage, a}) : () => begin(stage, {wings: ['star+crab'], seconds: a.tell + a.length + 1, until: g => g.boss.on && !(g.boss.entering > 0) && !(g.boss.dying > 0) && !(g.boss.ease > 0) && (() => { const list = g.boss.attacks, now = g.boss.attack; g.boss.hp = list.some(p => p.id === a.id) ? g.boss.maxHp : Math.min(g.boss.hp, 2); /* it stays until it has shown this one, and hurries through what comes before */ const i = g.boss.fresh === g.boss.phase ? (now.index + 1) % list.length : now.index; return now.state === 'rest' && list[i].id === a.id && now.p > 0.5; })()});
     const says = {laser: 'A thin rising whine, a breath of silence, a deep buzz', curtain: 'Beads that rustle and fall', ring: 'A bell that opens outward', aimed: 'Nervous ticking, two knocks', spiral: 'A whirr that turns faster', bomb: 'A falling whistle, a soft thump', dash: 'Air drawn in, and let go', summon: 'Chatter turned round', voice: 'A breath and two notes', row: 'Three beats counted in', collide: 'A warm golden chime'};
     grid = section('Lasers', 'The warning, then the attack, as long as they are in the game.'); for (const o of attacks.filter(o => familyOf(o) === 'laser')) card(grid, `attack:${o.boss}:${o.a.id}`, `${data.BOSSES[o.boss].name}: ${o.a.id}`, says.laser, mine => attack(o.boss, o.a, mine), inFight(o));
     const rest2 = section('Boss attacks', 'Each boss is made of something: brass, paper, porcelain. What an attack does sounds alike in all of them.');
     for (const o of attacks.filter(o => familyOf(o) !== 'laser')) card(rest2, `attack:${o.boss}:${o.a.id}`, `${data.BOSSES[o.boss].name}: ${o.a.id}`, says[familyOf(o)], mine => attack(o.boss, o.a, mine), inFight(o));
+    const nameOf = o => `${ALL[o.boss].name}: ${o.a.id === 'turn' ? 'Full Turn (fly into the gold)' : o.a.id}`;
+    grid = section('Attacks any boss may borrow', 'On Abyss. They are lower than its own. The last three run together with another attack, when your ship is strong: only their warning is new.');
+    for (const id of Object.keys(ShooterLayers.OWN)) { const [boss] = Object.entries(TUNE.ownBy).find(([, list]) => list.includes(id)) || [], stage = data.STAGES.find(s => s.boss === boss)?.id; if (stage) card(grid, `shared:${id}`, `${id}, by ${ALL[boss].name}`, says[Attacks.find(boss, id).family], mine => attack(boss, ShooterLayers.OWN[id], mine), inFight({stage, boss, a: ShooterLayers.OWN[id]})); }
+    for (const id of Attacks.LAYERS) card(grid, `shared:${id}`, `${id}, on top of another`, says[Attacks.find('b2', id).family], async mine => { const ears = await ready([[`warn:b2:${id}:0.9`, Attacks.find('b2', id)]]); if (mine === job) ears.play(`warn:b2:${id}:0.9`, 'big', {cents: 0}); }, onTop(id));
+    grid = section('Behind the last stage', 'Kaleidovoid is made of porcelain; Uncle Static is a radio that is badly tuned; Everybody keeps the sounds of whoever is copied.');
+    for (const [stage, name] of [['xg', 'Everybody'], ['x3', 'Void']]) card(grid, `fight:${stage}`, name, 'Forty seconds of the fight', null, () => begin(stage, {wings: ['star+crab', 'moth+bell'], from: 7, seconds: 40}));
+    for (const o of behind) card(grid, `attack:${o.boss}:${o.a.id}`, nameOf(o), says[familyOf(o)], mine => attack(o.boss, o.a, mine), inFight(o));
     grid = section('Ordinary enemies', 'Their small shots share one quiet sound in each world. Here they are louder than in the game.');
     for (const world of data.WORLDS) { card(grid, `small:${world.id}`, `${world.name}: small shots`, 'One for the whole world.', mine => common('small', world.id, mine)); card(grid, `dive:${world.id}`, `${world.name}: diving`, 'Air drawn in, then past you.', mine => common('dive', world.id, mine)); card(grid, `pull:${world.id}`, `${world.name}: captor`, 'It calls, then it pulls.', mine => common('pull', world.id, mine)); }
-    grid = section('For what comes next', 'The COLLIDE things: the opposite of danger.'); card(grid, 'collide', 'Fly into me', says.collide, async mine => { const spec = {material: 'water', family: 'collide', step: 0}, ears = await ready([['warn:x:collide:0.8', spec], ['hit:x:collide', spec]]); ears.play('warn:x:collide:0.8', 'warn', {cents: 0}); await rest(1); if (mine === job) ears.play('hit:x:collide', 'big'); });
+    grid = section('The opposite of danger', 'For everything that says COLLIDE.'); card(grid, 'collide', 'Fly into me', says.collide, async mine => { const spec = {material: 'water', family: 'collide', step: 0}, ears = await ready([['warn:x:collide:0.8', spec], ['hit:x:collide', spec]]); ears.play('warn:x:collide:0.8', 'warn', {cents: 0}); await rest(1); if (mine === job) ears.play('hit:x:collide', 'big'); });
     { const h = document.createElement('h2'), field = document.createElement('textarea'), copy = button('Copy', async () => { field.select(); try { await navigator.clipboard.writeText(field.value); copy.textContent = 'Copied'; } catch (error) { copy.textContent = 'Press copy now'; } setTimeout(() => { copy.textContent = 'Copy'; }, 1500); }); h.textContent = 'Your thumbs'; field.readOnly = true; field.setAttribute('aria-label', 'Your thumbs as text'); main.append(h, field, copy); copy.style.margin = '8px 0 220px'; tell(); }
     window.board = {begin, enter, get played() { return played; }, get music() { return music; }, get fight() { return fight; }, get context() { return context; }}; document.body.dataset.ready = 'true';
 </script>

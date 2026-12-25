@@ -202,6 +202,8 @@
         /* The first music before anything else: an effect that is not there yet is made here, music is not. */
         function want(files) {
             const all = worlds(), i = all.findIndex(w => name === w.music || name === w.bossMusic || name === `${w.music}back`), near = [name, all[i]?.music, all[i + 1]?.music].filter(Boolean);
+            // A world's piece is long. With nothing heard yet, the short title theme is kept coming to play until it is there.
+            if (!samples.music.playing && !samples.music.ready(files[0]) && !files.includes('void/theme')) files = [...files, 'void/theme'];
             samples.music.want(files).then(() => samples.effects.load(takes ? takes.files('shooter', RECORDED, near) : Object.values(RECORDED).map(([file]) => file)));
         }
         if (samples && !from) want(soon('title'));

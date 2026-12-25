@@ -62,9 +62,13 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
   });
   await part('treated',async()=>{
    // Every treatment is really heard in the sound: played into memory and compared with the recording it is made from.
-   const {context,page}=await open();await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>window.ArcadeTreatments&&window.ArcadeSamples);
+   const {context,page}=await open();
+   // The thresholds below were set on a short loop that plays from its first second; the game's long pieces open sparsely.
+   await page.route('**/audio/arcade/void/fixture.mp3*',r=>r.fulfill({status:200,contentType:'audio/mpeg',path:require('node:path').join(__dirname,'fixtures','short-loop.mp3')}));
+   await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>window.ArcadeTreatments&&window.ArcadeSamples);
+   await page.evaluate(()=>{ArcadeSoundList.music['void/fixture']={bpm:112,beats:32,seconds:17.14286,root:55,minor:false};});
    const heardAs=await page.evaluate(async()=>{
-    const cases={plain:{file:'void/w2'},low:{file:'void/w2',low:400},high:{file:'void/w2',high:1500},drums:{file:'void/w2',drums:true},echo:{file:'void/w2',echo:.6,loud:.8},back:{file:'void/w2',back:true},slow:{file:'void/w2',speed:.7}},out={};
+    const cases={plain:{file:'void/fixture'},low:{file:'void/fixture',low:400},high:{file:'void/fixture',high:1500},drums:{file:'void/fixture',drums:true},echo:{file:'void/fixture',echo:.6,loud:.8},back:{file:'void/fixture',back:true},slow:{file:'void/fixture',speed:.7}},out={};
     for(const [name,treat] of Object.entries(cases)){
      ArcadeTreatments['void/test-'+name]=treat;const c=new OfflineAudioContext(2,44100*6,44100),s=ArcadeSamples.create(c,{effects:c.destination,music:c.destination});await s.music.want(['void/test-'+name]);const says=s.music.follow('void/test-'+name),{back,rate}=s.music.playing,d=(await c.startRendering()).getChannelData(0);
      let low=0,all=0,edge=0,mid=0,y=0,z=0,q=0;for(let i=44100;i<d.length;i++){y+=.03*(d[i]-y);low+=y*y;z+=.3*(d[i]-z);q+=.3*(z-q);mid+=(q-y)**2;all+=d[i]*d[i];edge+=(d[i]-d[i-1])**2;}out[name]={says,back,rate,all:Math.sqrt(all/d.length),low:low/all,mid:mid/all,edge:edge/all};
@@ -97,11 +101,11 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    const watch=()=>page.evaluate(()=>{clearInterval(window.ear);const t0=performance.now();let off=t0;window.quiet={first:null,gaps:[]};window.ear=setInterval(()=>{const t=performance.now(),on=!!window.samples?.music.playing;if(!on)off??=t;else if(off!==null){if(quiet.first===null)quiet.first=t-t0;else quiet.gaps.push(t-off);off=null;}},20);}),told=()=>page.evaluate(()=>({first:Math.round(quiet.first),gap:Math.round(Math.max(0,...quiet.gaps))}));
    await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.evaluate(()=>window.ShooterGame?.ready);await page.waitForTimeout(800);
    await wire.send('Network.enable');await wire.send('Network.emulateNetworkConditions',{offline:false,latency:delay,downloadThroughput:speed*1024,uploadThroughput:speed*1024});
-   await watch();await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1',60000);
+   await watch();await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;});await until(page,'void/w1',60000);
    const go=id=>page.evaluate(id=>{const g=ShooterGame.game;g.lives=9;g.begin(id);g.ship.safe=1e9;},id);
    for(const [id,file] of [['2-1','void/w2'],['2-B','void/boss'],['6-1','void/w6'],['10-1','void/w10'],['10-F','void/last']]){const t=Date.now();await go(id);await until(page,file,60000);console.log(`  ${id}: its own music after ${((Date.now()-t)/1000).toFixed(1)} s`);}
    const void_=await told();console.log('  Kaleidovoid, ms: quiet after Play',void_.first,'longest silence later',void_.gap);assert(void_.gap<250,'the music never stops again');
-   await page.evaluate(()=>{clearInterval(ear);ShooterGame.close();});await page.locator('.arcade-bar .is-next').click();await watch();await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').waitFor();await page.locator('.maze-screens [data-act="play"]').click();await until(page,'maze/street',60000);await page.waitForTimeout(500);
+   await page.evaluate(()=>{clearInterval(ear);ShooterGame.close();});await page.locator('.arcade-bar .is-next').click();await watch();await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').waitFor();await page.evaluate(()=>{const make=PacmanCore.createGame;PacmanCore.createGame=(...setup)=>{const g=make(...setup);setInterval(()=>{g.lives=9;},200);return g;};});await page.locator('.maze-screens [data-act="play"]').click();await until(page,'maze/street',60000);await page.waitForTimeout(500);
    const maze=await told();console.log('  aMAZEment, ms: quiet after Play',maze.first,'longest silence later',maze.gap);assert(maze.gap<250);await context.close();
   });
   /* One direction may end at a wall, sooner on a busy machine: keep turning until enough coins are eaten, whatever the maze. */

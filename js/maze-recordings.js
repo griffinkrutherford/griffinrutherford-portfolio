@@ -41,7 +41,8 @@ window.addMazeRecordings = function (sound) {
     }
     /* The first music before anything else: an effect that is not there yet is made by the maze, music is not. */
     function want(soon) {
-        files = soon; const first = samples.music.want(files), near = [sound.art, scene?.next], coins = near.map(art => BITES[art] || BITES['']).filter(Boolean).map(([file]) => file);
+        // As in the shooter: a street's piece is long, so with nothing heard yet the short title theme is kept coming.
+        files = !samples.music.playing && !samples.music.ready(soon[0]) && !soon.includes('maze/theme') ? [...soon, 'maze/theme'] : soon; const first = samples.music.want(files), near = [sound.art, scene?.next], coins = near.map(art => BITES[art] || BITES['']).filter(Boolean).map(([file]) => file);
         first.then(() => samples.effects.load([...coins, ...(window.ArcadeTakes?.files('maze', RECORDED, near) || Object.values(RECORDED).map(([file]) => file))]));
     }
     const now = () => sound.context.currentTime;

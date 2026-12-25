@@ -19,7 +19,7 @@
                 ['curious', 'Take one you like. I like the ones that scare me a little.']
             ],
             lost: [
-                ['encourage', 'That one was close. I practice things until they stick, too.'],
+                ['encourage', 'That one was close. I go over things until they stick, too.'],
                 ['curious', 'You found out where that corner goes. That counts.'],
                 ['encourage', 'Shake it off, ears first. That is how I do it.'],
                 ['curious', 'Did you see which way they turned? I think there is a pattern.'],
@@ -43,7 +43,7 @@
                 ['thinking', 'I have been to space. Not to wherever that is, though.', '?'],
                 ['thinking', 'So many skies. Which one would you study first?'],
                 ['thinking', 'Hm. Squares are fights. Diamonds, I think, are dances.'],
-                ['curious', 'Practice is my favorite word on this screen.']
+                ['curious', 'You may start anywhere on this map. I like that about it.']
             ],
             lost: [
                 ['encourage', 'You flew well. The sky was just very full.'],

@@ -34,7 +34,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
  const pick=async(page,name)=>{for(let i=0;i<3;i++){if((await page.locator('.maze-card .arcade-bar .arcade-name').innerText()).toLowerCase().includes(name))break;await page.locator('.maze-card .arcade-bar .is-next').click();await page.waitForTimeout(900);}};
  const title=async page=>{await pick(page,'kaleido');await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');};
  const flying=async page=>{await title(page);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;});await sounding(page);};
- const walking=async page=>{await pick(page,'amaze');await page.locator('#play-game').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await sounding(page);};
+ const walking=async page=>{await pick(page,'amaze');await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').click();await page.waitForFunction(()=>document.querySelector('.maze-dialog')?.dataset.state==='playing');await sounding(page);};
  const heardAgain=async(page,what,most=4000)=>{const ms=await sounding(page,8000);console.log(`   ${what}: ${ms<0?'silent for good':`heard again after ${ms} ms`}`);check(`${what} comes back`,ms>=0&&ms<most+400);};
  try{
   await part('outside',async()=>{
@@ -82,6 +82,22 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
    let down=true;const {context,page}=await open(r=>down?r.abort():r.continue());await title(page);await page.waitForTimeout(2500);await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForFunction(()=>ShooterGame.game?.state==='play');await page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;});await page.waitForTimeout(1000);down=false;
    const t=Date.now();const back=await page.waitForFunction(()=>loops.length>0,null,{timeout:20000}).then(()=>Date.now()-t,()=>-1);console.log('   the line is back: music after',back,'ms');check('music comes in the same stage',back>=0);
    await page.evaluate(()=>{fx=0;});await page.keyboard.down(' ');const shot=await page.waitForFunction(()=>fx>3,null,{timeout:25000}).then(()=>Date.now()-t,()=>-1);await page.keyboard.up(' ');console.log('   recorded shots after',shot,'ms');check('recorded effects come too',shot>=0);await context.close();
+  });
+  await part('gone',async()=>{
+   // The line is down for 90 seconds, longer than all tries. Then it is back, and the recordings with it, without a reload.
+   const watch=(page,log)=>page.on('request',r=>{if(/audio\/arcade/.test(r.url()))log.push([Date.now(),r.url().replace(/.*arcade\/|\.mp3.*/g,'')]);}),most=list=>Math.max(0,...Object.values(list.reduce((n,[,f])=>({...n,[f]:(n[f]||0)+1}),{})));
+   const check90=async(name,page,log,from,comeBack)=>{
+    const rest=log.filter(([t])=>t>from+75000).length;console.log(`   ${name}: ${log.length} requests while the line was down, ${rest} of them in the last 15 s, ${most(log)} for the file asked for most`);
+    check(`${name}: it rests after its tries`,rest<=1);check(`${name}: no more than seven tries for one file`,most(log)<=7);log.length=0;await page.evaluate(()=>{loops.length=0;fx=0;});const t=Date.now();await comeBack();
+    const music=await page.waitForFunction(()=>window.samples.music.playing&&loops.length,null,{timeout:45000}).then(()=>Date.now()-t,()=>-1);await page.waitForTimeout(6000);const effects=await page.evaluate(()=>['key','coin','shot','start'].filter(n=>samples.effects.ready(n)).length);
+    console.log(`   ${name}: music after ${music} ms, ${log.length} requests, ${await page.evaluate(()=>loops.length)} loop started`);check(`${name}: the music returns`,music>=0);check(`${name}: the effects return`,effects>0);check(`${name}: every file is fetched once`,most(log)===1);check(`${name}: nothing plays twice`,await page.evaluate(()=>loops.length)===1);
+   };
+   let down=true;const gate=r=>down?r.abort():r.continue(),a=await open(gate),b=await open(gate),lost=[],off=[];watch(a.page,lost);watch(b.page,off);
+   await title(a.page);await a.page.locator('.kv-dialog [data-act="play"]').click();await a.page.waitForFunction(()=>ShooterGame.game?.state==='play');const keep=setInterval(()=>a.page.evaluate(()=>{ShooterGame.game.lives=9;ShooterGame.game.ship.safe=1e9;}).catch(()=>{}),2000);const t=Date.now();
+   await pick(b.page,'amaze');await b.page.locator('#play-game').click();await b.page.waitForSelector('.maze-dialog[data-state="screen"]');const u=Date.now();await b.context.setOffline(true); // the start street: its music plays for as long as one likes
+   await a.page.waitForTimeout(90000-(Date.now()-t));
+   await check90('Kaleidovoid, the next stage begins',a.page,lost,t,async()=>{down=false;await a.page.evaluate(()=>ShooterGame.game.begin('1-2'));});clearInterval(keep);await a.context.close();
+   await b.page.waitForTimeout(Math.max(0,90000-(Date.now()-u)));await check90('aMAZEment, the browser is online again',b.page,off,u,()=>b.context.setOffline(false));await b.context.close();
   });
   if(errors.length)console.log('page errors',[...new Set(errors)]);console.log(bad.length?`${bad.length} BAD:\n ${bad.join('\n ')}`:'PASS');
   if(!measure){assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);}

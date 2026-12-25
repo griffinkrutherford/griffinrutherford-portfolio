@@ -325,20 +325,21 @@ test('the pilot still decides quickly with more ghosts and special floors', () =
     times.sort((a, b) => a - b); assert(times[times.length >> 1] < 2, `${times[times.length >> 1]} ms`);
 });
 
-test('progress: counted runs clear levels and lead to the last one, practice only keeps its own best', () => {
+test('progress: runs clear levels and lead to the last one, and old practice scores stay saved', () => {
     const data = {}, storage = () => ({getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = v; }}), p = progressIn(storage);
     assert.equal(p.killOpen(), false, 'the last level is hidden');
-    assert.equal(p.practise(0, 900), true); assert.equal(p.practise(0, 500), false); assert.equal(p.best(0), 900); assert.equal(p.isCleared(0), false);
+    assert.equal(p.isCleared(0), false);
+    p.reach(20); assert.equal(p.killOpen(), false, 'walking past the last level is not enough: 6-3 has to be beaten');
     p.clear(0, false, 52.34); p.clear(0, false, 80); assert.equal(p.isCleared(0), true); assert.equal(p.time(0), 52.3); assert.equal(p.killOpen(), false); p.clear(17, true); assert.equal(p.killOpen(), true);
     assert.deepEqual(levels.ALL.map(stage => stage.index), [...Array(28).keys()], 'a level is saved under its place in the list'); assert.equal(levels.KILL.index, 18, 'where it always was');
     const order = []; for (let stage = levels.STAGES[0]; stage; stage = levels.after(stage)) order.push(stage.id);
     assert.deepEqual(order.slice(15, 21), ['6-1', '6-2', '6-3', '7-1', '7-2', '7-3']); assert.deepEqual(order.slice(-2), ['9-3', '256']);
     // A finished run from before worlds 7 to 9 is still finished.
     data.mazeProgress = JSON.stringify({version: 1, open: 18, cleared: [...Array(18).keys()], bosses: [2, 5, 8, 11, 14, 17], times: {17: 60}, practice: {18: 700}, achievements: ['end', 'byte', 'bosses'], difficulty: 'hard'});
-    const old = progressIn(storage); assert.equal(old.killOpen(), true); assert.equal(old.best(18), 700); assert.equal(old.bosses(), 6); assert.equal(old.has('end'), true); assert.equal(old.isCleared(19), false);
-    old.clear(21, true, 40); assert.equal(old.bosses(), 6); assert.equal(progressIn(storage).isCleared(21), true); assert.equal(progressIn(storage).time(21), 40); old.earn('boss');
+    const old = progressIn(storage); assert.equal(old.killOpen(), true); assert.equal(old.bosses(), 6); assert.equal(old.has('end'), true); assert.equal(old.isCleared(19), false);
+    old.clear(21, true, 40); assert.equal(old.bosses(), 6); assert.equal(progressIn(storage).isCleared(21), true); assert.equal(progressIn(storage).time(21), 40); old.earn('boss'); assert.equal(JSON.parse(data.mazeProgress).practice[18], 700, 'nothing saved is thrown away');
     assert.equal(p.earn('boss').name, 'Rent strike'); assert.equal(p.earn('boss'), null); assert.equal(progressIn(storage).has('boss'), true);
-    for (const junk of ['{', '5', '{"version":1,"open":"x","cleared":[99,"a"],"practice":{"0":-1,"77":5},"achievements":["no"],"difficulty":"god"}']) { data.mazeProgress = junk; const q = progressIn(storage); assert.equal(q.open, 0); assert.equal(q.best(0), 0); assert.equal(q.difficulty, 'normal'); assert.equal(q.bosses(), 0); }
+    for (const junk of ['{', '5', '{"version":1,"open":"x","cleared":[99,"a"],"practice":{"0":-1,"77":5},"achievements":["no"],"difficulty":"god"}']) { data.mazeProgress = junk; const q = progressIn(storage); assert.equal(q.open, 0); assert.equal(q.difficulty, 'normal'); assert.equal(q.bosses(), 0); }
     const blocked = progressIn(() => { throw new Error('SecurityError'); }); blocked.clear(0); assert.equal(blocked.isCleared(0), true);
     assert(ACHIEVEMENTS.length >= 8);
 });

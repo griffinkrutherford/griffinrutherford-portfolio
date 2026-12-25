@@ -12,10 +12,14 @@
     const {OFF, SLOT, SNARE} = STATES;
     const COURSES = 25, LOOK = .07, STEPS = 15, CLEAR = 260, ESCAPES = [-40, 40, -80];
 
-    function create({every = 5, fuses = true} = {}) {
+    /* `every`: steps between two looks at the screen. `misses`: how often it looks and does not take in what it sees.
+       `sway`: how far, in pixels, its hand strays from where it wants to be. */
+    function create({every = 5, misses = 0, sway = 0, seed = 1, fuses = true} = {}) {
+        let dice = seed >>> 0;
+        const chance = () => { dice = (dice * 1664525 + 1013904223) >>> 0; return dice / 4294967296; };
         const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: true, tap: false, shift: false, fuse: false};
         const cost = new Float32Array(COURSES), level = new Float64Array(STEPS);
-        let hold = false, errand = null, wait = 0, goal = 90, goalY = SHIP_Y, wishY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
+        let hold = false, astray = 0, errand = null, wait = 0, goal = 90, goalY = SHIP_Y, wishY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
 
         const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; return d; };
 
@@ -104,8 +108,9 @@
             fly(g) {
                 input.shift = false; input.tap = false; input.fuse = !!g.fusable && fuses;
                 if (shiftWait > 0) shiftWait -= core.STEP;
-                if (--wait <= 0) { wait = every; think(g); }
-                const d = goal - g.ship.x;
+                if (--wait <= 0) { wait = every; if (!misses || chance() >= misses) think(g); }
+                if (sway) astray += (chance() * 2 - 1) * sway * .22 - astray * .017; // wanders, and comes back within half a second
+                const d = goal + astray - g.ship.x;
                 const up = g.ship.y - goalY;
                 input.climb = Math.abs(up) < 1.2 ? 0 : Math.max(-1, Math.min(1, up / 2));
                 input.move = Math.abs(d) < 1.2 ? 0 : Math.max(-1, Math.min(1, d / 2)) * (g.mirrored ? -1 : 1);

@@ -57,9 +57,12 @@
     const fusion = (a, b) => FAMILIES[a] && FAMILIES[b] ? KINDS.indexOf(a) <= KINDS.indexOf(b) ? `${a}+${b}` : `${b}+${a}` : '';
     /* Who hangs from the first captor of a stage: something new in each of the first six worlds, then old friends. */
     const CARGO = {'1-1': 'star', '1-2': 'star', '2-1': 'crab', '2-2': 'crab', '2-2+': 'star', '3-1': 'book', '4-1': 'moth', '4-2': 'crab', '5-1': 'bell', '5-2': 'book', '5-2+': 'moth', '6-1': 'ring', '6-2': 'bell', '7-1': 'moth', '8-1': 'ring', '9-1': 'crab', '10-1': 'star'};
-    /* What a player who comes this far usually has: for practice, which starts in the middle. */
+    /* What a player who comes this far usually has: for a run that starts in the middle. */
     const USUAL = [[], ['star'], ['star', 'crab'], ['star+crab', 'book'], ['star+crab', 'book+moth'], ['star+crab', 'book+moth'], ['moth+bell', 'book+ring']];
     const usual = world => USUAL[min(USUAL.length, +world.slice(1)) - 1];
+    /* Who continues gets back what they had when the stage began, or the usual set for that world if it is stronger. A fused ship counts for its two parts, your own for a little less than a captured one. */
+    const strength = wings => wings.reduce((sum, kind) => sum + (kind === OWN ? .9 : kind.split('+').length), 0);
+    const stronger = (had, world) => { const set = usual(world); return strength(had) >= strength(set) ? had : set; };
 
     const STAR = Powers.spec({look: 'gem', inks: ['#ffffff', '#ffd25a', '#c0601c'], life: .55, force: .3, pass: 1}), BACK_UP = Powers.spec({look: 'pane', inks: ['#ffffff', '#ff8a6a', '#a02a3a'], life: 1.4});
 
@@ -135,7 +138,7 @@
             if (abs(b.y - ship.y) > 24 || ship.dead > 0 || ship.taken > 0) return false;
             for (const o of plates) {
                 if (!o.on || o.rest > 0 || abs(b.y - o.y) > 5 || abs(b.x - o.x) > 7) continue;
-                const {rest, then} = fighter(o.wing).plate; o.rest = rest; acts[o.wing] = g.time; b.on = false; emit('deflect', b.x, b.y);
+                const {rest, then} = fighter(o.wing).plate; o.rest = rest * g.tune.covers; acts[o.wing] = g.time; b.on = false; emit('deflect', b.x, b.y);
                 if (then === 'shot') powers.piece(o.x, o.y, UP, SHOT_SPEED, BACK_UP);
                 if (then === 'dart') powers.piece(o.x, o.y, UP, SHOT_SPEED * .6, CRANE);
                 if (then === 'link') link();
@@ -151,5 +154,5 @@
         return {join, fuse, free, pass, drift, fire, tick, stops, linked, grazed, caught, settle, wingAt, adrift: () => strays.some(s => s.on), clear() { for (const s of strays) s.on = false; }};
     }
     const CRANE = Powers.spec({...DART, look: 'leaf', inks: ['#ffffff', '#ffe0b0', '#b0603a']});
-    return {create, KINDS, ORDER, FAMILIES, FUSED, FIGHTERS, CARGO, OWN, ORB, fusion, usual};
+    return {create, KINDS, ORDER, FAMILIES, FUSED, FIGHTERS, CARGO, OWN, ORB, fusion, usual, stronger};
 });

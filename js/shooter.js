@@ -7,7 +7,7 @@
     'use strict';
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES, ASIDE, PLACES} = data, packs = window.ShooterPacks;
-    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual} = window.ShooterSquad;
+    const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual, stronger} = window.ShooterSquad;
     const warning = window.ArcadeWarning, stillMotion = warning.motion('shooter'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
@@ -310,6 +310,14 @@
             drawLit(b, calm);
             lights.forEach((p, i) => { p.hurt = were[i]; });
         }
+        /* Where the shots of an attack that does not come out of the boss itself will start: four small lights close in on each place. */
+        function drawWarn(b, calm) {
+            const p = Math.min(1, b.warned), far = Math.round(3 + (1 - p) * 9);
+            for (const [x, y] of b.warn) for (let k = 0; k < 4; k++) {
+                const a = k * 1.5708 + (calm ? .785 : p * 2), px = Math.round(x + Math.cos(a) * far), py = Math.round(y + Math.sin(a) * far);
+                ctx.fillStyle = '#07040f'; ctx.fillRect(px - 2, py - 2, 5, 5); ctx.fillStyle = '#ffe066'; ctx.fillRect(px - 1, py - 1, 3, 3);
+            }
+        }
         function drawLit(b, calm) {
             const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : b.def.dim ? b.def.dim(b) : 0;
             if (!shade) { b.def.draw(ctx, b, b.t, calm); return; }
@@ -421,6 +429,7 @@
             powerLook.crumbs(ctx, g, world.palette.hues);
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
+            if (g.boss.on && g.boss.warn && g.state === 'play') drawWarn(g.boss, calm);
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx, g.ship, quiet);
@@ -447,14 +456,12 @@
         }
 
         return {
-            draw, drawOutside, surround, prepare: enter,
+            draw(...now) { draw(...now); window.Arcade?.tube.glow(canvas); }, drawOutside, surround, prepare: enter,
             fit(width, height) {
                 const ratio = window.devicePixelRatio || 1, room = Math.min(width / W, height / H) * ratio, scale = (room < 1 ? room : Math.floor(room)) / ratio;
                 if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
                 canvas.style.width = `${W * scale}px`; canvas.style.height = `${H * scale}px`;
-                // The tube's lines and grille lie on whole pixels of the screen too: a dark line at the foot of every row of game pixels.
-                const n = Math.max(1, Math.round(scale * ratio)), box = canvas.parentElement.style;
-                box.setProperty('--pixel', `${scale}px`); box.setProperty('--lit-rows', `${(n - Math.max(1, Math.round(n / 3))) / ratio}px`); box.setProperty('--third', `${Math.max(1, Math.floor(n / 3)) / ratio}px`);
+                canvas.parentElement.style.setProperty('--pixel', `${scale}px`); window.Arcade?.tube.lay(canvas.parentElement, scale);
                 return scale;
             },
             show(event, g) {
@@ -512,10 +519,10 @@
         next();
         return {
             get game() { return game; },
-            run(steps, time) {
+            run(steps, time, hidden = false) {
                 for (let i = 0; i < steps; i++) { game.step(pilot.fly(game)); if (game.state === 'over' || game.state === 'done') next(); }
                 for (let i = 0; i < game.eventCount; i++) view.show(game.events[i], game);
-                game.drain(); view.step(steps * STEP, game); view.draw(game, time);
+                game.drain(); if (!hidden) { view.step(steps * STEP, game); view.draw(game, time); }
             }
         };
     }
@@ -560,7 +567,7 @@
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
 
-    const THEMED = new Set(['title', 'map', 'scores', 'help', 'ending']); // screens that have the theme under them
+    const THEMED = new Set(['title', 'modes', 'more', 'map', 'scores', 'help', 'ending']); // screens that have the theme under them
 
     /* ---------- The dialog ---------- */
 
@@ -572,17 +579,21 @@
     const asideCodes = window.ArcadeCodes.create({game: 'x2', levels: ['x2']}), label = stage => stage.no || stage.id;
     const isAside = id => ASIDE.some(s => s.id === id), codeOf = id => isAside(id) ? asideCodes.code(id) : codes.code(id), isOpen = id => isAside(id) ? asideCodes.isOpen('x2') || met.has(id) : codes.isOpen(id);
     /* A counted run earns the code of every later stage it reaches. */
-    const codeLine = () => { const code = game && !practice && codeOf(game.stage.id); return code ? `Code for ${label(game.stage)}: ${code}` : ''; };
-    /* What this device has seen of the power-ups and what they make together. Practice counts. */
+    const codeLine = () => { const code = game && codeOf(game.stage.id); return code ? `Code for ${label(game.stage)}: ${code}` : ''; };
+    /* What this device has seen of the power-ups and what they make together. */
     const saved = (key, all) => new Set((setting(key) || '').split(',').filter(id => all.includes(id)));
     const known = saved('shooterPowers', KINDS), mixed = saved('shooterMixtures', ORDER), fighters = saved('shooterFighters', Object.keys(FIGHTERS)), met = saved('shooterMet', ASIDE.map(s => s.id));
     function learn(set, key, id) { if (set.has(id)) return; set.add(id); setting(key, [...set].join()); }
     const bossOf = stage => data.BOSSES[stage.boss] || data.BEHIND[stage.boss];
     const nameOf = stage => stage.kind === 'boss' ? bossOf(stage).name : stage.name;
     const worldOf = stage => [...WORLDS, ...PLACES].find(w => w.id === stage.world);
+    /* The sky behind the first screen: any open stage. */
+    const isOpenStage = s => codes.isOpen(s.id), home = window.ArcadeMenu.createHome({key: 'shooterHome', open: () => STAGES.filter(isOpenStage).map(s => s.id), reached: () => STAGES.filter(s => cleared.has(s.id)).at(-1)?.id});
+    let aimed = null; // the stage that was chosen when a finger came down: the first tap on another one only chooses it
+    let begun = setting('shooterBegun') === 'true', lastPlace = 0, menu = null;
     let difficulty = setting('shooterDifficulty') in DIFFICULTIES ? setting('shooterDifficulty') : 'drift';
     let autoFire = setting('shooterAutofire') ? setting('shooterAutofire') === 'true' : fingers.matches;
-    let ui = null, view, demo, loop, game = null, state = 'closed', practice = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
+    let ui = null, view, demo, loop, game = null, state = 'closed', from = null, fell = false, drag = 0, lift = 0, padRise = 0, hudKey = '', themed = '', startBest = 0, bannerKey = '', chosen = '1-1', padNow = [false, false, false, false, false], holding = false, holdKey = '';
     const input = {move: 0, climb: 0, drag: 0, lift: 0, reach: 24, fire: false, tap: false, shift: false, fuse: false}, held = {left: false, right: false, up: false, down: false, fire: false, touch: false, still: false, exact: false, two: false}, pressed = {tap: false, shift: false, power: false, fuse: false};
 
     function build() {
@@ -600,7 +611,6 @@
                         <div><dt>Chain</dt><dd data-hud="chain">x1</dd></div>
                         <div><dt>Capsules</dt><dd data-hud="capsules">0/${CAPSULES}</dd></div>
                     </dl>
-                    <p class="kv-practice" hidden>Practice: not scored</p>
                     <p class="kv-power" data-hud="power" hidden><canvas width="12" height="12"></canvas><canvas width="12" height="12"></canvas><b></b><i></i></p>
                     <div class="kv-squad" data-hud="squad" hidden><ul></ul><button type="button" class="glass-btn" data-act="fuse" hidden>Fuse (F)</button></div>
                     <dl class="kv-keys">
@@ -628,11 +638,16 @@
         document.body.append(dialog);
         window.HomeGlass?.add(dialog.querySelector('.kv-panel'), 'dialog');
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`);
-        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'), practice: find('.kv-practice'),
+        ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
         ui.colorKey = find('.kv-color-key');
         ui.lives.style.setProperty('--ship', `url(${squadLook.plain('', 1, 0, 0, 0, 0, '', 0).toDataURL()})`);
         view = createView(find('.kv-stage canvas'), find('.kv-around')); demo = createDemo(view); loop = createLoop(tick);
+        ui.screen.addEventListener('pointerdown', () => { aimed = chosen; }, true); ui.screen.addEventListener('keydown', () => { aimed = null; }, true);
+        shown.ship = squadLook.plain('', 1, 0, 0, 0, 0, '', 0);
+        menu = window.ArcadeMenu.create({screen: ui.screen, look: window.ShooterMenu.create(), motion: stillMotion, info: () => shown, cue: () => sound.play('menu'),
+            frame: () => { const read = name => parseFloat(ui.stage.style.getPropertyValue(name)) || 0; return {el: ui.stage, pixel: read('--pixel'), x: read('--play-x'), y: read('--play-y'), W, H}; },
+            change: (by, name) => { if (name === 'title') window.Arcade?.change('shooter', window.Arcade.neighbour('shooter', by), by); }});
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);
         dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
         dialog.addEventListener('close', onClosed);
@@ -684,6 +699,11 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* Any standard pad: stick or cross flies, A fires, B or X changes colour, a shoulder button fuses, Start pauses. */
     let padSeen = false;
     window.addEventListener('gamepadconnected', () => { padSeen = true; });
+    /* Whatever is held as the flight begins was pressed for the menu: it counts only once it is pressed again. */
+    function holdPad() {
+        const pad = navigator.getGamepads?.().find?.(Boolean); if (!pad) return; padSeen = true;
+        const on = i => !!pad.buttons[i]?.pressed; [on(0) || on(7), on(1) || on(2), on(9), on(3), on(8), on(4) || on(5)].forEach((down, i) => { padNow[i] = down; });
+    }
     function readPad() {
         padRise = 0;
         if (!padSeen) return 0;
@@ -702,10 +722,23 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         return x;
     }
 
+    /* A screen that is still a plain page has no drawn menu to read the pad: here the cross goes from button to button, the first button presses, the second goes back. */
+    function padOnPage(name) {
+        let was = null; requestAnimationFrame(function look() {
+            if (state !== name || menu.m.name || !ui.dialog.open) return;
+            requestAnimationFrame(look); const pad = navigator.getGamepads?.().find?.(Boolean); if (!pad) return;
+            const on = i => !!pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes, now = [on(14) || x < -.5 || on(12) || y < -.5, on(15) || x > .5 || on(13) || y > .5, on(0) || on(9), on(1)], old = was, hit = i => now[i] && !old[i]; was = now; if (!old) return;
+            const list = [...ui.screen.querySelectorAll('button:not(:disabled), a[href]')].filter(el => el.offsetParent), at = list.indexOf(document.activeElement), way = hit(1) ? 1 : hit(0) ? -1 : 0;
+            if (way && list.length > 1) list[at < 0 ? 0 : (at + way + list.length) % list.length].focus(); else if (way) ui.screen.scrollBy({top: way * ui.screen.clientHeight * .6});
+            if (hit(2)) (at < 0 ? list[0] : list[at])?.click(); else if (hit(3)) back();
+        });
+    }
+
     const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), UPS = new Set(['arrowup', 'w']), DOWNS = new Set(['arrowdown', 's']), FIRES = new Set([' ', 'z', 'j']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c']), FUSES = new Set(['f']);
     function onKey(event) {
         const key = event.key.toLowerCase();
         event.stopPropagation(); // the page has its own key sequences
+        if (!event.ctrlKey && !event.metaKey && !event.altKey && state !== 'playing' && menu.key(event)) return;
         if (key === 'tab') {
             const stops = [...ui.dialog.querySelectorAll('button, input, [tabindex="0"]')].filter(el => !el.disabled && el.offsetParent !== null && !(el === ui.stage && !ui.screen.hidden));
             const at = stops.indexOf(document.activeElement), by = event.shiftKey ? -1 : 1;
@@ -727,11 +760,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             else if (STILLS.has(key)) held.still = true;
             else if (!['pageup', 'pagedown', 'home', 'end'].includes(key)) return;
             event.preventDefault();
-        } else if (state === 'title' && (key === 'arrowleft' || key === 'arrowright') && window.Arcade) {
-            event.preventDefault(); const by = key === 'arrowleft' ? -1 : 1;
-            window.Arcade.change('shooter', window.Arcade.neighbour('shooter', by), by);
-        } else if (state === 'map' && key.startsWith('arrow')) { event.preventDefault(); walkMap(key.slice(5)); }
-        else if (['pageup', 'pagedown', 'home', 'end'].includes(key)) event.preventDefault();
+        } else if (['pageup', 'pagedown', 'home', 'end'].includes(key)) event.preventDefault();
     }
     function onKeyUp(event) {
         const key = event.key.toLowerCase();
@@ -741,7 +770,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
 
     /* ---------- Screens ---------- */
 
-    const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : game.state !== 'done' ? 'lost' : game.stage.kind === 'boss' ? 'boss' : '';
+    const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : fell ? 'boss' : 'lost'; // fell: a boss was beaten since the last end
     function showScreen(name, html, focus) {
         state = name; ui.dialog.dataset.state = name;
         ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
@@ -749,27 +778,49 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
+        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
-        fit(); queueMicrotask(snug); // some screens add their table or list right after this
+        fit(); queueMicrotask(() => { if (state === name) { if (!menu.show(name)) padOnPage(name); snug(); } }); // some screens add their table or list right after this
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
     function toTitle(focus) {
-        practice = false; game = null; ui.practice.hidden = true; showBest(); themed = ''; window.Arcade?.theme.restore();
+        game = null; showBest(); themed = ''; window.Arcade?.theme.restore();
         showScreen('title', `
             <div class="arcade-bar kv-cabinet"></div>
             <p class="kv-logo">Kaleidovoid</p>
             <p class="kv-line">${fingers.matches ? autoFire ? 'Drag one finger anywhere to fly. The ship fires by itself.' : 'Drag one finger anywhere to fly.' : 'One small ship, and more sky than there should be.'}</p>
-            <div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', d.name, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div>
-            <p class="kv-mode-line"></p>
-            <div class="kv-actions">${button('play', 'Play', '', true)}${button('map', 'Level select')}${button('scores', 'High scores')}${button('help', 'How to play')}${button('mixtures', 'Mixtures')}</div>`, '[data-act="play"]');
+            <div class="kv-actions">${button('modes', `Difficulty: ${DIFFICULTIES[difficulty].name}`)}${button('map', 'Level select')}${button('play', 'Play', '', true)}${button('scores', 'High scores')}${button('more', 'More')}${button('sky', `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`)}</div>`, '[data-act="play"]');
         if (window.Arcade) window.Arcade.selector(ui.screen.querySelector('.kv-cabinet'), 'shooter');
-        ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[difficulty].line;
         if (focus) ui.screen.querySelector(`[data-step="${focus === 'previous' ? -1 : 1}"]`)?.focus({preventScroll: true});
-        loop.start(); sound.cue('title');
+        loop.start(); sound.cue('title'); begun = true; setting('shooterBegun', 'true');
     }
+    function toModes() {
+        showScreen('modes', `<h3>Difficulty</h3><div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', `${d.name}<span class="visually-hidden">. ${d.line}</span>`, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div><div class="kv-actions">${button('title', 'Back')}</div>`, `[data-value="${difficulty}"]`);
+    }
+    /* What is not needed for the first game. */
+    function toMore() {
+        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
+        showAuto();
+    }
+    /* What the drawings of the menus ask about (js/shooter-menu.js). */
+    const bright = (hex, least) => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), k = Math.max(1, least / Math.max(...v)); return `#${v.map(n => Math.min(255, Math.round(n * k)).toString(16).padStart(2, '0')).join('')}`; };
+    const calmSight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: W / 2, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0}, prepared = new Set();
+    function paintSky(ctx, id, time) {
+        const own = [...WORLDS, ...PLACES].find(w => w.id === id), world = own.draw ? own : WORLDS.find(w => w.id === ASIDE.find(s => s.world === id).home); // a place that is not here yet has the sky before it
+        if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); }
+        calmSight.scroll = time * 16; calmSight.beat = time * world.bpm / 60; calmSight.calm = stillMotion.matches; sky(ctx, world, time, .4, calmSight);
+    }
+    const shown = {
+        get touch() { return fingers.matches; }, ship: null, chosen: '', score: 0, chain: 0, place: 0, difficulties: Object.entries(DIFFICULTIES).map(([id, {name, lives}]) => ({id, name, lives})),
+        get frame() { return canvasElement(); }, get run() { return game; }, get first() { return !begun; }, get best() { return board.best(); }, get rows() { return board.list(); }, get difficulty() { return difficulty; }, get home() { return home.id; },
+        get stage() { return game?.stage.id || home.id; }, get label() { return label(stageOf(this.stage)); }, get won() { return !!game && game.state === 'ending'; }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
+        get hues() { const {palette} = worldOf(stageOf(state === 'over' ? this.stage : home.id)); return [palette.bullet, palette.hues[0], palette.hues[1], bright(palette.primary, 210), bright(palette.secondary, 210)]; },
+        get worlds() { return WORLDS.filter(w => STAGES.some(s => s.world === w.id && codes.isOpen(s.id))).map(w => ({id: w.id, name: w.name, hue: bright(w.palette.primary, 210), stops: STAGES.filter(s => s.world === w.id).map(s => ({id: s.id, name: nameOf(s), kind: s.kind, high: s.id.endsWith('+'), open: codes.isOpen(s.id), cleared: cleared.has(s.id)}))})).concat(PLACES.map(place => ({id: place.id, name: place.name, hue: bright(place.palette.primary, 210), stops: ASIDE.filter(s => (s.place || s.world) === place.id && isOpen(s.id)).map(s => ({id: s.id, label: label(s), name: nameOf(s), kind: s.kind, high: false, open: true, cleared: cleared.has(s.id)}))})).filter(place => place.stops.length)); },
+        choose: id => choose(id), sky: paintSky, scene(ctx, id, time) { paintSky(ctx, stageOf(id).world, time); }
+    };
 
     /* The map: a road through the skies. Three are open; codes open the rest, and nothing says how many there are. */
     function toMap(news = '') {
@@ -783,13 +834,14 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         const rows = known.map((world, w) => row(world, w + 1, STAGES.filter(s => s.world === world.id), w === 7 ? 'is-after' : '')).join('') + PLACES.map(place => row(place, '+', ASIDE.filter(s => (s.place || s.world) === place.id && isOpen(s.id)), 'is-after')).filter(li => li.includes('kv-stop')).join('') + (codes.isOpen(STAGES.at(-1).id) ? '' : '<li class="is-locked"><span class="kv-sky"><b aria-hidden="true">?</b><span class="visually-hidden">Something more. It needs a code.</span></span><span class="kv-road"></span></li>');
         showScreen('map', `
             <h3>Level select</h3>
-            <p class="kv-note">Practice only: not scored, not saved.</p>
+            <p class="kv-note">A run may start anywhere that is open. Its score starts at zero.</p>
             <ol class="kv-map">${rows}</ol>
             <p class="kv-legend"><b><span class="is-formation"></span>Fight</b> <b><span class="is-scroll"></span>Flight</b> <b><span class="is-dance"></span>Dance</b> <b><span class="is-boss"></span>Boss</b></p>
-            <div class="kv-actions"><p class="kv-pick" role="status"></p>${button('practice', 'Play', '', true)}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
+            <p class="kv-pick" role="status"></p>
+            <div class="kv-actions">${button('from', 'Start', '', true)}${button('hang', 'Home sky')}${button('title', 'Back')}</div>`, `[data-value="${chosen}"]`);
         const form = window.ArcadeCodes.form(unlock);
         ui.screen.querySelector('.kv-map').before(form.element); form.tell(news);
-        fetching = ''; picked = {id: '', at: -9999}; choose(chosen);
+        fetching = ''; choose(chosen);
     }
     function unlock(text) {
         if (asideCodes.enter(text)) { chosen = ASIDE[0].id; sound.play('perfect'); toMap(`${worldOf(ASIDE[0]).name} is open.`); return ''; }
@@ -804,43 +856,25 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (at) { at.textContent = text; at.classList.toggle('is-wrong', wrong); }
     }
     function choose(id) {
-        chosen = id;
+        chosen = shown.chosen = id; const stage = stageOf(id);
+        const hang = ui.screen.querySelector('[data-act="hang"]'); if (hang) { hang.setAttribute('aria-pressed', String(home.id === id)); hang.disabled = !!stage.aside; } // the start screen keeps to the skies everybody knows
         for (const stop of ui.screen.querySelectorAll('.kv-stop')) stop.toggleAttribute('data-chosen', stop.dataset.value === id);
-        const stage = stageOf(id); tell(stage.aside ? `${worldOf(stage).name}: ${nameOf(stage)}` : `${id} ${nameOf(stage)}`);
+        tell(stage.aside ? `${worldOf(stage).name}: ${nameOf(stage)}` : `${id} ${nameOf(stage)}`);
         ready();
     }
-    /* One press chooses. A second one soon after, or Enter on the stage that is chosen already, starts it; so does Play. */
-    const TWICE = 600; let picked = {id: '', at: -9999}, fetching = '';
-    function press(id, event) {
-        const typed = event?.detail === 0, again = id === chosen && (typed || picked.id === id && event.timeStamp - picked.at < TWICE);
-        picked = {id, at: event?.timeStamp ?? -9999};
-        if (again) { begin(id); return; }
-        fetching = ''; choose(id); sound.play('menu');
-    }
-    function ready() { const go = ui.screen.querySelector('[data-act="practice"]'); if (go) { go.textContent = fetching ? 'Loading' : 'Play'; go.setAttribute('aria-busy', String(!!fetching)); } }
+    let fetching = '';
+    function ready() { const go = ui.screen.querySelector('[data-act="from"]'); if (go) { go.textContent = fetching ? 'Loading' : 'Start'; go.setAttribute('aria-busy', String(!!fetching)); } }
     /* The files of a place that is not here yet. Whoever chooses something else meanwhile is not carried off. */
     const SLOW = 12000, packOf = stage => stage.place || stage.world; // Uncle Static stands in the tenth sky, but his files are with the others behind the glass
-    function fetchFor(id, half) {
+    function fetchFor(id) {
         if (fetching === id) return;
-        const mine = fetching = id, from = state, still = () => fetching === mine && state === from; ready(); tell(`Loading ${nameOf(stageOf(id))}.`);
+        const mine = fetching = id, here = state, still = () => fetching === mine && state === here; ready(); tell(`Loading ${nameOf(stageOf(id))}.`);
         const late = setTimeout(() => { if (still()) tell('This is taking long. Is there a connection?', true); }, SLOW);
-        packs.fetch(packOf(stageOf(id))).then(() => { clearTimeout(late); if (still()) { fetching = ''; begin(id, half); } }, () => { clearTimeout(late); if (still()) { fetching = ''; ready(); tell('This stage could not be loaded. Check the connection and press Play again.', true); } });
+        packs.fetch(packOf(stageOf(id))).then(() => { clearTimeout(late); if (still()) { fetching = ''; begin(id); } }, () => { clearTimeout(late); if (still()) { fetching = ''; ready(); tell('This stage could not be loaded. Check the connection and press Start again.', true); } });
     }
-    function walkMap(way) {
-        const stops = [...ui.screen.querySelectorAll('.kv-stop:not(:disabled)')], here = stops.indexOf(document.activeElement), from = here < 0 ? stops.findIndex(s => s.dataset.value === chosen) : here;
-        const box = stops[from].getBoundingClientRect();
-        let best = null, near = Infinity;
-        for (const stop of stops) {
-            const b = stop.getBoundingClientRect(), dx = b.left - box.left, dy = b.top - box.top;
-            const ahead = way === 'left' ? -dx : way === 'right' ? dx : way === 'up' ? -dy : dy, off = way === 'left' || way === 'right' ? Math.abs(dy) : Math.abs(dx);
-            if (ahead < 5 || ((way === 'left' || way === 'right') && off > 5)) continue;
-            if (ahead * 3 + off < near) { near = ahead * 3 + off; best = stop; }
-        }
-        if (best) { best.focus({preventScroll: true}); best.scrollIntoView({block: 'nearest'}); choose(best.dataset.value); sound.play('menu'); }
-    }
-
     function toScores(place = 0) {
-        showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${place ? button('play', 'Play again', '', true) : ''}${button('title', 'Back')}</div>`);
+        shown.place = place;
+        showScreen('scores', `<h3>High scores</h3><div class="kv-board"></div><div class="kv-actions">${lost() ? button('continue', 'Continue', '', true) : place ? button('new', 'New game', '', true) : ''}${lost() ? button('end', 'Back') : button('title', 'Back')}</div>`);
         ui.screen.querySelector('.kv-board').append(window.ArcadeScores.table(board.list(), {place}));
     }
     function toHelp() {
@@ -855,7 +889,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
                 <li><b>Power-ups</b> Catch a second one while the first still works, and they mix.</li>
                 <li><b>Capsules</b> Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`, '[data-act="title"]');
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -887,10 +921,10 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             const id = b.dataset.value, part = partOf(id), found = part.found.has(id), at = b.firstElementChild;
             if (found && part === PARTS.fighter) at.append(face(id)); else if (found || hinted(id)) at.append(...id.split('+').map(part.art)); else at.textContent = '?';
         }
-        for (const type of ['focusin', 'pointerover']) ui.screen.addEventListener(type, pickMixture);
+        for (const type of ['focusin', 'pointermove']) ui.screen.addEventListener(type, pickMixture);
         showMixture(ORDER.find(id => mixed.has(id)) || ORDER[0]);
     }
-    const pickMixture = event => { const b = event.target.closest('.kv-mix'); if (b) showMixture(b.dataset.value); };
+    const pickMixture = event => { const b = event.target.closest('.kv-mix'); if (b && !b.hasAttribute('data-chosen')) showMixture(b.dataset.value); }; // moving over one, not a mouse that rests where the list opens
     function showMixture(id) {
         const {found, of} = partOf(id), made = madeOf(id);
         for (const b of ui.screen.querySelectorAll('.kv-mix')) b.toggleAttribute('data-chosen', b.dataset.value === id);
@@ -898,52 +932,62 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
 
-    function begin(id = null, half = false) {
-        const stage = id && stageOf(id); if (id && !packs.ready(packOf(stage))) { fetchFor(id, half); return; }
-        let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice: !!id, half, wings: id ? usual(stage.home || stage.world) : []}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return; }
-        practice = !!id; giveBack(); game = made;
+    let trial = null; // one fight with a given ship, started by tests/shooter-try.html
+    /* A run starts at the first stage or at any open one, and then goes on like every run. */
+    function begin(id = null) {
+        if (id !== trial?.start) trial = null;
+        const stage = id && stageOf(id); if (id && !packs.ready(packOf(stage))) { fetchFor(id); return; }
+        if (launch({start: id, wings: id ? usual(stage.home || stage.world) : [], ...(trial && {...trial, practice: true})})) { from = id; fell = false; for (const kind of trial?.powers || []) game.take(kind); }
+    }
+    /* The run that has just been lost, while its last screens are open. It may go on as often as the player likes: from the same stage (a long one: from its last mark), with all ships and no points. */
+    const lost = () => state !== 'playing' && game?.state === 'over';
+    function stageAgain() {
+        const {entry, checkpoint: mark} = game, stage = stageOf(entry.start);
+        fell = false; difficulty = game.difficulty; const on = launch({...entry, ...(mark?.part > 0 && {start: mark}), half: mark?.wall || !!mark?.half, wings: entry.loop ? entry.wings : stronger(entry.wings, stage.home || stage.world)});
+        if (on && mark) game.checkpoint ||= {...mark, score: 0, danced: 0}; // whoever is lost again before the next mark goes on from the same one
+    }
+    /* Returns whether it could be started. */
+    function launch(more) {
+        let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, ...more}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return false; }
+        giveBack(); game = made;
         startBest = board.best(); hudKey = powerKey = squadKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
-        ui.practice.hidden = !practice;
         play(); sound.play('start');
+        return true;
     }
     function play() {
         state = 'playing'; ui.dialog.dataset.state = 'playing';
-        ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
-        window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); loop.start();
+        menu.hide(); ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
+        window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); holdPad(); loop.start();
     }
     /* The Pause button, P and Start: while the last boss is the picture, that is its switch. Losing the window always pauses. */
     const pauseOrPower = () => { if (state === 'paused') resume(); else if (game?.state === 'credits') skipCredits = true; else if (borrowed.power) { pressed.power = true; ui.stage.focus({preventScroll: true}); } else pause(); };
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}${practice ? '. Practice: not scored' : ''}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', practice ? 'Try again' : 'Restart')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('calm', '')}${button('leave', practice ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }
     const resume = () => { if (state === 'paused') play(); };
 
-    /* Lost past a checkpoint in a counted run: on from there, or stop. */
-    function toCheckpoint() {
-        letGo(); giveBack();
-        showScreen('over', `<h3>All ships lost</h3><p class="kv-note">${game.checkpoint.wall ? 'What you have broken stays broken. ' : ''}You can go on from your last mark with new ships and the ${game.checkpoint.score.toLocaleString('en-US')} points you had then, or stop with ${game.score.toLocaleString('en-US')}.</p><div class="kv-actions">${button('retry', 'Go on from the mark', '', true)}${button('finish', 'Stop here')}</div>`);
-        ui.status.textContent = 'All ships lost. You can go on from the last mark.';
-    }
+    /* The end of a run. The initials come first when the score is one of the best ten; whoever skips them loses only their place in the table. */
     function finish() {
-        const {score, stage} = game, reached = `${label(stage)}${game.loop ? `, round ${game.loop + 1}` : ''}`;
+        shown.score = game.score; shown.chain = game.bestChain;
         letGo(); giveBack();
-        if (practice) {
-            const won = game.state === 'done', end = won && stage.aside && TRUE_ENDINGS[game.outcome], at = STAGES.indexOf(stage), after = stage.aside ? null : STAGES[at + 1], next = after && codes.isOpen(after.id) ? after : null;
-            showScreen('over', `<h3>${end ? end[0] : won ? 'Stage clear' : 'All ships lost'}</h3>${end ? `<p>${end[1]}</p><p>${end[2]}</p>` : ''}<p class="kv-note">Practice. This run is not scored.${won && after && !next ? ` Stage ${after.id} needs a code.` : ''}</p><div class="kv-actions">${won && next ? button('next', `Next: ${next.id}`, `data-value="${next.id}"`, true) : ''}${!won && game.checkpoint ? button('retry', 'Try again from the mark', '', true) : ''}${button('restart', !won && game.checkpoint ? 'From the start' : 'Try again', '', !(won && next) && !(!won && game.checkpoint))}${button('map', 'Level select')}</div>`);
-            sound.play(won ? 'clear' : 'over');
-            return;
-        }
-        const ended = game.state === 'ending', qualifies = board.qualifies(score);
-        const title = ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : 'All ships lost', text = `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[difficulty].name}, stage ${reached}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`;
-        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${qualifies ? '<p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>' : `<div class="kv-actions">${button('play', 'Play again', '', true)}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`}`);
+        const {score, stage} = game, [title, text] = endOf();
         ui.status.textContent = `${title}. ${text}`;
-        if (!qualifies) return;
-        const entry = window.ArcadeScores.entry({value: board.initials(), onSave: initials => toScores(board.add({initials, score, level: `${label(stage)}${game.loop ? `r${game.loop + 1}` : ''}`, difficulty: DIFFICULTIES[difficulty].name}))});
+        if (game.practice || !board.qualifies(score)) { toEnd(); return; }
+        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p><p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>${button('end', 'Skip')}`);
+        const entry = window.ArcadeScores.entry({value: board.initials(), onSave: initials => toScores(board.add({initials, score, level: `${label(stage)}${game.loop ? `r${game.loop + 1}` : ''}`, difficulty: DIFFICULTIES[game.difficulty].name}))});
         ui.screen.querySelector('.kv-entry').append(entry.element); entry.focus();
+    }
+    function endOf() {
+        const {score, stage, loop: round} = game, ended = game.state === 'ending';
+        return [ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : game.state === 'done' ? 'Stage clear' : 'All ships lost', `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[game.difficulty].name}, stage ${label(stage)}${round ? `, round ${round + 1}` : ''}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`];
+    }
+    function toEnd() {
+        const [title, text] = endOf(), ended = game.state !== 'over';
+        showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${ended ? '' : `<p class="kv-again">Continue from ${game.checkpoint ? 'your last mark in ' : ''}${label(game.stage)}. ${game.checkpoint?.wall ? 'What you have broken stays broken. ' : ''}Your score starts again at zero.</p>`}<div class="kv-actions">${ended ? button('new', 'New game', '', true) : `${button('continue', 'Continue', '', true)}${button('new', 'New game')}`}${button('map', 'Level select')}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`);
     }
     /* The seven skies end here, and a run may stop here. But the credits do not. */
     let credits = null, skipCredits = false;
@@ -995,22 +1039,26 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (name === 'pause') pauseOrPower();
         if (name === 'mute') { sound.muted = !sound.muted; if (borrowed.sound === null) setting('mazeMuted', String(sound.muted)); sound.level(); showMute(); if (state === 'playing') ui.stage.focus(); }
         if (name === 'close') ui.dialog.close();
-        if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); for (const b of ui.screen.querySelectorAll('[data-act="mode"]')) b.setAttribute('aria-pressed', String(b === target)); ui.screen.querySelector('.kv-mode-line').textContent = DIFFICULTIES[value].line; }
+if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); toTitle(); }
+        if (name === 'modes') toModes();
+        if (name === 'more') toMore();
+        if (name === 'sky') { home.turn(id => STAGES.find(s => s.id === id).world); target.textContent = `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`; }
+        if (name === 'hang') { home.set(chosen); choose(chosen); ui.status.textContent = `${worldOf(STAGES.find(s => s.id === chosen)).name} is now the sky of the start screen.`; }
         if (name === 'play') begin();
-        if (name === 'map' || name === 'leave' && practice) { giveBack(); ui.practice.hidden = true; game = null; themed = ''; window.Arcade?.theme.restore(); toMap(); loop.start(); sound.wake(); sound.cue('title'); return; }
+        if (name === 'map' || name === 'leave' && from) { giveBack(); game = null; themed = ''; window.Arcade?.theme.restore(); toMap(); loop.start(); sound.wake(); sound.cue('title'); return; }
         if (name === 'leave' || name === 'title') { giveBack(); sound.wake(); toTitle(); }
         if (name === 'scores') toScores();
         if (name === 'help') toHelp();
         if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') showMixture(value);
-        if (name === 'stop') press(value, event);
-        if (name === 'locked') { fetching = ''; ready(); tell(`Stage ${target.dataset.stage.replace('+', ' high road')} is locked. Type its code above.`, true); }
-        if (name === 'practice') begin(chosen);
-        if (name === 'retry') { game.retry(); sound.last = ''; view.clear(); play(); }
-        if (name === 'next') { chosen = value; begin(value); }
+        if (name === 'stop') { if (value === (aimed ?? chosen) && menu.m.name) begin(value); else { choose(value); target.focus({preventScroll: true}); } aimed = null; }
+        if (name === 'locked') { fetching = ''; ready(); tell(`Stage ${target.dataset.stage.replace('+', ' high road')} is locked. Type its code.`, true); }
+        if (name === 'from') begin(chosen);
+        if (name === 'continue' && lost() || name === 'restart' && state === 'paused') stageAgain();
+        if (name === 'new') begin();
+        if (name === 'end') toEnd();
         if (name === 'resume') resume();
-        if (name === 'restart') begin(practice ? chosen : null);
         if (name === 'auto') { autoFire = !autoFire; setting('shooterAutofire', String(autoFire)); showAuto(); }
         if (name === 'fuse' && state === 'playing') { if (target !== ui.fuses[1] || fromKeyboard()) pressed.fuse = true; ui.stage.focus({preventScroll: true}); }
         if (name === 'shift' && state === 'playing') { if (fromKeyboard()) pressed.shift = true; ui.stage.focus({preventScroll: true}); }
@@ -1023,7 +1071,8 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* Escape goes one step back. From the game it pauses first, so a slip never loses a run. */
     function back() {
         if (state === 'playing') pauseOrPower();
-        else if (['map', 'scores', 'help', 'mixtures'].includes(state)) toTitle();
+        else if (state === 'scores' && lost()) toEnd();
+        else if (['map', 'scores', 'help', 'mixtures', 'modes', 'more'].includes(state)) toTitle();
         else ui.dialog.close();
     }
     const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
@@ -1035,19 +1084,19 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (now === hudKey) return; // touch the page only when something changed
         hudKey = now;
         ui.score.textContent = game.score.toLocaleString('en-US');
-        if (!practice) ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
+        ui.best.textContent = Math.max(startBest, game.score).toLocaleString('en-US');
         ui.stageName.textContent = label(game.stage); ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${Math.min(CAPSULES, game.capsules)}/${CAPSULES}`;
         ui.dialog.dataset.score = game.score; ui.dialog.dataset.stage = game.stage.id;
     }
-    /* Both slots, what they are together, and how long it lasts. A halo stays until it is used up. */
+    /* Both slots, what they are together, and how long it lasts. A halo stays until it is used up; on Fever and Abyss it fades. */
     let powerKey = '';
     function showPower() {
-        const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), key = `${power.id}${time}${halo}`;
+        const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), shield = halo && power.shield ? ` ${Math.ceil(power.shield)}` : '', key = `${power.id}${time}${halo}${shield}`;
         if (key === powerKey) return;
         const was = ui.power.hidden; powerKey = key; ui.power.hidden = !power.a && !halo; if (was !== ui.power.hidden) fit();
         const [one, two, name, bar] = ui.power.children, spec = power.b ? MIXTURES[power.id] : POWERS[power.a];
         icon(power.a || 'halo', one); two.hidden = !power.b; if (power.b) icon(power.b, two);
-        name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : 'Halo'; ui.power.classList.toggle('is-mix', !!power.b);
+        name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : `Halo${shield}`; ui.power.classList.toggle('is-mix', !!power.b);
         bar.style.transform = `scaleX(${spec ? time / power.full : 0})`;
     }
     /* Who flies beside you, and what each one does. */
@@ -1176,12 +1225,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* What lies behind the last stage is fetched while that stage is flown. Who has beaten it waits for it, but not for ever: then the journey ends as it always did. */
     const PATIENCE = 15;
     function ahead() {
-        const place = !practice && !game.closed && difficulty === 'abyss' && game.stage.final && !game.stage.onward ? ASIDE[0].world : '';
+        const place = !game.closed && difficulty === 'abyss' && game.stage.final && !game.stage.onward ? ASIDE[0].world : '';
         game.waiting = !!place && !packs.ready(place); if (!game.waiting) return;
         packs.fetch(place).catch(() => {}); if (game.state === 'clear' && game.timer < -PATIENCE) { game.closed = true; game.waiting = false; }
     }
     function tick(steps, time) {
-        if (state !== 'playing') { sound.hear(null); demo.run(steps, time); if (THEMED.has(state) && state !== 'ending') sound.cue('title'); sound.music?.sync(demo.game.beat, demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
+        if (state !== 'playing') { sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -1206,20 +1255,22 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             if (e.type === 'name') ui.status.textContent = ['', 'Collide.', 'Avoid.'][e.value];
             if (e.type === 'dot') { holdFire(true); held.fire = false; }
             if (e.type === 'exit') ui.status.textContent = 'You are out of the picture. Your score is above you, and something is behind it.';
+            if (e.type === 'stage') window.ArcadeSamples?.hope(); // sounds that could not be had
             if (e.type === 'item') learn(known, 'shooterPowers', e.role);
             if (e.type === 'luna') ui.status.textContent = `${window.ShooterLuna.name}. ${window.ShooterLuna.line}`;
             if (e.type === 'mix') { learn(mixed, 'shooterMixtures', e.role); ui.status.textContent = `${MIXTURES[e.role].name}. ${MIXTURES[e.role].line}`; }
             if (e.type === 'captured' || e.type === 'fuse') { learn(fighters, 'shooterFighters', e.role); ui.status.textContent = `${FIGHTERS[e.role].name}. ${FIGHTERS[e.role].line}`; }
             if (e.type === 'capture') ui.status.textContent = 'A captor took a ship. Shoot it down to win the ship back.';
             if (e.type === 'rescue') ui.status.textContent = `Ship won back. ${game.ship.ships} side by side.`;
-            if ((e.type === 'clear' || e.type === 'perfect') && !practice && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
+            if (e.type === 'clear' && game.stage.kind === 'boss') fell = true;
+            if ((e.type === 'clear' || e.type === 'perfect') && !cleared.has(id)) { cleared.add(id); setting('shooterCleared', [...cleared].join()); }
         }
         game.drain();
         if (game.state === 'credits') { rollCredits(steps, time); return; }
         dress(); if (game.boss.last || game.boss.wake || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
         sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
         view.step(steps * STEP, game); view.draw(game, time);
-        if (game.state === 'over' && game.checkpoint && !practice) toCheckpoint(); else if (game.state === 'over' || game.state === 'done') finish();
+        if (game.state === 'over' || game.state === 'done') finish(); // done: only a trial fight stops after its stage
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }
     }
 
@@ -1239,9 +1290,9 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     /* On a phone or a tablet the picture is the screen: the sky runs to every edge, with one line over it. */
     let full = false;
-    const fills = () => fingers.matches && !FRAMED.includes(lastPhase());
+    const fills = () => !FRAMED.includes(lastPhase());
     /* Where the playfield lies on the stage, in CSS pixels: --play-x, --play-y, --play-w and --play-h. Always 180 to 270, in menus too. */
-    function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) ui.stage.style.setProperty(`--play-${name}`, `${v}px`); }
+    function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) for (const el of [ui.stage, ui.dialog]) el.style.setProperty(`--play-${name}`, `${v}px`); ui.dialog.style.setProperty('--pixel', ui.stage.style.getPropertyValue('--pixel')); }
     function fillScreen() {
         const {clientWidth: width, clientHeight: height} = ui.dialog, scale = view.fit(width, height), cols = Math.ceil(width / scale - .01), rows = Math.ceil(height / scale - .01), spare = rows - H;
         ui.stage.style.width = ui.stage.style.height = ui.stage.style.translate = ui.panel.style.translate = '';
@@ -1259,8 +1310,11 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.dialog.toggleAttribute('data-slim', innerWidth < 240 * unit);
         if (full) {
             ui.dialog.removeAttribute('data-spread'); ui.side.dataset.trim = '0'; fillScreen();
-            ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight}px`);
+            // On a wide window the buttons of a menu hang beside the picture, out of their bar: what is only text starts below them.
+            const line = ui.side.offsetTop + ui.side.offsetHeight, hangs = state === 'playing' ? 0 : ui.side.querySelector('[data-act="close"]').getBoundingClientRect().bottom - ui.panel.getBoundingClientRect().top;
+            ui.panel.style.setProperty('--below', `${Math.max(line, Math.ceil(hangs))}px`);
             snug(); if (!loop.running) view.draw(game || demo.game, 5);
+            menu.fit();
             return;
         }
         view.surround(0); canvasElement().style.translate = '';
@@ -1294,10 +1348,17 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         window.Arcade?.full.take(() => state === 'playing' ? pause() : back(), pause); ui.dialog.showModal(); showMute(); toTitle(focus); fit();
     }
     function onClosed() {
-        giveBack(); loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
+        menu.hide(); giveBack(); loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
         document.documentElement.classList.remove('maze-open');
         window.Arcade?.full.leave(); window.Arcade?.closed();
     }
 
-    window.ShooterGame = {open, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
+    /* {start, difficulty, wings, powers, balance}: straight into one stage, not scored. */
+    function tryOut(given) {
+        if (state !== 'closed' || asking) return;
+        asking = true;
+        warning.before('shooter', () => { asking = false; enterGame({}); trial = given; chosen = given.start; begin(given.start); }, () => { asking = false; window.Arcade?.closed(); });
+    }
+
+    window.ShooterGame = {open, tryOut, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
 })();

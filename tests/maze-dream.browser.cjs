@@ -18,7 +18,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   return {context,page};
  };
  const shot=(page,name)=>shots?page.screenshot({path:`${shots}/${name}.png`}):null;
- const practise=async(page,id)=>{await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).focus();await page.getByRole('button',{name:'Practice level'}).click();await page.waitForFunction(()=>window.run?.state==='play');};
+ const practise=async(page,id)=>{await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).focus();await page.getByRole('button',{name:'Start',exact:true}).click();await page.waitForFunction(()=>window.run?.state==='play');};
  const phase=(page,n)=>page.waitForFunction(n=>window.run.finale.phase===n,n,{timeout:40000});
  const boards=page=>page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>/maze.*(score|board|best|initial)/i.test(k)).sort()));
  const part=async(name,run)=>{if(only&&only!==name)return;await run();console.log('PASS',name);};
@@ -47,7 +47,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    await page.keyboard.press('p');assert.equal(await page.locator('.maze-dialog').getAttribute('data-state'),'paused');await page.keyboard.press('p');
    for(let k=0;await page.evaluate(()=>window.run.finale.known>0);k++){assert(k<400);await page.keyboard.press(k%3?'Backspace':'Enter');await page.waitForTimeout(90);}
    await shot(page,'9-3-nameless-1440');
-   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='cleared',null,{timeout:15000});
+   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene',null,{timeout:15000});
    assert.equal(await boards(page),before,'it never touches a stored score');assert(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('999'),'nor leaves one');
    await context.close();
   });
@@ -58,7 +58,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    for(const box of await page.locator('.maze-naming button').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390);
    await page.waitForFunction(()=>window.run.finale.ink.reduce((a,b)=>a+b)>=8);await shot(page,'9-3-name-390');
    for(let k=0;await page.evaluate(()=>window.run.finale.known>0);k++){assert(k<400);await page.locator(k%4?'[data-erase]':'[data-slot="0"]').tap({timeout:3000}).catch(()=>{});await page.waitForTimeout(70);}
-   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='cleared',null,{timeout:15000});await context.close();
+   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene',null,{timeout:15000});await context.close();
   });
 
   // Reduced motion: the picture stands still unless the game itself moves, and every new stage can be played.
@@ -76,7 +76,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   // After 6-3 it only seems to be over. After 9-3 it is, with the real score and initials; one more level is there for whoever wants it.
   await part('end',async()=>{
    const {context,page}=await open(),state=()=>page.locator('.maze-dialog').getAttribute('data-state');
-   await page.locator('#maze-levels').click();await page.locator('.maze-start .glass-btn-primary').click();await page.waitForFunction(()=>window.run?.state==='play');
+   await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').click();await page.waitForFunction(()=>window.run?.state==='play');
    const win=()=>page.evaluate(()=>{const g=window.run;window.run=null;if(g.finale){g.finale.phase=3;g.boss.hp=1;g.finale.known=0;g.finale.gone=3;return;}if(g.boss){while(g.boss.hp>0)g.hurtBoss(g.ghosts.find(x=>x.kind.boss));return;}const last=[...g.maze.pellets.keys()].find(t=>g.maze.pellets[t]===1&&g.maze.pellets[t+1]===1&&g.maze.next[(t+1)*4+1]===t);g.pellets.fill(0);g.pellets[last]=1;g.left=1;g.ghosts.forEach(x=>{x.state='house';x.wait=1e9;});Object.assign(g.pac,{t:last+1,d:PacmanCore.LEFT,want:PacmanCore.LEFT,p:0});});
    for(let i=0;i<27;i++){
     await page.waitForFunction(()=>window.run?.state==='play'&&window.run.time>.2&&document.querySelector('.maze-dialog').dataset.state==='playing',null,{timeout:20000});await win();

@@ -63,6 +63,14 @@ for (const difficulty of LEVELS) for (const n of [1, 2, 3]) {
         const random = dice(n * 17 + ships); for (let i = 0; i < PLACES; i++) { const x = 9 + random() * 162, y = 156 + random() * 90, g = open(difficulty, n, 1 + i, x, y, g => { g.ship.ships = ships; if (ships > 1) { g.wings[0] = 'star'; g.wings[1] = 'crab'; } }), seen = through(g, taker(how, AT.SIGN)); assert.deepEqual([seen.hits.length, seen.cut, seen.took, seen.shattered], [0, 0, 1, 1], `from ${x.toFixed()}, ${y.toFixed()}`); }
     });
 }
+test('gold counts for whichever ship of the row touches it, a pink piece only for the orb', () => {
+    for (const difficulty of LEVELS) for (const [ships, i] of [[2, -1], [3, -1], [3, 1]]) for (const good of [true, false]) {
+        const g = open(difficulty, 3, 5, 90, 236, g => { g.ship.ships = ships; g.wings[0] = 'star'; g.wings[1] = 'crab'; }), {WING} = core; let hits = 0, took = 0;
+        /* One piece is laid on that side ship and held there, all others are out of reach. */
+        const seen = through(g, (g, q) => { q.pieces.forEach((o, n) => { if (!o.on) return; o.x0 = n ? 10 + n * 4 : g.ship.x + i * (WING + 3); o.y0 = n ? 60 : g.ship.y; if (!n) o.gold = good; }); return still; });
+        hits = seen.hits.length; took = seen.took; assert.deepEqual([took, seen.shattered, hits, seen.cut], good ? [1, 1, 0, 0] : [0, 0, 1, 0], `${difficulty}, ${ships} ships, side ${i}, ${good ? 'gold' : 'pink'}`);
+    }
+});
 test('the warning is as long on every difficulty: gold glows 1.5 s before the first sign and 3 s before the ring', () => {
     for (const difficulty of LEVELS) for (const n of [1, 3]) { const g = open(difficulty, n, 4), clock = g.time, at = {}; through(g, () => still, (g, q) => { const t = g.time - clock; if (F.glow(q.t) > 0) at.glow ??= t; if (F.glow(q.t) > .5) at.half ??= t; if (q.t > AT.SIGN) at.sign ??= t; if (q.r) at.ring ??= t; if (q.met === 'hit') at.hit ??= t; });
         assert(at.sign - at.glow >= 1.45, `${difficulty}: sign ${at.sign - at.glow}`); assert(at.ring - at.glow >= 3.15, `${difficulty}: ring ${at.ring - at.glow}`); assert(at.ring - at.half >= 1.5); assert(at.hit > at.ring); }

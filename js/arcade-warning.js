@@ -77,7 +77,7 @@
     const choose = (game, choice) => { if (choice) setCalm(game, choice === 'calm'); };
 
     window.ArcadeWarning = {
-        motion, button,
+        motion, button, chosen, // chosen(game): whether the player picked the calmer picture, whatever the device asks for
         /* Runs `go` after the warning, or at once when this visit has seen it; `stay` when somebody turns back instead. */
         before(game, go, stay = () => {}) {
             if (kept('visit', `arcadeWarned.${game}`) === 'yes') { go(); return; }

@@ -1,0 +1,466 @@
+/*
+ * What aMAZEment's menus look like (js/arcade-menu.js lays the real buttons over them). The whole menu is one street: every choice is a door,
+ * the purse walks to it, the levels are a paper map, a pause is a look into the purse, and the end is an empty pocket.
+ *
+ * Wide windows get a picture of 288 by 180, upright ones 180 pixels across and as tall as the window: then the street is one tall house.
+ * Still parts are painted once and kept; people, coins and signs are drawn over them.
+ *
+ *   ArcadeMenu.create({look: MazeMenu.create({figures}), info: () => ({...}), frame: () => MazeMenu.frame(element)})
+ *     info: {home: a stage, streetOf(stage) gives its {bricks, roofs, ground, sky, far, weather, cast}, difficulty, difficulties: [{id, name, note}],
+ *            worlds: [{name, roof, stops: [{id, name, boss, open, cleared, cast, facts}]}], more: is anything still locked, chosen, choose(id), stage: the one just played,
+ *            frame: the game's canvas, demo(on): lets the machine play and says where its purse is, best, rows, place, score, touch, code, won, lost}
+ */
+window.MazeMenu = (() => {
+    'use strict';
+    const {canvas, createPen, dither, hash, ranks} = window.ArcadeMenu, street = window.MazeStreet;
+    const INK = '#1b0a10', LIT = '#ffc94d', GLOW = '#ffe9a8', CREAM = '#f3e2c8', GOLD = '#f2b63c', BRASS = '#a8701c', WINE = '#5a2a30', RUST = '#a8604c', STONE = '#c9a08c';
+    const DOWN = 2, CENTER = {align: 'center'}, SHADED = {align: 'center', edge: INK};
+    const COIN_STREET = [['#a8503f', '#7c3436', '#c46a50'], ['#7d4a78', '#5a3260', '#96608e'], ['#b56a44', '#874a36', '#cf8658'], ['#5f4a86', '#44345f', '#7a62a4']];
+    const ROOFS = [['#5a4a8c', '#3c3066', '#7f6cb4'], ['#8a3f4a', '#5e2838', '#b05a5c'], ['#4a5a80', '#323e5c', '#6a7ca4'], ['#a35a3a', '#6f3a30', '#c87a50']], DOORS = ['#2f8f86', '#3a4a80', '#7a2f4a', '#2f6a4a', '#a8702c'];
+    const count = n => n.toLocaleString('en-US'), index = (m, act) => m.items.findIndex(item => item.act === act), upright = m => m.H > m.W;
+
+    /* The picture's size for a window, and where it lies: whole device pixels, never larger than fits. */
+    function frame(el) {
+        const {width, height} = el.getBoundingClientRect(), ratio = window.devicePixelRatio || 1, tall = height > width, W = tall ? 180 : 288, least = tall ? 300 : 180;
+        const pixel = Math.max(1, Math.floor(Math.min(width / W, height / least) * ratio + .001)) / ratio, H = tall ? Math.min(430, Math.floor(height / pixel)) : 180, whole = v => Math.round(v * ratio) / ratio;
+        const x = whole((width - W * pixel) / 2), y = whole((height - H * pixel) / 2);
+        for (const [name, v] of [['--pixel', pixel], ['--menu-x', x], ['--menu-y', y], ['--menu-w', W * pixel], ['--menu-h', H * pixel]]) el.parentElement.style.setProperty(name, `${v}px`); // for what the page itself lays over the picture
+        // The tube's lines lie on the menu's pixels.
+        el.style.setProperty('--pixel', `${pixel}px`); window.Arcade?.tube.lay(el, pixel); for (const [name, far] of [['--line-left', x], ['--line-top', y]]) el.style.setProperty(name, `${far % pixel}px`);
+        return {el, pixel, W, H, x, y};
+    }
+
+    /* A still picture as large as the window, painted once: paint(pen, area) with the area {x, y, w, h} in the picture's own pixels. */
+    const kept = new Map();
+    function still(pen, m, key, paint) {
+        const {left, top, right, bottom} = m.out, w = left + m.W + right, h = top + m.H + bottom, name = `${m.name} ${key} ${left} ${top} ${w} ${h}`;
+        if (!kept.has(name)) {
+            if (kept.size > 12) kept.clear();
+            const c = canvas(w, h), ctx = c.getContext('2d'); ctx.translate(left, top); paint(createPen(ctx), {x: -left, y: -top, w, h}); kept.set(name, c);
+        }
+        pen.put(kept.get(name), -left, -top);
+    }
+
+    /* ---------- Bricks ---------- */
+
+    function brick(pen, x, y, w, h, [wall, joint, light]) {
+        pen.box(x, y, w, h, wall);
+        for (let j = 0; j < h; j++) if (j % 4 === 3) pen.box(x, y + j, w, 1, joint); else for (let i = ((j >> 2) % 2) * 4 + 3; i < w; i += 8) pen.box(x + i, y + j, 1, 1, joint);
+        for (let j = 0; j < h - 1; j += 4) for (let i = 0; i < w; i += 8) if (hash(i + x, j + y) > .72) pen.box(x + i + ((j >> 2) % 2) * 4, y + j, Math.max(0, Math.min(3, w - i - 4)), 2, light);
+    }
+    function roof(pen, x, y, w, h, [tile, joint, light]) {
+        for (let j = 0; j < h; j++) {
+            const cut = Math.max(0, Math.floor((h - j) * .7)); pen.box(x + cut, y + j, w - cut * 2, 1, j % 4 === 3 ? joint : j % 4 ? tile : light);
+            if (j % 4 && j % 4 < 3) for (let i = ((j >> 2) % 2) * 3; i < w - cut * 2; i += 6) pen.box(x + cut + i, y + j, 1, 1, joint);
+        }
+        pen.box(x - 2, y + h, w + 4, 2, INK);
+    }
+    const chimney = (pen, x, y, h, bricks) => { pen.box(x - 1, y - 1, 7, h + 1, INK); pen.box(x, y, 5, h, bricks[1]); };
+    function glazing(pen, x, y, w, h, lit = true) {
+        pen.box(x - 1, y - 1, w + 2, h + 2, INK); pen.box(x, y, w, h, lit ? LIT : '#3b2a4c'); if (lit) pen.box(x, y, w, 2, GLOW);
+        pen.box(x - 2, y + h + 1, w + 4, 2, '#d9ab8c');
+    }
+    const bars = (pen, x, y, w, h) => { pen.box(x + (w >> 1), y, 1, h, INK); pen.box(x, y + (h >> 1), w, 1, INK); };
+    function door(pen, x, foot, w, h, colour, open) {
+        const y = foot - h;
+        pen.box(x - 3, y - 3, w + 6, h + 3, '#d9ab8c'); pen.box(x - 1, y - 1, w + 2, h + 1, INK); pen.box(x, y, w, h, open ? LIT : colour);
+        if (open) { pen.box(x + 2, y + 2, w - 4, h - 2, GLOW); pen.box(x, y, 3, h, colour); pen.box(x + 3, y, 1, h, INK); }
+        else { pen.box(x + 2, y + 3, w - 4, (h >> 1) - 4, INK); pen.box(x + 3, y + 4, w - 6, (h >> 1) - 6, LIT); pen.box(x + w - 4, y + (h >> 1) + 3, 2, 2, GOLD); }
+        pen.box(x - 5, foot, w + 10, 3, '#8d7f94'); pen.box(x - 5, foot, w + 10, 1, '#c9bccb');
+    }
+    function sign(pen, text, x, y, on) {
+        const w = text.length * 8 + 9, left = Math.round(x - w / 2);
+        pen.box(left - 1, y - 1, w + 2, 15, INK); pen.box(left, y, w, 13, on ? GOLD : '#6d3a3a'); pen.box(left, y, w, 1, on ? GLOW : '#a35c50'); pen.box(left, y + 12, w, 1, on ? BRASS : '#431f28');
+        pen.text(text, left + 5, y + 3, on ? INK : CREAM);
+    }
+    function dusk(pen, area, foot, sky) {
+        const stops = [0, .5, 1].map((k, i) => [area.y + (foot - area.y) * k, sky[i]]);
+        for (let y = area.y; y < foot; y++) {
+            const i = y < stops[1][0] ? 0 : 1, [y0, a] = stops[i], [y1, b] = stops[i + 1], share = Math.floor((y - y0) / (y1 - y0) * 6) / 6 + (y - y0) / (y1 - y0) % (1 / 6);
+            pen.box(area.x, y, area.w, 1, a); pen.veil(area.x, y, area.w, 1, b, share);
+        }
+        for (let i = 0; i < area.w * (foot - area.y) / 2600; i++) pen.box(area.x + hash(i, 5) * area.w, area.y + hash(5, i) * (foot - area.y) * .32, 1, 1, '#ffe3c8');
+    }
+    function skyline(pen, area, y, [far, lamp]) {
+        for (let x = area.x - 6, k = 0; x < area.x + area.w; k++) { const w = 12 + Math.floor(hash(k, 1) * 18), h = 10 + Math.floor(hash(k, 2) * 22); pen.box(x, y - h, w, h, far); pen.box(x + 3, y - h - 4, 3, 4, far); if (hash(k, 3) > .4) pen.box(x + 5, y - h + 5, 2, 3, lamp); x += w + 1; }
+    }
+    function ground(pen, area, y, {base, line, spot}) {
+        const {x, w} = area, foot = area.y + area.h;
+        pen.box(x, y, w, 3, STONE); pen.box(x, y + 3, w, 4, '#8a6570'); for (let i = 0; i < w; i += 16) pen.box(x + i, y + 3, 1, 4, '#5e4454');
+        pen.box(x, y + 7, w, foot - y - 7, base);
+        for (let j = y + 9, row = 0; j < foot; j += 5, row++) for (let i = -(row % 2) * 5; i < w; i += 10) if (hash(i, j) > .3) pen.box(x + i + 1, j, 7, 3, hash(j, i) > .5 ? spot : line);
+    }
+    function dashes(pen, x, y, w, h, colour) { pen.line(x, y, x + w, y, colour, 4, 3); pen.line(x, y + h, x + w, y + h, colour, 4, 3); pen.line(x, y, x, y + h, colour, 4, 3); pen.line(x + w, y, x + w, y + h, colour, 4, 3); }
+    function planks(pen, area, wood = ['#3b2430', '#2b1824', '#4a2f3a']) {
+        pen.box(area.x, area.y, area.w, area.h, wood[0]);
+        for (let j = 0; j < area.h; j += 12) { pen.box(area.x, area.y + j, area.w, 1, wood[1]); for (let i = 0; i < area.w; i += 9) if (hash(i, j) > .6) pen.box(area.x + i, area.y + j + 5, 9, 1, wood[2]); }
+    }
+
+    function create({figures}) {
+        const {clasp} = figures, someone = kind => figures.of(kind);
+        const feet = new Map();
+        /* Stands on its feet: the lowest pixel of the picture is on the line. */
+        function stand(pen, picture, x, foot) {
+            if (!feet.has(picture)) {
+                const c = canvas(picture.width, picture.height), g = c.getContext('2d'); g.drawImage(picture, 0, 0); const {data} = g.getImageData(0, 0, c.width, c.height);
+                let low = data.length - 1; while (low > 0 && !data[low]) low -= 4; feet.set(picture, Math.floor(low / 4 / c.width) + 1);
+            }
+            pen.put(picture, x - picture.width / 2, foot - feet.get(picture));
+        }
+        const step = (m, moving) => moving && !m.still ? Math.floor(m.t * 8) % 2 : 0;
+        const goal = m => { const box = m.items[m.at]?.box; return box ? {x: box[0] + box[2] / 2, y: box[1] + box[3] / 2} : m.cursor; };
+        const facing = m => { const far = goal(m).x - m.cursor.x; return Math.abs(far) < 2 ? DOWN : far > 0 ? 1 : 3; };
+        const purse = (pen, m, x, foot) => { const way = facing(m); stand(pen, clasp.walk[way === DOWN ? 2 : way === 1 ? window.PacmanCore.RIGHT : window.PacmanCore.LEFT][step(m, way !== DOWN)], x, foot); };
+        const coin = (pen, x, y, i = 0) => pen.center(figures.coins[i % figures.coins.length], x, y);
+        const face = (pen, kind, x, y, w, h) => { const {ctx} = pen; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); stand(pen, someone(kind).walk[2][0], x + w / 2, y + h + 4); ctx.restore(); };
+        const blink = m => m.still || m.t % 1.2 < .8; // slower than one flash a second
+
+        /* The weather of a street: a few loose pixels, never in front of a sign. */
+        function weather(pen, m, kind) {
+            if (!kind) return;
+            const {left, top, right} = m.out, w = left + m.W + right, h = top + m.H, up = kind.name === 'smoke', t = m.still ? 0 : m.t;
+            for (let i = 0; i < 26; i++) {
+                const speed = kind.name === 'stars' ? 0 : 7 + hash(i, 8) * 9, y = (hash(i, 6) * h + (up ? -1 : 1) * t * speed) % h, x = (hash(6, i) * w + Math.sin(t * .8 + i) * 5 + w) % w;
+                pen.box(x - left, (y + h) % h - top, kind.name === 'feathers' ? 3 : 1, 1, kind.colors[i % kind.colors.length]);
+            }
+        }
+
+        /* ---------- Pieces every screen uses ---------- */
+
+        const place = (m, spots) => m.items.map(item => spots[item.act] || null);
+        const backBox = m => [2, 2, Math.max(m.tap, 52), Math.max(m.tap, 18)];
+        function back(pen, m) { const [x, y,, h] = backBox(m), ink = ['title', 'end'].includes(m.items[m.at]?.act) ? LIT : CREAM; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, {edge: INK}); }
+        /* Leather tags: a few large ones, one below the other, then small ones in rows of `cols`. */
+        function tags(m, large, small, {x, y, w, foot, cols}) {
+            const has = act => m.items.find(item => item.act === act), first = large.map(has).filter(Boolean), rest = small.map(has).filter(Boolean), low = Math.max(m.tap, 20), rows = Math.ceil(rest.length / cols);
+            const tall = first.length && Math.max(m.tap, 22, Math.min(34, Math.floor((foot - y - rows * low) / first.length))), cell = Math.floor((w + 4) / cols), under = y + first.length * tall;
+            return Object.fromEntries([...first.map((item, i) => [item.act, [x, y + i * tall, w, tall]]), ...rest.map((item, i) => [item.act, [x + (i % cols) * cell, under + Math.floor(i / cols) * low, cell - 4, low]])]);
+        }
+        const SHORT = {'Calmer picture on': 'Calm on', 'Calmer picture off': 'Calm off', 'Main menu': 'Menu', 'Restart level': 'Restart', 'Page colors': 'Colors', 'Colors kept': 'Kept', 'CRT off by device': 'CRT off', 'CRT off: calmer': 'CRT off'};
+        function tag(pen, m, item, large = false, most = 2) {
+            const [x, top, w, h] = item.box, tall = large ? Math.min(28, h - 2) : 16, y = top + ((h - tall) >> 1), on = item === m.items[m.at], full = item.el.textContent.trim(), text = large || full.length * 8 <= w - 6 ? full : SHORT[full] || full, size = large && text.length * 16 <= w - 4 ? most : 1;
+            pen.box(x - 1, y - 1, w + 2, tall + 2, INK); pen.box(x, y, w, tall, on ? GOLD : '#c9583c'); pen.box(x, y, w, 1, on ? GLOW : '#f08a72'); pen.box(x, y + tall - 1, w, 1, on ? BRASS : '#7c2b28');
+            if (!on) pen.line(x + 3, y + tall - 3, x + w - 4, y + tall - 3, '#ffe2c0', 2, 2);
+            pen.text(text, x + w / 2, y + ((tall - size * 8) >> 1), on ? INK : CREAM, {align: 'center', size});
+        }
+        const stitched = (pen, m) => still(pen, m, 'leather', (p, area) => {
+            p.box(area.x, area.y, area.w, area.h, '#4a1822');
+            for (let j = 0; j < area.h; j++) for (let k = 0; k < area.w; k++) { const x = area.x + k, y = area.y + j, u = ((x + y) % 22 + 22) % 22, v = ((x - y) % 22 + 22) % 22; if (!u || !v) p.box(x, y, 1, 1, '#34101a'); else if (u === 1 || v === 1) p.box(x, y, 1, 1, '#6a2a34'); }
+        });
+
+        /* ---------- The first screen: the street ---------- */
+
+        const DOORWAY = ['play', 'modes', 'map', 'scores', 'more'], NAMES = {play: 'Play', modes: 'Skill', map: 'Map', scores: 'Scores', more: 'More'};
+        /* Where every house or floor is; the same numbers place the buttons. */
+        function plan(m) {
+            const {W, H} = m, foot = H - (upright(m) ? 46 : 30); // upright the street has room for a line of its own above the way to the next street
+            if (!upright(m)) return {foot, homes: DOORWAY.map((act, i) => ({act, x: 2 + i * 57, y: [70, 84, 76, 88, 80][i], w: 54, foot}))};
+            const top = Math.max(96, Math.min(112, Math.round(H * .26))), low = Math.floor((foot - top) * .27), floor = (foot - top - low) / 4;
+            return {foot, top, homes: DOORWAY.map((act, i) => { const y = i ? Math.round(top + (4 - i) * floor) : foot - low; return {act, x: 12, y, w: 156, foot: i ? Math.round(top + (5 - i) * floor) : foot}; })};
+        }
+        const entrance = (home, i, tall) => tall ? {x: i ? i % 2 ? home.x + 22 : home.x + home.w - 40 : home.x + home.w / 2 - 13, w: i ? 16 : 26, h: Math.min(i ? 28 : 46, home.foot - home.y - (i ? 6 : 26))} : {x: home.x + home.w / 2 - (i ? 7 : 10), w: i ? 14 : 20, h: i ? 28 : 36};
+        const board = (home, i, tall) => ({x: tall && i ? i % 2 ? home.x + 100 : home.x + 62 : home.x + home.w / 2, y: home.y + (tall ? 5 : 9)});
+        /* Two windows for every home, and who looks out of the first one. */
+        const windows = (home, i, tall) => {
+            if (!tall) return i ? [[home.x + 5, home.y + 30, 11, 12], [home.x + home.w - 16, home.y + 30, 11, 12]] : [[home.x + 4, home.y + 34, 9, 14], [home.x + home.w - 13, home.y + 34, 9, 14]];
+            const y = home.y + (i ? 22 : 26), h = Math.max(6, Math.min(i ? 12 : 18, home.foot - y - 8)), w = i ? 14 : 18; return i ? [[home.x + (i % 2 ? 74 : 24), y, w, h], [home.x + (i % 2 ? 114 : 64), y, w, h]] : [[home.x + 16, y, w, h], [home.x + home.w - 34, y, w, h]];
+        };
+        const arrowY = m => upright(m) ? plan(m).top - 32 : 34;
+        const moveBox = m => { const size = Math.max(m.tap, 22); return [m.W - 100, m.H - size, 100, size]; };
+        const title = {
+            place(m) {
+                const {homes} = plan(m), small = Math.max(m.tap, 20);
+                return m.items.map(({el, act}) => {
+                    if (el.dataset.step) return [el.dataset.step === '-1' ? 0 : m.W - small, arrowY(m) - (small >> 1), small, small];
+                    if (act === 'street') return moveBox(m);
+                    const home = homes.find(h => h.act === act); return home ? [home.x, home.y, home.w, home.foot - home.y] : null;
+                });
+            },
+            draw(pen, m) {
+                if (waiting(pen, m)) return;
+                const tall = upright(m), {foot, top, homes} = plan(m), here = m.info.streetOf(m.info.home), at = m.items[m.at]?.act, bricks = i => here.bricks[i % here.bricks.length];
+                still(pen, m, m.info.home.id, (p, area) => {
+                    dusk(p, area, foot, here.sky); skyline(p, area, foot, here.far); ground(p, area, foot, here.ground);
+                    if (tall) { const {x, w} = homes[0]; chimney(p, x + 110, top - 38, 24, bricks(0)); roof(p, x - 4, top - 24, w + 8, 24, here.roofs[0]); }
+                    homes.forEach((home, i) => {
+                        const {x, y, w} = home; p.box(x - 1, y, w + 2, home.foot - y, INK); brick(p, x, y, w, home.foot - y, bricks(i));
+                        if (!tall) { chimney(p, x + 39, y - 21, 10, bricks(i)); roof(p, x - 2, y - 16, w + 4, 16, here.roofs[i % here.roofs.length]); }
+                        else if (i) { p.box(x, home.foot - 3, w, 3, STONE); p.box(x, home.foot - 1, w, 1, INK); }
+                    });
+                });
+                weather(pen, m, here.weather);
+                street.wordmark((x, y, w, h, colour) => pen.box(x, y, w, h, colour), Math.round((m.W - street.WORD.W) / 2), tall ? top - 86 : 3);
+                homes.forEach((home, i) => {
+                    const on = home.act === at || !at && !i, {x, w, h} = entrance(home, i, tall), to = board(home, i, tall), floor = home.foot - (tall && i ? 3 : 0);
+                    windows(home, i, tall).forEach(([a, b, c, d], k) => { const lit = !k || on || (i + k) % 3 > 0; glazing(pen, a, b, c, d, lit); if (!k) face(pen, here.cast[i % here.cast.length], a, b, c, d); else bars(pen, a, b, c, d); });
+                    door(pen, x, floor, w, h, DOORS[i], on); sign(pen, NAMES[home.act], to.x, to.y, on);
+                });
+                // The purse walks to the door it points at: along the street, or up the stairs.
+                const inside = homes[Math.max(0, DOORWAY.indexOf(at))], way = entrance(inside, homes.indexOf(inside), tall);
+                if (tall) purse(pen, m, way.x + way.w + 11, inside.foot - (homes.indexOf(inside) ? 3 : 0)); else purse(pen, m, Math.max(9, Math.min(m.W - 9, at ? m.cursor.x : 29)), foot + 3);
+                for (const {el, act, box} of m.items) {
+                    const on = el === document.activeElement;
+                    if (el.dataset.step && box) pen.arrow(el.dataset.step === '-1' ? 3 : m.W - 4, arrowY(m), el.dataset.step === '-1' ? 'left' : 'right', on ? LIT : CREAM, 6);
+                    if (act === 'street' && box) { const x = box[0] + box[2] / 2, y = m.H - 17; pen.box(x - 1, y + 8, 3, 9, INK); sign(pen, 'Home street', x, y - 4, on); } // to the next street
+                }
+                if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Press start', tall ? m.W / 2 : m.W / 2 - 12, m.H - (tall ? 36 : 14), LIT, SHADED);
+            }
+        };
+        /* Nobody there: the game plays by itself, then hangs out its table, then waits again. */
+        function waiting(pen, m) {
+            const at = m.still ? -1 : (m.quiet - 15) % 42; m.attract = m.quiet > 15 && at < 26; const middle = m.info.demo(m.attract && at < 16); if (!m.attract) return false;
+            if (at < 16) { const {frame: game} = m.info; stitched(pen, m); pen.box((m.W - game.width) / 2 - 2, (m.H - game.height) / 2 - 2, game.width + 4, game.height + 4, INK); pen.put(game, game.width <= m.W ? (m.W - game.width) / 2 : -Math.max(0, Math.min(game.width - m.W, middle - m.W / 2)), (m.H - game.height) / 2); } // a phone looks after the purse
+            else receipt(pen, m);
+            if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Press start', m.W / 2, m.H - 12, LIT, SHADED);
+            return true;
+        }
+
+        /* ---------- Difficulty: a door with four bells ---------- */
+
+        function bells(m) {
+            const tall = upright(m), rows = m.info.difficulties.length, y = tall ? Math.round(m.H * .5) : 24, row = Math.max(m.tap, tall ? Math.min(30, Math.floor((m.H - y - 60) / rows)) : 28);
+            return {tall, x: tall ? 10 : 138, w: tall ? 160 : 144, y, row, foot: tall ? y - 26 : 150, below: y + row * rows + 16};
+        }
+        const modes = {
+            place(m) { const {x, w, y, row} = bells(m); let i = 0; return m.items.map(({act}) => act === 'mode' ? [x, y + 5 + row * i++, w, row] : act === 'title' ? backBox(m) : null); },
+            draw(pen, m) {
+                const {tall, x, w, y, row, foot, below} = bells(m), list = m.info.difficulties, at = m.items[m.at]?.act === 'mode' ? m.items[m.at].value : m.info.difficulty, now = list.find(d => d.id === at) || list[0], here = m.info.streetOf(m.info.home);
+                const dw = tall ? 90 : 84, dh = Math.min(foot - 34, 134), dx = tall ? (m.W - dw) / 2 : 30, gx = dx + 10, gy = foot - dh + 11, gw = dw - 20, gh = Math.min(58, Math.floor(dh * .44));
+                still(pen, m, m.info.home.id, (p, area) => {
+                    brick(p, area.x, area.y, area.w, area.h, here.bricks[0]); ground(p, area, foot, here.ground);
+                    p.box(dx - 9, foot - dh - 9, dw + 18, dh + 9, INK); p.box(dx - 7, foot - dh - 7, dw + 14, dh + 7, '#d9ab8c'); p.box(dx - 7, foot - dh - 7, dw + 14, 2, '#fbe9cf'); p.box(dx, foot - dh, dw, dh, DOORS[0]); p.box(dx, foot - dh, dw, 2, '#69d9be');
+                    p.box(gx - 2, gy - 2, gw + 4, gh + 4, INK); p.box(gx, gy, gw, gh, LIT); p.box(gx, gy, gw, 6, GLOW); p.box(gx + 12, gy + gh + 4, gw - 24, 4, GOLD); p.box(gx, gy + gh + 12, gw, Math.max(4, foot - gy - gh - 22), '#287f78'); p.box(dx + dw - 8, gy + gh + 14, 5, 8, GOLD);
+                    p.box(dx - 14, foot, dw + 28, 6, '#c9bccb'); p.box(dx - 14, foot + 5, dw + 28, 1, INK);
+                    p.box(x - 2, y - 2, w + 4, row * list.length + 14, INK); p.box(x, y, w, row * list.length + 10, '#d99a34'); p.box(x, y, w, 2, GLOW); p.box(x, y + row * list.length + 8, w, 2, '#8a5a1c');
+                });
+                // The harder it gets, the more neighbors wait behind the glass.
+                const {ctx} = pen, many = list.indexOf(now) + 1; ctx.save(); ctx.beginPath(); ctx.rect(gx, gy, gw, gh); ctx.clip();
+                for (let i = 0; i < many; i++) stand(pen, someone(here.cast[i % here.cast.length]).walk[2][m.still ? 0 : Math.floor(m.t * 3 + i * .5) % 2], gx + gw * (i + 1) / (many + 1), gy + gh + (i % 2 ? 2 : -3)); ctx.restore(); pen.box(gx + (gw >> 1) - 1, gy, 2, gh, INK);
+                for (const item of m.items) {
+                    if (item.act !== 'mode') continue;
+                    const on = item.value === now.id, [, top,, h] = item.box, mid = top + (h >> 1), bx = x + w - 15;
+                    pen.box(x + 6, mid - 9, w - 36, 18, INK); pen.box(x + 7, mid - 8, w - 38, 16, on ? CREAM : '#8a5a2c'); pen.text(list.find(d => d.id === item.value).name, x + 12, mid - 4, on ? INK : '#f3d9a8');
+                    pen.disc(bx, mid, 8, INK); pen.disc(bx, mid, 7, BRASS); pen.disc(bx, mid, 5, on ? '#ff7a5c' : '#7a5a3a'); pen.disc(bx, mid, 2, on ? '#fff6dc' : CREAM);
+                }
+                purse(pen, m, dx + dw + 4, foot + 4); now.note.split(/(?<=\.) /).forEach((line, i) => pen.text(line, m.W / 2, (tall ? below : foot + 9) + i * 11, LIT, SHADED)); back(pen, m);
+            }
+        };
+
+        /* ---------- Levels: a paper map, folded where nobody has been ---------- */
+
+        const shownParts = m => upright(m) ? 4 : 3; // parts of the map in sight at once
+        const parts = m => [...m.info.worlds, ...(m.info.more ? [null] : [])];
+        const worldAt = (m, id) => m.info.worlds.findIndex(w => w.stops.some(s => s.id === id));
+        const CARD = 40;
+        function sheet(m) {
+            // Luna's card is pinned beside the map, or below it.
+            const tall = upright(m), y = Math.max(m.tap, 18) + 5, x = 8, w = m.W - (tall ? 16 : 90), foot = m.H - (tall ? Math.max(m.tap, 18) * 2 + 24 + CARD : Math.max(m.tap, 20) + 4), h = foot - y - 3, n = shownParts(m);
+            return {tall, x, y, w, h, foot, part: i => tall ? [x, Math.round(y + h * i / n), w, Math.round(h / n)] : [Math.round(x + w * i / n), y, Math.round(w / n), h]};
+        }
+        const spots = ([x, y, w, h], tall, n) => Array.from({length: n}, (_, i) => { const [a, b] = n === 1 ? [.5, .55] : (tall ? [[.2, .62], [.52, .74], [.82, .6]] : [[.3, .42], [.68, .6], [.36, .82]])[i]; return [Math.round(x + w * a), Math.round(y + h * b)]; });
+        const map = {
+            enter(m) { m.page = Math.max(0, Math.min(worldAt(m, m.info.chosen) - 1, parts(m).length - shownParts(m))); },
+            follow(m) {
+                const item = m.items[m.at], at = item?.act === 'stop' ? worldAt(m, item.value) : -1; if (at < 0) return false;
+                if (item.value !== m.info.chosen) m.info.choose(item.value);
+                const n = shownParts(m), page = Math.max(0, Math.min(at < m.page ? at : at >= m.page + n ? at - n + 1 : m.page, parts(m).length - n)); if (page === m.page) return false;
+                m.page = page; return true;
+            },
+            place(m) {
+                const s = sheet(m), size = Math.max(m.tap, 20), low = Math.max(m.tap, 18), y = s.foot + (s.tall ? 12 : 2), last = m.page + shownParts(m), side = s.x + s.w;
+                return m.items.map(item => {
+                    const {el, act, value} = item;
+                    if (act === 'stop') {
+                        const at = worldAt(m, value); if (at < 0) return null;
+                        const {stops} = m.info.worlds[at];
+                        // The parts before and after the ones in sight are one step past the edge of the paper.
+                        if (at < m.page || at >= last) item.far = true;
+                        if (item.far) return at === m.page - 1 && value === stops.at(-1).id ? s.tall ? [m.W / 2 - size, s.y - 4, size * 2, 12] : [0, s.y + s.h / 2 - size / 2, 10, size] : at === last && value === stops[0].id ? s.tall ? [m.W / 2 - size, s.y + s.h - 8, size * 2, 12] : [side - 2, s.y + s.h / 2 - size / 2, 10, size] : null;
+                        const [x, top] = spots(s.part(at - m.page), s.tall, stops.length)[stops.findIndex(stop => stop.id === value)]; return [x - (size >> 1), top - (size >> 1), size, size];
+                    }
+                    if (el.tagName === 'INPUT') return s.tall ? [52, y + low, 78, low] : [176, y, 74, low];
+                    if (el.type === 'submit') return s.tall ? [134, y + low, 44, low] : [252, y, 36, low];
+                    return act === 'title' ? backBox(m) : act === 'from' ? [0, y, 67, low] : act === 'hang' ? [70, y, 102, low] : null;
+                });
+            },
+            /* Left and right go from level to level, on into the next world; on the tall map up and down go from world to world. */
+            step(m, from, way) {
+                const {act, value} = m.items[from]; if (act !== 'stop') return -1;
+                const find = id => m.items.findIndex(item => item.act === 'stop' && item.value === id && !item.el.disabled), levels = m.items.filter(item => item.act === 'stop' && !item.el.disabled), at = levels.findIndex(item => item.value === value), by = way === 'left' || way === 'up' ? -1 : 1;
+                if (way === 'left' || way === 'right') return m.items.indexOf(levels[at + by]);
+                if (!upright(m) || worldAt(m, value) < 0) return -1;
+                const world = worldAt(m, value), next = m.info.worlds[world + by]; return next ? find(next.stops[Math.min(next.stops.length - 1, m.info.worlds[world].stops.findIndex(stop => stop.id === value))].id) : -1;
+            },
+            draw(pen, m) {
+                const s = sheet(m), SHOWN = shownParts(m), all = parts(m), seen = all.slice(m.page, m.page + SHOWN), chosen = m.info.worlds.flatMap(w => w.stops).find(stop => stop.id === m.info.chosen);
+                still(pen, m, `${m.page} ${all.length}`, (p, area) => {
+                    planks(p, area); p.box(s.x - 1, s.y + 2, s.w + 4, s.h + 2, INK); p.box(s.x, s.y, s.w, s.h, '#ead7ae');
+                    for (let i = 0; i < SHOWN; i++) {
+                        const [x, y, w, h] = s.part(i), world = seen[i]; if (i % 2) p.veil(x, y, w, h, '#d3bb8c', .4); if (i) p.box(x, y, s.tall ? w : 1, s.tall ? 1 : h, '#b89a68');
+                        if (!world) {
+                            p.box(x + 1, y + 1, w - 1, h - 1, '#b99a66'); for (let k = 0; k < (s.tall ? w : h); k++) p.box(s.tall ? x + k : x + (k % 9 < 4 ? 0 : 1), s.tall ? y + (k % 9 < 4 ? 0 : 1) : y + k, s.tall ? 1 : 3, s.tall ? 3 : 1, '#8f7044');
+                            if (world === null) p.text('?', x + w / 2 + 2, y + h / 2 - 12, WINE, {align: 'center', size: 3});
+                            continue;
+                        }
+                        const words = world.name.split(' '); if (s.tall) p.text(world.name, x + 6, y + 6, WINE); else (words.length > 3 ? [words.slice(0, 2).join(' '), words.slice(2).join(' ')] : words).forEach((word, k) => p.text(word, x + w / 2, y + 6 + k * 10, WINE, CENTER));
+                        const lanes = spots([x, y, w, h], s.tall, world.stops.length);
+                        for (let b = 0; b < 16; b++) { const bx = x + 5 + hash(m.page + i, b) * (w - 20), by = y + (s.tall ? 18 : 40) + hash(b, m.page + i + 7) * (h - (s.tall ? 30 : 52)); if (lanes.some(([a, c]) => Math.abs(a - bx - 5) < 17 && Math.abs(c - by - 4) < 15)) continue; p.box(bx, by, 11, 8, '#8a6a4c'); p.box(bx + 1, by + 1, 9, 3, world.roof); p.box(bx + 1, by + 4, 9, 3, '#f7e9c6'); p.box(bx + 4, by + 5, 2, 2, '#8a6a4c'); }
+                        lanes.forEach(([a, b], k) => { if (k) p.line(lanes[k - 1][0], lanes[k - 1][1], a, b, '#b0303c', 4, 3); });
+                    }
+                });
+                seen.forEach((world, i) => world && spots(s.part(i), s.tall, world.stops.length).forEach(([x, y], k) => {
+                    const stop = world.stops[k], on = stop.id === m.info.chosen, r = on ? 9 : 8;
+                    pen.disc(x, y, r, on ? INK : '#4a1420'); pen.disc(x, y, r - 1, !stop.open ? '#b99a66' : stop.cleared ? GOLD : stop.boss ? '#c0303c' : '#fff3da'); pen.text(stop.boss ? '!' : String(k + 1), x + 1, y - 4, stop.boss && !stop.cleared && stop.open ? CREAM : '#4a1420', CENTER);
+                    if (on) purse(pen, m, x, y - 8);
+                }));
+                // A wide map keeps the part nobody knows in sight, folded over at the edge.
+                if (!s.tall && all.at(-1) === null && m.page + SHOWN < all.length) { const x = s.x + s.w; pen.box(x, s.y + 3, 14, s.h + 2, INK); pen.box(x, s.y + 3, 12, s.h - 3, '#b99a66'); pen.box(x, s.y + 3, 1, s.h - 3, '#8f7044'); pen.text('?', x + 3, s.y + s.h / 2 - 18, WINE); }
+                if (m.page) pen.arrow(s.tall ? m.W / 2 : 2, s.tall ? s.y - 3 : s.y + s.h / 2, s.tall ? 'up' : 'left', LIT, 5); if (m.page + SHOWN < all.length) pen.arrow(s.tall ? m.W / 2 : s.x + s.w + 5, s.tall ? s.y + s.h + 3 : s.y + s.h / 2, s.tall ? 'down' : 'right', LIT, 5);
+                // Its people stand below it; its name takes turns with what the player has done there.
+                const lit = seen.findIndex(world => world?.stops.includes(chosen)); if (lit >= 0 && s.part(lit)[3] > 64) { const [x, y, w, h] = s.part(lit); chosen.cast.slice(0, 4).forEach((kind, i) => stand(pen, someone(kind).walk[2][m.still ? 0 : Math.floor(m.t * 3 + i * .5) % 2], s.tall ? x + w - 12 - i * 15 : x + w / 2 + (i - (Math.min(4, chosen.cast.length) - 1) / 2) * 15, y + h - 2)); }
+                const lines = chosen ? [`${chosen.id} ${chosen.name}`, ...chosen.facts] : [];
+                if (chosen) pen.text(lines[m.still ? 0 : Math.floor(m.quiet / 2.5) % lines.length], s.tall ? m.W / 2 : Math.max(m.tap, 52) + 6, s.tall ? s.foot + 2 : 8, LIT, s.tall ? SHADED : {edge: INK});
+                for (const item of m.items) {
+                    const {el, act, box} = item; if (!box) continue;
+                    const on = el === document.activeElement, y = box[1] + (box[3] >> 1) - 4, ink = on ? LIT : CREAM;
+                    if (act === 'from') pen.text('Start', box[0] + 2, y, ink, {edge: INK});
+                    else if (act === 'hang') { const lives = el.getAttribute('aria-pressed') === 'true'; pen.text('Home street', box[0] + 12, y, ink, {edge: INK}); pen.box(box[0], y - 1, 9, 9, INK); pen.box(box[0] + 1, y, 7, 7, '#6d3a3a'); if (lives) pen.box(box[0] + 2, y + 1, 5, 5, LIT); }
+                    else if (el.type === 'submit') pen.text('Open', box[0] + 2, y, ink, {edge: INK});
+                    else if (el.tagName === 'INPUT') { pen.box(box[0] - 2, y - 4, box[2] + 2, 17, INK); pen.box(box[0] - 1, y - 3, box[2], 15, on ? '#fff6dc' : CREAM); const typed = el.value.toUpperCase().slice(-8); if (typed) [...typed].forEach((letter, k) => pen.text(letter, box[0] + 3 + k * 9, y, '#1f5a54')); else pen.text('Code', box[0] + 3, y, '#7a9a90'); if (on && blink(m)) pen.box(box[0] + 3 + Math.min(7, typed.length) * 9, y + 9, 7, 1, '#1f5a54'); }
+                }
+                const news = m.words('.arcade-code [role="status"]'); if (news) { pen.box(-m.out.left, m.H / 2 - 18, m.out.left + m.W + m.out.right, 40, INK); pen.lines(news, m.W / 2, m.H / 2 - 10, m.W - 12, LIT, CENTER); }
+                back(pen, m);
+            }
+        };
+
+        /* ---------- High scores: a long receipt ---------- */
+
+        const HOUSE = ['Cinder', 'Violet', 'Minty', 'Custard', 'Echo', 'Brix', 'Peep', 'Twofer', 'Bolt', 'Doze'];
+        function receipt(pen, m) {
+            const tall = upright(m), w = 160, x = tall ? 10 : Math.max(m.tap, 52) + 6, top = tall ? Math.max(m.tap, 18) + 6 : 0, h = tall ? Math.min(286, m.H - top - 40) : 164, row = Math.min(21, Math.floor((h - (tall ? 48 : 40)) / 10));
+            still(pen, m, 'counter', (p, area) => { planks(p, area, ['#6b3f30', '#4a2822', '#5c342a']); p.box(x + 3, top, w, h + 3, '#3a1c1c'); p.box(x, top, w, h, '#f7edd4'); for (let i = 0; i < w; i++) p.box(x + i, top + h, 1, Math.abs(i % 8 - 4), '#f7edd4'); });
+            pen.text('The best ten', x + w / 2, top + 7, WINE, CENTER); pen.line(x + 6, top + 19, x + w - 6, top + 19, WINE, 3, 2);
+            ranks(m.info.rows, HOUSE).forEach((line, i) => {
+                const y = top + 25 + i * row, now = line.place && line.place === m.info.place; if (now) pen.box(x + 3, y - 2, w - 6, 12, GOLD);
+                pen.text(String(i + 1), x + 21, y, RUST, {align: 'right'}); pen.text(line.name, x + 28, y, line.place ? '#2a1018' : '#8a6a5c'); pen.text(count(line.score), x + 126, y, line.place ? '#2a1018' : '#8a6a5c', {align: 'right'}); if (line.level) pen.text(line.level, x + w - 3, y, now ? WINE : RUST, {align: 'right'});
+            });
+            if (h > 160) pen.text('No refunds', x + w / 2, top + h - 11, RUST, CENTER);
+        }
+        const scores = {
+            place(m) {
+                const h = Math.max(m.tap, 24), [first, second] = upright(m) ? [[96, m.H - h - 4, 80, h], [4, m.H - h - 4, 80, h]] : [[m.W - 54, 130, 54, h], [m.W - 54, 130 - h - 4, 54, h]];
+                return place(m, {title: backBox(m), end: backBox(m), play: first, continue: first, clear: second, no: first, yes: second});
+            },
+            draw(pen, m) {
+                receipt(pen, m); back(pen, m);
+                for (const item of m.items) { const name = {play: 'Play', continue: 'Go on', clear: 'Clear', yes: 'Yes', no: 'No'}[item.act]; if (name) sign(pen, name, item.box[0] + item.box[2] / 2, item.box[1] + (item.box[3] >> 1) - 7, item === m.items[m.at]); }
+                const ask = m.words('.maze-ask'); if (ask) { const y = Math.round(m.H * .4); pen.box(-m.out.left, y - 8, m.out.left + m.W + m.out.right, 48, INK); pen.lines(ask, m.W / 2, y, m.W - 16, LIT, CENTER); }
+            }
+        };
+
+        /* ---------- Pause: the street seen from inside the purse ---------- */
+
+        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'pad', 'tube', 'calm'];
+        const arch = m => upright(m) ? {wide: 150, tall: Math.min(72, Math.round(m.H * .17))} : {wide: 116, tall: 40};
+        function purseMouth(pen, m, picture) {
+            const {wide, tall} = arch(m), mid = m.W / 2, half = (j, r, w) => w / 2 * Math.sqrt(Math.max(0, 1 - (j / r) ** 2)), {ctx} = pen, {top} = m.out;
+            for (const [grow, colour] of [[10, INK], [8, BRASS], [6, GOLD]]) { pen.box(mid - wide / 2 - grow, -top, wide + grow * 2, top, colour); for (let j = 0; j < tall + grow; j++) { const k = half(j, tall + grow, wide + grow * 2); pen.box(mid - k, j, k * 2, 1, colour); } }
+            ctx.save(); ctx.beginPath(); ctx.rect(Math.round(mid - wide / 2), -top, wide, top); for (let j = 0; j < tall; j++) { const k = Math.round(half(j, tall, wide)); ctx.rect(mid - k, j, k * 2, 1); } ctx.clip(); pen.box(mid - wide / 2, -top, wide, top + tall, INK); pen.put(picture, mid - picture.width / 2, tall - picture.height * .55); ctx.restore();
+            for (const side of [-1, 1]) { pen.disc(mid + side * 11, tall + 11, 7, INK); pen.disc(mid + side * 11, tall + 11, 6, GOLD); pen.disc(mid + side * 11 - 2, tall + 9, 2, GLOW); }
+        }
+        const heap = (pen, m) => { const {left, right, bottom} = m.out, w = left + m.W + right; for (let i = 0; i < w * .8; i++) { const x = hash(i, 3) * w - left, far = Math.abs(x - m.W / 2) / (m.W / 2); coin(pen, x, m.H + bottom - hash(i, 9) * (8 + Math.min(1.4, far) * (upright(m) ? 60 : 34)), i); } };
+        const freeze = m => { const {frame: game} = m.info, c = canvas(game.width, game.height); c.getContext('2d').drawImage(game, 0, 0); m.frozen = c; };
+        const paused = {
+            enter: freeze,
+            place: m => place(m, tags(m, ['resume'], PAUSED, {...(upright(m) ? {x: 6, w: 168, cols: 2} : {x: 3, w: 282, cols: 4}), y: arch(m).tall + 24, foot: m.H - 26})),
+            draw(pen, m) {
+                stitched(pen, m); heap(pen, m); purseMouth(pen, m, m.frozen);
+                if (upright(m)) { const {left, right, top} = m.out, strap = Math.ceil(m.tap * 1.25); pen.box(-left, -top, left + m.W + right, strap, INK); pen.box(-left, strap - top, left + m.W + right, 2, BRASS); } // the strap: Sound and Close lie on it, not on the maze
+                for (const item of m.items) if (item.box) tag(pen, m, item, item.act === 'resume');
+                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean).join('  '), y = m.H - 22; pen.box(-m.out.left, y - 3, m.out.left + m.W + m.out.right, m.info.code ? 25 : 14, INK); pen.text(facts, m.W / 2, y, CREAM, CENTER); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
+            }
+        };
+
+        /* ---------- The end of a run: the lost street, and nothing left in the pocket ---------- */
+
+        const OVER = ['sign', 'next', 'new', 'map'], LOST = ['continue', 'sign'], SMALL = ['title', 'scores', 'keep'];
+        const over = {
+            place(m) {
+                const at = upright(m) ? {x: 6, w: 168, cols: 3, y: Math.max(Math.round(m.H * .3), m.info.lost ? 148 : 0), foot: Math.round(m.H * .74)} : {x: m.words('.luna-card') ? 82 : 61, w: 166, cols: 3, y: (m.info.code ? 68 : 58) + (m.info.lost ? 10 : 0), foot: m.info.lost ? 160 : 150};
+                if (!m.info.lost) return place(m, tags(m, OVER, SMALL, at));
+                // Continue stands alone; New game and Levels share the row below.
+                const low = Math.max(m.tap, 20), big = tags(m, LOST, [], {...at, foot: at.foot - low * 2}), y = Math.max(...Object.values(big).map(box => box[1] + box[3])), half = at.w / 2 - 2;
+                return place(m, {...big, new: [at.x, y, half, low], map: [at.x + half + 4, y, half, low], ...tags(m, [], SMALL, {...at, y: y + low})});
+            },
+            draw(pen, m) {
+                const tall = upright(m), here = m.info.streetOf(m.info.stage || m.info.home), foot = tall ? Math.round(m.H * .82) : 154, lost = !m.info.won, t = m.still ? 2 : m.t, hx = m.W - (tall ? 52 : 60);
+                still(pen, m, `${(m.info.stage || m.info.home).id} ${lost}`, (p, area) => {
+                    dusk(p, area, foot, lost ? here.sky.map(c => street.mix(c, '#0d0820', .62)) : here.sky); skyline(p, area, foot, here.far.map(c => street.mix(c, '#0d0820', .3))); ground(p, area, foot, here.ground);
+                    brick(p, hx, foot - 44, 50, 44, here.bricks[0]); roof(p, hx - 3, foot - 60, 56, 16, here.roofs[0]); glazing(p, hx + 6, foot - 30, 11, 13); bars(p, hx + 6, foot - 30, 11, 13); door(p, hx + 28, foot, 14, 28, DOORS[0], true);
+                });
+                weather(pen, m, here.weather);
+                here.cast.slice(0, 4).forEach((kind, i) => stand(pen, someone(kind).walk[lost ? window.PacmanCore.RIGHT : 2][m.still ? 0 : Math.floor(t * 4 + i) % 2], hx - 14 - i * 16 + (lost ? Math.min(8, t * 6) : 0), foot + (tall ? 3 : 18))); // they take it home; where the window is low, along the road
+                const px = 22; stand(pen, lost ? clasp.lose[Math.min(clasp.lose.length - 1, Math.floor(t * 5))] : clasp.walk[2][0], px, foot + 20); if (lost) for (let i = 0; i < 7; i++) if (t > i * .12) coin(pen, px + 14 + i * 9, foot + 17 - Math.abs(Math.sin(i * 1.1)) * (8 - i) * 1.3, i);
+                // The title stays clear of Close and the sound. On a low screen those are as high as a finger needs, and only a small title fits beside them.
+                const words = lost ? tall ? ['Pockets', 'empty'] : ['Pockets empty'] : [m.words('.maze-overlay-title')]; let y = tall ? Math.max(34, m.tap + 8) : 14;
+                for (const line of words) { const size = line.length * 16 > m.W || !tall && m.tap > 14 ? 1 : 2; pen.text(line, m.W / 2, y, lost ? '#ff7a5c' : LIT, {...SHADED, size}); y += 9 * size + (tall ? 2 : 0); }
+                const share = m.still ? 1 : Math.min(1, m.t / 1.1); pen.text(count(Math.round(m.info.score * share)), m.W / 2, y + (tall ? 2 : 1), LIT, {...SHADED, size: tall ? 2 : 1}); y += tall ? 24 : 11;
+                pen.text(`Reached ${m.info.stage?.id || ''}`, m.W / 2, y + 2, CREAM, SHADED); if (m.info.code) pen.text(m.info.code, m.W / 2, y += 12, LIT, SHADED); if (m.info.lost) pen.lines('Your score starts again at zero.', m.W / 2, y + 14, m.W - 20, CREAM, SHADED);
+                for (const item of m.items) if (item.box) tag(pen, m, item, (m.info.lost ? LOST : OVER).includes(item.act));
+            }
+        };
+        /* The initials, stitched into the leather one cross at a time. */
+        const letters = m => upright(m) ? {z: 5, w: 40, gap: 54, y: Math.round(m.H * .36)} : {z: 8, w: 64, gap: 84, y: 54};
+        const initials = {
+            place(m) {
+                const size = Math.max(m.tap, 20), {gap, y, w} = letters(m);
+                return m.items.map(({el}) => { const slot = el.closest('.arcade-slot'); if (!slot) return el.classList.contains('arcade-save') ? [m.W / 2 - 84, m.H - Math.max(m.tap, 22) - 10, 80, Math.max(m.tap, 22)] : [m.W / 2 + 4, m.H - Math.max(m.tap, 22) - 10, 80, Math.max(m.tap, 22)]; return [Math.round(m.W / 2 + ([...slot.parentElement.children].indexOf(slot) - 1) * gap - size / 2), el.classList.contains('is-down') ? y + w + 2 : y - size - 4, size, size]; });
+            },
+            draw(pen, m) {
+                const {z, w, gap, y} = letters(m), slots = [...m.items[0].el.closest('.arcade-slots').children], on = slots.findIndex(s => s.classList.contains('is-active')), save = m.items.find(item => item.el.classList.contains('arcade-save')), saving = save.el === document.activeElement;
+                still(pen, m, 'hide', (p, area) => { p.box(area.x, area.y, area.w, area.h, '#c9583c'); for (let i = 0; i < area.w * area.h / 30; i++) p.box(area.x + hash(i, 1) * area.w, area.y + hash(1, i) * area.h, 2, 1, i % 3 ? '#a8442f' : '#dc7050'); dashes(p, 5, 5, m.W - 11, m.H - 11, '#ffe2c0'); });
+                const thread = {align: 'center', edge: '#7c2b28'}; pen.text('Add your name', m.W / 2, upright(m) ? y - 74 : 13, CREAM, thread); pen.text(count(m.info.score), m.W / 2, upright(m) ? y - 60 : 24, LIT, {...thread, edge: '#4a1420'});
+                slots.forEach((slot, i) => {
+                    const x = Math.round(m.W / 2 + (i - 1) * gap - w / 2), live = i === on && !saving, ink = live ? '#b0303c' : '#3a4a80';
+                    pen.box(x - 5, y - 4, w + 9, w + 9, '#7c2b28'); pen.box(x - 4, y - 3, w + 7, w + 7, live ? '#f7edd4' : '#e6cfa8'); dashes(pen, x - 3, y - 2, w + 4, w + 4, live ? '#b0303c' : '#b89a68');
+                    pen.dots(slot.querySelector('.arcade-letter').textContent, (gx, gy) => { for (let n = 0; n < z - 1; n++) { pen.box(x + gx * z + n, y + gy * z + n, 1, 1, ink); pen.box(x + gx * z + z - 2 - n, y + gy * z + n, 1, 1, ink); } });
+                    if (live) { pen.arrow(x + w / 2, y - 14, 'up', CREAM, 6); pen.arrow(x + w / 2, y + w + 14, 'down', CREAM, 6); }
+                });
+                const hint = m.words('.arcade-hint'); if (/other/i.test(hint)) pen.lines(hint, m.W / 2, y + w + 26, m.W - 20, CREAM, thread);
+                const [sx, sy, sw, sh] = save.box; sign(pen, 'Save', sx + sw / 2, sy + (sh >> 1) - 7, saving); sign(pen, 'Skip', sx + sw * 1.5 + 8, sy + (sh >> 1) - 7, m.items[m.at]?.act === 'skip'); purse(pen, m, sx - 10, sy + sh - 4);
+            }
+        };
+
+        /* ---------- More: the junk drawer ---------- */
+
+        const extras = m => m.items.map(item => item.act).filter(act => act && act !== 'title');
+        const more = {
+            place: m => place(m, {...tags(m, extras(m), [], {x: Math.round(m.W / 2) - 70, w: 140, cols: 1, y: upright(m) ? Math.round(m.H * .36) : 62, foot: m.H - 20}), title: backBox(m)}),
+            draw(pen, m) {
+                stitched(pen, m); const y = upright(m) ? Math.round(m.H * .3) : 50, found = ['key', 'spoon', 'stamp', 'marble', 'teacup', 'ticket'].map(name => figures.treats[name]).filter(Boolean), wide = Math.min(m.W - 20, 180), left = (m.W - wide) / 2;
+                pen.box(left, y, wide, 4, '#c98a58'); pen.box(left, y + 4, wide, 2, INK); found.forEach((thing, i) => stand(pen, thing, left + wide * (i + 1) / (found.length + 2), y)); purse(pen, m, left + wide * (found.length + 1) / (found.length + 2), y);
+                for (const item of m.items) if (item.box && item.act !== 'title') tag(pen, m, item, true, 1);
+                back(pen, m);
+            }
+        };
+
+        /* From one screen to the next: a door swings shut over the old picture and opens on the new one. */
+        function pass(pen, before, share) {
+            const {width, height} = before, {ctx} = pen, half = Math.round(width / 2 * (1 - share)); if (half <= 0) return;
+            ctx.drawImage(before, 0, 0, half, height, 0, 0, half, height); ctx.drawImage(before, width - half, 0, half, height, width - half, 0, half, height); pen.box(half, 0, 2, height, INK); pen.box(width - half - 2, 0, 2, height, INK);
+        }
+        return {title, modes, map, scores, paused, over, initials, more, pass};
+    }
+
+    /* Who looks out of the windows: the neighbors of the level, never a boss. */
+    const residents = stage => { const all = stage.cast.filter(kind => !kind.partner && !kind.boss).map(kind => kind.look); return all.length ? all : [0, 1, 2, 3]; };
+    /* The look of a street: what its world says of itself (stage.home), the rest from the colors of its own walls (skin.palette). */
+    function streetOf(stage, colors) {
+        const hex = color => color[0] === '#' ? color : `#${color.match(/\d+/g).slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('')}`, palette = {body: hex(colors.body), light: hex(colors.light), dark: hex(colors.dark)};
+        const own = stage.home || {}, {mix, FLOORS} = street, first = stage.world === 0, wall = palette.body, tones = [0, .16, -.12, .08].map((k, i) => { const base = k < 0 ? mix(wall, '#1b0a10', -k) : mix(wall, i === 1 ? palette.light : CREAM, k); return [base, mix(base, '#1b0a10', .34), mix(base, '#fff0dc', .24)]; });
+        const sky = own.sky || (first ? ['#2a1a44', '#8a4060', '#f0a060'] : ['#140e28', mix(palette.dark, '#4a3a6a', .5), mix(palette.light, '#2a1a44', .35)]);
+        return {bricks: first ? COIN_STREET : tones, roofs: first ? ROOFS : [palette.dark, palette.light, mix(palette.dark, wall, .5)].map(c => [mix(c, '#2a1a30', .3), mix(c, '#1b0a10', .6), mix(c, '#fff0dc', .15)]), sky, far: [mix(sky[1], '#1b1030', .55), mix(sky[2], '#ffc94d', .4)], ground: FLOORS[own.ground] || FLOORS[stage.art] || FLOORS.street, weather: own.weather || null, cast: residents(stage)};
+    }
+
+    return {create, frame, streetOf, COIN_STREET};
+})();

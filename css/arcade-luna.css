@@ -33,8 +33,6 @@
 .luna-card.is-title .luna-link { flex-direction: column; flex-wrap: nowrap; align-items: start; justify-content: center; padding: 4px; background: none; box-shadow: none; }
 
 /* aMAZEment: beside the question mark on the map, and at the foot of the box after a game. */
-.maze-worlds > .luna-card { grid-column: span var(--luna-span, 1); }
-@media (max-width: 980px) { .maze-worlds > .luna-card { grid-column: 1 / -1; } }
 .maze-overlay > .luna-card { margin-top: 6px; }
 .maze-overlay:has(> .luna-card) { width: min(560px, calc(100% - 28px)); }
 

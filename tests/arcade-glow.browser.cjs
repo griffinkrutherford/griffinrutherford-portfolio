@@ -16,7 +16,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/';
    /* The maze: what lies in the level now, and each power-up any level can bring. */
    await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.MazeLevels&&window.createMazeFinaleView);
    for(const id of ['1-2','3-1','7-1','9-1']){ // one of each way of drawing; 3-1 is dark
-    await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).focus();await page.evaluate(()=>[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click());
+    await page.locator('#maze-levels').click();await page.locator(`[data-level="${id}"]`).focus();await page.locator('.maze-screens [data-act="from"]').evaluate(b=>b.click());
     await page.waitForFunction(()=>window.run?.state==='play');
     const names=await page.evaluate(()=>[...new Set([...MazeLevels.STAGES.flatMap(s=>s.items||[]),'luna'])]);assert(names.length>=5,names.join());
     for(const name of names){

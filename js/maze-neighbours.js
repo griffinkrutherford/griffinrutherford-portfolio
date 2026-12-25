@@ -1,5 +1,5 @@
 /*
- * The neighbours of the later worlds, drawn by hand for this site: one character is one pixel. Nobody shares a body.
+ * The neighbours of the later worlds, made for this site: one character is one pixel. Nobody shares a body.
  * Each has pictures for the side, the front and the back, two steps each, with its own feet on the bottom row.
  * The keys are the looks that maze-ghosts.js and maze-dreams.js name.
  */

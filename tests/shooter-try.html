@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!--
+ Three fights on Abyss with everything aboard, before and after the new balance (js/shooter-balance.js). Not linked from the site.
+ Direct links: shooter-try.html?fight=2-B&balance=new (fight: any stage id; balance: old or new; ship: full or usual; level: calm, drift, fever, abyss).
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Kaleidovoid: old and new</title>
+<style>
+ body{margin:0;background:#0f0b1e;color:#f1ecff;font:16px/1.5 system-ui,sans-serif} main{max-width:620px;margin:0 auto;padding:24px 16px}
+ h1{font-size:22px;margin:0 0 6px} p{margin:0 0 18px;color:#c3b9e0} .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px} .row h2{grid-column:1/-1;font-size:17px;margin:0}
+ a{display:block;padding:14px;border:1px solid #5b4b8f;border-radius:10px;color:#fff;text-align:center;text-decoration:none} a:hover,a:focus-visible{background:#2a2050}
+ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0f0b1e} [hidden]{display:none!important}
+</style></head><body>
+<main id="list"><h1>Kaleidovoid on Abyss, with everything aboard</h1><p>Each fight in the old and the new balance. After each one: too easy, right, or unfair?</p></main>
+<iframe id="site" title="Kaleidovoid" allow="autoplay; fullscreen; gamepad" hidden></iframe>
+<script>
+ const FIGHTS = [['2-B', 'Ringmaster Pike'], ['5-B', 'The Architect'], ['7-B', 'The Other Pilot']], SHIPS = {full: ['star+star', 'star+crab']};
+ const ask = new URLSearchParams(location.search), list = document.getElementById('list'), site = document.getElementById('site');
+ for (const [id, name] of FIGHTS) {
+  const row = document.createElement('section'); row.className = 'row'; row.innerHTML = `<h2>${name}</h2>`;
+  for (const balance of ['old', 'new']) { const a = document.createElement('a'); a.href = `?fight=${id}&balance=${balance}`; a.textContent = balance === 'old' ? 'Old' : 'New'; row.append(a); }
+  list.append(row);
+ }
+ const fight = ask.get('fight');
+ if (fight) {
+  list.hidden = true; site.hidden = false;
+  try { localStorage.setItem('arcadeGame', 'shooter'); } catch (error) { /* blocked: it is picked below */ }
+  site.onload = async () => {
+   const w = site.contentWindow, wait = async ready => { while (!ready()) await new Promise(r => setTimeout(r, 50)); };
+   await wait(() => w.Arcade?.pick); if (w.Arcade.current !== 'shooter') await w.Arcade.pick('shooter', 1, true);
+   w.document.querySelector('.maze-card').scrollIntoView({block: 'center'}); await wait(() => w.ShooterGame);
+   const full = (ask.get('ship') || 'full') === 'full';
+   w.ShooterGame.tryOut({start: fight, difficulty: ask.get('level') || 'abyss', balance: ask.get('balance') || 'new', ...(full && {wings: SHIPS.full, powers: ['halo', 'echo', 'bloom']})});
+   const watch = setInterval(() => { const d = w.document.querySelector('.kv-dialog'); if (d && !d.open) { clearInterval(watch); location.search = ''; } }, 500);
+  };
+  site.src = '../index.html';
+ }
+</script></body></html>

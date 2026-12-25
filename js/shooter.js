@@ -779,6 +779,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
         const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
+        const place = ui.screen.querySelector('[data-act="view"]'); if (place) if (window.ArcadeView) window.ArcadeView.button(place); else place.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
@@ -967,7 +968,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }

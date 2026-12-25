@@ -20,7 +20,7 @@
  *
  *   m = {name, W, H, out, tap, t, still, items, at, cursor, info, quiet}
  *     items       [{el, act, value, text, box: [x, y, w, h]}], the buttons and fields in page order; place() returns one box for each
- *     out         {left, top, right, bottom}, game pixels around the picture    tap    44 CSS pixels in game pixels: no box is smaller
+ *     out         {left, top, right, bottom}, game pixels around the picture    tap    44 CSS pixels in game pixels (32 on a picture under 200 high): no box is smaller
  *                 place() may set item.far on a box that turns the picture to another part: pointing at it does nothing, a press turns there
  *                 step() may name the index an arrow leads to, where the way is not simply the next box; -1 or nothing leaves it to that
  *     words(selector)   what the page says there
@@ -226,7 +226,7 @@
             fit() {
                 if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
-                m.W = size.W; m.H = size.H; m.tap = Math.ceil(44 / pixel - .01);
+                m.W = size.W; m.H = size.H; m.tap = Math.ceil((m.H * pixel < 200 ? 32 : 44) / pixel - .01); // on a phone the glass of a machine is a hand's breadth: there 32 is what fits
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
                 const wide = out.left + m.W + out.right, tall = out.top + m.H + out.bottom;
                 if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
@@ -265,5 +265,13 @@
     /* Ten rows for a table of scores: the player's own and, below or between them, the house's. The house plays badly, and its names are never saved. */
     const ranks = (rows, house) => [...rows.map((r, i) => ({name: r.initials, score: r.score, level: r.level, place: i + 1})), ...house.map((name, i) => ({name, score: 1000 - i * 100, level: '', place: 0}))].sort((a, b) => b.score - a.score || (b.place ? 1 : 0) - (a.place ? 1 : 0)).slice(0, 10);
 
-    return {create, createPen, createHome, ranks, fold, nearest, canvas, dither, hash};
+    /* The two ways to play, on a start screen: a small machine or a wide screen, and its name in two lines (js/arcade-view.js makes the buttons). */
+    const SIGNS = {cabinet: ['.#####.', '#.....#', '#######', '#.....#', '#.....#', '#.....#', '#######', '##.#.##', '#######', '#.....#', '#.....#', '#######'], standard: ['###########', '#.........#', '#.........#', '#.........#', '#.........#', '#.........#', '###########', '....###....', '..#######..']};
+    const viewOf = item => item.el.dataset.viewChoice || '', viewWords = item => { const words = item.text.split(' '); return [words.slice(0, -1).join(' '), words.at(-1)]; };
+    function drawView(pen, item, x, y, ink) {
+        const rows = SIGNS[viewOf(item)], wide = rows[0].length; rows.forEach((row, j) => [...row].forEach((dot, i) => { if (dot === '#') pen.box(x + i, y + ((18 - rows.length) >> 1) + j, 1, 1, ink); }));
+        viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink));
+    }
+
+    return {create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
 });

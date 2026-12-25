@@ -55,7 +55,7 @@ window.createMazeScreens = function (game) {
         detail.hang.hidden = stage === KILL; detail.hang.setAttribute('aria-pressed', String(home.id === stage.id));
     }
     const go = () => { if (picked && isOpen(picked)) play({index: picked.index, difficulty: progress.difficulty}); };
-    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', from: 'Start', continue: 'Continue', end: 'Back', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', tube: '', warning: 'Seizure warning'}[act]); node.dataset.act = act; return node; };
+    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', from: 'Start', continue: 'Continue', end: 'Back', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', tube: '', sound: '', warning: 'Seizure warning'}[act]); node.dataset.act = act; return node; };
 
     /* ---------- The start street, and what stands on it ---------- */
 
@@ -80,10 +80,10 @@ window.createMazeScreens = function (game) {
         group.querySelector('[aria-pressed="true"]').focus({preventScroll: true});
     }
     function more() {
-        const all = progress.list(), prizes = start('awards'), pad = start('pad'), tube = start('tube');
+        const all = progress.list(), prizes = start('awards'), pad = start('pad'), tube = start('tube'), hush = start('sound'); hush.textContent = ui.mute.title.replace(' (M)', '');
         prizes.append(` ${all.filter(p => p.done).length}/${all.length}`); pad.textContent = ui.padSwitch.textContent; pad.hidden = !coarse.matches;
         if (window.Arcade) window.Arcade.tube.button(tube, 'maze'); else tube.hidden = true;
-        ui.screens.append(el('h3', '', 'More'), prizes, pad, tube, start('warning'), start('title')); prizes.focus({preventScroll: true});
+        ui.screens.append(el('h3', '', 'More'), prizes, pad, hush, tube, start('warning'), start('title')); prizes.focus({preventScroll: true});
     }
 
     function map() {

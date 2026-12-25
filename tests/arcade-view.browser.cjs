@@ -1,13 +1,13 @@
 /*
- * Playing in the cabinet and in the standard view. Serve the site, then: node tests/arcade-view.browser.cjs
- * PART=maze|shooter|phone|finger|warning|lost|quiet runs one part; without it all of them run.
+ * Playing in the cabinet and on the full screen: the same game, with everything it says and every button on the machine itself. Serve the site, then: node tests/arcade-view.browser.cjs
+ * PART=maze|shooter|phone|finger|menus|same|warning|lost|quiet runs one part; without it all of them run.
  */
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
 const fs=require('node:fs');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,part=process.env.PART;
- const browser=await engine.launch({headless:true,...(engine===chromium?{channel:'chromium',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']}:{})});
+ const browser=await engine.launch({headless:true,...(engine===chromium?{channel:'chromium',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']}:{})});
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/arcade-view-review';fs.mkdirSync(out,{recursive:true});
  const errors=[],GAMES={maze:{dialog:'.maze-dialog',canvas:'.maze-stage canvas',size:[270,160],start:async()=>{}},shooter:{dialog:'.kv-dialog',canvas:'.kv-stage canvas',size:[180,270],start:async page=>{await page.locator('.kv-screen [data-act="play"]').click();}}};
  const open=async(game,{setup,block,view,...options}={})=>{
@@ -21,19 +21,28 @@ const fs=require('node:fs');
   return {context,page,asked};
  };
  const play=async(page,game)=>{if(await page.evaluate(()=>window.Arcade.current)!==game)await page.evaluate(g=>window.Arcade.pick(g),game);await page.locator('#play-game').evaluate(b=>b.click());await page.locator(GAMES[game].dialog).waitFor({state:'visible'});await page.waitForFunction(d=>['playing','title'].includes(document.querySelector(d).dataset.state),GAMES[game].dialog,{timeout:20000});await GAMES[game].start(page);await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',GAMES[game].dialog);};
+ const score=(page,game)=>page.evaluate(g=>{const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;return JSON.stringify([x.score,x.lives,x.time]);},game);
  const view=(page,game)=>page.locator(GAMES[game].dialog).evaluate(d=>d.dataset.view||'standard');
  const settled=async(page,game,want)=>{await page.waitForFunction(([d,w])=>(document.querySelector(d).dataset.view||'standard')===w,[GAMES[game].dialog,want],{timeout:15000});await page.waitForTimeout(550);};
  /* The game must be whole pixels, exactly behind the glass of the picture, and everything must be in reach. */
  const check=async(page,game,label)=>{
   const {dialog,canvas,size:[w,h]}=GAMES[game];
-  const seen=await page.evaluate(([dialog,canvas])=>{const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.width,b.height];},d=document.querySelector(dialog),c=document.querySelector(canvas);return {canvas:box(c),picture:box(d.querySelector('.arcade-booth img')),ratio:devicePixelRatio,buttons:['pause','mute','close'].map(a=>box(d.querySelector(`[data-act="${a}"]`))).concat([box(d.querySelector('[data-view-switch]'))]),width:innerWidth,height:innerHeight};},[dialog,canvas]);
+  const seen=await page.evaluate(([dialog,canvas])=>{const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.width,b.height];},d=document.querySelector(dialog),c=document.querySelector(canvas),shown=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden',side=d.querySelector('.maze-hud, .kv-side');
+   return {canvas:box(c),picture:box(d.querySelector('.arcade-booth img')),ratio:devicePixelRatio,line:box(side),dark:box(d.querySelector('.arcade-dark')),words:[...side.querySelectorAll('dd')].filter(shown).map(e=>({text:e.textContent,box:box(e)})),buttons:[...side.querySelectorAll('button')].filter(shown).map(e=>({act:e.dataset.act||'view',name:(e.getAttribute('aria-label')||e.textContent).trim(),box:box(e)})),width:innerWidth,height:innerHeight};},[dialog,canvas]);
   const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),game),k=seen.canvas[2]*seen.ratio/w;
   assert(k>=1&&Math.abs(k-Math.round(k))<.02,`${label}: whole pixels, not ${k}`);assert(Math.abs(seen.canvas[3]*seen.ratio/h-k)<.02,`${label}: square pixels`);
   for(const v of seen.canvas.slice(0,2))assert(Math.abs(v*seen.ratio-Math.round(v*seen.ratio))<.05,`${label}: on the display's own pixels, not ${v}`);
   const box=sheet.close.box,metre=seen.picture[2]/box[2],glass=[seen.picture[0]+(-sheet.screen[0]/2-box[0])*metre,seen.picture[1]+(-sheet.screen[1]/2-box[1])*metre,sheet.screen[0]*metre,sheet.screen[1]*metre];
-  glass.forEach((v,i)=>assert(Math.abs(v-seen.canvas[i])<1,`${label}: behind the glass (${glass} against ${seen.canvas})`));
-  for(const b of [...seen.buttons,seen.canvas])assert(b[0]>=0&&b[1]>=0&&b[0]+b[2]<=seen.width+1&&b[1]+b[3]<=seen.height+1,`${label}: ${b} is on the screen`);
-  for(const b of seen.buttons)assert(b[2]>=44&&b[3]>=43,`${label}: large enough to touch`);
+  const inside=(a,b,slack=1)=>a[0]>=b[0]-slack&&a[1]>=b[1]-slack&&a[0]+a[2]<=b[0]+b[2]+slack&&a[1]+a[3]<=b[1]+b[3]+slack,over=(a,b)=>a[0]<b[0]+b[2]-.5&&b[0]<a[0]+a[2]-.5&&a[1]<b[1]+b[3]-.5&&b[1]<a[1]+a[3]-.5,window=[0,0,seen.width,seen.height];
+  assert(inside(seen.canvas,glass),`${label}: behind the glass (${glass} against ${seen.canvas})`);assert(Math.abs(seen.canvas[1]+seen.canvas[3]-glass[1]-glass[3])<1,`${label}: down to the foot of the glass`);
+  // The owner's rule: everything the game says is on the machine. Kaleidovoid's score is on the glass; the maze has a lit display between sign and glass.
+  if(game==='shooter')assert(inside(seen.line,glass),`${label}: the score is on the glass (${seen.line} in ${glass})`);else assert(seen.line[1]+seen.line[3]<=glass[1]+1&&seen.line[1]>glass[1]-glass[3]*.35&&inside([seen.line[0],0,seen.line[2],1],[glass[0]-1,0,glass[2]+2,1]),`${label}: the display is right above the glass (${seen.line})`);
+  assert(!over(seen.line,seen.canvas),`${label}: the score never covers play`);assert(seen.words.length>=4,`${label}: score, best, level and lives are shown`);
+  for(const w of seen.words)assert(inside(w.box,seen.line,2),`${label}: "${w.text}" is on the display (${w.box} in ${seen.line})`);
+  for(const a of seen.words)for(const b of seen.words)if(a!==b)assert(!over(a.box,b.box),`${label}: ${a.text} and ${b.text} do not touch`);
+  assert.deepEqual(seen.buttons.map(b=>b.act),game==='shooter'?['pause','mute','view','close']:['pause','close'],`${label}: the buttons on the panel`);
+  for(const b of seen.buttons){assert(b.name,`${label}: ${b.act} has a name`);assert(b.box[2]>=44&&b.box[3]>=43.9,`${label}: ${b.act} is large enough to touch`);assert(inside(b.box,window),`${label}: ${b.act} is on the screen (${b.box})`);assert(inside(b.box,seen.picture),`${label}: ${b.act} is on the machine`);assert(b.box[1]>=glass[1]+glass[3]-3,`${label}: ${b.act} is below the glass`);for(const c of seen.buttons)if(c!==b)assert(!over(b.box,c.box),`${label}: ${b.act} and ${c.act} are apart`);}
+  assert(inside(seen.canvas,window),`${label}: the whole game is on the screen`);
   return seen;
  };
  const both=async game=>{
@@ -47,12 +56,9 @@ const fs=require('node:fs');
     await page.keyboard.down('ArrowLeft');await page.waitForFunction(d=>[...document.querySelectorAll(`${d} .arcade-booth .arcade-part`)].some(p=>/play-stick/.test(p.style.backgroundImage)&&p.style.visibility!=='hidden'),dialog);await page.keyboard.up('ArrowLeft');
     assert(await page.locator(`${dialog} .arcade-booth .arcade-part`).evaluateAll(all=>all.filter(p=>/play-stick/.test(p.style.backgroundImage)).every(p=>p.style.visibility==='hidden')),'the stick springs back');
     // Changing the view in the middle of a game: it runs on.
-    const button=page.locator(`${dialog} [data-view-switch]`);assert.match(await button.getAttribute('aria-label'),/standard view/i);await button.click();await settled(page,game,'standard');
-    assert.equal(await page.locator(dialog).getAttribute('data-state'),'playing');const plain=await page.locator(canvas).boundingBox();console.log(`${game} ${width}x${height}@${deviceScaleFactor}: cabinet ${seen.canvas[2]}x${seen.canvas[3]}, standard ${plain.width}x${plain.height}, ${Math.round(seen.canvas[3]/plain.height*100)}%`);assert(seen.canvas[3]/plain.height>=.66,'not much smaller than the standard view');
-    assert.match(await button.getAttribute('aria-label'),/cabinet view/i);await button.click();await settled(page,game,'cabinet');assert.equal(await page.locator(dialog).getAttribute('data-state'),'playing');await check(page,game,`${game} after changing twice`);
-    // The same choice on the pause screen, in words.
-    await page.keyboard.press('p');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog);const choice=page.locator(`${dialog} .arcade-view button:visible`);assert.deepEqual(await choice.allTextContents(),['Cabinet','Standard']);await page.screenshot({path:`${out}/${game}-paused.png`});
-    assert.equal(await choice.nth(0).getAttribute('aria-pressed'),'true');await choice.nth(1).click();await settled(page,game,'standard');assert.equal(await page.locator(dialog).getAttribute('data-state'),'paused');
+    const flip=async(want,says)=>{await page.keyboard.press('p');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog);await page.waitForTimeout(400);const before=await score(page,game),way=page.locator(`${dialog} [data-act="view"]:visible`);assert.equal(await way.textContent(),says);await page.screenshot({path:`${out}/${game}-paused-${want}.png`});await way.click();await settled(page,game,want);assert.equal(await page.locator(dialog).getAttribute('data-state'),'paused','still paused');assert.equal(await score(page,game),before,'the run is untouched');await page.keyboard.press('p');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog);};
+    await flip('standard','Full screen');const plain=await page.locator(canvas).boundingBox();console.log(`${game} ${width}x${height}@${deviceScaleFactor}: cabinet ${seen.canvas[2]}x${seen.canvas[3]}, full ${plain.width}x${plain.height}, ${Math.round(seen.canvas[3]/plain.height*100)}%`);assert(seen.canvas[3]/plain.height>=.6,'not much smaller than the full screen'); // .66 before the score, the sign and the buttons had to be on the machine
+    await flip('cabinet','In the cabinet');await check(page,game,`${game} after changing twice`);await flip('standard','Full screen');
     assert.equal(await page.evaluate(()=>localStorage.getItem('arcadeView')),'standard');
     // Both games keep the choice.
     await page.reload();await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);const other=game==='maze'?'shooter':'maze';await play(page,other);await page.waitForTimeout(900);assert.equal(await view(page,other),'standard');
@@ -83,6 +89,43 @@ const fs=require('node:fs');
     assert(seen[0]&&seen[1]&&seen[0]!==seen[1],`${game}: the stick leans to the side the finger goes (${seen})`);await context.close();
    }
   },
+  /* Every menu is on the glass, and the two ways to play can be chosen on the start screen. */
+  async menus(){
+   for(const game of ['maze','shooter'])for(const [width,height,deviceScaleFactor,hasTouch] of [[1440,900,1,false],[390,844,3,true]]){
+    const {context,page}=await open(game,{view:'cabinet',viewport:{width,height},deviceScaleFactor,hasTouch,isMobile:hasTouch}),{dialog}=GAMES[game],label=`${game} ${width}`;
+    await page.locator('#play-game').evaluate(b=>b.click());await page.waitForFunction(d=>['title','screen'].includes(document.querySelector(d)?.dataset.state),dialog,{timeout:20000});await settled(page,game,'cabinet');
+    const onGlass=async what=>{await page.waitForTimeout(500);const seen=await page.evaluate(d=>{const box=e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];},root=document.querySelector(d),visible=e=>e.getClientRects().length;return {drawn:!!root.querySelector('[data-drawn]:not([hidden])'),glass:box(root.querySelector('.maze-stage, .kv-stage')),sheet:[...root.querySelectorAll('.arcade-menu')].filter(visible).map(box)[0],items:[...root.querySelectorAll('.is-laid')].filter(visible).map(e=>({text:e.textContent.trim()||e.getAttribute('aria-label'),box:box(e)}))};},dialog);
+     assert(seen.drawn,`${label} ${what}: drawn on the glass`);for(const {text,box} of [{text:'the picture',box:seen.sheet},...seen.items])assert(box[0]>=seen.glass[0]-1&&box[1]>=seen.glass[1]-1&&box[2]<=seen.glass[2]+1&&box[3]<=seen.glass[3]+1,`${label} ${what}: ${text} is on the glass (${box} in ${seen.glass})`);
+     for(const {text,box} of seen.items)assert(box[2]-box[0]>=31&&box[3]-box[1]>=15.9,`${label} ${what}: ${text} can be touched (${box})`);await page.screenshot({path:`${out}/${game}-${width}-${what}.png`});return seen;};
+    await onGlass('title');assert.deepEqual(await page.locator(`${dialog} [data-view-choice]`).allTextContents(),['In the cabinet','Full screen']);
+    await page.locator(`${dialog} [data-view-choice="standard"]`).click();await settled(page,game,'standard');await page.screenshot({path:`${out}/${game}-${width}-title-full.png`});assert.equal(await page.evaluate(()=>localStorage.getItem('arcadeView')),'standard');
+    await page.locator(`${dialog} [data-view-choice="cabinet"]`).click();await settled(page,game,'cabinet');
+    for(const act of ['modes','map','scores','more']){await page.locator(`${dialog} [data-act="${act}"]:visible`).first().click();await onGlass(act);await page.keyboard.press('Escape');await page.waitForTimeout(350);}
+    // A code opens levels in the machine as well.
+    await page.locator(`${dialog} [data-act="play"]:visible`).first().click();await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog,{timeout:20000});await page.waitForTimeout(600);
+    await page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="pause"]`).click();await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog);await onGlass('paused');
+    await page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="pause"]`).click();await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog);
+    await page.keyboard.press('Escape');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog);assert(await page.locator(dialog).evaluate(d=>d.open),'Escape pauses first');
+    await context.close();
+   }
+  },
+  /* The same seed and the same keys give the same run in both views: the clock is held, and every picture is one sixtieth of a second later. */
+  async same(){
+   for(const game of ['maze','shooter']){
+    const runs=[];for(const way of ['cabinet','standard']){
+     const {context,page}=await open(game,{view:way});await page.addInitScript(([g,dialog])=>{
+      const start=1e9;let now=0,frames=0,hold=false;const real=window.requestAnimationFrame.bind(window),plain=performance.now.bind(performance);
+      performance.now=()=>hold?now:plain();Date.now=()=>1700000000000;window.requestAnimationFrame=f=>real(t=>f(hold?now:t));
+      const keys={maze:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'],shooter:['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']}[g];let last='';
+      const send=(type,key)=>(document.activeElement||document.body).dispatchEvent(new KeyboardEvent(type,{key,bubbles:true,cancelable:true}));
+      window.runs={trace:[]};const beat=()=>{real(beat);const d=document.querySelector(dialog);if(!d||d.dataset.state!=='playing')return;const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;if(!x)return;if(!hold){hold=true;now=plain();}
+       if(runs.trace.length>=60)return;now+=1000/60;frames++;if(frames%37===1){if(last)send('keyup',last);last=keys[(frames/37|0)*7%4];send('keydown',last);}if(frames%15===0){const p=x.ship||x.pac;runs.trace.push([frames,x.score,x.lives,+x.time.toFixed(4),p&&+(p.x??p.t??0).toFixed?.(3)]);}};real(beat);
+     },[game,GAMES[game].dialog]);
+     await page.reload();await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);await play(page,game);await page.waitForFunction(()=>window.runs.trace.length>=60,null,{timeout:60000});assert.equal(await view(page,game),way);runs.push(await page.evaluate(()=>window.runs.trace));await context.close();
+    }
+    assert(runs[0].at(-1)[1]>0,`${game}: something happened in the run`);assert.deepEqual(runs[0],runs[1],`${game}: the same run in both views`);console.log(`${game}: 900 pictures, ${runs[0].at(-1)[1]} points in both views`);
+   }
+  },
   /* The seizure warning stands in front of the machine as well, and its calmer choice holds in there. */
   async warning(){
    for(const game of ['maze','shooter']){
@@ -98,7 +141,7 @@ const fs=require('node:fs');
   },
   async quiet(){
    const {context,page}=await open('maze',{reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});await play(page,'maze');await settled(page,'maze','cabinet');
-   assert.equal(await page.locator('.maze-panel').evaluate(p=>getComputedStyle(p).animationName),'none','no camera move');await page.locator('.maze-dialog [data-view-switch]').click();await settled(page,'maze','standard');await context.close();
+   assert.equal(await page.locator('.maze-panel').evaluate(p=>getComputedStyle(p).animationName),'none','no camera move');await page.keyboard.press('p');await page.waitForTimeout(300);await page.locator('.maze-dialog [data-act="view"]').click();await settled(page,'maze','standard');await context.close();
   }
  };
  try{

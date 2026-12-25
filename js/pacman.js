@@ -570,6 +570,8 @@
                             <button type="button" class="glass-btn" data-act="scores">Scores</button>
                             <button type="button" class="glass-btn" data-act="keep">Page colors</button>
                             <button type="button" class="glass-btn" data-act="pad">Hide pad</button>
+                            <button type="button" class="glass-btn" data-act="view"></button>
+                            <button type="button" class="glass-btn" data-act="sound"></button>
                             <button type="button" class="glass-btn" data-act="tube"></button>
                             <button type="button" class="glass-btn" data-act="calm"></button>
                         </div>
@@ -591,7 +593,7 @@
         ui = {
             dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('.maze-stage canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), actions: find('.maze-overlay-actions'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
-            pause: act('pause'), mute: act('mute'), resume: act('resume'), continue: act('continue'), skip: act('skip'), next: act('next'), call: act('call'), restart: act('restart'), new: act('new'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), tube: act('tube'), calm: act('calm'),
+            pause: act('pause'), mute: act('mute'), resume: act('resume'), continue: act('continue'), skip: act('skip'), next: act('next'), call: act('call'), restart: act('restart'), new: act('new'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), view: act('view'), hush: act('sound'), tube: act('tube'), calm: act('calm'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
         };
@@ -607,6 +609,7 @@
         dialog.addEventListener('close', onClosed);
         const actions = {
             pause: () => paused ? resume() : pause(),
+            sound() { ui.mute.click(); }, // the same switch, on the glass of the machine
             mute() { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); showMute(); sound.mood?.(1); if (game && !paused && game.state !== 'over') ui.stage.focus(); }, // the start street has no game
             close: () => dialog.close(), resume, next: () => advance(), call: () => callSomeone(),
             restart() { levelAgain(); }, new() { if (saveEntry()) begin({difficulty: run.difficulty}); },
@@ -618,9 +621,9 @@
             pad() { const was = howTo(); padHidden = !padHidden; setting('mazePad', padHidden ? 'hidden' : 'shown'); showPad(); ui.text.textContent = ui.text.textContent.replace(was, howTo()); const copy = ui.screens.querySelector('[data-act="pad"]'); if (copy) copy.textContent = ui.padSwitch.textContent; screens?.refresh(); },
             keep() { keepLook(stage.theme); ui.keep.textContent = 'Colors kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.new : ui.resume).focus(); }
         };
-        window.Arcade?.tube.button(ui.tube, 'maze');
+        window.Arcade?.tube.button(ui.tube, 'maze'); window.ArcadeView?.button(ui.view);
         dialog.addEventListener('click', event => { const name = event.target.closest('[data-act]')?.dataset.act; if (!name) return;
-            if (ui.screens.contains(event.target) && !['pad', 'scores', 'map', 'continue'].includes(name)) screens.act(name, event.target.closest('[data-act]').dataset.value); else actions[name]?.();
+            if (ui.screens.contains(event.target) && !['pad', 'scores', 'map', 'continue', 'sound'].includes(name)) screens.act(name, event.target.closest('[data-act]').dataset.value); else actions[name]?.();
             event.stopPropagation();
         });
         dialog.querySelectorAll('[data-dir]').forEach(button => {
@@ -735,14 +738,14 @@
         else pause();
     }
     const steer = dir => { if (game && !paused && game.state !== 'over') game.turn(dir); };
-    const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
+    const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); for (const b of ui.dialog.querySelectorAll('[data-act="sound"]')) b.textContent = label; };
     const say = text => { ui.status.textContent = text; };
 
     let full = false; // a phone or a tablet: the maze has the whole screen, under one line (unless it is played inside its machine)
     /* On large screens the panel hugs the maze at the largest whole-number size that fits, so no part of it stays empty. */
     function sizeStage() {
         if (!gameOpen) return;
-        full = !ui.dialog.dataset.view && (matchMedia('(pointer: coarse)').matches || ui.dialog.hasAttribute('data-menu')); ui.dialog.toggleAttribute('data-full', full);
+        full = ui.dialog.hasAttribute('data-tall') || !ui.dialog.dataset.view && (matchMedia('(pointer: coarse)').matches || ui.dialog.hasAttribute('data-menu')); ui.dialog.toggleAttribute('data-full', full);
         if (full) { ui.stage.parentElement.style.width = ui.stage.style.height = ''; return; }
         ui.canvas.style.left = ui.canvas.style.top = '';
         const large = matchMedia('(min-width: 769px) and (min-height: 561px)').matches, {W, H} = core.mazes.wide, panel = ui.stage.parentElement;
@@ -756,7 +759,7 @@
     /* The largest maze that leaves the score line free: above it on an upright screen, beside it on a wide one. */
     function fillScreen(width, height) {
         const upright = height > width, room = ui.stage.getBoundingClientRect(), box = node => node.getBoundingClientRect(), pad = ui.pad.offsetWidth ? box(ui.pad) : null, row = ui.stage.parentElement.querySelector('.maze-hud'), stats = box(row.firstElementChild), end = box(row).right - 48; // where Pause is, 48 px square
-        const above = upright ? row.offsetTop + 48 : 0, below = upright && pad ? room.bottom - pad.top : 0, left = upright ? 0 : stats.right - room.left + 6, right = upright ? 0 : room.right - (pad ? Math.min(pad.left, end) : end);
+        const above = upright && !ui.dialog.dataset.view ? row.offsetTop + 48 : 0, below = upright && pad ? room.bottom - pad.top : 0, left = upright ? 0 : stats.right - room.left + 6, right = upright ? 0 : room.right - (pad ? Math.min(pad.left, end) : end);
         view.fit(width - left - right, height - above - below, maze, stage);
         const w = parseFloat(ui.canvas.style.width), h = parseFloat(ui.canvas.style.height), ratio = window.devicePixelRatio || 1, whole = v => Math.round(v * ratio) / ratio;
         const x = whole(Math.max(left, Math.min(width - right - w, (width - w) / 2))), y = whole(above + (height - above - below - h) * (upright ? .4 : .5));
@@ -821,7 +824,7 @@
     const lunaPlace = title => ui.dialog.dataset.state !== 'over' ? '' : title === 'The end' ? 'ending' : title === 'Game over' && !run.boss ? 'lost' : 'boss'; // she has something to say when a boss fell in this run
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'continue', 'next', 'call', 'restart', 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'tube', 'calm']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (['keep', 'tube'].includes(name) && !window.Arcade);
+        for (const name of ['resume', 'continue', 'next', 'call', 'restart', 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'view', 'hush', 'tube', 'calm']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (['keep', 'tube'].includes(name) && !window.Arcade) || (name === 'view' && !window.ArcadeView);
         ui.new.classList.toggle('glass-btn-primary', first === 'new');
         ui.entry.hidden = ui.skip.hidden = true; ui.actions.hidden = false;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
@@ -849,8 +852,8 @@
         const someone = finale?.caller();
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : how;
-        const kept = full ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
-        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'tube', 'calm'], 'resume');
+        const kept = full && !ui.dialog.dataset.view ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
+        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'tube', 'calm'], 'resume');
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */
@@ -1067,6 +1070,6 @@
         start() { opener = playButton; openGame('play'); }, levels(options) { opener = options ? playButton : levelsButton || playButton; openGame(options ? 'title' : 'levels', options); },
         stop() { if (gameOpen) ui.dialog.close(); }, close() { this.stop(); },
         attract(on = true) { demoWanted = !!on; updateDemo(); },
-        get open() { return gameOpen; }
+        get open() { return gameOpen; }, get game() { return game; }
     };
 })();

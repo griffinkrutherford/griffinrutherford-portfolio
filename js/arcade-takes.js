@@ -12,7 +12,7 @@
     const UP = [240, 620, 0.12], DOWN = [520, 240, 0.16], TICK = [900, 700, 0.05], LOW = [160, 60, 0.3];
 
     const shooter = {
-        captured: ['joined', 0.8], fuse: ['fused', 0.9], ebb: ['ebb', 0.6], loose: ['loose', 0.7], channel: ['dial', 0.8, 1, 0.05, 0, {tone: TICK}],
+        captured: ['joined', 0.8], fuse: ['fused', 0.9], ebb: ['ebb', 0.6], loose: ['loose', 0.7, 1, 0, 0, {tone: DOWN}], channel: ['dial', 0.8, 1, 0.05, 0, {tone: TICK}],
         bonk: ['bonk', 0.6, 1, 0.08, 0.06, {tone: LOW, by: v => ['bonk', v === 1 ? 0.75 : v === 2 ? 1.4 : 1]}], puff: ['puff', 0.6, 1, 0, 0, {tone: DOWN, by: v => [v ? 'inflate' : 'puff', 1]}],
         tear: ['tear', 0.8, 1, 0.05, 0, {tone: DOWN}], fold: ['fold', 0.6, 1, 0.05, 0, {tone: UP}], lamp: ['bulb', 0.7, 1, 0, 0, {tone: UP, by: v => ['bulb', half(4 * (v || 0))]}],
         shutter: ['shutter', 0.8, 1, 0, 0, {tone: TICK, by: v => ['shutter', v ? 0.85 : 1.1]}], meet: ['together', 0.6, 1, 0, 0.1, {tone: UP, by: v => ['together', v ? 1 : 0.75]}], part: ['halves', 0.6, 1, 0, 0, {tone: DOWN, by: v => ['halves', v ? 1 : 0.8]}],

@@ -22,13 +22,13 @@
     'use strict';
 
     const folder = typeof document === 'undefined' ? '' : document.currentScript.src.replace(/js\/arcade-samples\.js.*$/, 'audio/arcade/');
-    const PAD = list.pad, PATIENCE = 20000;
+    const PAD = list.pad, PATIENCE = 20000, LONG = 90000, SMALL = 32000; // ms to wait for a file and for a long piece; samples a second a long piece is kept at, so that it is not too large in memory
     const CROSS = 0.7, FADE = 0.12, NUDGE = 0.012, PULL = 0.018, TRY = 10, REST = 15, LOST = 0.045, STUMBLE = 0.1, CALM = 1, SELDOM = 8; // seconds from one loop to another that came late, seconds, largest change of speed to get back on the beat, the same after a stop of the page, how many seconds it tries, how long it then leaves it, and for a new start: seconds off the beat, what counts as a stop of the page, how long it has to run smoothly, and how rarely it may happen
     const mod = (a, n) => ((a % n) + n) % n, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
     /* Decoded away from the context that plays, which may be asleep or gone by then. */
-    async function fetchSound(path, rate, stop = new AbortController()) {
-        const timer = setTimeout(() => stop.abort(), PATIENCE);
+    async function fetchSound(path, rate, stop = new AbortController(), patience = PATIENCE) {
+        const timer = setTimeout(() => stop.abort(), patience);
         try {
             const answer = await fetch(`${folder}${path}.mp3?v=${list.version}`, {signal: stop.signal});
             if (!answer.ok) throw new Error(`${answer.status} ${path}`);
@@ -120,7 +120,7 @@
     }
 
     function createMusic(context, output, effects, from) {
-        const tracks = from ? from.leave() : new Map(), tries = {}, level = context.createGain(); let voice = null, wanted = [], error = 0, pulls = 0, rests = 0, seen = 0, smooth = 0, jumped = -99, bar = 0, loudness = 1, tuned = null, waiting = [];
+        const tracks = from ? from.leave() : new Map(), tries = {}, level = context.createGain(); let voice = null, wanted = [], error = 0, left = null, pulls = 0, rests = 0, seen = 0, smooth = 0, jumped = -99, counted = 0, loudness = 1, tuned = null, waiting = [];
         level.connect(output);
         /* Where a loop begins depends on the browser; one small effect with several takes tells. It is asked for with the first music. */
         const CLUE = Object.keys(list.effects).filter(name => list.effects[name].hits.length > 1).sort((a, b) => list.effects[a].seconds - list.effects[b].seconds)[0];
@@ -130,7 +130,8 @@
         function fetchNext() {
             const file = wanted.map(base).find(f => !tracks.has(f)); if (!file || loading() && file !== base(wanted[0])) return;
             const one = {buffer: null, back: null, failed: false, stop: new AbortController()}; tracks.set(file, one);
-            Promise.all([fetchSound(file, context.sampleRate, one.stop), tuned]).then(([buffer]) => { one.buffer = buffer; tries[file] = 0; arrived(); }, () => {
+            const long = list.music[file].long;
+            Promise.all([fetchSound(file, long ? Math.min(context.sampleRate, SMALL) : context.sampleRate, one.stop, long ? LONG : PATIENCE), tuned]).then(([buffer]) => { one.buffer = buffer; tries[file] = 0; arrived(); }, () => {
                 one.failed = true; const wait = AGAIN[(tries[file] = (tries[file] || 0) + 1) - 1];
                 one.over = !wait; if (wait) setTimeout(() => { if (tracks.get(file) === one) { tracks.delete(file); fetchNext(); } }, wait);
             })
@@ -146,15 +147,16 @@
         const normal = name => music(name).treat.speed || 1;
         /* Another loop that is there, the most fitting first. */
         const other = () => wanted.find(name => track(name)?.buffer);
-        /* Where the tape is, in seconds of the loop as it was recorded. */
-        const place = (v = voice) => mod(v.place + (context.currentTime - v.since) * v.rate * (v.back ? -1 : 1), v.seconds);
+        /* Where the tape is, in seconds of the piece as it was recorded: once through what stands before the loop, then round and round the loop. */
+        const round = (at, lead, seconds) => at < lead + seconds && (at >= 0 || lead) ? Math.max(0, at) : lead + mod(at - lead, seconds);
+        const place = (v = voice) => round(v.place + (context.currentTime - v.since) * v.rate * (v.back ? -1 : 1), v.lead, v.seconds);
         function speed(rate) {
             if (Math.abs(rate - voice.rate) < 0.0008 || context.currentTime - voice.since < 0.04) return;
             voice.place = place(); voice.since = context.currentTime; voice.rate = rate; voice.source.playbackRate.setTargetAtTime(rate, context.currentTime, 0.02);
         }
         function end(seconds, sag = false) {
             if (!voice) return;
-            const {source, gain, nodes} = voice, now = context.currentTime; voice = null;
+            const {source, gain, nodes} = voice, now = context.currentTime; left = list.music[voice.file].long ? {name: voice.name, at: place()} : null; voice = null;
             gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now); gain.gain.linearRampToValueAtTime(0, now + seconds);
             if (sag) { source.playbackRate.cancelScheduledValues(now); source.playbackRate.setValueAtTime(source.playbackRate.value, now); source.playbackRate.linearRampToValueAtTime(0.12, now + seconds); }
             source.stop(now + seconds + 0.02); source.onended = () => { gain.disconnect(); setTimeout(() => nodes.forEach(node => node.disconnect()), 3000); }; // its echo may still sound
@@ -170,12 +172,13 @@
             return nodes;
         }
         function begin(name, at, back, rate, fade) {
-            const {buffer, back: other} = track(name), {file, treat, seconds, bpm} = music(name), source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
+            const {buffer, back: other} = track(name), {file, treat, seconds, bpm, intro = 0, pad = PAD, level: loudest = 1} = music(name), lead = intro * 60 / bpm, source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
+            if (!back) at = round(at, lead, seconds);
             source.buffer = back ? other || (track(name).back = turned(context, buffer)) : buffer; source.loop = true; source.playbackRate.value = rate;
-            source.loopStart = back ? buffer.duration - delay - PAD - seconds : delay + PAD; source.loopEnd = source.loopStart + seconds;
-            gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + fade);
-            source.connect(gain); const nodes = treated(gain, treat, 60 / bpm / rate); source.start(0, source.loopStart + (back ? mod(seconds - at, seconds) : at));
-            voice = {name, file, source, gain, nodes, back, seconds, rate, place: at, since: now, shift: 0, guest: false}; error = 0; pulls = rests = 0;
+            source.loopStart = back ? buffer.duration - delay - pad - lead - seconds : delay + pad + lead; source.loopEnd = source.loopStart + seconds;
+            gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(loudest, now + fade);
+            source.connect(gain); const nodes = treated(gain, treat, 60 / bpm / rate); source.start(0, back ? source.loopStart + mod(lead + seconds - at, seconds) : delay + pad + at);
+            voice = {name, file, source, gain, nodes, back, lead, seconds, rate, place: at, since: now, shift: 0, guest: false}; error = 0; pulls = rests = 0;
         }
         return {
             want(names) {
@@ -197,26 +200,33 @@
                     const instead = other(); if (!instead) return null;
                     begin(instead, 0, !!music(instead).treat.back, normal(instead), CROSS); voice.guest = true; return instead;
                 }
-                const pace = (bpm ? bpm / own.bpm : normal(name)) * bend, due = onBeat ? beat * 60 / own.bpm : 0;
+                const pace = (bpm ? bpm / own.bpm : normal(name)) * bend, due = onBeat ? beat * 60 / own.bpm : 0, long = !!own.long, bar = 240 / own.bpm;
                 if (!voice || voice.name !== name) {
                     // Straight on when it was ready; softly out of the quiet or out of the loop that filled in for it.
-                    const soft = !voice || voice.guest; end(soft ? CROSS : 0.4); begin(name, onBeat ? mod(due, own.seconds) : 0, back, pace, soft ? CROSS : 0.06); return name;
+                    const soft = !voice || voice.guest, whole = long || !!(voice && list.music[voice.file].long); end(soft ? CROSS : 0.4);
+                    if (!long) { left = null; begin(name, onBeat ? mod(due, own.seconds) : 0, back, pace, soft ? CROSS : whole ? 0.4 : 0.06); return name; }
+                    // A long piece begins at its beginning, or where it stopped, and on the game's beat: its bars lie on the bars of the game.
+                    const from = left?.name === name ? left.at : 0, at = onBeat ? Math.max(0, from - mod(from, bar) + mod(due, bar)) : from;
+                    left = null; begin(name, at, back, pace, soft ? CROSS : 0.4); voice.shift = onBeat ? at - due : 0; return name;
                 }
                 voice.guest = false;
                 if (voice.back !== back) {
                     // It turns where it stands. Afterwards the loop is a whole number of beats away from where it would have been.
                     const here = place(), step = 60 / own.bpm, shift = onBeat ? Math.round((here - due) / step) * step : 0;
-                    end(0.03); begin(name, onBeat ? mod(due + shift, own.seconds) : here, back, pace, 0.03); voice.shift = shift; return name;
+                    end(0.03); begin(name, onBeat ? long ? due + shift : mod(due + shift, own.seconds) : here, back, pace, 0.03); voice.shift = shift; return name;
                 }
                 if (!onBeat) { speed(pace); return name; }
                 /* To the nearest beat by a little speed. A page that stood still can leave the loop whole beats away from the game: then it starts
                    over once, at a bar line, when the page has been running smoothly again. While it stutters nothing ever jumps, for that is heard. A
                    page that is always too slow cannot be followed: then the music keeps its own time for a while. */
-                const step = 60 / own.bpm, now = context.currentTime, around = (v, n) => mod(v + n / 2, n) - n / 2, off = around(due + voice.shift - place(), own.seconds), far = around(off - error, own.seconds), line = Math.floor(beat / 4);
+                // A long piece is held to the bar only: the game may count from nothing again, and the piece goes on.
+                const step = 60 / own.bpm, now = context.currentTime, around = (v, n) => mod(v + n / 2, n) - n / 2, span = long ? bar : own.seconds, off = around(due + voice.shift - place(), span), far = around(off - error, span), line = Math.floor(beat / 4);
                 if (now - seen > STUMBLE) smooth = now; seen = now;
-                error = Math.abs(far) > 0.08 ? off : around(error + far * 0.08, own.seconds);
-                const atBar = line !== bar; bar = line;
-                if (atBar && Math.abs(error) > LOST && now - smooth > CALM && now - jumped > SELDOM) { const {shift} = voice; jumped = now; end(0.04); begin(name, mod(due + shift, own.seconds), false, pace, 0.04); voice.shift = shift; return name; }
+                error = Math.abs(far) > 0.08 ? off : around(error + far * 0.08, span);
+                const atBar = line !== counted; counted = line;
+                if (atBar && Math.abs(error) > LOST && now - smooth > CALM && now - jumped > SELDOM) {
+                    const {shift} = voice, at = long ? round(place() + error, voice.lead, own.seconds) : mod(due + shift, own.seconds); jumped = now; end(0.04); begin(name, at, false, pace, 0.04); voice.shift = long ? at - due : shift; left = null; return name;
+                }
                 const late = around(error, step), much = Math.abs(late); if (much < 0.015) pulls = 0; else if (!pulls) pulls = now; else if (now - pulls > TRY) { pulls = 0; rests = now + REST; }
                 speed(pace * (1 + (now < rests || much < 0.004 ? 0 : much < 0.015 ? clamp(late * 0.8, -NUDGE, NUDGE) : clamp(late * 2, -PULL, PULL))));
                 return name;

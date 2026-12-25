@@ -24,7 +24,10 @@ test('every file on the list is there, and none is left over', () => {
 
 test('the files stay light', () => {
     const size = names => names.reduce((sum, name) => sum + fs.statSync(file(name)).size, 0), used = names => size([...new Set(names)].map(n => `fx/${n}`)), {bites, recorded} = maze();
-    assert.ok(size(Object.keys(list.music)) < 5e6, `music ${size(Object.keys(list.music))}`);
+    const short = Object.keys(list.music).filter(name => !list.music[name].long);
+    assert.ok(size(short) < 5e6, `music ${size(short)}`);
+    /* The whole pieces are much longer than the loops, so each has its own limit; one is fetched only when its place is near. */
+    for (const name of Object.keys(list.music).filter(name => list.music[name].long)) assert.ok(size([name]) < 1.6e6, `${name} ${size([name])}`);
     const start = {shooter: used(takes.files('shooter', RECORDED, ['w1', 'w2'])), maze: used([...takes.files('maze', recorded, ['classic', 'ice']), bites[''][0], bites.ice[0]])};
     assert.ok(start.shooter < 1.5e6, `shooter ${start.shooter}`); assert.ok(start.maze < 1.5e6, `maze ${start.maze}`);
     for (const [game, all] of [['shooter', RECORDED], ['maze', recorded]]) for (const world of Object.keys(takes.packs[game])) { const more = used(takes.files(game, all, [world])) - used(takes.files(game, all, [])); assert.ok(more < 2.5e5, `${world} ${more}`); }

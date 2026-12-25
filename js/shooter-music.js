@@ -42,7 +42,8 @@
        A cue that is not here plays 'void/<cue>', a recording of its own or a treatment from js/arcade-treatments.js. */
     const loops = {title: {file: 'void/theme', free: true}, ending: {file: 'void/theme', free: true}, last: {file: 'void/last', free: true}, b10: {file: 'void/last', free: true}, w10back: {file: 'void/w10', back: true}, final: {file: 'void/boss'}};
     for (let w = 1; w <= 9; w++) loops[`b${w}`] = {file: 'void/boss'};
-    for (const cue of ['host', 'hostwrong', 'x2', 'x2a', 'x2b', 'x2c', 'x2d', 'x2e', 'x2g', 'x3']) loops[cue] = {file: `void/${cue}`, free: true}; // behind the glass everything keeps its own time
+    for (const cue of ['host', 'hostwrong', 'x2', 'x2a', 'x2b', 'x2c', 'x2d', 'x2e', 'x2g']) loops[cue] = {file: `void/${cue}`, free: true};
+    loops.x3 = {file: 'void/third', free: true}; // the third phase has a piece of its own // behind the glass everything keeps its own time
     const loopOf = cue => loops[cue] || (loops[cue] = known(`void/${cue}`) ? {file: `void/${cue}`} : null);
     /* What will be needed soon, most urgent first: this cue, the boss of its world, the world, and the one after it. */
     const soon = name => {

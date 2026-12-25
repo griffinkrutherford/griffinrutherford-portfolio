@@ -2,16 +2,18 @@
  * Every recorded sound of the homepage games, written by tools/game-sound/process.py. Do not edit by hand.
  * music: tempo, beats and seconds of a loop, its home note (MIDI) and whether it is minor; `loose` loops do not keep it well.
  * effects: length of the file and its hits as [from, length]. A take with several hits is played one at a time.
+ * music may also say: intro, beats heard once before the loop; long, a whole piece: fetched with more patience, decoded small, and it goes on where it stopped;
+ * pad, silence at both ends where it is not the usual one; level, its loudness beside the others. The long pieces are tools/game-sound/finish_song.py's.
  * voices: the syllables of each material, [from, length] in the sheet fx/voices-<game>.
  * Made with ElevenLabs for these games only; see audio/README.md.
  */
 (function (root, list) {
     if (typeof module === 'object' && module.exports) module.exports = list; else root.ArcadeSoundList = list;
 })(typeof self !== 'undefined' ? self : this, {
-    version: 3,
+    version: 4,
     pad: 0.1,
     music: {
-        'void/w1': {bpm: 112, beats: 32, seconds: 17.14286, root: 55, minor: false},
+        'void/w1': {bpm: 112, beats: 224, seconds: 120.0, root: 63, minor: false, intro: 16, long: true},
         'void/w2': {bpm: 120, beats: 32, seconds: 16.0, root: 55, minor: false},
         'void/w3': {bpm: 116, beats: 32, seconds: 16.55172, root: 62, minor: false},
         'void/w4': {bpm: 108, beats: 32, seconds: 17.77778, root: 55, minor: false},
@@ -23,12 +25,14 @@
         'void/w10': {bpm: 80, beats: 16, seconds: 12.0, root: 64, minor: true},
         'void/party': {bpm: 118, beats: 32, seconds: 16.27118, root: 60, minor: false},
         'void/studio': {bpm: 84, beats: 24, seconds: 17.14286, root: 55, minor: false},
-        'void/kaleidoscope': {bpm: 108, beats: 24, seconds: 13.33333, root: 59, minor: true},
+        'void/kaleidoscope': {bpm: 108, beats: 72, seconds: 40.0, root: 59, minor: true, pad: 0, level: 0.8},
         'void/host': {bpm: 80, beats: 16, seconds: 12.0, root: 60, minor: false},
         'void/boss': {bpm: 112, beats: 32, seconds: 17.14286, root: 62, minor: true},
         'void/last': {bpm: 80, beats: 30, seconds: 22.5, root: 55, minor: false},
         'void/theme': {bpm: 112, beats: 32, seconds: 17.14286, root: 56, minor: true},
-        'maze/street': {bpm: 140, beats: 32, seconds: 13.71429, root: 62, minor: false},
+        'maze/street': {bpm: 140, beats: 272, seconds: 116.57143, root: 62, minor: true, intro: 16, long: true},
+        'maze/street-boss': {bpm: 150, beats: 224, seconds: 89.6, root: 55, minor: true, intro: 8, long: true},
+        'void/third': {bpm: 170, beats: 408, seconds: 144.0, root: 62, minor: true, intro: 24, long: true},
         'maze/ice': {bpm: 110, beats: 24, seconds: 13.09091, root: 60, minor: false},
         'maze/cellar': {bpm: 90, beats: 16, seconds: 10.66667, root: 55, minor: true, loose: true},
         'maze/factory': {bpm: 121, beats: 32, seconds: 15.86778, root: 60, minor: false},

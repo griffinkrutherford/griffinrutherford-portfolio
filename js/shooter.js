@@ -920,7 +920,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function begin(id = null) {
         if (id !== trial?.start) trial = null;
         const stage = id && stageOf(id); if (id && !packs.ready(stage.world)) { fetchFor(id); return; }
-        if (launch({start: id, wings: id ? usual(stage.home || stage.world) : [], ...trial})) { from = id; fell = false; for (const kind of trial?.powers || []) game.take(kind); }
+        if (launch({start: id, wings: id ? usual(stage.home || stage.world) : [], ...(trial && {...trial, practice: true})})) { from = id; fell = false; for (const kind of trial?.powers || []) game.take(kind); }
     }
     /* The run that has just been lost, while its last screens are open. It may go on as often as the player likes: from the same stage (a long one: from its last mark), with all ships and no points. */
     const lost = () => state !== 'playing' && game?.state === 'over';
@@ -958,17 +958,17 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         letGo(); giveBack();
         const {score, stage} = game, [title, text] = endOf();
         ui.status.textContent = `${title}. ${text}`;
-        if (!board.qualifies(score)) { toEnd(); return; }
+        if (game.practice || !board.qualifies(score)) { toEnd(); return; }
         showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p><p class="kv-new">You made the top ten. Enter your initials.</p><div class="kv-entry"></div>${button('end', 'Skip')}`);
         const entry = window.ArcadeScores.entry({value: board.initials(), onSave: initials => toScores(board.add({initials, score, level: `${label(stage)}${game.loop ? `r${game.loop + 1}` : ''}`, difficulty: DIFFICULTIES[game.difficulty].name}))});
         ui.screen.querySelector('.kv-entry').append(entry.element); entry.focus();
     }
     function endOf() {
         const {score, stage, loop: round} = game, ended = game.state === 'ending';
-        return [ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : 'All ships lost', `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[game.difficulty].name}, stage ${label(stage)}${round ? `, round ${round + 1}` : ''}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`];
+        return [ended ? TRUE_ENDINGS[game.outcome]?.[0] || 'You woke up' : game.state === 'done' ? 'Stage clear' : 'All ships lost', `${score.toLocaleString('en-US')} points on ${DIFFICULTIES[game.difficulty].name}, stage ${label(stage)}${round ? `, round ${round + 1}` : ''}. Longest chain ${game.bestChain}.${codeLine() ? ` ${codeLine()}.` : ''}`];
     }
     function toEnd() {
-        const [title, text] = endOf(), ended = game.state === 'ending';
+        const [title, text] = endOf(), ended = game.state !== 'over';
         showScreen('over', `<h3>${title}</h3><p class="kv-note">${text}</p>${ended ? '' : `<p class="kv-again">Continue from ${game.checkpoint ? 'your last mark in ' : ''}${label(game.stage)}. ${game.checkpoint?.wall ? 'What you have broken stays broken. ' : ''}Your score starts again at zero.</p>`}<div class="kv-actions">${ended ? button('new', 'New game', '', true) : `${button('continue', 'Continue', '', true)}${button('new', 'New game')}`}${button('map', 'Level select')}${button('scores', 'High scores')}${button('title', 'Main menu')}</div>`);
     }
     /* The seven skies end here, and a run may stop here. But the credits do not. */
@@ -1252,7 +1252,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         dress(); if (game.boss.last || game.boss.wake || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
         sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
         view.step(steps * STEP, game); view.draw(game, time);
-        if (game.state === 'over') finish();
+        if (game.state === 'over' || game.state === 'done') finish(); // done: only a trial fight stops after its stage
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }
     }
 

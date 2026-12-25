@@ -27,51 +27,55 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  try{
   await part('mouse',async()=>{
    const {context,page,net}=await open(),stop=id=>page.locator(`.kv-stop[data-value="${id}"]`);
-   await stop('1-3').click();assert.match(await said(page),/1-3/);assert.equal(await stop('1-3').getAttribute('data-chosen')!==null,true);await page.waitForTimeout(900);assert.equal(await state(page),'map','one click only selects');
-   await stop('1-2').click();await stop('1-1').click();await page.waitForTimeout(300);assert.equal(await state(page),'map','two different stages are two choices');
-   await page.locator('[data-act="practice"]').click();await flying(page,'1-1');await toMap(page);
-   await page.waitForTimeout(700);await stop('1-2').dblclick();await flying(page,'1-2');await toMap(page);
+   await stop('1-3').hover();await page.waitForFunction(()=>document.querySelector('.kv-stop[data-value="1-3"]').hasAttribute('data-chosen'));assert.match(await said(page),/1-3/);await page.waitForTimeout(900);assert.equal(await state(page),'map','pointing only chooses');
+   await stop('1-1').focus();await page.locator('[data-act="from"]').click();await flying(page,'1-1');await toMap(page);
+   await stop('1-2').click();await flying(page,'1-2');await toMap(page);
    await code(page,await page.evaluate(()=>ArcadeCodes.create({game:'shooter',levels:[]}).code('4-1')));const lock=page.locator('.kv-lock').first(),shut=await lock.getAttribute('data-stage');
    await lock.click();assert.match(await said(page),/is locked\. Type its code/);await page.waitForTimeout(200);assert.equal(await state(page),'map');await shot(page,`locked-${shut}`);
    assert(!net.asked.some(u=>/shooter-x2-void/.test(u)),'the last place is not loaded with the game');await context.close();
   });
   await part('keyboard',async()=>{
    const {context,page}=await open(),at=id=>page.evaluate(id=>document.querySelector(`.kv-stop[data-value="${id}"]`).focus(),id);
-   await at('1-2');await page.keyboard.press('Enter');assert.match(await said(page),/1-2/);assert.equal(await state(page),'map','Enter chooses first');
+   await at('1-2');assert.match(await said(page),/1-2/);assert.equal(await state(page),'map','the keys choose, Enter starts');
    await page.keyboard.press('Enter');await flying(page,'1-2');await toMap(page);
-   await at('1-3');await page.keyboard.press('Space');assert.match(await said(page),/1-3/);await page.locator('[data-act="practice"]').focus();await page.keyboard.press('Enter');await flying(page,'1-3');await context.close();
+   await at('1-3');assert.match(await said(page),/1-3/);await page.locator('[data-act="from"]').focus();await page.keyboard.press('Enter');await flying(page,'1-3');await context.close();
   });
   await part('touch',async()=>{
    const {context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3}),stop=id=>page.locator(`.kv-stop[data-value="${id}"]`);
    await stop('1-2').tap();assert.match(await said(page),/1-2/);await page.waitForTimeout(900);assert.equal(await state(page),'map','one tap only selects');
-   await page.locator('[data-act="practice"]').tap();await flying(page,'1-2');await page.locator('.kv-dialog [data-act="pause"]').first().tap();await page.locator('.kv-screen [data-act="leave"]').tap();
+   await page.locator('[data-act="from"]').tap();await flying(page,'1-2');await page.locator('.kv-dialog [data-act="pause"]').first().tap();await page.locator('.kv-screen [data-act="leave"]').tap();
    await page.waitForTimeout(700);await stop('1-3').tap();await stop('1-3').tap();await flying(page,'1-3');await context.close();
   });
   await part('phases',async()=>{
    const {context,page}=await open(),stop=id=>page.locator(`.kv-stop[data-value="${id}"]`);assert.equal(await stop('x2').count(),0,'said to nobody');
    await code(page,'paper tube');assert.match(await page.locator('.arcade-code').innerText(),/Behind the Glass is open/i);for(const id of PHASES)assert.equal(await stop(id).count(),1,id);await shot(page,'map');
-   for(const id of PHASES){await stop(id).click();await shot(page,`chosen-${id}`);await page.locator('[data-act="practice"]').click();await flying(page,id);await page.waitForTimeout(3500);await shot(page,`play-${id}`);assert.equal(await stage(page),id);await toMap(page);}
+   for(const id of PHASES){await stop(id).focus();assert.match(await said(page),/: (Kaleidovoid|Uncle Static|Everybody|Void)$/);await shot(page,`chosen-${id}`);await page.locator('[data-act="from"]').click();await flying(page,id);await page.waitForTimeout(3500);await shot(page,`play-${id}`);assert.equal(await stage(page),id);await toMap(page);}
    await context.close();
   });
   await part('failure',async()=>{
-   const {context,page,net}=await open({},{lose:true});await code(page,'papertube');await page.locator('[data-act="practice"]').click();
-   await page.waitForFunction(()=>/could not be loaded/.test(document.querySelector('.kv-pick').textContent));assert.equal(await state(page),'map');assert.equal(await page.locator('[data-act="practice"]').innerText(),'Play');await shot(page,'failed');
-   net.lose=false;await page.waitForTimeout(3200);await page.locator('[data-act="practice"]').click();await flying(page,'x2');await context.close();
+   const {context,page,net}=await open({},{lose:true});await code(page,'papertube');await page.locator('[data-act="from"]').click();
+   await page.waitForFunction(()=>/could not be loaded/.test(document.querySelector('.kv-pick').textContent));assert.equal(await state(page),'map');assert.equal(await page.locator('[data-act="from"]').innerText(),'Start');await shot(page,'failed');
+   net.lose=false;await page.waitForTimeout(3200);await page.locator('[data-act="from"]').click();await flying(page,'x2');await context.close();
   });
   await part('marks',async()=>{
-   const {context,page}=await open();await code(page,'papertube');await page.locator('.kv-stop[data-value="xg"]').dblclick();await flying(page,'xg');
-   await page.waitForFunction(()=>ShooterGame.game.checkpoint);await page.evaluate(()=>{ShooterGame.game.lives=0;ShooterGame.game.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await shot(page,'mark');
-   await page.locator('[data-act="retry"]').click();await flying(page,'xg');assert(await page.evaluate(()=>ShooterGame.game.lives)>0);await toMap(page);
-   await page.locator('.kv-stop[data-value="x3"]').dblclick();await flying(page,'x3');await page.evaluate(()=>{ShooterGame.game.outcome='free';ShooterGame.game.state='done';});
-   await page.waitForSelector('.kv-dialog[data-state="over"]');assert.match(await page.locator('.kv-screen').innerText(),/Nobody is missing/i);await shot(page,'end-practice');await context.close();
+   const {context,page}=await open();await code(page,'papertube');await page.locator('.kv-stop[data-value="xg"]').click();await flying(page,'xg');
+   await page.waitForFunction(()=>ShooterGame.game.checkpoint);await page.evaluate(()=>{ShooterGame.game.score=0;ShooterGame.game.lives=0;ShooterGame.game.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await shot(page,'mark');
+   assert.match(await page.locator('.kv-screen').innerText(),/Continue from your last mark in All/i);await page.locator('[data-act="continue"]').click();await flying(page,'xg');assert(await page.evaluate(()=>ShooterGame.game.lives)>0);await toMap(page);
+   await page.locator('.kv-stop[data-value="x3"]').click();await flying(page,'x3');await page.evaluate(()=>{ShooterGame.game.outcome='free';ShooterGame.game.state='ending';});
+   await page.waitForSelector('.kv-dialog[data-state="ending"]');assert.match(await page.locator('.kv-screen').innerText(),/Nobody is missing/i);await shot(page,'ending');await context.close();
+  });
+  await part('wall',async()=>{ // what was broken stays broken for whoever continues
+   const {context,page}=await open();await code(page,'papertube');await page.locator('[data-act="from"]').click();await flying(page,'x2');
+   await page.evaluate(()=>{const g=ShooterGame.game;g.score=0;g.checkpoint={id:'x2',part:0,score:0,danced:0,wall:2};g.lives=0;g.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');
+   assert.match(await page.locator('.kv-screen').innerText(),/stays broken/i);await page.locator('[data-act="continue"]').click();await flying(page,'x2');await page.waitForFunction(()=>ShooterGame.game.boss.wake?.solved===2);await context.close();
   });
   await part('run',async()=>{ // a counted run on Abyss goes on from the last stage, waits for the files, and ends where Void does
    const {context,page,net}=await open();await page.locator('[data-act="title"]').click();await page.evaluate(()=>localStorage.removeItem('shooterMet'));
-   await page.locator('.kv-screen button',{hasText:/abyss/i}).first().click();await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');
+   await page.locator('.kv-screen [data-act="modes"]').click();await page.locator('.kv-screen button',{hasText:/abyss/i}).first().click();await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');
    assert(!net.asked.some(u=>/shooter-x2-void-acts/.test(u)));await page.evaluate(()=>ShooterGame.game.begin('10-F'));await page.waitForFunction(()=>ShooterPacks.ready('x2'));
    await page.evaluate(()=>{const g=ShooterGame.game;g.outcome='kept';g.state='clear';g.timer=0;});await flying(page,'x2');
    await page.evaluate(()=>{const g=ShooterGame.game;g.lives=0;g.state='over';});await page.waitForSelector('.kv-dialog[data-state="over"]');await shot(page,'over-run');
-   if(await page.locator('[data-act="retry"]').count()){await page.locator('[data-act="retry"]').click();await flying(page,'x2');}
+   if(await page.locator('.kv-screen [data-act="end"]').count())await page.locator('.kv-screen [data-act="end"]').click();await page.locator('[data-act="continue"]').click();await flying(page,'x2');assert.equal(await page.evaluate(()=>ShooterGame.game.difficulty),'abyss');
    await page.locator('.kv-dialog [data-act="pause"]').first().click().catch(()=>{});await context.close();
   });
   assert.deepEqual(errors,[]);console.log('all parts fine');

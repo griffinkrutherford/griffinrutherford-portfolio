@@ -55,8 +55,8 @@
             px += dx * long[i]; py += dy * long[i]; a += .07 + bend * (i ? .85 : .5);
         }
         if (best > 0) return null;
-        if (part === 2 && along > .4 && abs(c) < .62 - (along - .7) ** 2 * 2 && along < .99) return [BONE, along < .52 ? .45 : .62 + .3 * (.5 - abs(c + .2))];
-        const joint = part ? along : 1 - along, crease = joint < .2 && joint > .02 && sin((joint * 5 + c * c * .5) * 14) > .55 ? .2 : 0, h = -best; return [SKIN, clamp(.16 + .62 * sqrt(h * (2 - h)) - c * .14 - crease + (part === 2 ? .05 : 0), .05, .92)];
+        /* In a knitted glove: mustard and teal, a stripe for every inch, ribs along it. */
+        const stripe = floor((part + along) * 3.4) & 1, rib = sin(c * 11) > .55 ? .07 : 0, h = -best; return [stripe ? SEA : BRASS, clamp((stripe ? .34 : .2) + .55 * sqrt(h * (2 - h)) - c * .14 - rib, .05, .9)];
     }
     /* Its folds are faint: it turns, and strong ones would glitter. */
     function button(x, y, open) {
@@ -72,7 +72,7 @@
     }
     function shell(x, y) {
         const r = hypot(x * 1.15, y), a = atan2(y, x), wob = .86 + .07 * sin(a * 3 + 1); if (r > wob) return null;
-        const s = log(r + .06) * 6.2 + a; return r < .13 ? [PUPIL, .2] : [WINE, clamp(.42 + .34 * sin(s) * (.5 + r * .6) + .12 * sin(s + 1.2) + .18 * dome(x + .2, y + .2) - (wob - r < .06 ? .3 : 0), .05, .95)];
+        const s = log(r + .06) * 6.2 + a; return r < .13 ? [PUPIL, .2] : [VIOLET, clamp(.42 + .34 * sin(s) * (.5 + r * .6) + .12 * sin(s + 1.2) + .18 * dome(x + .2, y + .2) - (wob - r < .06 ? .3 : 0), .05, .95)];
     }
     function feather(x, y) {
         const wide = .5 * sqrt(max(0, 1 - y * y)) * (y > .3 ? 1 - (y - .3) * .9 : 1), ax = abs(x); if (ax > wide || ax > wide - .06 && sin((y * 1.4 - ax) * 40) > .2) return null;
@@ -173,7 +173,7 @@
                 if (r < r0 && maw < .02) p = PUPIL << 8 | 30 + (r > r0 - 2 ? 20 : 0);
                 else if (maw > .02) {
                     const f = a / STEPS * s.n * 3, off = f - round(f), g = abs(off) * 2, tip = R - (5 + 13 * maw) * sqrt(max(0, 1 - (g * .98) ** 5));
-                    if (r > R) p = WINE << 8 | clamp(170 - (r - R) * 9 + 30 * cos(off * TAU), 20, 230); else if (r > tip && g < .9) p = BONE << 8 | clamp(245 - g * 110 - (r - tip) * 5, 30, 255); else p = r > tip - 7 * maw && r > r0 ? WINE << 8 | clamp(80 - (tip - r) * 9, 12, 90) : PUPIL << 8 | 24;
+                    if (r > R) p = BRASS << 8 | clamp(170 - (r - R) * 9 + 30 * cos(off * TAU), 20, 230); else if (r > tip && g < .9) p = BONE << 8 | clamp(245 - g * 110 - (r - tip) * 5, 30, 255); else p = r > tip - 7 * maw && r > r0 ? INK << 8 | clamp(80 - (tip - r) * 9, 12, 90) : PUPIL << 8 | 24;
                 } else if (iris > .02) { const k = (r - r0) / (out - r0), f = a / STEPS * TAU; p = k > .93 ? INK << 8 | 40 : BRASS << 8 | clamp(60 + 70 * sin(f * s.n * 5 + 3 * sin(f * s.n * 2 + r * .05)) * (.4 + k) + 120 * exp(-((k - .28) ** 2) * 30) + 40 * k - 90 * exp(-k * 16), 14, 235); }
                 else p = BRASS << 8 | (r > r0 + 3 ? 60 : s.hollow ? r < r0 + 1.6 ? 255 : 30 : 210);
                 chambers[at + i] = p;

@@ -3,7 +3,7 @@
  * SITE_URL=http://127.0.0.1:8796/ node tests/shooter-finale.browser.cjs   PART=runs one part, BROWSER=webkit uses Safari's engine, SHOTS=folder keeps the pictures.
  */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
-const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS,PHASES=['x2','xl','xg','x3'];
+const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS,PHASES=['x2','xl','xg','xs','x3'];
 if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[];
@@ -49,7 +49,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
   await part('phases',async()=>{
    const {context,page}=await open(),stop=id=>page.locator(`.kv-stop[data-value="${id}"]`);assert.equal(await stop('x2').count(),0,'said to nobody');
    await code(page,'paper tube');assert.match(await page.locator('.arcade-code').innerText(),/Behind the Glass is open/i);for(const id of PHASES)assert.equal(await stop(id).count(),1,id);await shot(page,'map');
-   for(const id of PHASES){await stop(id).focus();assert.match(await said(page),/: (Kaleidovoid|Uncle Static|Everybody|Void)$/);await shot(page,`chosen-${id}`);await page.locator('[data-act="from"]').click();await flying(page,id);await page.waitForTimeout(3500);await shot(page,`play-${id}`);assert.equal(await stage(page),id);await toMap(page);}
+   for(const id of PHASES){await stop(id).focus();assert.match(await said(page),/: (Kaleidovoid|Uncle Static|Everybody|Somebody asleep|Void)$/);await shot(page,`chosen-${id}`);await page.locator('[data-act="from"]').click();await flying(page,id);await page.waitForTimeout(3500);await shot(page,`play-${id}`);assert.equal(await stage(page),id);await toMap(page);}
    await context.close();
   });
   await part('first',async()=>{ // each of the four as the very first thing after loading, when none of the late files is there; also when they come slowly

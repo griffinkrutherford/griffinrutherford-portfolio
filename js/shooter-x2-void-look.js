@@ -141,7 +141,7 @@
             const s = b.wake, part = b.hp / b.maxHp; ctx.fillStyle = K; ctx.fillRect(0, 0, W, STRIP); ctx.fillStyle = '#231d3a'; ctx.fillRect(0, STRIP, W, 1); ctx.fillStyle = '#3c3854'; ctx.fillRect(18, 4, 144, 2); ctx.fillStyle = PINK; ctx.fillRect(18, 4, round(144 * clamp(part)), 2);
             [...'VOID'].forEach((c, i) => { const g = window.ShooterLetters.letter(c, '#e8ecff', 2, K), x = 53 + i * 21, y = 9 + (calm || !s ? 0 : round(sin(t * 1.3 + i * 1.7) * (1 + s.wild))); if (b.entering <= 0 || i / 4 < (1 - b.entering) * 1.4) { ctx.drawImage(g, x, y); if (c === 'O') { ctx.fillStyle = PINK; ctx.fillRect(x + 5 + round(((b.ship ?? 90) - 90) / 60), y + 5, 2, 2); } } });
         }
-        return {draw, over, top, eye: () => shown, shard, bar, prepare: () => { art ||= make(); return art.body.prepare(); }};
+        return {draw, over, top, eye: () => shown, shard, bar, prepare: () => { art ||= make(); return art.body.prepare(); }, get body() { art ||= make(); return art.body; }};
     }
     return {create, trace};
 });

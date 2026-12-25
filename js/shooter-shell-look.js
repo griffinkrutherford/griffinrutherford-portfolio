@@ -125,10 +125,12 @@
         const CLOUD = (() => { const n = 64, m = new Float32Array(n * n), at = (x, y, s) => { const i = floor(x), j = floor(y), a = smooth(x - i), b = smooth(y - j), h = (p, q) => hash(((p % s) + s) % s, ((q % s) + s) % s + s * 7); return lerp(lerp(h(i, j), h(i + 1, j), a), lerp(h(i, j + 1), h(i + 1, j + 1), a), b); }; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) m[y * n + x] = at(x / 16, y / 16, 4) * .62 + at(x / 6.4, y / 6.4, 10) * .38; return m; })();
         const BUBBLES = Array.from({length: 22}, (_, i) => [hash(i, 1), hash(i, 2), hash(i, 3)]), GRID = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
         let wet = null, wetAt = -1;
-        function inside(t) { // all that is behind the glass
+        /* kept: a picture W x H of whoever hangs in it, painted before; null: nobody does any more. Left out, it is painted here. */
+        function inside(t, kept) { // all that is behind the glass
             if (!wet) wet = M.board(T.r - T.l, T.low - T.top - 1, canvas); if (wetAt === t) return wet.canvas; wetAt = t; const X0 = T.l, Y0 = T.top + 1, b = wet, sway = sin(t * .5) * 1.5, breath = sin(t * 1.05); skin.clear();
-            mask.paint(skin, {x: round(90 + sway), y: round(129 + breath * 1.3), size: 33, mood: moods.asleep, t: t * .5, wild: 1.2, light: 1.02}); skin.edge(M.WORDS.bottle[0]);
-            for (const [x, u] of [[70, 77], [112, 105]]) for (let y = 71; y < 101; y++) { const k = (y - 71) / 30, X = round(lerp(x, u + sway, k)), link = y % 6 < 4; for (let i = -2; i < 3; i++) if (link ? abs(i) === 2 || y % 6 === 0 || y % 6 === 3 : i === 0) skin.put(X + i, y, BRASS, i < 0 ? .9 : .55, 0); } // chains
+            if (kept) { const dx = round(sway), dy = round(breath * 1.3); for (let y = 82; y < 178; y++) for (let x = 50; x < 130; x++) skin.px[(y + dy) * W + x + dx] = kept[y * W + x]; }
+            else if (kept !== null) { mask.paint(skin, {x: round(90 + sway), y: round(129 + breath * 1.3), size: 33, mood: moods.asleep, t: t * .5, wild: 1.2, light: 1.02}); skin.edge(M.WORDS.bottle[0]); }
+            if (kept !== null) for (const [x, u] of [[70, 77], [112, 105]]) for (let y = 71; y < 101; y++) { const k = (y - 71) / 30, X = round(lerp(x, u + sway, k)), link = y % 6 < 4; for (let i = -2; i < 3; i++) if (link ? abs(i) === 2 || y % 6 === 0 || y % 6 === 3 : i === 0) skin.put(X + i, y, BRASS, i < 0 ? .9 : .55, 0); } // chains
             for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
                 const gx = x + X0, gy = y + Y0, i = gy * W + gx, here = skin.px[i], s = (gx + .5 - 90) / 44, k = y * b.w + x, l = here ? ((here & 255) * .3 + (here >> 8 & 255) * .55 + (here >> 16 & 255) * .15) / 255 : 0;
                 if (gy < T.level) { if (here) b.px[k] = here; else b.put(x, y, 'bottle', .15 + .08 * (1 - s * s), .9); continue; } if (gy === T.level) { b.put(x, y, 'bottle', .86 - abs(s) * .2, 0); continue; } if (gy === T.level + 1) { b.put(x, y, 'bottle', .5, .4); continue; }
@@ -176,9 +178,9 @@
         function eye(t) { if (!looking) looking = M.board(29, 29, canvas); if (lookedAt === t) return looking.canvas; lookedAt = t; for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) { const dx = x - 14, dy = y - 14, r = hypot(dx, dy) / 10; if (r > 1.4) continue; const a = atan2(dy, dx) / TAU * 8, k = abs(a - round(a)) * 2, q = r * 3 + k * .9 - t * .35, n = ((floor(q) % 4) + 4) % 4; looking.put(x, y, r > 1 ? 'blue' : r < .22 ? 'dark' : r < .34 ? 'bone' : ['sea', 'gold', 'blue', 'coral'][n], r > 1 ? .75 : r < .22 ? 0 : r < .34 ? .95 : .7 + .1 * (q - floor(q)), .4); } return looking.show(); }
 
         const SEEDS = [[58, 66], [88, 58], [118, 70], [44, 104], [70, 100], [108, 104], [136, 110], [58, 128], [124, 130], [96, 152], [46, 162], [136, 172], [84, 186]];
+        const near = (x, y) => { let best = 0, far = 1e9; x += 7 * (noise(x * .16, y * .16) - .5) + 3 * (hash(floor(x / 3), floor(y / 3)) - .5); y += 7 * (noise(x * .16 + 40, y * .16) - .5); for (let i = 0; i < SEEDS.length; i++) { const [u, v] = SEEDS[i], e = i === 9 ? hypot((x - u) / 1.45, (y - v) / 1.15) : hypot(x - u, y - v); if (e < far) { far = e; best = i; } } return best; };
         function open(ctx, t, more = {}) {
             put(ctx, hall(true), 0, 0); alive(ctx, t, .56); const d = round(sin(t * .7) * 1.5);
-            const near = (x, y) => { let best = 0, far = 1e9; x += 7 * (noise(x * .16, y * .16) - .5) + 3 * (hash(floor(x / 3), floor(y / 3)) - .5); y += 7 * (noise(x * .16 + 40, y * .16) - .5); for (let i = 0; i < SEEDS.length; i++) { const [u, v] = SEEDS[i], e = i === 9 ? hypot((x - u) / 1.45, (y - v) / 1.15) : hypot(x - u, y - v); if (e < far) { far = e; best = i; } } return best; };
             const face = () => mask.paint(skin, {x: 90, y: 121, size: 50, mood: moods.charming, t: 2, wild: .6});
             const back = broken('back', face, near, [{x: -42, y: -14, a: -.7, dim: .62}, null, {x: 48, y: 10, a: .8, dim: .62}, null, null, null, null, null, null, null, null, null, null], 3), fore = broken('fore', face, near, [null, null, null, {x: -28, y: 26, a: -.5}, null, null, null, {x: -34, y: 88, a: -1.1}, null, {x: 38, y: 38, a: kiln ? .1 : .82}, null, null, null], 4);
             back.forEach((c, i) => c && put(ctx, c, 0, i ? -d : d)); if (more.body) more.body(ctx, 82, 112, 43); fore.forEach((c, i) => c && i !== 9 && put(ctx, c, 0, i === 3 ? -d : 0));
@@ -186,7 +188,7 @@
             shadow(ctx, 14, 258, 18); shadow(ctx, 70, 267, 54); shadow(ctx, 159, 262, 16); put(ctx, cast.door(0, true), -3, 216); put(ctx, cast.moth(0, true), 6, 34); put(ctx, cast.umbrella(1, true), 139, 216); put(ctx, cast.choir(3), 38, 241);
         }
         const SCENES = {asleep, whole, cracked, open};
-        return {scene: (ctx, name, t, more) => SCENES[name](ctx, t, more), whole, cast, mask};
+        return {scene: (ctx, name, t, more) => SCENES[name](ctx, t, more), whole, cast, mask, moods, parts: {hall, inside, latchOver, alive, shadow, string, clip, tape, crack, eye, seam, near, once, T}}; // parts: what shooter-x2-shell-look.js moves about in the fight
     }
     return {create, MOODS};
 });

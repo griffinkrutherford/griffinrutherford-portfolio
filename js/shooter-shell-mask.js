@@ -92,7 +92,9 @@
             const up = y < 0; return hypot(x, y / (h * (up ? 1.1 : side > 0 ? .55 : .85) + 1e-4)) ** 1 * (abs(x) > 1 ? 1.2 : 1);
         }
 
-        function paint(to, s) {
+        /* pace: after so many rows it stops for a while, so that a face can be painted over several pictures. Nobody else may paint with the same brushes until it is done. */
+        function paint(to, s) { for (const _ of painting(to, s)); }
+        function* painting(to, s, pace = 0) {
             const {x: X, y: Y, size, t = 0, mood: m, wild = 1, light = 1, shine = 1, kiln = false} = s, A = size, B = size * 1.3, w = floor(A * 1.08) + 3, h = floor(B) + 3, W = w * 2 + 1, H = h * 2 + 1, face = plan(m, t, wild), fine = 1 / A;
             const id = (i, j) => (j + h) * SIDE + i + w;
             for (let j = 0; j < H; j++) { field.fill(-9, j * SIDE, j * SIDE + W); mark.fill(0, j * SIDE, j * SIDE + W); inked.fill(0, j * SIDE, j * SIDE + W); }
@@ -110,7 +112,7 @@
             for (let i = 0; i < 6; i++) { const a = (i - 2.5) * .37 + .04, u = sin(a) * .74, v = .06 + cos(a) * .77, big = .25 + .035 * (i % 2); const room = smooth((v - face.mouth(u) - face.gape(u) - .06) / .12); if (room > .25 && (!kiln || i < 4)) hook(u, v, big * room, -a * .75 + .15 * sway(i + 9), i & 1 ? 1 : -1, kiln ? 4 : 2); }
 
             const fu = .06, fv = -.55; // the middle of the kaleidoscope
-            for (let j = -h; j <= h; j++) { const v0 = (j + .5) / B; for (let i = -w; i <= w; i++) {
+            for (let j = -h; j <= h; j++) { if (pace && !((j + h) % pace)) yield; const v0 = (j + .5) / B; for (let i = -w; i <= w; i++) {
                 const u0 = (i + .5) / A, a = wide(v0); if (abs(u0) >= a) continue;
                 const rr = u0 * u0 / (a * a || 1) * (1 - v0 * v0) + v0 * v0, u = u0 + wild * .012 * sin(v0 * 5 + t * .8), v = v0 + wild * .012 * sin(u0 * 4.4 - t * .7);
                 let z = .92 * sqrt(max(0, 1 - rr));
@@ -123,7 +125,7 @@
                 z += .09 * exp(-((u / .24) ** 2 + ((v - .82) / .13) ** 2));
                 field[id(i, j)] = z;
             } }
-            for (let j = -h; j <= h; j++) { const v0 = (j + .5) / B; for (let i = -w; i <= w; i++) {
+            for (let j = -h; j <= h; j++) { if (pace && !((j + h) % pace)) yield; const v0 = (j + .5) / B; for (let i = -w; i <= w; i++) {
                 const n = id(i, j), z = field[n]; if (z < -5) continue; const at = q => field[q] < -5 ? z - .12 : field[q], gx = (at(n + 1) - at(n - 1)) * A * .5, gy = (at(n + SIDE) - at(n - SIDE)) * A * .5, l = 1 / sqrt(gx * gx + gy * gy + 1), nx = -gx * l, ny = -gy * l, nz = l;
                 const u0 = (i + .5) / A, u = u0 + wild * .012 * sin(v0 * 5 + t * .8), v = v0 + wild * .012 * sin(u0 * 4.4 - t * .7);
                 const lit = max(0, nx * -.46 + ny * -.42 + nz * .78), spec = max(0, nx * -.3 + ny * -.38 + nz * .875) ** 60, back = max(0, nx * .75 + ny * .5 - .3) * .5;
@@ -162,7 +164,7 @@
                 to.put(X + i, Y + j, ink, tone, grain);
             } }
         }
-        return {paint, plan, hole};
+        return {paint, painting, plan, hole};
     }
     return {create, board, mix, MOODS, KILN, INKS, WORDS, BLACK, wide, clamp, lerp, smooth, hash};
 });

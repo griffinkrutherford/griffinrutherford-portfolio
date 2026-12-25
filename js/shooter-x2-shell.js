@@ -77,14 +77,14 @@
 
     function join(api, s) {
         if (!s.bag.length) { s.bag = [...KINDS]; for (let i = s.bag.length - 1; i > 0; i--) { const k = floor(api.random() * (i + 1)); [s.bag[i], s.bag[k]] = [s.bag[k], s.bag[i]]; } }
-        const kind = s.bag.pop(), first = here(s).reduce((n, o) => n + o.side, 0) || (api.random() < .5 ? 1 : -1), side = [-Math.sign(first), Math.sign(first)].find(v => free(s, kind, v)); if (!side) return;
+        const kind = s.bag.pop(); if (here(s).some(o => o.kind === kind)) return; const first = here(s).reduce((n, o) => n + o.side, 0) || (api.random() < .5 ? 1 : -1), side = [-Math.sign(first), Math.sign(first)].find(v => free(s, kind, v)); if (!side) return;
         const [x, y] = CREW[kind].home(side), hp = CREW[kind].hp * by(api, .7, 1, 1.1, 1.2); s.crew.push({kind, side, x: 90 + side * 130, y, hx: x, hy: y, hp, state: 'come', t: 0, at: 0, n: 0, hurt: 0, way: null, call: null});
     }
     /* Shot often enough, it gives up and goes. Nobody here is destroyed. */
     function leave(o) { o.state = 'gone'; o.at = 0; o.way = null; if (o.call) o.call.off = true; o.call = null; }
     /* The moth comes down through the place where the ship is now, and that whole way is marked first. */
     const along = (w, k) => { const q = 1 - k; return [q * q * w[0] + 2 * q * k * w[2] + k * k * w[4], q * q * w[1] + 2 * q * k * w[3] + k * k * w[5]]; };
-    function route(api, s, o) { const {ship} = api.g, side = free(s, 'moth', -o.side, o) ? -o.side : o.side, [x, y] = CREW.moth.home(side), u = clamp(ship.x, 24, 156), v = clamp(ship.y, 212, 238); o.to = side; o.way = [o.x, o.y, 2 * u - (o.x + x) / 2, 2 * v - (o.y + y) / 2, x, y]; }
+    function route(api, s, o) { const {ship} = api.g, side = free(s, 'moth', -o.side, o) ? -o.side : o.side, [x, y] = CREW.moth.home(side), u = clamp(ship.x, 24, 156), v = clamp(ship.y, 212, 238); o.to = side; o.lasts = lasts(api, 'moth'); o.way = [o.x, o.y, 2 * u - (o.x + x) / 2, 2 * v - (o.y + y) / 2, x, y]; }
     const lasts = (api, kind) => { const v = CREW[kind].lasts || .3; return Array.isArray(v) ? v[api.level] : v; };
 
     function crew(api, s, dt) {
@@ -121,21 +121,22 @@
     function torn(api, s, o) { const site = s.sites[o.site]; site.torn++; site.k = 0; s.mendIn = by(api, 8, 7, 6, 5.5); }
 
     /* ---------- The boss ---------- */
-    const fresh = (seed, kiln) => ({seed, kiln, age: 0, awake: 0, tubes: TUBES.map(([x, y]) => ({x, y, hp: 1, full: 1, hurt: 0, cut: 0})), drain: 0, mood: '', warp: 0, gap: 3, row: 0, look: DOWN, crew: [], bag: [], next: .2, turn: 2.6, give: 1, mendIn: 2.6, sites: SITES.map(() => ({k: 0, taped: false, torn: 0})), calls: [], called: 0, word: '', wordT: 0, said: {}, end: null, stuck: 0});
+    const fresh = (seed, kiln) => ({seed, kiln, age: 0, awake: 0, tubes: TUBES.map(([x, y]) => ({x, y, hp: 1, full: 1, hurt: 0, cut: 0})), drain: 0, mood: '', warp: 0, gap: 3, row: 0, look: DOWN, crew: [], bag: [], next: .2, turn: 2.6, give: 1, mendIn: 2.6, sites: SITES.map(() => ({k: 0, taped: false, torn: 0})), calls: [], called: 0, word: '', wordT: 0, said: {}, end: null, stuck: 0, since: 0});
     /* How far the mask has gone from its resting face to that of the attack. All of it is there well before the first shot, and it goes back while it rests. */
     function warp(b, s, dt) {
         const a = b.attack, on = a.state === 'tell' || a.state === 'fire' && a.p < .92; if (a.state === 'tell' && MOODS[a.id]) { if (s.mood !== MOODS[a.id]) { s.mood = MOODS[a.id]; s.warp = 0; } }
         s.warp = clamp(s.warp + (on && s.mood ? dt / .6 : -dt / .7));
     }
     function boss(look) {
-        const shell = {id: 'shell', x: 0, y: 0, w: 90, h: 120, weak: true}, idle = [{id: 'smile', tell: 1, length: 1, rest: 1, step() {}}];
+        const shell = {id: 'shell', x: 0, y: 0, w: 90, h: 120, weak: true}, idle = [...ORDER[0], 'leak'].map(id => ({id, tell: 1.3, length: 1, rest: 1, step() {}})); // start() puts the real ones in; these tell the ears what there will be
         return {
             id: 'xs', name: 'The Shell', line: 'Somebody is asleep.', w: 100, h: 130, enter: 2.6, trick: true, slow: true, whole: true, checkpoint: 1, fills: () => true, cue: () => 'xs', roof: () => ROOF,
             move(t, phase, out) { out.x = X; out.y = Y; },
+            tells: (id, level) => [TELL[level], TELL[level]],
             phases: [{hp: 100, parts: [shell], attacks: idle}, {hp: 60, parts: [shell], attacks: idle}, {hp: 60, parts: [shell], attacks: idle}],
             start(api) {
                 const {boss: b, g} = api, n = b.phase, s = b.wake ||= fresh(api.random(), api.level === 3);
-                b.attacks = n ? ORDER[n - 1].map(id => attack(id, api.level)) : [leak(api.level)]; b.attack.id = b.attacks[0].id; s.mood = ''; s.warp = 0;
+                s.since = s.age; b.attacks = n ? ORDER[n - 1].map(id => attack(id, api.level)) : [leak(api.level)]; b.attack.id = b.attacks[0].id; s.mood = ''; s.warp = 0;
                 if (!n) { const hp = by(api, 4.5, 5.5, 6, 6.5); for (const q of s.tubes) q.hp = q.full = hp; g.outcome = ''; g.safety = false; g.checkpoint = {id: g.stage.id, part: 0, score: g.score, danced: 0}; }
                 if (n === 1) { s.drain = api.half ? 1 : 0; for (const q of s.tubes) q.cut ||= 9; }
                 for (const o of s.crew) if (o.state === 'tell' || o.state === 'act') { o.state = 'stay'; o.at = 0; o.call = null; if (o.way) o.way = null; } s.turn = 3;
@@ -146,7 +147,7 @@
                 if (!b.phase) {
                     if (!s.awake) { a.state = 'rest'; a.t = 0; s.stuck += dt; if (s.stuck > SELF) s.awake = dt; return; }
                     s.awake += dt; for (const q of s.tubes) { q.hurt = max(0, q.hurt - dt * 5); if (q.cut) q.cut += dt; }
-                    if (a.state === 'rest') s.told = false; else if (!s.told) { s.told = true; const cut = s.tubes.filter(q => q.cut), list = cut.length ? cut : s.tubes, most = by(api, 1, 2, 2, 3), {from} = b.attacks[0]; from.length = 0; for (let i = floor(api.random() * list.length), n = 0; n < min(most, list.length); n++) { const q = list[(i + n) % list.length]; from.push([q.x, q.y]); } }
+                    if (a.state === 'rest') s.gathers = false; else if (!s.gathers) { s.gathers = true; const cut = s.tubes.filter(q => q.cut), list = cut.length ? cut : s.tubes, most = by(api, 1, 2, 2, 3), {from} = b.attacks[0]; from.length = 0; for (let i = floor(api.random() * list.length), n = 0; n < min(most, list.length); n++) { const q = list[(i + n) % list.length]; from.push([q.x, q.y]); } }
                     if (s.tubes.every(q => q.cut)) api.endPhase(); return;
                 }
                 s.give = min(b.maxHp * .06, s.give + b.maxHp / LEAST[api.level] * dt); warp(b, s, dt); crew(api, s, dt); if (b.phase === 2) { mend(api, s, dt); if (b.hp < b.maxHp * .8) say(s, "PLEASE. IT ISN'T READY."); }
@@ -175,7 +176,7 @@
                 consider(X, Y + 50, 0, 70, -1); for (const o of s.crew) if (o.state !== 'gone' && o.state !== 'come' && o.x > 9 && o.x < 171) consider(o.x, o.y, 0, o.kind === 'glove' ? 120 : 66, -1);
             },
             dangers(g, danger) {
-                const s = g.boss.wake; if (!s) return; for (const o of s.crew) if (o.way) { const long = [2.3, 2, 1.8, 1.6][g.level], from = o.state === 'act' ? o.at / long : 0, wait = o.state === 'act' ? 0 : o.wait - o.at; if (wait > .7) continue; for (let k = from; k <= min(1, from + (1.1 - wait) / long); k += .04) { const [x, y] = along(o.way, k); if (y > 180) danger(x, y, 0, 0, 13, 10, 900); } }
+                const s = g.boss.wake; if (!s) return; for (const o of s.crew) if (o.way) { const long = o.lasts, from = o.state === 'act' ? o.at / long : 0, wait = o.state === 'act' ? 0 : o.wait - o.at; if (wait > .7) continue; for (let k = from; k <= min(1, from + (1.1 - wait) / long); k += .04) { const [x, y] = along(o.way, k); if (y > 180) danger(x, y, 0, 0, 13, 10, 900); } }
             },
             draw(ctx, b, t, calm) { look?.draw(ctx, b, t, calm); }, over(ctx, b, t, calm) { look?.over(ctx, b, t, calm); }, top(ctx, b) { look?.top(ctx, b); }, eye: () => look?.eye() || null, bar: (ctx, b, color, t, calm) => look ? (look.bar(ctx, b, t, calm), true) : false
         };

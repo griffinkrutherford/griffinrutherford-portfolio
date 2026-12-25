@@ -50,9 +50,9 @@ test('whoever only flies about, or does nothing, has the whole ending', () => { 
 test('what is broken stays broken after the last ship', () => { for (const wall of [1, 2, 3, 4]) { const g = make('x2', {half: wall}); for (let i = 0; i < 900; i++) { g.lives = 9; g.step({move: 0, climb: 0, drag: 0, lift: 0}); g.drain(); } assert.equal(g.boss.wake.solved, wall); assert.equal(g.boss.phase, wall >= 3 ? 1 : 0); } });
 test('lost three times in a row, every fight goes on from its mark each time', () => {
     const lose = g => { for (let i = 0; i < 60 * 30 && g.state !== 'over'; i++) { if (g.ship.dead <= 0) { g.ship.safe = 0; g.lives = 0; g.ship.dead = .01; } g.step({}); g.drain(); } assert.equal(g.state, 'over'); };
-    for (const difficulty of LEVELS) for (const [id, half] of [['x2', 1], ['x2', 2], ['xl', true], ['xg', false], ['x3', false]]) {
+    for (const difficulty of LEVELS) for (const [id, half] of [['x2', 1], ['x2', 2], ['xl', true], ['xg', false], ['xs', false], ['xs', true], ['x3', false]]) {
         const g = make(id, {difficulty, half}), at = `${difficulty}, ${id} ${half}`; for (let i = 0; i < 300; i++) { g.lives = 9; g.step({}); g.drain(); }
-        if (id === 'x2') g.checkpoint = {id, part: 0, score: 700, danced: 0, wall: half}; else if (id === 'xl') g.checkpoint = {id, half: true, score: 700}; // as it is when that wall or phase has just been reached
+        if (id === 'x2') g.checkpoint = {id, part: 0, score: 700, danced: 0, wall: half}; else if (id === 'xl' || half) g.checkpoint = {id, half: true, score: 700}; // as it is when that wall or phase has just been reached
         const mark = {...g.checkpoint}, phase = g.boss.phase; assert.equal(mark.id, id, at);
         for (const time of [1, 2, 3]) {
             lose(g); assert.equal(g.checkpoint?.id, id, `${at}, loss ${time}`); assert.equal(g.checkpoint.wall, mark.wall, `${at}, loss ${time}`); g.retry();
@@ -61,12 +61,12 @@ test('lost three times in a row, every fight goes on from its mark each time', (
         }
     }
 });
-test('the four phases follow each other, in practice and in a run, and every one of them can be started by itself', () => {
+test('the five phases follow each other, in practice and in a run, and every one of them can be started by itself', () => {
     for (const practice of [true, false]) {
         const g = make('xl', {practice}), pilot = pilots.create(), way = ['xl']; while (g.time < 900 && !['done', 'ending', 'over'].includes(g.state)) { g.lives = 9; g.step(pilot.fly(g)); g.drain(); if (g.stage.id !== way.at(-1)) way.push(g.stage.id); }
-        assert.deepEqual(way, ['xl', 'xg', 'x3']); assert.equal(g.state, practice ? 'done' : 'ending'); assert.equal(g.outcome, 'free');
+        assert.deepEqual(way, ['xl', 'xg', 'xs', 'x3']); assert.equal(g.state, practice ? 'done' : 'ending'); assert.equal(g.outcome, 'free');
     }
-    for (const id of ['x2', 'xl', 'xg', 'x3']) { const g = make(id); for (let i = 0; i < 2400; i++) { g.lives = 9; g.step({}); g.drain(); } assert.equal(g.stage.id, id); assert(g.boss.on && g.boss.entering <= 0, id); }
+    for (const id of ['x2', 'xl', 'xg', 'xs', 'x3']) { const g = make(id); for (let i = 0; i < 2400; i++) { g.lives = 9; g.step({}); g.drain(); } assert.equal(g.stage.id, id); assert(g.boss.on && g.boss.entering <= 0, id); }
 });
 test('Uncle Static has a mark in the middle: lost after it, the fight goes on from there', () => {
     const g = make('xl'), pilot = pilots.create(); while (g.boss.phase < 3 && g.time < 200) { g.lives = 9; g.step(pilot.fly(g)); g.drain(); } assert.equal(g.checkpoint.id, 'xl');

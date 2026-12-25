@@ -76,15 +76,15 @@
             'f4ffd0 c8ff6b ff7fd1 8a1f7a', 'f0fcff 98d8ff 5478e0 2a2c80',
             'c4ccff 8f86ff', 'ffe8bc e4a060',
             'ffe7a3 b48cff', 'c8fff0 3cbcac'),
-        /* The same programme on the kitchen set: mint enamel, chrome, and a tube that glows amber. */
+        /* The same programme on the kitchen set: sea-green enamel, chrome, and a tube that glows amber. */
         xl: from(
-            'e8b070 b87840 824a28 54301c 2a1610', 'e4fcec 9cdcc4 58a494 326864 183a3e',
-            'c8e4dc 86b4b4 4a7480 28465a 142438', 'fce8c0 dcb074 98703c 5c4028 302018',
+            'e8b070 b87840 824a28 54301c 2a1610', 'adbfb3 648f7f 316057 1c3f3c 091e21',
+            'c8e4dc 86b4b4 4a7480 28465a 142438', 'efdcb6 cea56c 8c6737 583d26 302018',
             '1c3448', '442c1c',
-            'fff0b0 e0b050 a06c28 5c3a18', 'ffffff ccd6e8 8894b0 485470',
-            'd8b48c 8c5a3c 5a3226 341c1c', 'ffc4b4 d46c5c 8c3c44 4c2028',
-            'fbfff2 d6eadc 9cbcb8 5e8290 33495e 182234', 'fffcf0 fae4b8 d8b47c 9c7048 5c3c30 2c1a1c',
-            '8a7aa8 5c4c7c', '88b4a8 4c7c78',
-            'c8503c', '2c84b8')
+            'fff0b0 e0b050 a06c28 5c3a18', 'efefef afb8c7 6d778e 384158',
+            'd8b48c 8c5a3c 5a3226 341c1c', 'e3aea0 9e4f43 65292f 3b171e',
+            'fbfff2 d6eadc 9cbcb8 5e8290 33495e 182234', 'fffef3 f9e3b7 d4b079 a0734a 603f32 2c1a1c',
+            '8a7aa8 5c4c7c', '66897f 365b58',
+            'c8503c', '297daf')
     };
 });

@@ -55,7 +55,8 @@ window.ArcadeView = (() => {
     function machine(id) {
         if (machines.has(id)) return machines.get(id);
         const list = patient(async () => { const response = await fetch(at(id, 'cabinet.json')); if (!response.ok) throw new Error(`Missing: ${id}`); return response.json(); });
-        const picture = patient(async () => { const image = new Image(); image.alt = ''; image.draggable = false; image.fetchPriority = 'low'; image.src = at(id, 'play.avif'); await image.decode(); return image; });
+        const picture = patient(() => new Promise((done, fail) => { const image = new Image(); image.alt = ''; image.draggable = false; image.fetchPriority = 'low'; image.onload = () => done(image); image.onerror = () => fail(new Error(`Missing: ${id}`)); image.src = at(id, 'play.avif'); }))
+            .then(image => image.decode().then(() => image)); // one that is here and cannot be opened will not open a second time either
         const both = Promise.all([list, picture]); machines.set(id, both); both.catch(() => machines.delete(id));
         return both;
     }

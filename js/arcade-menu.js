@@ -137,9 +137,12 @@
         const drawn = () => look[m.name];
         m.words = selector => screen.querySelector(selector)?.textContent.trim() || '';
 
+        // The choice of view is not offered where the machine has no room (css/arcade-view.css).
+        const offered = el => !el.matches('[data-view-choice], [data-act="view"]') || getComputedStyle(el.closest('.arcade-view') || el).display !== 'none';
+        const controls = () => [...screen.querySelectorAll('button, input')].filter(el => !el.closest('[hidden], .luna-card') && offered(el));
         /* A locked button hears no press, but what lies round it does: `body` is what is laid where the drawing has it. */
         function collect() {
-            m.items = [...screen.querySelectorAll('button, input')].filter(el => !el.closest('[hidden], .luna-card'))
+            m.items = controls()
                 .map(el => ({el, body: el.disabled && el.parentElement.matches('[data-act]') ? el.parentElement : el, act: el.dataset.act || '', value: el.dataset.value || '', text: el.textContent.trim(), box: null}));
         }
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
@@ -225,6 +228,7 @@
             hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); sheet.remove(); },
             fit() {
                 if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
+                if (controls().length !== m.items.length) { collect(); m.at = -1; } // a phone was turned
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
                 m.W = size.W; m.H = size.H; m.tap = Math.ceil((m.H * pixel < 200 ? 32 : 44) / pixel - .01); // on a phone the glass of a machine is a hand's breadth: there 32 is what fits
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});

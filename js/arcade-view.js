@@ -82,6 +82,7 @@ window.ArcadeView = (() => {
         const crown = unit => innerWidth < 700 && innerHeight > innerWidth ? Math.min(1, (innerWidth - 16) / (view.sign * unit)) : 1;
         function layout() {
             const [w, h] = game.screen, [wide, high] = sheet.screen, step = 1 / (devicePixelRatio || 1), W = innerWidth, H = innerHeight, strip = view.strip || 0, metre = (h + strip) / high;
+            if (view.high && W > H && H <= view.high) return null; // an upright glass on a phone held sideways would be a stamp: there the game has the whole screen (css/arcade-view.css hides the choice)
             if (stretched()) { // the machine as wide as the phone, and its glass as tall as the sign and the panel leave it
                 const snap = v => Math.round(v / step) * step, gw = snap(W * .93), unit = gw / wide, above = (view.reach[0] + view.crown) * crown(unit) - view.crown, rest = H - 6 - (above + view.grow[2] - high) * unit, gh = snap(Math.min(gw * 2, rest)), cy = snap((rest - gh) / 2 + 6 + above * unit), left = snap((W - gw) / 2);
                 return {unit, size: Math.max(1, Math.floor(unit * high / h / step + .01)) * step, left, top: cy - high * unit / 2, gw, gh, cx: left + gw / 2, cy, extra: gh - high * unit};
@@ -107,7 +108,7 @@ window.ArcadeView = (() => {
             const now = wanted && !!sheet && !view.plain?.includes(state) && !(tall() && ['playing', 'paused', 'scene'].includes(state));
             if (now) {
                 dialog.dataset.view = 'cabinet'; dialog.removeAttribute('data-full'); // the machine takes the place of a phone's full screen
-                place = layout(); if (place) dialog.dataset.glass = place.gw < 420 ? 'tiny' : place.gw < 900 ? 'small' : 'large';
+                place = layout(); if (!place && !on) { delete dialog.dataset.view; dialog.removeAttribute('data-tall'); refit(); } if (place) dialog.dataset.glass = place.gw < 420 ? 'tiny' : place.gw < 900 ? 'small' : 'large';
             }
             if (!now || !place) { if (on) { on = false; place = null; delete dialog.dataset.view; dialog.removeAttribute('data-tall'); side.removeAttribute('style'); for (const act in view.keys) actor(act)?.removeAttribute('style'); rest(); refit(); } return; }
             const {unit, size, left, top, gw, gh, cx, cy, extra = 0} = place, q = crown(unit), low = y => cy + y * unit + (y > 0 ? extra : 0), edge = cy + view.crown * unit, box = sheet.close.box, [wide, high] = sheet.screen, css = (el, x, y, w, h) => Object.assign(el.style, {left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`}), dots = v => Math.round(v * devicePixelRatio) / devicePixelRatio;

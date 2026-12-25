@@ -73,6 +73,9 @@ const fs=require('node:fs');
     let {context,page,asked}=await open(game,{viewport:{width,height},deviceScaleFactor,hasTouch:true});await play(page,game);await page.waitForTimeout(600);assert.equal(await view(page,game),'standard','small windows start in the standard view');assert.equal(asked.length,0,'and fetch nothing for the other');await context.close();
     ({context,page}=await open(game,{view:'cabinet',viewport:{width,height},deviceScaleFactor,hasTouch:true}));await play(page,game);
     // In the machine the maze is made for its glass from the first level on, also on a phone held upright.
+    if(game==='shooter'&&height<=480){ // an upright glass would be far too small here: the whole screen, and no choice that cannot be kept
+     await settled(page,game,'standard');assert.equal(await page.locator('.kv-dialog :is([data-view-choice], [data-view-switch], [data-act="view"]):visible').count(),0,'sideways there is no choice of view');const box=await page.locator(GAMES[game].canvas).boundingBox();assert(box.height>=height*.9,`sideways the game has the whole height, not ${box.height}`);await page.screenshot({path:`${out}/${game}-${width}x${height}.png`});await context.close();continue;
+    }
     await settled(page,game,'cabinet');const seen=await check(page,game,`${game} on ${width}x${height}`);if(game==='maze'&&width<450){assert(seen.tall,`${width}: a tall glass`);assert(seen.dark[2]>=width*.9,`${width}: the glass fills the width, not ${seen.dark[2]}`);assert(seen.canvas[2]+seen.wide/seen.ratio>seen.dark[2],`${width}: one whole pixel more would not fit (${seen.canvas[2]} of ${seen.dark[2]})`);};await page.screenshot({path:`${out}/${game}-${width}x${height}.png`});await context.close();
    }
   },

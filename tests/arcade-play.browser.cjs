@@ -4,7 +4,7 @@
  * GAME=maze|shooter, HAND=keys|finger|pad and VIEW=cabinet|standard narrow it down.
  */
 const {chromium,webkit}=require('playwright');
-const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),throughWarning=require('./through-warning.cjs');
+const assert=require('node:assert/strict'),fs=require('node:fs'),throughWarning=require('./through-warning.cjs');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium,browser=await engine.launch({headless:true,...(engine===chromium?{channel:'chromium',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']}:{})});
  const root=process.env.SITE_URL||'http://127.0.0.1:8796/',out=process.env.SCREENSHOT_DIR||'/tmp/arcade-play-review',way=process.env.VIEW||'cabinet';fs.mkdirSync(out,{recursive:true});
@@ -13,8 +13,8 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
   const finger=hand==='finger',context=await browser.newContext(finger?{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true}:{viewport:{width:1440,height:900}}),page=await context.newPage(),{dialog}=GAMES[game];
   await throughWarning(page);page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack);});await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.addInitScript(([g,v,pad])=>{localStorage.setItem('arcadeGame',g);localStorage.setItem('arcadeView',v);localStorage.setItem('mazeMuted','true');
-   if(pad){const stick={connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};window.standIn=stick;Object.defineProperty(navigator,'getGamepads',{value:()=>[stick]});}},[game,way,hand==='pad']);
-  await page.goto(new URL('index.html',root).href);await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);if(game==='shooter')await page.addScriptTag({path:path.join(__dirname,'../js/shooter-pilot.js')});
+   if(pad){const stick={connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};window.standIn=stick;Object.defineProperty(navigator,'getGamepads',{value:()=>[stick]});addEventListener('load',()=>setInterval(()=>dispatchEvent(new Event('gamepadconnected')),500));}},[game,way,hand==='pad']);
+  await page.goto(new URL('index.html',root).href);await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);
   await page.locator('#play-game').evaluate(b=>b.click());await page.waitForSelector(`${dialog}[open]`,{timeout:20000});await page.waitForFunction(([d,v])=>(document.querySelector(d).dataset.view||'standard')===v,[dialog,way],{timeout:15000});await page.waitForTimeout(500);
   // In through the menu, with the same hand.
   const press=async n=>{await page.evaluate(i=>{standIn.buttons[i]={pressed:true,value:1};},n);await page.waitForTimeout(90);await page.evaluate(i=>{standIn.buttons[i]={pressed:false,value:0};},n);await page.waitForTimeout(90);};

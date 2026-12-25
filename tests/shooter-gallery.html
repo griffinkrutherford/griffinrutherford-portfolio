@@ -16,7 +16,7 @@
 <p>Ten worlds, a hundred creatures, eleven bosses.</p>
 <div><button id="stop">Stop the music</button><button id="sfx">Play all sounds</button></div>
 <main></main>
-<script src="../js/shooter-letters.js"></script><script src="../js/shooter-dream-enemies.js"></script><script src="../js/shooter-enemies.js"></script><script src="../js/shooter-art.js"></script><script src="../js/shooter-dream-skies.js"></script><script src="../js/shooter-worlds.js"></script><script src="../js/shooter-dream-bosses.js"></script><script src="../js/shooter-last-look.js"></script><script src="../js/shooter-last.js"></script><script src="../js/shooter-bosses.js"></script><script src="../js/shooter-effects.js"></script><script src="../js/shooter-music.js"></script>
+<script src="../js/shooter-letters.js"></script><script src="../js/shooter-dream-enemies.js"></script><script src="../js/shooter-enemies.js"></script><script src="../js/shooter-art.js"></script><script src="../js/shooter-dream-skies.js"></script><script src="../js/shooter-worlds.js"></script><script src="../js/shooter-dream-bosses.js"></script><script src="../js/shooter-last-look.js"></script><script src="../js/shooter-last.js"></script><script src="../js/shooter-second.js"></script><script src="../js/shooter-bosses.js"></script><script src="../js/shooter-effects.js"></script><script src="../js/shooter-music.js"></script>
 <script>
     const W = 180, H = 270, query = new URLSearchParams(location.search), held = query.has('t') ? Number(query.get('t')) : null, calm = query.has('calm'), only = query.get('world');
     const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };

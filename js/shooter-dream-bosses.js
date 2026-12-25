@@ -14,12 +14,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    function bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, DARK, WHITE, WARN}) {
+    function bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, own, ink, DARK, WHITE, WARN}) {
         const DOWN = Math.PI / 2, TAU = Math.PI * 2, {sin, cos, abs, floor, round, hypot, max, min, PI} = Math, BOSSES = {};
         const BIG = {size: 2}, CURL = {turn: .3}, CURL2 = {turn: -.3};
 
         /* ---------- 8. The Good Room: all the furniture nobody was allowed to touch ---------- */
         {
+            own('b8');
             /* Where it stands on each wall, and how it is turned so that its feet are there. */
             const STAND = [{x: 90, y: 57}, {x: 135, y: 104}, null, {x: 45, y: 104}], TURN = [PI, -PI / 2, 0, PI / 2];
             const LIDS = [{id: 'ceiling', wall: 0, x: 90, y: 18, w: 34, h: 18}, {id: 'right', wall: 1, x: 170, y: 104, w: 20, h: 34}, {id: 'left', wall: 3, x: 10, y: 104, w: 20, h: 34}];
@@ -147,7 +148,7 @@
                 for (let a = -far; a <= far; a++) {
                     const u = a / far, lid = round((1 - u * u) * 19), lit = round(lid * clamp(open));
                     if (lid < 1) continue;
-                    const dot = (from, long, colour) => { if (long <= 0) return; ctx.fillStyle = colour; if (flat) ctx.fillRect(ex + a, from, 1, long); else ctx.fillRect(wall === 1 ? ex - from - long : from, ey + a, long, 1); };
+                    const dot = (from, long, colour) => { if (long <= 0) return; ctx.fillStyle = ink(colour); if (flat) ctx.fillRect(ex + a, from, 1, long); else ctx.fillRect(wall === 1 ? ex - from - long : from, ey + a, long, 1); };
                     dot(0, lid + 2, DARK); dot(0, lid, abs(a) % 5 === 2 ? '#d8909c' : '#f0b4b0'); dot(max(0, lid - 2), 2, WHITE);
                     if (lit > 1) { dot(0, lit, '#fff6e0'); const s = Math.sqrt(max(0, 60 - a * a)); if (s > 1) dot(0, min(lit, round(s + 3)), looking ? '#ff8a3c' : '#c05a34'); if (abs(a) < 4) dot(1, min(lit - 1, 6), DARK); }
                     else if (abs(a) % 6 === 0) dot(lid, 4, '#f0b4b0');
@@ -157,6 +158,7 @@
 
         /* ---------- 9. The Last Word: a mouth. What it says can be sent back to it ---------- */
         {
+            own('b9');
             const LIP = ['#e8dcf4', '#b494c4', '#7e5a96', '#523468', '#2a143c'], TOOTH = ['#fffbe8', '#efe0b0', '#c0a470', '#745a48'], WORDS = [['STAY', 'MORE', 'CLOSER', 'OPEN'], ['LISTEN', 'SWALLOW', 'AGAIN', 'HUNGRY']], HURT = 6, FRAMES = 6;
             const inner = open => 2 + open * 27, art = once(() => Array.from({length: FRAMES}, (_, n) => {
                 const open = n / (FRAMES - 1), gapY = inner(open), high = 17 + open * 23;

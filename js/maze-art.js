@@ -7,44 +7,51 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    /* Left halves, 11 x 22. */
+    /* Left halves, 11 x 22. second: the colors each of them wears on the highest difficulty, and nowhere else. */
     const BOSSES = [{ // The Landlord: a safe that wears a hat and keeps what it is given
         rows: [
             '....KKKKKKK', '....KSKKKKK', '....KSKKKKK', '....KSKKKKK', '....RRRRRRR', '..KKKKKKKKK', '..kkkkkkkkk', '.kLLLLLLLLL', 'kLBBBBBBBBB', 'kLBkkkkkkkk', 'kLBkGGGGGGG',
             'kLBkGWWWGGG', 'kLBkGWPWGGg', 'kLBkGWWWGgk', 'kLBkGGGGGgR', 'kLBkGKKGGGg', 'kLBkKKKKKKG', 'kLBkGKKKKKK', 'kLBkkkkkkkk', '.kBBBBBBBBB', '..kkkkkkkkk', '..kDDDk....'
-        ], colours: {K: '#1f1626', S: '#6a5878', R: '#ffc53d', k: '#2a1020', L: '#ff9db5', B: '#c2395f', D: '#7d2340', G: '#b9c3d6', g: '#7a86a0', W: '#ffffff', P: '#24135c'}
+        ], colours: {K: '#1f1626', S: '#6a5878', R: '#ffc53d', k: '#2a1020', L: '#ff9db5', B: '#c2395f', D: '#7d2340', G: '#b9c3d6', g: '#7a86a0', W: '#ffffff', P: '#24135c'},
+        second: {K: '#2a1d3c', S: '#8a78a8', R: '#ff8a5c', k: '#0c2420', L: '#c4f0ac', B: '#2f8f5c', D: '#1d5a44', G: '#f2cc68', g: '#b98a34', W: '#ffffff', P: '#123c34'}
     }, { // Avalanche
         rows: [
             '......WWWWW', '....WWWWWWW', '...WWWWLWWW', '..WWWLWWWWW', '..WWWWWWWWW', '.WWKKKWWWWW', '.WWWKKKKWWW', '.WWWWWKKKWW', 'WWWWWPPWWWW', 'WWLWWPPWWWW', 'WWWWWWWWWWW',
             'WWWWWWWWOOO', 'WWWWWWWWWOO', 'WLWWKWWWWWO', '.WWWWKKKKKK', '.WWWWKWKWKW', '.LWWWWKKKKK', '..LWWWWWWWW', '..LLWWWLWWW', '...LLWWWWWW', '....LLLLWWW', '......LLLLL'
-        ], colours: {W: '#f4faff', L: '#a9cdf0', K: '#2a3a66', P: '#1c2550', O: '#ff9d3d'}
+        ], colours: {W: '#f4faff', L: '#a9cdf0', K: '#2a3a66', P: '#1c2550', O: '#ff9d3d'},
+        second: {W: '#ffd0b8', L: '#ee8ea0', K: '#5a2846', P: '#3c1836', O: '#3ca4ec'}
     }, { // The Mothership
         rows: [
             '....F......', '...F.F.....', '.......F...', 'DD......F..', 'DLDD.....FB', 'DLLLDD...BB', 'DLYYLLD.BBB', 'DLYKYLLDBEE', 'DLYYLLLDBEE', '.DLLLLLDBEE', '.DLLLLDDBBB',
             '..DLLLDDBSB', '...DDDDBSSS', '..DLLLDDBBB', '.DLLYLLDBSS', '.DLYKYLDBSS', '.DLLYLLDBBB', '..DLLLD.BSS', '...DDD..BBB', '.........BS', '.........BB', '..........B'
-        ], colours: {F: '#f4e07a', D: '#5c4a86', L: '#a48bd6', Y: '#f4e07a', K: '#241a3d', B: '#6d5637', S: '#b5936a', E: '#ff5a4a'}
+        ], colours: {F: '#f4e07a', D: '#5c4a86', L: '#a48bd6', Y: '#f4e07a', K: '#241a3d', B: '#6d5637', S: '#b5936a', E: '#ff5a4a'},
+        second: {F: '#ffd0dc', D: '#a83c70', L: '#ff9cbc', Y: '#fff2a4', K: '#3c1634', B: '#8c6a28', S: '#f8dc84', E: '#ff5a4a'}
     }, { // The Foreman
         rows: [
             '......YYYYY', '....YYYHHYY', '...YYYYHHYY', '...YYYYYYYY', '.YYYYYYYYYY', '.OOOOOOOOOO', '...LBBBBBBB', '...LKKKKBBB', '...LKRRKBBB', '...LKRRKBBB', '...LBBBBBBK',
             '...LBKKKKKK', 'LL.LKKBKKBK', 'LBLLBBBBBBB', 'LBBLBYYYYYY', '.BBLBYKYKYK', '...LBYYYYYY', '...DBBBBBBB', '..KKKKKKKKK', '.KSKSSKSSKS', '.KSKSSKSSKS', '..KKKKKKKKK'
-        ], colours: {Y: '#ffd23f', H: '#fff3a6', O: '#d99a10', L: '#c9d3df', B: '#8493a6', D: '#4d5a6b', K: '#1d222b', R: '#ff4a2e', S: '#5b6675'}
+        ], colours: {Y: '#ffd23f', H: '#fff3a6', O: '#d99a10', L: '#c9d3df', B: '#8493a6', D: '#4d5a6b', K: '#1d222b', R: '#ff4a2e', S: '#5b6675'},
+        second: {Y: '#b4ec50', H: '#f0ffc4', O: '#6c9c2c', L: '#bcd0ff', B: '#5c7ccc', D: '#304684', K: '#171c34', R: '#ff8a3c', S: '#566a9c'}
     }, { // Sol
         rows: [
             '..........O', '..O.......O', '...O......Y', '...YO..YYYY', '....YYYYYYY', '....YYHHHHH', '...YYHHHHHH', '...YHHHHHHH', '..YYHKKKHHH', '..YHHHKKKHH', 'OOYHHWWPHHH',
             '..YHHWPPHHH', '..YHHHHHHHH', '..YYHHHHHHH', '...YHHKHHHH', '...YYHKKKKK', '....YYHHKKK', '....YYYYYYY', '...YO..YYYY', '...O......Y', '..O.......O', '..........O'
-        ], colours: {O: '#ff7a1a', Y: '#ffb01f', H: '#ffe06a', K: '#7a2d08', W: '#ffffff', P: '#2b1230'}
+        ], colours: {O: '#ff7a1a', Y: '#ffb01f', H: '#ffe06a', K: '#7a2d08', W: '#ffffff', P: '#2b1230'},
+        second: {O: '#3c7cf0', Y: '#78c0ff', H: '#dcf6ff', K: '#24408c', W: '#ffffff', P: '#141c48'}
     }, { // Luna, the moon: a whole picture, not a half
         whole: true,
         rows: [
             '........BBBBBB........', '.....BBBBLLLBBB.......', '....BBLLLLLBB.........', '...BLLLLLLB...........', '..BLLLLLLB............', '..BLLCLLB.......W.....', '.BLLLLLLB.............', '.BLLLLLB......W.W.....',
             'BBLLKKLB..............', 'BLLLLKKKB.............', 'BLLLLWWPB.............', 'BLLLLWPPB.............', 'BLLLLLLLB.............', 'BBLCLLLLLB............', '.BLLLLLKLB............', '.BLLLLLKKKB...........',
             '..BLLLLLLLBB......B...', '..BLLLCLLLLBBB..BBB...', '...BLLLLLLLLLBBBBB....', '....BBLLLLLLLLLBB.....', '......BBBLLLBBBB......', '........BBBBBB........'
-        ], colours: {B: '#7f8cff', L: '#dfe4ff', C: '#aab4f5', W: '#ffffff', P: '#1c1650', K: '#3a3a8a'}
+        ], colours: {B: '#7f8cff', L: '#dfe4ff', C: '#aab4f5', W: '#ffffff', P: '#1c1650', K: '#3a3a8a'},
+        second: {B: '#e07c30', L: '#ffd88c', C: '#f4b058', W: '#ffffff', P: '#401808', K: '#94441c'}
     }, { // Old Father Tick
         rows: [
             '..........G', '.......GGGG', '....GGGDDDD', '...GDDDDDDD', '...GDDWWWWW', '...GDWWWWKW', '...GWWKWWWW', '...GWWWWWWK', '...GWKKWWWK', '...GWWWWWWK', '...GDWWKWWW',
             '...GDDWWWWW', '...GDDDDDDD', '..GGGGGGGGG', '...DLKKKKKK', '...DLKKKKKG', '...DLKKKKKG', '...DLKKKKGG', '...DLKKKGGG', '...DLKKKKGG', '..GGGGGGGGG', '..GG.....GG'
-        ], colours: {G: '#f0b84a', D: '#6b2f1c', L: '#a3532f', W: '#fff4d9', K: '#24110d'}
+        ], colours: {G: '#f0b84a', D: '#6b2f1c', L: '#a3532f', W: '#fff4d9', K: '#24110d'},
+        second: {G: '#d8e4f0', D: '#24508c', L: '#5890d0', W: '#fbfdff', K: '#0e1a34'}
     }];
 
     const FRUIT = {

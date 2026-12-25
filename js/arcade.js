@@ -147,7 +147,7 @@
     for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
     const VERSION = '49';
-    const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
+    const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'second', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160],
             view: {dialog: '.maze-dialog', panel: '.maze-panel', stage: '.maze-stage', side: '.maze-hud', sign: .66, whole: .8, crown: -.206, grow: [-.1, .02, .36], reach: [.336, .262, .21], keep: .7, display: [-.25, -.2055, .5, .04],

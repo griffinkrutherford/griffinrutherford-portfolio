@@ -5,14 +5,18 @@
  * Each one is painted pixel by pixel on a small canvas the first time it is drawn; after that a frame only puts pieces together.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js'), require('./shooter-last.js'), require('./shooter-x2.js'), require('./shooter-x2-bosses.js')); else root.ShooterBosses = make(root.ShooterDreamBosses, root.ShooterLast, root.ShooterX2);
-})(typeof self !== 'undefined' ? self : this, function (after, last, x2, behind) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js'), require('./shooter-last.js'), require('./shooter-x2.js'), require('./shooter-second.js'), require('./shooter-x2-bosses.js')); else root.ShooterBosses = make(root.ShooterDreamBosses, root.ShooterLast, root.ShooterX2, root.ShooterSecond);
+})(typeof self !== 'undefined' ? self : this, function (after, last, x2, SECOND, behind) {
     'use strict';
 
     const DOWN = Math.PI / 2, TAU = Math.PI * 2, {sin, cos, abs, floor, round, hypot, max, min, PI} = Math;
     const clamp = (v, lo = 0, hi = 1) => v < lo ? lo : v > hi ? hi : v;
     const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
     const DARK = '#0a0618', WHITE = '#ffffff', WARN = '#ffe066';
+
+    /* On the highest difficulty everybody wears a second set of colors (shooter-second.js). dress: the set in use while one of them is painted. */
+    let dress = null, worn = false, owner = '';
+    const ink = c => dress && dress[c] || c;
 
     /* ---------- Painting, done once ---------- */
     let newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -24,14 +28,17 @@
     /* fn(x, y) gives a colour or nothing; x and y count from the middle. A dark line is added all round. */
     function paint(w, h, fn, line = DARK) {
         const canvas = newCanvas(w + 2, h + 2), ctx = canvas.getContext('2d'), image = ctx.createImageData(w + 2, h + 2), data = image.data, full = new Uint8Array((w + 2) * (h + 2));
-        const set = (i, c) => { const [r, g, b] = rgb(c); data[i * 4] = r; data[i * 4 + 1] = g; data[i * 4 + 2] = b; data[i * 4 + 3] = 255; };
+        const set = (i, c) => { const [r, g, b] = rgb(ink(c)); data[i * 4] = r; data[i * 4 + 1] = g; data[i * 4 + 2] = b; data[i * 4 + 3] = 255; };
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = fn(x - w / 2 + 0.5, y - h / 2 + 0.5, x, y); if (c) { const i = (y + 1) * (w + 2) + x + 1; full[i] = 1; set(i, c); } }
         if (line) for (let i = 0; i < full.length; i++) if (!full[i] && (full[i - 1] || full[i + 1] || full[i - w - 2] || full[i + w + 2])) set(i, line);
         ctx.putImageData(image, 0, 0);
         return canvas;
     }
-    /* Art is made on first use and kept. */
-    const once = make => { let art = null; return () => art || (art = make()); };
+    /* Art is made on first use and kept, once for each set of colors. own says whose the next pieces are; ready makes one more of them ahead of the fight. */
+    const PIECES = {}, own = id => { owner = id; PIECES[id] = []; };
+    const once = make => { const art = [null, null], get = () => art[dress ? 1 : 0] || (art[dress ? 1 : 0] = make()); PIECES[owner]?.push({get, made: () => !!art[dress ? 1 : 0]}); return get; };
+    const dressed = (id, does) => { const was = dress; dress = worn && SECOND[id] || null; try { return does(); } finally { dress = was; } };
+    const ready = id => dressed(id, () => { const next = PIECES[id]?.find(p => !p.made()); if (next) next.get(); return !next; });
 
     /* ---------- Putting pieces together, every frame ---------- */
     const put = (ctx, art, x, y) => ctx.drawImage(art, round(x - art.width / 2), round(y - art.height / 2));
@@ -45,7 +52,7 @@
     }
     /* An eye. open 0..1; lx, ly say where it looks, each -1..1. */
     function eye(ctx, x, y, rx, ry, open, lx, ly, white, iris, pupil, lid) {
-        x = round(x); y = round(y);
+        x = round(x); y = round(y); white = ink(white); iris = ink(iris); pupil = ink(pupil); lid = ink(lid);
         const high = ry * clamp(open), ir = min(rx, ry) * 0.72, pr = ir * 0.48, ix = lx * (rx - ir) * 0.8, iy = ly * ry * 0.3;
         for (let j = -ry; j <= ry; j++) {
             const half = rx * Math.sqrt(max(0, 1 - (j * j) / (ry * ry + 1))); if (half < 1) continue;
@@ -71,7 +78,7 @@
     }
     /* A soft chain of small blocks from one place to another. */
     function strand(ctx, x, y, length, step, swing, t, shift, size, colour) {
-        ctx.fillStyle = colour;
+        ctx.fillStyle = ink(colour);
         for (let k = 0; k < length; k += step) ctx.fillRect(round(x + sin(k * 0.11 - t * 3 + shift) * swing * k / length), round(y + k), size, step);
     }
     const part = (boss, id) => { for (let i = 0; i < boss.parts.length; i++) if (boss.parts[i].id === id) return boss.parts[i]; return null; };
@@ -83,6 +90,7 @@
 
     /* ---------- 1. Mother Tide: a full moon that swims like a jellyfish ---------- */
     {
+        own('b1');
         const CREAM = ['#ffffff', '#fff3d6', '#ffdcb0', '#ffb59a', '#e58296', '#a8558f'], NIGHT = ['#c9f7ff', '#8fd8f0', '#6a9fe0', '#6a6cc8', '#5a429c', '#3f2670'];
         const CRATERS = [[-14, -14, 6], [10, -20, 4], [18, -6, 5], [-22, 1, 3], [2, -27, 3], [-5, -7, 2]];
         const body = list => once(() => paint(76, 72, (x, y) => {
@@ -132,7 +140,7 @@
                 for (let s = -1; s <= 1; s += 2) {
                     const id = s < 0 ? 'left' : 'right';
                     if (!alive(boss, id) || dying) continue;
-                    ctx.fillStyle = arms[3]; for (let k = 0; k < 4; k++) ctx.fillRect(round(x + s * (31 + k * 2)), round(y + 6 + sin(k + t * 2) * 2), 2, 2);
+                    ctx.fillStyle = ink(arms[3]); for (let k = 0; k < 4; k++) ctx.fillRect(round(x + s * (31 + k * 2)), round(y + 6 + sin(k + t * 2) * 2), 2, 2);
                     put(ctx, night ? shadow() : moonlet(), x + s * 42, y + 2 + (calm ? 0 : sin(t * 2 + s) * 1.5));
                 }
                 const art = night ? dark() : full();
@@ -149,6 +157,7 @@
 
     /* ---------- 2. Ringmaster Pike: a clockwork fish in a top hat, who keeps strict time ---------- */
     {
+        own('b2');
         const BRASS = ['#fff6c8', '#ffd976', '#f0a63c', '#b8681c', '#74381a', '#43201a'], RED = ['#ff9a8a', '#f04a4f', '#a81f4a', '#5c1238'], NAVY = ['#8fd8ff', '#3f86d8', '#24408f', '#161c50'];
         /* gentle: among everybody his scales are worn smooth, for bright ones that bob flash. */
         const WORN = ['#e6b45c', '#dfa952', '#d59c49', '#c98e41', '#ba7e3a', '#a86c33'], PALE = ['#e8c096', '#e0b58a', '#d6a87e', '#ca9a72'];
@@ -222,9 +231,9 @@
                 eye(ctx, x - 15, y - 5, 8, 7, dying ? 0.2 : shut ? 0 : 0.9, look, 0.7, '#fff6e0', '#a81f4a', '#1a0a20', '#b8681c');
                 eye(ctx, x + 15, y - 5, 8, 7, dying ? 0.2 : shut ? 0 : telling(boss) ? 1 : 0.6, look, 0.7, '#fff6e0', '#a81f4a', '#1a0a20', '#b8681c');
                 put(ctx, heart(), x, y + 14);
-                ctx.fillStyle = boss.hurt > 0.4 ? WHITE : telling(boss) ? WARN : '#ff5f6f';
+                ctx.fillStyle = ink(boss.hurt > 0.4 ? WHITE : telling(boss) ? WARN : '#ff5f6f');
                 const r = 4 + (calm ? 0 : 1.4 * abs(cos(t * TAU))); for (let j = -5; j <= 5; j++) { const half = round(Math.sqrt(max(0, r * r - j * j))); if (half) ctx.fillRect(round(x) - half, round(y + 14) + j, half * 2, 1); }
-                ctx.fillStyle = '#43201a'; /* A waxed moustache, of course. */
+                ctx.fillStyle = ink('#43201a'); /* A waxed moustache, of course. */
                 for (let k = 0; k < 6; k++) { const up = k * k * 0.22; ctx.fillRect(round(x) - 6 - k * 3, round(y + 4 - up), 3, 3); ctx.fillRect(round(x) + 3 + k * 3, round(y + 4 - up), 3, 3); }
                 if (telling(boss)) { if (boss.attack.id === 'cymbals') { gather(ctx, x - 44, y + 6, boss.attack.p, t, '#7fe6ff', 16); gather(ctx, x + 44, y + 6, boss.attack.p, t, '#7fe6ff', 16); } else gather(ctx, x, y + 16, boss.attack.p, t); }
             }
@@ -233,6 +242,7 @@
 
     /* ---------- 3. The Index: a book that has started to read you ---------- */
     {
+        own('b3');
         const PAPER = ['#fffdf2', '#f6e8cc', '#dcc49a', '#a8845c'], OLD = ['#eedfc4', '#eadabd', '#e4d3b3', '#dccaa8'], FAINT = ['#cfccc6', '#e6c0a8'], INKS = [['#bfe4ff', '#5fa8f0', '#2f5fc0', '#1c2f78'], ['#ffd0b0', '#ff7a4a', '#c04e48', '#6a1a34']];
         /* gentle: among everybody the page is old and its lines are faint, for clear print that sways flashes. */
         const page = (side, hue, gentle) => paint(50, 58, (x, y, px, py) => {
@@ -299,6 +309,7 @@
 
     /* ---------- 4. The Gardener: one closed eye among all the open ones ---------- */
     {
+        own('b4');
         const PETAL = ['#ffe6fa', '#ff9fe0', '#e84fb8', '#a8288f', '#5c1660'], LEAF = ['#e8ffb0', '#a9e84f', '#4f9a35', '#1f5230'], LATE = ['#fff0c0', '#ffc05a', '#e8703a', '#a03050', '#4a1450'];
         const flower = (list, count, holes) => paint(96, 84, (x, y) => {
             const r = hypot(x, y * 1.12), a = Math.atan2(y, x) / TAU + 1; let c = null;
@@ -336,9 +347,9 @@
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, sway = calm ? 0 : sin(t * 1.1) * 2;
                 /* It hangs from somewhere above. */
-                for (let k = 0; k < y; k += 4) { const sx = round(x + (90 - x) * (1 - k / y) * 0.6 + sin(k * 0.09 + t) * 3 * (1 - k / y)); ctx.fillStyle = DARK; ctx.fillRect(sx - 4, k, 8, 4); ctx.fillStyle = LEAF[k >> 2 & 1 ? 2 : 1]; ctx.fillRect(sx - 2, k, 4, 4); if (k % 24 === 8) { ctx.fillRect(sx + 4, k - 2, 6, 4); ctx.fillRect(sx - 10, k + 4, 6, 4); } }
+                for (let k = 0; k < y; k += 4) { const sx = round(x + (90 - x) * (1 - k / y) * 0.6 + sin(k * 0.09 + t) * 3 * (1 - k / y)); ctx.fillStyle = DARK; ctx.fillRect(sx - 4, k, 8, 4); ctx.fillStyle = ink(LEAF[k >> 2 & 1 ? 2 : 1]); ctx.fillRect(sx - 2, k, 4, 4); if (k % 24 === 8) { ctx.fillRect(sx + 4, k - 2, 6, 4); ctx.fillRect(sx - 10, k + 4, 6, 4); } }
                 for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') && !dying) {
-                    ctx.fillStyle = LEAF[2]; for (let k = 0; k < 5; k++) ctx.fillRect(round(x + s * (24 + k * 5)), round(y + 6 + k * 1.5 + sway), 5, 3);
+                    ctx.fillStyle = ink(LEAF[2]); for (let k = 0; k < 5; k++) ctx.fillRect(round(x + s * (24 + k * 5)), round(y + 6 + k * 1.5 + sway), 5, 3);
                     put(ctx, bud(), x + s * 52, y + 14 + sway * s); eye(ctx, x + s * 52, y + 12 + sway * s, 6, 5, (t * 0.4 + s) % 1 > 0.93 ? 0 : 1, sin(t) * 0.8, 0.7, WHITE, '#6fc02a', DARK, '#a8288f');
                 }
                 const art = bloom()[dying > 0 ? 2 : boss.phase], grow = boss.entering > 0 ? 1 - smooth(boss.entering) * 0.75 : 1;
@@ -358,6 +369,7 @@
 
     /* ---------- 5. The Architect: a solid that cannot be built, and knows it ---------- */
     {
+        own('b5');
         const COOL = [['#ffffff', '#dfe8ff', '#b4c4ff'], ['#86a0ff', '#6680f0', '#4c62d0'], ['#3a4498', '#2a327c', '#1c2256']], WARM = [['#fffbe8', '#ffe6b0', '#ffc878'], ['#ff8f66', '#f06a50', '#cc4650'], ['#8a2458', '#681c50', '#441444']];
         /* Three bars with 120 degrees between them. Each one passes in front of the next, all the way round. */
         const solid = (faces, turn) => paint(100, 96, (x, y) => {
@@ -414,7 +426,7 @@
                 if (phase < 2) for (let k = phase ? 1 : 0; k < 3; k++) {
                     const id = k === 0 ? 'top' : k === 1 ? 'right' : 'left', lit = open(boss, id); if (phase && !alive(boss, id)) continue;
                     const gx = k === 0 ? 0 : k === 1 ? 34 : -34, gy = k ? 18 : -36; put(ctx, gems()[lit ? 0 : 1], x + gx, y + gy);
-                    if (lit && !phase) { ctx.fillStyle = boss.hurt > 0.4 ? WHITE : WARN; const r = 11 + (calm ? 0 : round(sin(t * 6))); ctx.fillRect(round(x + gx) - r, round(y + gy) - 1, 2, 2); ctx.fillRect(round(x + gx) + r - 2, round(y + gy) - 1, 2, 2); ctx.fillRect(round(x + gx) - 1, round(y + gy) - r, 2, 2); ctx.fillRect(round(x + gx) - 1, round(y + gy) + r - 2, 2, 2); }
+                    if (lit && !phase) { ctx.fillStyle = ink(boss.hurt > 0.4 ? WHITE : WARN); const r = 11 + (calm ? 0 : round(sin(t * 6))); ctx.fillRect(round(x + gx) - r, round(y + gy) - 1, 2, 2); ctx.fillRect(round(x + gx) + r - 2, round(y + gy) - 1, 2, 2); ctx.fillRect(round(x + gx) - 1, round(y + gy) - r, 2, 2); ctx.fillRect(round(x + gx) - 1, round(y + gy) + r - 2, 2, 2); }
                 }
                 if (phase) eye(ctx, x, y - 3, phase > 1 ? 13 : 10, phase > 1 ? 10 : 8, (t * 0.2) % 1 > 0.97 ? 0 : 1, sin(t * 0.9) * 0.6, 0.6, boss.hurt > 0.4 ? '#ffe0a0' : '#fff6e0', '#3a45b8', DARK, '#741f54');
                 if (telling(boss)) gather(ctx, x, y + 28, boss.attack.p, t, '#ffd27a');
@@ -424,6 +436,7 @@
 
     /* ---------- 6. The Choir: five voices, one body, holding the sky shut from the other side ---------- */
     {
+        own('b6');
         const SKIN = ['#ffffff', '#efdcff', '#c9a6f5', '#8f62c8', '#5a3890', '#321c58'];
         const body = once(() => paint(132, 58, (x, y) => {
             let v = null;
@@ -464,13 +477,13 @@
             draw(ctx, boss, t, calm) {
                 const {x, y, dying, phase} = boss, sing = calm ? 0 : sin(t * 4), let_go = smooth(dying * 1.2);
                 for (let i = -5; i <= 5; i++) { const long = (22 + (i * i * 7) % 11 + (calm ? 0 : 3 * sin(t * 1.7 + i))) * (1 - let_go); strand(ctx, x + i * 11 - 2, y + 18, long, 3, 5, calm ? 1 : t * 0.6, i * 1.3, 5, DARK); strand(ctx, x + i * 11 - 1, y + 17, long, 3, 5, calm ? 1 : t * 0.6, i * 1.3, 3, SKIN[i & 1 ? 3 : 4]); }
-                for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') && !dying) { ctx.fillStyle = SKIN[3]; for (let k = 0; k < 5; k++) ctx.fillRect(round(x + s * (50 + k * 2)), round(y - 2 - k * 3), 5, 4); put(ctx, hand()[s < 0 ? 0 : 1], x + s * 58, y - 20 + sing); }
+                for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') && !dying) { ctx.fillStyle = ink(SKIN[3]); for (let k = 0; k < 5; k++) ctx.fillRect(round(x + s * (50 + k * 2)), round(y - 2 - k * 3), 5, 4); put(ctx, hand()[s < 0 ? 0 : 1], x + s * 58, y - 20 + sing); }
                 if (dying > 0) waver(ctx, body(), x, y, dying * 6, t * 0.4, dying); else if (boss.entering > 0.02) waver(ctx, body(), x, y, 0, t, boss.entering); else put(ctx, body(), x, y);
                 for (let k = -2; k <= 2; k++) {
                     const id = k === -2 ? 'v0' : k === -1 ? 'v1' : k === 0 ? 'v2' : k === 1 ? 'v3' : 'v4', wide = open(boss, id) && !boss.entering, mx = round(x + k * 25), my = round(y + 3 + abs(k) * 4), hum = calm ? 0 : sin(t * 9 + k);
                     const h = dying > 0 ? 7 * (1 - dying) : wide ? 7 + hum : 1.4, w = wide || dying ? 6 : 5; if (dying > 0.8) continue;
-                    ctx.fillStyle = SKIN[4]; ctx.fillRect(mx - 6, my - 11, 4, 1); ctx.fillRect(mx + 2, my - 11, 4, 1); ctx.fillRect(mx - 7, my - 10, 1, 1); ctx.fillRect(mx + 6, my - 10, 1, 1);
-                    for (let j = -8; j <= 8; j++) { const q = 1 - j * j / (h * h + 0.6); if (q <= 0) continue; const half = max(1, round(w * Math.sqrt(q))); ctx.fillStyle = DARK; ctx.fillRect(mx - half - 1, my + j, half * 2 + 2, 1); if (half > 2 && abs(j) < h - 1) { ctx.fillStyle = boss.hurt > 0.4 && wide ? WHITE : LIGHT[(k + phase) & 1]; ctx.fillRect(mx - half + 2, my + j, half * 2 - 4, 1); } }
+                    ctx.fillStyle = ink(SKIN[4]); ctx.fillRect(mx - 6, my - 11, 4, 1); ctx.fillRect(mx + 2, my - 11, 4, 1); ctx.fillRect(mx - 7, my - 10, 1, 1); ctx.fillRect(mx + 6, my - 10, 1, 1);
+                    for (let j = -8; j <= 8; j++) { const q = 1 - j * j / (h * h + 0.6); if (q <= 0) continue; const half = max(1, round(w * Math.sqrt(q))); ctx.fillStyle = DARK; ctx.fillRect(mx - half - 1, my + j, half * 2 + 2, 1); if (half > 2 && abs(j) < h - 1) { ctx.fillStyle = ink(boss.hurt > 0.4 && wide ? WHITE : LIGHT[(k + phase) & 1]); ctx.fillRect(mx - half + 2, my + j, half * 2 - 4, 1); } }
                     /* In the last verse something in there looks back. */
                     if (phase === 2 && wide && !dying) { ctx.fillStyle = DARK; ctx.fillRect(mx - 1 + round(sin(t * 0.7) * 1.4), my - 2, 2, 4); }
                 }
@@ -481,6 +494,7 @@
 
     /* ---------- 7. The Other Pilot: your own ship, very large, seen from the wrong side ---------- */
     {
+        own('b7');
         const SHIP = ['......W', '......W', '.....LC', '.....LC', '....LLC', '....LSC', '...ALSS', '...ALSS', 'A..LLSV', 'L.ALSSV', 'LLALSDV', 'LLLSSDS', 'LLSSDDS', 'LSSDD.O', 'LSD...O', 'SD....Y'];
         const at = (cx, cy) => cy < 0 || cy > 15 || cx < 0 || cx > 13 ? '.' : SHIP[15 - cy][cx < 7 ? cx : 13 - cx];
         const FILL = {W: '#6f66d6', C: '#4a3fb8', L: '#2c2468', S: '#1c1648', D: '#120d30', A: '#b03a80', V: '#3a2f8a', O: '#ff9ad0', Y: '#ffe7a3'};
@@ -523,11 +537,11 @@
                 for (let k = 0; k < STARS.length; k++) {
                     const s = STARS[k], out = dying * dying * 3; if (boss.entering > s.p) continue;
                     if (!dying && (s.x < -16 && !alive(boss, 'left') || s.x > 16 && !alive(boss, 'right')) && phase === 0 && (k & 1)) continue;
-                    ctx.fillStyle = (s.p + (calm ? 0 : t * 0.3)) % 1 > 0.6 ? WHITE : '#8f86ff'; const big = dying > 0.2 && k % 3 === 0 ? 2 : 1; ctx.fillRect(round(x + s.x * (1 + out)), round(y + s.y * (1 + out)), big, big);
+                    ctx.fillStyle = ink((s.p + (calm ? 0 : t * 0.3)) % 1 > 0.6 ? WHITE : '#8f86ff'); const big = dying > 0.2 && k % 3 === 0 ? 2 : 1; ctx.fillRect(round(x + s.x * (1 + out)), round(y + s.y * (1 + out)), big, big);
                 }
                 if (phase === 0 && !dying) for (let s = -1; s <= 1; s += 2) if (!alive(boss, s < 0 ? 'left' : 'right')) { ctx.fillStyle = DARK; for (let k = 0; k < 9; k++) ctx.fillRect(round(x + s * (26 + (k * 5) % 12)), round(y - 34 + k * 4), 7, 3); }
                 /* The engines, pointing up. */
-                if (!dying) for (let s = -1; s <= 1; s += 2) { const f = calm ? 8 : 7 + (floor(t * 12) & 1) * 4; ctx.fillStyle = '#ff9ad0'; ctx.fillRect(round(x) + (s < 0 ? -6 : 1), round(y - 48 - f), 5, f); ctx.fillStyle = WHITE; ctx.fillRect(round(x) + (s < 0 ? -5 : 2), round(y - 48 - f / 2), 3, floor(f / 2)); }
+                if (!dying) for (let s = -1; s <= 1; s += 2) { const f = calm ? 8 : 7 + (floor(t * 12) & 1) * 4; ctx.fillStyle = ink('#ff9ad0'); ctx.fillRect(round(x) + (s < 0 ? -6 : 1), round(y - 48 - f), 5, f); ctx.fillStyle = WHITE; ctx.fillRect(round(x) + (s < 0 ? -5 : 2), round(y - 48 - f / 2), 3, floor(f / 2)); }
                 if (dying > 0.5) return;
                 eye(ctx, x, y + 14, 9, 14, boss.entering > 0.3 ? 0 : (t * 0.23) % 1 > 0.97 ? 0 : dying ? 0.5 - dying : telling(boss) ? 1 : 0.7, clamp(((boss.ship || 90) - x) / 40, -1, 1), 0.5, boss.hurt > 0.4 ? '#ffd0ea' : '#eef0ff', '#5ff2ff', '#0a0618', '#4a3fb8');
                 if (telling(boss)) gather(ctx, x, y + 46, boss.attack.p, t, '#5ff2ff');
@@ -537,6 +551,7 @@
 
     /* ---------- 8. The Backdrop: it was behind every sky ---------- */
     {
+        own('final');
         const LOOKS = [['#eafff8', '#8ff5ea', '#2fa8c8', '#1c4a9a'], ['#fff3c4', '#ffb63d', '#e85e5a', '#8a1a58'], ['#fff7e2', '#ff9a6a', '#7a6ae8', '#3a2a90'], ['#f4ffd0', '#c8ff6b', '#ff7fd1', '#8a1f7a']];
         const iris = once(() => LOOKS.map((list, n) => paint(92, 92, (x, y) => {
             const r = hypot(x, y); if (r > 45 || r < 15) return null; const a = Math.atan2(y, x) / TAU + 1, fibre = 0.5 + 0.5 * sin(a * TAU * (24 + n * 4) + 3 * sin(r * 0.25 + n)), ring = 0.5 + 0.5 * sin(r * 0.6 - n + 2 * sin(a * TAU * 3));
@@ -588,10 +603,10 @@
                 /* The iris, only where the lids leave it bare. */
                 const top = max(0, round(47 - high)), tall = min(94 - top, round(high * 2)); if (tall > 1) ctx.drawImage(art, 0, top, 94, tall, ix - 47, iy - 47 + top, 94, tall);
                 const r = 15 + (calm ? 0 : sin(t * 1.4)) - (telling(boss) ? attack.p * 4 : 0);
-                for (let j = -17; j <= 17; j++) { const half = round(Math.sqrt(max(0, r * r - j * j))); if (!half || abs(j) > high) continue; ctx.fillStyle = boss.hurt > 0.4 ? '#3a1a5a' : '#05030e'; ctx.fillRect(ix - half, iy + j, half * 2, 1); }
+                for (let j = -17; j <= 17; j++) { const half = round(Math.sqrt(max(0, r * r - j * j))); if (!half || abs(j) > high) continue; ctx.fillStyle = ink(boss.hurt > 0.4 ? '#3a1a5a' : '#05030e'); ctx.fillRect(ix - half, iy + j, half * 2, 1); }
                 if (high > 14) {
                     /* What it sees: a small page with a few cards on it, and in its last minutes only you. */
-                    ctx.fillStyle = COLOURS[echo & 3];
+                    ctx.fillStyle = ink(COLOURS[echo & 3]);
                     if (phase < 2) { ctx.fillRect(ix - 6, iy - 8, 12, 2); ctx.fillRect(ix - 6, iy - 4, 5, 4); ctx.fillRect(ix + 1, iy - 4, 5, 4); ctx.fillRect(ix - 6, iy + 2, 12, 3); }
                     else { ctx.fillStyle = WHITE; ctx.fillRect(ix - 1, iy - 5, 2, 4); ctx.fillRect(ix - 2, iy - 1, 4, 3); ctx.fillRect(ix - 4, iy + 2, 8, 2); }
                     /* The two stars. */
@@ -602,8 +617,8 @@
                 for (let i = -45; i <= 45; i++) {
                     const u = i / 45, lid = (1 - u * u) * high, cx = x + i * 2; if (cx < -2 || cx > 180) continue;
                     ctx.fillStyle = DARK; ctx.fillRect(cx, round(iy - lid) - 3, 2, 6); ctx.fillRect(cx, round(iy + lid) - 2, 2, 5);
-                    ctx.fillStyle = i & 3 ? '#c4ccff' : WHITE; ctx.fillRect(cx, round(iy - lid) - 1, 2, 2); ctx.fillStyle = '#8f86ff'; ctx.fillRect(cx, round(iy + lid), 2, 1);
-                    if (i % 9 === 0 && abs(i) < 42) { const glow = telling(boss) && attack.id === 'lash' && abs(abs(u) - attack.p) < 0.25; for (let k = 0; k < 5; k++) { ctx.fillStyle = DARK; ctx.fillRect(cx + round(u * k * 5) - 1, round(iy - lid) - 6 - k * 3, 4, 4); ctx.fillStyle = glow ? WARN : k < 3 ? '#c4ccff' : '#8f86ff'; ctx.fillRect(cx + round(u * k * 5), round(iy - lid) - 5 - k * 3, 2, 3); } }
+                    ctx.fillStyle = ink(i & 3 ? '#c4ccff' : WHITE); ctx.fillRect(cx, round(iy - lid) - 1, 2, 2); ctx.fillStyle = ink('#8f86ff'); ctx.fillRect(cx, round(iy + lid), 2, 1);
+                    if (i % 9 === 0 && abs(i) < 42) { const glow = telling(boss) && attack.id === 'lash' && abs(abs(u) - attack.p) < 0.25; for (let k = 0; k < 5; k++) { ctx.fillStyle = DARK; ctx.fillRect(cx + round(u * k * 5) - 1, round(iy - lid) - 6 - k * 3, 4, 4); ctx.fillStyle = ink(glow ? WARN : k < 3 ? '#c4ccff' : '#8f86ff'); ctx.fillRect(cx + round(u * k * 5), round(iy - lid) - 5 - k * 3, 2, 3); } }
                 }
                 for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') && !dying && wide > 0.6) { const px = x + s * 54, k = calm ? 0 : round(2 * sin(t * 2 + s)); put(ctx, lamp(), px, y + 1 + k); }
                 if (telling(boss) && attack.id !== 'blink') gather(ctx, ix, iy + 24, attack.p, t, COLOURS[echo & 3], 26);
@@ -612,9 +627,11 @@
         const ORDER = ['pool', 'pierside', 'margin', 'regard', 'steps', 'verse'], ECHO = id => max(0, ORDER.indexOf(id));
     }
 
-    Object.assign(BOSSES, after.bosses({paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, DARK, WHITE, WARN}), {last: last.boss()});
+    Object.assign(BOSSES, after.bosses({paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, own, ink, DARK, WHITE, WARN}), {last: last.boss()});
+    for (const id of Object.keys(SECOND)) { const def = BOSSES[id], plain = def?.draw; if (plain) def.draw = (ctx, boss, t, calm) => { dress = worn ? SECOND[id] : null; plain(ctx, boss, t, calm); dress = null; }; }
+    owner = '';
     /* Those behind the glass come later (shooter-packs.js): until then there is only the name, for the map. */
     const BEHIND = Object.fromEntries(Object.entries(x2.BOSSES).map(([id, name]) => [id, {id, name}]));
     const join = pack => Object.assign(BEHIND, pack.bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, DARK, WHITE, WARN})); if (behind) join(behind);
-    return {BOSSES, BEHIND, join, prepare(makeCanvas) { newCanvas = makeCanvas; }};
+    return {BOSSES, BEHIND, join, ready, wear(on) { worn = on; }, prepare(makeCanvas) { newCanvas = makeCanvas; }};
 });

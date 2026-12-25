@@ -803,7 +803,7 @@
             const setup = levels.setup(stage, mode, shape);
             maze = setup.maze; game = core.createGame({...setup, seed, ...carry});
             game.timer = carry.score ? 2.6 : 1.7;
-            wear(stage.theme); sound.art = stage.art; sound.voice = sound.voices[stage.art] || null;
+            wear(stage.theme); skin.wear(run.difficulty === levels.DIFFICULTIES.at(-1).key); sound.art = stage.art; sound.voice = sound.voices[stage.art] || null;
             ui.cardName.textContent = `${stage.id} ${stage.name}`; ui.cardHint.textContent = stage.hint;
             if (run.index !== run.first) progress.reach(run.index); // a level opened with a code was not walked to
             ui.cardCode.textContent = codeLine(); ui.cardCode.hidden = !codeLine();

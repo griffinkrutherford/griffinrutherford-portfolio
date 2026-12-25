@@ -6,7 +6,7 @@
 (function () {
     'use strict';
     const core = window.ShooterCore, {W, H, STEP, SHIP_Y, WING, STATES, DIFFICULTIES, CAPSULES} = core;
-    const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES, ASIDE, PLACES} = data, packs = window.ShooterPacks;
+    const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, RULES, ASIDE, PLACES} = data, packs = window.ShooterPacks, bosses = window.ShooterBosses;
     const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual, stronger} = window.ShooterSquad;
     const warning = window.ArcadeWarning, stillMotion = warning.motion('shooter'), fingers = matchMedia('(pointer: coarse)');
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
@@ -411,6 +411,7 @@
 
         function draw(g, time, credits) {
             if (g.world !== world) enter(g.world);
+            bosses.wear(g.difficulty === 'abyss'); if (g.stage.kind === 'boss' && !g.boss.dying) bosses.ready(g.stage.boss); // a second set of colors on the highest difficulty, painted while the stage is announced
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
             sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.shipY = g.ship.y; sight.dark = !!g.rules.dark; sight.faceless = g.stage.id === 'xl';

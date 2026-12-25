@@ -12,7 +12,8 @@
         rows: [
             '.......kkk...', '......kgGGk..', '......kGGok..', '.kkkkkkkGokkk', 'kgggGGGGGGGGG', 'kGGGGGGGGGGGG', 'koooooooooooo', '.kLLRRDRRRDRR', '.kLRRRDRRRDRR', 'kLLRRRRRRRRRR', 'kLRRRRRRRRRRR', 'kLRRRRRRRRRRR', 'kLRRRRRRRRRRR',
             'kLRRRRRRRRRRR', 'kLRkRRRRRRRRR', 'kLkskRRRRRRRR', 'kRRksskkRRRRR', 'kRRRkksskkkkk', 'kRRRRRkkssskk', 'kRRRRRRRkkkss', 'kDRRRRRRRRRkk', '.kDDDDDDDDDDD', '..kkkkkkkkkkk', '...kCCCk.....', '...kbbbk.....'
-        ], colours: {k: '#2c2a1c', R: '#b3a56e', L: '#ded4a0', D: '#7c7148', G: '#8f9a86', g: '#c6d2bc', o: '#59634f', s: '#fff8dc', C: '#8d8468', b: '#4c4632'}
+        ], colours: {k: '#2c2a1c', R: '#b3a56e', L: '#ded4a0', D: '#7c7148', G: '#8f9a86', g: '#c6d2bc', o: '#59634f', s: '#fff8dc', C: '#8d8468', b: '#4c4632'},
+        second: {k: '#241a30', R: '#a86a86', L: '#e8b4bc', D: '#6c3c5c', G: '#7c9cb4', g: '#c0dcec', o: '#44607c', s: '#fff4e4', C: '#84607c', b: '#44304c'}
     };
 
     const FRUIT = {

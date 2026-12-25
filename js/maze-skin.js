@@ -18,11 +18,22 @@ window.createMazeSkin = function (kit) {
     const moment = (look, pose) => { const {art, colours} = figures.of(look); return art[pose].map(rows => figures.standing(rows, colours)); };
     const shut = moment(6, 'shut'), nap = moment(9, 'nap');
     const foiled = (rows, colours) => [0, 3, 7].map(torn => { const w = cast.wrap(rows, colours, torn); return sprite(w.rows, w.colours); });
-    const bosses = art.BOSSES.map(boss => {
-        const rows = boss.whole ? boss.rows : mirror(boss.rows), washed = to => Object.fromEntries(Object.entries(boss.colours).map(([key, c]) => [key, mix(hex(c), to, 0.72)]));
-        const normal = sprite(rows, boss.colours);
-        return {normal, foil: foiled(rows, boss.colours), pale: sprite(rows, washed([230, 234, 255])), turns: [3, 2, 1, 0].map(d => turned(normal, d))};
-    });
+    const portrait = ({rows: half, whole}, colours) => {
+        const rows = whole ? half : mirror(half), washed = to => Object.fromEntries(Object.entries(colours).map(([key, c]) => [key, mix(hex(c), to, 0.72)]));
+        const normal = sprite(rows, colours);
+        return {normal, foil: foiled(rows, colours), pale: sprite(rows, washed([230, 234, 255])), turns: [3, 2, 1, 0].map(d => turned(normal, d))};
+    };
+    const bosses = art.BOSSES.map(boss => portrait(boss, boss.colours));
+    /* On the highest difficulty every boss wears its second set of colors. They are painted once, before the first level that needs them,
+       and put into the same list, so that whoever draws a boss draws the right one. */
+    let first = null, second = null, worn = false;
+    function wear(on) {
+        if (on === worn) return;
+        worn = on; first = first || bosses.slice();
+        if (on && !second) second = [...art.BOSSES.map(boss => portrait(boss, boss.second || boss.colours)), ...own.dream?.seconds() || []];
+        (on ? second : first).forEach((look, i) => { bosses[i] = look; });
+        own.dream?.wear(on);
+    }
     const fruit = Object.fromEntries(Object.entries({...art.FRUIT, ...art.ITEMS}).map(([name, rows]) => [name, sprite(rows, art.PALETTE)]));
     const marks = Object.fromEntries(Object.entries(art.MARKS).map(([name, rows]) => [name, sprite(rows, art.PALETTE)]));
     const RINGS = {A: ['#ffb01f', '#fff3a6'], B: ['#3ce6d0', '#d9fff9'], C: ['#ff6fd0', '#ffe0f4']};
@@ -236,7 +247,7 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
     }
 
     return own = {
-        palette, floor, noise, under, rings, ghost, darkness, effects, slam, fruit, bosses, foiled, foilStep, marks, pressed,
+        palette, floor, noise, under, rings, ghost, darkness, effects, slam, fruit, bosses, wear, foiled, foilStep, marks, pressed,
         wall: name => art.WALLS[name],
         colourOf: kind => kind.boss ? {B: '#ffd93d', L: '#ffffff'} : own.dream?.coloursOf(kind) || figures.of(kind.look).tone,
         /* A still picture of anybody, for the level map. */

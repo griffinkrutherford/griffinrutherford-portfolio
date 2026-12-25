@@ -110,25 +110,36 @@ window.createMazeDreamSkin = function (kit, skin) {
 
     const disc = (size, paint) => { const c = canvasOf(size, size), x = c.getContext('2d'), mid = size / 2; for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const colour = paint(i + 0.5 - mid, j + 0.5 - mid, i, j); if (colour) { x.fillStyle = colour; x.fillRect(i, j, 1, 1); } } return c; };
     /* Wide Awake: a ball of an eye. lid is how much of it has gone to sleep, 0 to 1. */
-    const eyeball = lid => disc(28, (x, y, i, j) => {
+    const LID = {rim: '#33254f', lash: '#8d76b5', lid: '#7a63a5', edge: '#b7a7d6', vein: '#b48ad0', shade: '#cfc2e4', white: '#f6f0ff', ring: '#0f5a66', iris: '#3cc7bd'};
+    /* The same eye on the highest difficulty: up since dawn, with an apricot lid and an iris like a cornflower. */
+    const DAWN = {rim: '#4a2438', lash: '#d89878', lid: '#c47c68', edge: '#f4c8a4', vein: '#e8a498', shade: '#f0d4bc', white: '#fffaec', ring: '#28408c', iris: '#6c94f0'};
+    const eyeball = (lid, ink) => disc(28, (x, y, i, j) => {
         const r = Math.hypot(x, y * 1.12), edge = -12 + lid * 23 + Math.abs(x) * 0.12;
         if (r > 13) return null;
-        if (y < edge) return r > 12 || y > edge - 1.2 ? '#33254f' : (i + j * 2) % 7 === 0 ? '#8d76b5' : '#7a63a5';
-        if (r > 12) return '#33254f';
-        if (y < edge + 1.4) return '#b7a7d6';
+        if (y < edge) return r > 12 || y > edge - 1.2 ? ink.rim : (i + j * 2) % 7 === 0 ? ink.lash : ink.lid;
+        if (r > 12) return ink.rim;
+        if (y < edge + 1.4) return ink.edge;
         const angle = Math.atan2(y, x), vein = r > 7.5 && Math.abs(Math.sin(angle * 5 + r * 0.7)) < 0.2;
-        return vein ? '#b48ad0' : x + y > 11 ? '#cfc2e4' : '#f6f0ff';
+        return vein ? ink.vein : x + y > 11 ? ink.shade : ink.white;
     });
-    const eyes = [0.06, 0.34, 0.6, 0.98].map(eyeball), iris = disc(11, (x, y) => { const r = Math.hypot(x, y); return r > 5.4 ? null : x < -0.6 && y < -0.6 && r > 1.4 && r < 3.4 ? '#ffffff' : r < 2.8 ? '#0d0a22' : r > 4.5 ? '#0f5a66' : '#3cc7bd'; });
     const {STAYED} = own, stayedRows = STAYED.rows.map(row => row + [...row].reverse().join('')), stayedAt = colours => sprite(stayedRows, colours);
-    const stayed = [stayedAt(STAYED.colours), stayedAt({...STAYED.colours, R: '#d2c89a', L: '#f3ecc8'})], stare = disc(8, (x, y) => { const r = Math.hypot(x, y); return r > 4 ? null : r > 3 ? '#2c2a1c' : '#ffffff'; }), pupil = kit.dot('#1b0f2e', 2);
+    const stare = disc(8, (x, y) => { const r = Math.hypot(x, y); return r > 4 ? null : r > 3 ? '#2c2a1c' : '#ffffff'; }), pupil = kit.dot('#1b0f2e', 2);
     const portrait = (picture, extra) => { const c = canvasOf(picture.width, picture.height), x = c.getContext('2d'); x.drawImage(picture, 0, 0); extra(x); return c; };
     const pale = picture => tinted(picture, '#e6eaff', 0.7);
-    const heads = [portrait(eyes[0], x => x.drawImage(iris, 9, 10)), portrait(stayed[0], x => { for (const i of [4, 14]) { x.drawImage(stare, i, 7); x.drawImage(pupil, i + 3, 10); } })];
     /* Foil round something that is not made of rows: any picture's outline, creased. */
     const rowsOf = picture => { const {data} = picture.getContext('2d').getImageData(0, 0, picture.width, picture.height); return Array.from({length: picture.height}, (_, y) => Array.from({length: picture.width}, (_, x) => data[(y * picture.width + x) * 4 + 3] ? 'a' : '.').join('')); };
-    const foilBall = skin.foiled(rowsOf(eyes[0]), {a: '#7a63a5'});
-    heads.forEach((picture, i) => { skin.bosses[7 + i] = {normal: picture, foil: i ? skin.foiled(stayedRows, STAYED.colours) : foilBall, pale: pale(picture), turns: [picture, picture, picture, picture]}; });
+    let ball = null; // the outline of the eye, read once while everything is still being made
+    /* Both of them in one set of colors: their moving parts, and what the list of bosses holds. */
+    function both(ink, coat, light) {
+        const eyes = [0.06, 0.34, 0.6, 0.98].map(lid => eyeball(lid, ink)), iris = disc(11, (x, y) => { const r = Math.hypot(x, y); return r > 5.4 ? null : x < -0.6 && y < -0.6 && r > 1.4 && r < 3.4 ? '#ffffff' : r < 2.8 ? '#0d0a22' : r > 4.5 ? ink.ring : ink.iris; });
+        const stayed = [stayedAt(coat), stayedAt({...coat, ...light})]; ball = ball || rowsOf(eyes[0]);
+        const heads = [portrait(eyes[0], x => x.drawImage(iris, 9, 10)), portrait(stayed[0], x => { for (const i of [4, 14]) { x.drawImage(stare, i, 7); x.drawImage(pupil, i + 3, 10); } })];
+        return {eyes, iris, stayed, list: heads.map((picture, i) => ({normal: picture, foil: i ? skin.foiled(stayedRows, coat) : skin.foiled(ball, {a: ink.lid}), pale: pale(picture), turns: [picture, picture, picture, picture]}))};
+    }
+    const plain = both(LID, STAYED.colours, {R: '#d2c89a', L: '#f3ecc8'}); let {eyes, iris, stayed} = plain, other = null;
+    const second = () => other || (other = both(DAWN, STAYED.second, {R: '#d0a0b4', L: '#fae0e4'}));
+    plain.list.forEach((look, i) => { skin.bosses[7 + i] = look; });
+    const wear = on => { ({eyes, iris, stayed} = on ? second() : plain); };
 
     const looking = (from, to, reach) => { const dx = to.x - from.x, dy = to.y - from.y, far = Math.hypot(dx, dy) || 1, k = Math.min(1, far / 2) * reach / far; return [Math.round(dx * k), Math.round(dy * k)]; };
     const alarm = (place, at, dy) => { place(kit.bar('#ff4a2e', 2, 5), at, 0, dy); place(kit.bar('#ff4a2e', 2, 2), at, 0, dy + 5); };
@@ -457,7 +468,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     Object.assign(skin.fruit, Object.fromEntries(Object.entries(own.FRUIT).map(([name, rows]) => [name, sprite(rows, own.PALETTE)])));
     const LOOKS = {flesh, house, hum};
     return {
-        LOOKS, fieldOf, thinned, warp, paintWall, canvasOf, rgb, mix, css, hash, looking, disc, tinted, mirrored, createPond, ghost, eyes, NIGHT,
+        LOOKS, fieldOf, thinned, warp, paintWall, canvasOf, rgb, mix, css, hash, looking, disc, tinted, mirrored, createPond, ghost, get eyes() { return eyes; }, NIGHT, wear, seconds: () => second().list,
         look: (stage, maze, colours) => LOOKS[stage.art] ? LOOKS[stage.art](stage, maze, colours) : null,
         /* A still picture of anybody, for the level map. */
         face: kind => kind.look > 16 && kind.look < 21 ? remembered[kind.look - 17][0] : null, coloursOf: kind => kind.look > 16 && kind.look < 21 ? figures.of(kind.look - 17).tone : null

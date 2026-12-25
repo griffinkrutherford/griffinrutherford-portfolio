@@ -63,6 +63,11 @@ for step in sheet['turn']:
 touch = strips(sheet['parts'], 'rest', 'part')
 close = sheet['close']
 close['box'] = cut('play.png', 'play.avif', PLAY, close['view'], False)
+# How far the machine reaches to either side of the middle of its glass, at the height of the glass: the score stands beside that.
+front = Image.open(source / 'play.png').convert('RGBA').getchannel('A').point(lambda a: 255 if a > 200 else 0)
+metre, half = front.width / (close['view'][1] - close['view'][0]), sheet['screen'][1] / 2
+band = front.crop((0, round((-half - close['view'][2]) * metre), front.width, round((half - close['view'][2]) * metre))).getbbox()
+close['reach'] = round(max(-close['view'][0] - band[0] / metre, close['view'][0] + band[2] / metre), 4)
 hands = strips(close['parts'], 'play', 'play')
 shutil.copy(source / 'machine.bin', target / 'machine.bin')
 # The small machine for the start screens: marquee, glass and deck, a little brighter because it is so small.

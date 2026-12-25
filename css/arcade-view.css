@@ -1,0 +1,97 @@
+/* Playing inside the arcade machine (js/arcade-view.js) and the switch between the two views. */
+.arcade-view { display: flex; justify-content: center; gap: 0; padding: 4px; }
+.arcade-view .glass-btn { min-width: 116px; } .arcade-view .glass-btn + .glass-btn { margin-left: 4px; }
+:is(.maze-dialog, .kv-dialog) .arcade-view .glass-btn[aria-pressed="false"] { background: #241a3d; }
+:is(.maze-dialog, .kv-dialog) .arcade-view .glass-btn[aria-pressed="true"] { background: #ffd93d; color: #120a24; }
+.arcade-bar .arcade-view, .maze-games .arcade-view, .kv-cabinet .arcade-view { grid-column: 1 / -1; }
+[data-view-switch] > svg { display: block; margin: -3px auto; }
+.arcade-booth { display: none; }
+
+dialog[data-view="cabinet"] { background: #07040f; }
+dialog[data-view="cabinet"]::backdrop { background: #07040f; }
+/* The panel becomes the room the player stands in. */
+dialog[data-view="cabinet"] > :is(.maze-panel, .kv-panel) {
+    position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; max-width: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; animation: none;
+    background: radial-gradient(75% 90% at 50% 45%, rgba(9, 5, 22, .35), rgba(7, 4, 15, .86)), #07040f var(--arcade-room, none) 50% 30% / cover;
+}
+dialog[data-view="cabinet"] > :is(.maze-panel, .kv-panel)::before, dialog[data-view="cabinet"] > :is(.maze-panel, .kv-panel)::after { display: none; }
+dialog[data-view="cabinet"] > :is(.maze-panel, .kv-panel) > .glass-lens { display: none; }
+dialog[data-view="cabinet"] > .is-walking { animation: arcade-walk .42s cubic-bezier(.2, .7, .3, 1); transform-origin: calc(var(--glass-left) + var(--glass-wide) / 2) calc(var(--glass-top) + var(--glass-high) / 2); }
+@keyframes arcade-walk { from { transform: scale(.56); opacity: 0; } 35% { opacity: 1; } }
+dialog[data-view="cabinet"] .arcade-booth { display: block; position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; color: #6c5aa8; }
+.arcade-booth > * { position: absolute; max-width: none; }
+.arcade-booth .arcade-part { background-repeat: no-repeat; }
+/* Light from the game: on the deck in front of it, and faintly on the walls. */
+.arcade-booth-light {
+    left: calc(var(--glass-left) - var(--glass-wide) * .3); top: calc(var(--glass-top) + var(--glass-high)); width: calc(var(--glass-wide) * 1.6); height: calc(var(--glass-high) * .8); opacity: .16;
+    background: radial-gradient(50% 50% at 50% 12%, currentColor, transparent); transition: color 1s linear;
+}
+/* The game's stage lies exactly behind the glass. Half a pixel to spare, so rounding never costs it a whole size. */
+dialog[data-view="cabinet"] :is(.maze-stage, .kv-stage) {
+    position: absolute !important; z-index: 1; left: var(--glass-left); top: var(--glass-top); width: calc(var(--glass-wide) + .5px) !important; height: calc(var(--glass-high) + .5px) !important; min-height: 0; aspect-ratio: auto; border-radius: 0; box-shadow: none !important;
+}
+dialog[data-view="cabinet"] .maze-stage canvas { margin: 0; }
+dialog[data-view="cabinet"]:has(:is(.maze-stage, .kv-stage):focus-visible) .arcade-booth::after { content: ''; position: absolute; left: var(--glass-left); top: var(--glass-top); width: var(--glass-wide); height: var(--glass-high); border-radius: 14px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+/* The drawn menus are the game's picture and stay on the glass. Only a page of plain text may be larger than a small glass. */
+.kv-dialog[data-view="cabinet"]:has(.kv-screen:not([hidden], [data-drawn])) .kv-stage { z-index: 3; overflow: visible; }
+.kv-dialog[data-view="cabinet"] .kv-screen:not([data-drawn]) { inset: auto; left: calc(var(--menu-left) - var(--glass-left)) !important; top: calc(var(--menu-top) - var(--glass-top)); width: var(--menu-wide); height: var(--menu-high); z-index: 5; }
+.maze-dialog[data-view="cabinet"]:not([data-state="playing"], [data-state="scene"]):not(:has(:is(.maze-screens, .maze-overlay)[data-drawn])) .maze-stage { z-index: 3; overflow: visible; }
+.maze-dialog[data-view="cabinet"] .maze-overlay:not([data-drawn]) { width: min(460px, calc(100vw - 28px)); }
+.maze-dialog[data-view="cabinet"] > .maze-panel > .maze-screens { inset: 0; margin: auto; z-index: 5; width: min(1116px, 100% - 24px); height: min(790px, 100% - 20px); border-radius: 24px; background: rgb(var(--glass-base)); box-shadow: 0 30px 80px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .2); }
+
+dialog[data-view="cabinet"] :is(.maze-hud, .kv-side) { position: absolute; z-index: 3; }
+dialog[data-view="cabinet"][data-hud="beside"] :is(.maze-hud, .kv-side) { left: 18px; top: var(--side-top, var(--glass-top)); width: 232px; min-height: var(--glass-high); }
+dialog[data-view="cabinet"][data-hud="beside"] .maze-hud { flex-direction: column; align-items: stretch; justify-content: space-between; }
+dialog[data-view="cabinet"][data-hud="beside"] .maze-stats { display: grid; gap: 14px; }
+/* The score hangs in the dark of the room, without a panel of its own. */
+dialog[data-view="cabinet"][data-hud="beside"] :is(.maze-stats, .kv-stats) { padding: 4px 8px; background: none; box-shadow: none; text-shadow: 0 2px 0 #07040f, 0 0 10px #07040f; }
+dialog[data-view="cabinet"][data-hud="beside"] .maze-tools { display: grid; padding: 4px; }
+dialog[data-view="cabinet"][data-hud="above"] :is(.maze-hud, .kv-side) { left: 0; right: 0; top: 0; width: auto; padding: 8px 12px; background: linear-gradient(rgba(5, 2, 12, .88) 70%, transparent); }
+dialog[data-view="cabinet"] .kv-outside { z-index: 4; }
+dialog[data-view="cabinet"] .kv-keys > div:not(.kv-hold-key) { display: none; } /* only the key that has to be found */
+dialog[data-view="cabinet"] .kv-tools { margin-top: auto; }
+dialog[data-view="cabinet"] .kv-power { position: static; }
+dialog[data-view="cabinet"] :is(.maze-pad, .kv-pad) { position: absolute; z-index: 3; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; margin: 0; }
+.maze-tools [data-view-switch] { min-width: 60px; }
+@media (max-width: 640px) { .arcade-view .glass-btn { min-width: 104px; } }
+
+.arcade-stage.is-leaving { animation: arcade-leave .4s cubic-bezier(.2, .7, .3, 1); }
+@keyframes arcade-leave { from { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .arcade-booth-light { transition: none; } dialog[data-view="cabinet"] > .is-walking, .arcade-stage.is-leaving { animation: none; } }
+.maze-dialog:not([data-state="paused"]) .maze-overlay .arcade-view { display: none; }
+.kv-dialog[data-view="cabinet"][data-hud="above"] .kv-side { display: flex; flex-direction: column; gap: 8px; }
+.kv-dialog[data-view="cabinet"][data-hud="above"] .kv-stats { grid-template-columns: 2.3fr 2.3fr 1.3fr 1.3fr 1.3fr; gap: 6px; padding: 6px 10px 4px; background: none; }
+.kv-dialog[data-view="cabinet"][data-hud="above"] .kv-stats .kv-wide { grid-column: auto; }
+.kv-dialog[data-view="cabinet"][data-hud="above"] .kv-stats div:last-child { display: none; }
+.kv-dialog[data-view="cabinet"][data-hud="above"] .kv-tools { grid-template-columns: 1.5fr 1fr 1fr 1.5fr; gap: 8px; }
+.kv-dialog[data-view="cabinet"][data-hud="above"] .kv-tools .glass-btn { min-width: 0; padding-inline: 4px; }
+@media (max-width: 699px) { .kv-dialog:not([data-view]) .kv-tools { grid-template-columns: repeat(4, 1fr); } dialog[data-view="cabinet"] .kv-pad p { padding: 6px 10px; background: rgba(7, 4, 15, .8); } }
+/* A phone on its side. */
+@media (max-height: 560px) {
+    dialog[data-view="cabinet"][data-hud="beside"] :is(.maze-hud, .kv-side) { top: 8px; min-height: calc(100% - 16px); gap: 8px; }
+    dialog[data-view="cabinet"][data-hud="beside"] .maze-stats { grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 8px 12px 4px; }
+    dialog[data-view="cabinet"][data-hud="beside"] :is(.maze-tools, .kv-tools) { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
+    dialog[data-view="cabinet"][data-hud="beside"] :is(.maze-tools, .kv-tools) .glass-btn { min-width: 0; padding-inline: 4px; }
+    dialog[data-view="cabinet"][data-hud="beside"] :is(.maze-pad, .kv-pad) { left: auto; right: 8px; bottom: 50%; width: 200px; transform: translateY(50%); }
+}
+/* A small glass: the words on it give way to the maze. */
+.maze-dialog[data-view="cabinet"]:is([data-glass="small"], [data-glass="tiny"]) .maze-title-card:not(.is-scene) { top: 3%; gap: 2px; width: max-content; max-width: calc(100% - 16px); padding: 6px 10px 4px; }
+.maze-dialog[data-view="cabinet"]:is([data-glass="small"], [data-glass="tiny"]) .maze-title-card p, .maze-dialog[data-view="cabinet"]:is([data-glass="small"], [data-glass="tiny"]) .maze-title-card p:first-child { font-size: calc(var(--u) * 8); line-height: 1.5; }
+.maze-dialog[data-view="cabinet"][data-glass="tiny"]:not([data-state="paused"]) .maze-ready { top: 88%; }
+/* On a phone the sign is wider than the window: it falls into the dark at both sides instead of being cut. */
+@media (max-width: 699px) {
+    dialog[data-view="cabinet"][data-hud="above"] .arcade-booth::before {
+        content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: var(--glass-top); background: linear-gradient(90deg, #07040f, rgba(7, 4, 15, .55) 5%, transparent 11%, transparent 89%, rgba(7, 4, 15, .55) 95%, #07040f);
+        -webkit-mask: linear-gradient(#000 calc(100% - 26px), transparent); mask: linear-gradient(#000 calc(100% - 26px), transparent);
+    }
+}
+/* The score panel at its tightest (js/shooter.js, trim): with this switch it has four buttons, two and two. */
+@media (min-width: 700px) { .kv-dialog .kv-side[data-trim="3"] .kv-tools { grid-template-columns: 1fr 1fr; } .kv-dialog .kv-side[data-trim="3"] .kv-tools .glass-btn { min-width: 0; padding-inline: 4px; } }
+
+/* The score and the buttons hang in the dark of the room as plain lit words; the machine is the only thing with a body. */
+dialog[data-view="cabinet"] :is(.maze-tools, .kv-tools) .glass-btn {
+    min-width: 44px; min-height: 44px; background: none; box-shadow: none; border: 0; color: #e9e2ff; text-shadow: 0 2px 0 #07040f, 2px 0 0 #07040f, -2px 0 0 #07040f, 0 -2px 0 #07040f;
+}
+dialog[data-view="cabinet"] :is(.maze-tools, .kv-tools) .glass-btn:is(:hover, :focus-visible) { color: #ffd93d; filter: none; outline: none; }
+/* In a menu there is nothing to count and nothing to pause. */
+dialog[data-view="cabinet"]:is([data-state="title"], [data-state="screen"], [data-state="map"], [data-state="modes"], [data-state="more"], [data-state="scores"]) :is(.maze-stats, .kv-stats, [data-act="pause"]) { visibility: hidden; }

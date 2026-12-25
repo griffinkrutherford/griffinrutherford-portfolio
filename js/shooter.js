@@ -1198,7 +1198,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* The room beside the picture, in game pixels: the whole side panel, down to the ship's own height. On a phone it is the bar above, and the
        ship flies in front of the glass (`glass` pixels of it), or what falls from the score could not be dodged. */
     function placeOutside() {
-        const side = ui.side.getBoundingClientRect(), panel = ui.panel.getBoundingClientRect(), stage = ui.stage.getBoundingClientRect(), pixel = parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2, beside = stage.left > side.left + 40;
+        const side = ui.side.getBoundingClientRect(), panel = ui.panel.getBoundingClientRect(), stage = ui.stage.getBoundingClientRect(), pixel = parseFloat(ui.stage.style.getPropertyValue('--pixel')) || 2, beside = side.right <= stage.left + 8;
         const top = side.top, bottom = beside ? Math.min(side.bottom, stage.bottom) : stage.top + 88 * pixel, w = Math.min(176, Math.floor(side.width / pixel)), tall = Math.min(270, Math.max(44, Math.floor((bottom - top) / pixel)));
         const number = ui.score.getBoundingClientRect();
         game.outside.w = w; game.outside.tall = tall; game.outside.line = Math.max(8, Math.round((number.top + number.height / 2 - top) / pixel)); game.outside.glass = beside ? 0 : 88;
@@ -1299,11 +1299,11 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* The panel beside the picture never grows out of the window: first the list of keys goes, then what each fighter does, then the space between. */
     function trim() {
         ui.side.dataset.trim = '0';
-        for (let n = 1; n < 4 && ui.panel.offsetHeight > innerHeight; n++) ui.side.dataset.trim = String(n);
+        for (let n = 1; n < 4 && (ui.dialog.dataset.view ? ui.side.offsetHeight + 16 : ui.panel.offsetHeight) > innerHeight; n++) ui.side.dataset.trim = String(n);
     }
     /* On a phone or a tablet the picture is the screen: the sky runs to every edge, with one line over it. */
     let full = false;
-    const fills = () => !FRAMED.includes(lastPhase());
+    const fills = () => !ui.dialog.dataset.view && !FRAMED.includes(lastPhase());
     /* Where the playfield lies on the stage, in CSS pixels: --play-x, --play-y, --play-w and --play-h. Always 180 to 270, in menus too. */
     function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) for (const el of [ui.stage, ui.dialog]) el.style.setProperty(`--play-${name}`, `${v}px`); ui.dialog.style.setProperty('--pixel', ui.stage.style.getPropertyValue('--pixel')); }
     function fillScreen() {
@@ -1334,9 +1334,9 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         const wide = matchMedia('(min-width: 700px)').matches, style = getComputedStyle(ui.panel), pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight), tall = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), gap = parseFloat(style.rowGap) || 0;
         const spare = Math.ceil(16 / unit) * 2 * unit;
         const roomX = innerWidth - pad - (wide ? ui.side.offsetWidth + gap + spare + (getComputedStyle(ui.pad).gridColumnStart === '3' ? ui.pad.offsetWidth + gap : 0) : 0), roomY = innerHeight - tall - (wide ? innerHeight > 560 ? Math.ceil(6 / unit) * 2 * unit : 0 : ui.side.offsetHeight + 60 + gap * 2);
-        const scale = view.fit(roomX, roomY);
+        const scale = view.fit(...(window.ArcadeView?.room('shooter') || [roomX, roomY])); // in the cabinet view the glass decides
         ui.stage.style.width = `${W * scale}px`; ui.stage.style.height = `${H * scale}px`; placed(0, 0, scale);
-        const spread = wide && W * scale < 250 * unit, picture = canvasElement(); ui.dialog.toggleAttribute('data-spread', spread); ui.panel.style.setProperty('--beside', `${ui.side.offsetLeft + ui.side.offsetWidth + gap}px`);
+        const spread = wide && !ui.dialog.dataset.view && W * scale < 250 * unit, picture = canvasElement(); ui.dialog.toggleAttribute('data-spread', spread); ui.panel.style.setProperty('--beside', `${ui.side.offsetLeft + ui.side.offsetWidth + gap}px`);
         if (wide) trim(); else ui.side.dataset.trim = '0';
         ui.panel.style.setProperty('--below', `${ui.side.offsetTop + ui.side.offsetHeight + gap}px`);
         window.Arcade?.pixels.snap(ui.panel); // a moved stage would hold the menus that lie beside it
@@ -1344,6 +1344,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         snug();
         if (borrowed.out) placeOutside();
         if (!loop.running) view.draw(game || demo.game, 5);
+        menu.fit();
     }
 
     /* Every way into the game leads past the warning. */

@@ -176,7 +176,7 @@ const fs=require('node:fs'),path=require('node:path');
     await page.setViewportSize({width,height});await page.waitForTimeout(500);
     const seen=await page.evaluate(()=>{const screen=document.querySelector('.kv-screen'),mini=screen.querySelector('.arcade-mini'),tall=screen.scrollHeight,box=el=>el.getBoundingClientRect(),name=box(screen.querySelector('.arcade-name')),[a,b]=[...screen.querySelectorAll('.arcade-arrow')].map(box),m=box(mini);
      mini.style.display='none';const without=screen.scrollHeight;mini.style.display='';return {extra:tall-without,clear:!m.width||m.left>=a.right-1&&m.right<=b.left+1,shown:!!m.width};});
-    assert(seen.extra<=1,`${width}: the small machine makes the start screen ${seen.extra} pixels longer`);assert(seen.clear,`${width}: the small machine is clear of the arrows`);if(width===1440)assert(seen.shown);
+    assert(seen.extra<=1,`${width}: the small machine makes the start screen ${seen.extra} pixels longer`);assert(seen.clear,`${width}: the small machine is clear of the arrows`);if(width===1440){assert(seen.shown);assert(await page.locator('.kv-screen').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'the start screen fits');}
    }
    await context.close();
   }

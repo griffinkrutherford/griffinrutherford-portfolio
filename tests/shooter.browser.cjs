@@ -57,6 +57,7 @@ const fs=require('node:fs');
    await page.locator('.kv-screen [data-act="modes"]').click();await page.locator('[data-value="fever"]').click();await page.locator('.kv-screen [data-act="modes"]').click();assert.equal(await page.locator('[data-value="fever"]').getAttribute('aria-pressed'),'true');await page.locator('.kv-screen [data-act="title"]').click();
    await play(page);assert(await page.locator('.kv-stage').evaluate(el=>document.activeElement===el));
    await page.waitForFunction(()=>themes.at(-1)===ShooterWorlds.WORLDS[0].palette.primary,null,{timeout:3000}); // the world lends its colors, a frame later
+   await page.waitForFunction(()=>!document.querySelector('.kv-panel').getAnimations().length); // the walk up to the cabinet is over
    const grid=await page.locator('.kv-stage canvas').evaluate(c=>c.getBoundingClientRect().width*devicePixelRatio/c.width);assert(Math.abs(grid-Math.round(grid))<.02,'whole-number scale');
    const x=()=>game(page,g=>g.ship.x);
    await page.keyboard.down('ArrowLeft');await page.waitForTimeout(300);await page.keyboard.up('ArrowLeft');const left=await x();assert(left<85,`moved to ${left}`);
@@ -100,7 +101,7 @@ const fs=require('node:fs');
   await part('touch',async()=>{
    const {context,page}=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3});
    await title(page);await page.screenshot({path:`${out}/phone-title.png`});await play(page);
-   const inside=async(w,h)=>{for(const b of await page.locator('.kv-tools button:visible, .kv-stage canvas, .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
+   const inside=async(w,h)=>{await page.waitForFunction(()=>!document.querySelector('.kv-panel').getAnimations().some(a=>a.playState==='running'));/* the step towards the machine is over */for(const b of await page.locator('.kv-tools button:visible, .kv-stage canvas, .kv-pad button:visible').evaluateAll(all=>all.map(e=>e.getBoundingClientRect().toJSON())))assert(b.left>=0&&b.right<=w+1&&b.top>=0&&b.bottom<=h+1&&b.height>=44&&b.width>=44,`fits ${w}x${h}: ${JSON.stringify(b)}`);};
    await inside(390,844);
    const x=await game(page,g=>g.ship.x);
    await page.locator('.kv-panel').evaluate(async el=>{const go=(type,x)=>el.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',clientX:x,clientY:780,bubbles:true}));el.setPointerCapture=()=>{};go('pointerdown',200);for(let i=1;i<=10;i++){go('pointermove',200+i*8);await new Promise(r=>setTimeout(r,16));}go('pointerup',280);});

@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   await open();await is(false,'a first visit keeps the moving map');
   await page.locator('.zen-theme-btn').click();await is(true,'the button turns it on');
   await open();await is(true,'it is remembered');
-  for(const other of ['.random-theme-btn','.reset-theme-btn','.rainbow-theme-btn']){await page.locator('.zen-theme-btn').click();await is(true);await page.locator(other).click();await page.waitForTimeout(120);await is(false,`${other} leaves it`);}
+  for(const other of ['.random-theme-btn','.reset-theme-btn','.rainbow-theme-btn']){await page.locator('.zen-theme-btn').click();await is(true);await page.locator(other).click();await page.waitForFunction(()=>!document.documentElement.classList.contains('zen'),null,{timeout:10000});/* the rainbow leaves it with its first step */await is(false,`${other} leaves it`);}
   await page.locator('.zen-theme-btn').click();await page.waitForTimeout(200);await is(true,'it ends the rainbow for good');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);assert.deepEqual(errors,[]);
  }));}finally{await browser.close();}

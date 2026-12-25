@@ -738,11 +738,11 @@
     const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
     const say = text => { ui.status.textContent = text; };
 
-    let full = false; // a phone or a tablet: the maze has the whole screen, under one line
+    let full = false; // a phone or a tablet: the maze has the whole screen, under one line (unless it is played inside its machine)
     /* On large screens the panel hugs the maze at the largest whole-number size that fits, so no part of it stays empty. */
     function sizeStage() {
         if (!gameOpen) return;
-        full = matchMedia('(pointer: coarse)').matches || ui.dialog.hasAttribute('data-menu'); ui.dialog.toggleAttribute('data-full', full);
+        full = !ui.dialog.dataset.view && (matchMedia('(pointer: coarse)').matches || ui.dialog.hasAttribute('data-menu')); ui.dialog.toggleAttribute('data-full', full);
         if (full) { ui.stage.parentElement.style.width = ui.stage.style.height = ''; return; }
         ui.canvas.style.left = ui.canvas.style.top = '';
         const large = matchMedia('(min-width: 769px) and (min-height: 561px)').matches, {W, H} = core.mazes.wide, panel = ui.stage.parentElement;
@@ -790,7 +790,7 @@
     /* carry holds what goes on from the level before: score, lives and the next extra life. */
     function startStage(carry) {
         hideScreens(); hideMenu();
-        const shape = ui.stage.clientHeight > ui.stage.clientWidth * 0.85 ? 'tall' : 'wide', seed = Date.now() & 0xffffff, levels = window.MazeLevels;
+        const shape = window.ArcadeView?.shape('maze') || (ui.stage.clientHeight > ui.stage.clientWidth * 0.85 ? 'tall' : 'wide'), seed = Date.now() & 0xffffff, levels = window.MazeLevels;
         if (carry) {
             const mode = levels.DIFFICULTIES.find(d => d.key === run.difficulty);
             stage = levels.ALL[run.index];

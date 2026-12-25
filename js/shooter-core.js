@@ -808,7 +808,7 @@
         g.retry = () => {
             const from = g.checkpoint; if (g.state !== 'over' || !from) return;
             g.score = from.score; g.lives = mode.lives; ship.dead = 0; ship.ships = 1; ship.halo = false; ship.x = 90; ship.y = SHIP_Y; unlink();
-            begin(from.id, from.wall || !!from.half); ship.safe = 2.6;
+            begin(from.id, from.wall || !!from.half); g.checkpoint ||= from; ship.safe = 2.6; // whoever is lost again before the next mark goes on from the same one
         };
         /* After the ending: the same journey again, a little faster, with everything you earned. */
         g.again = () => { if (g.state !== 'ending') return; g.loop++; g.lives++; g.world = null; begin(STAGES[0].id); };

@@ -8,6 +8,7 @@
     'use strict';
     const {sin, cos, max, floor, round} = Math, W = 180, H = 270, K = '#05030a', PALE = '#ffc4d8', BAND = 9, DARK = 26; // DARK: how bright a sky is on the average, of 255
     const PLAIN = [['petal', 'petal'], ['pane', 'pane'], ['splinter 1', 'glass'], ['rings', 'rings'], ['hexagon', 'hexagon'], ['bead', 'weft']]; // for whoever has no shots of their own
+    const TRAILS = {b1: 21}; // from how far below the middle somebody's pale, thin strands hang: in shadow here, because they sweep across a dark sky and would flicker
     const INKS = ['#c05a8c', '#8a6ad0', '#c08a3c', '#b84a4a'];
 
     function create({clamp, smooth}, G, voids) {
@@ -28,6 +29,7 @@
         function body(q) {
             sheet ||= canvas(W, H).getContext('2d'); sheet.clearRect(0, 0, W, H); on(sheet, q.body, q.body.x, q.body.y);
             if (q.half) { side ||= canvas(W, H).getContext('2d'); side.clearRect(0, 0, W, H); on(side, q.half, q.body.x, q.body.y); const x = round(q.body.x); sheet.clearRect(x, 0, W - x, H); sheet.drawImage(side.canvas, x, 0, W - x, H, x, 0, W - x, H); }
+            const from = TRAILS[q.id]; if (from) { const top = round(q.body.y) + from; sheet.globalCompositeOperation = 'source-atop'; sheet.fillStyle = '#1a1030'; for (let i = 0; i < 6; i++) { sheet.globalAlpha = i < 5 ? .3 + i * .1 : .74; sheet.fillRect(0, top + i, q.half ? round(q.body.x) : W, i < 5 ? 1 : 80); } sheet.globalAlpha = 1; sheet.globalCompositeOperation = 'source-over'; }
             if (q.wrong === 'ink') { sheet.globalCompositeOperation = 'source-atop'; sheet.globalAlpha = .55; for (let y = round(q.body.y) - 98, i = 0; y < 220; y += 14, i++) { sheet.fillStyle = INKS[(i + q.n) % INKS.length]; sheet.fillRect(0, y, W, 14); } sheet.globalAlpha = 1; sheet.globalCompositeOperation = 'source-over'; }
             return sheet.canvas;
         }

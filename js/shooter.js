@@ -78,7 +78,7 @@
     const REST = {W, H, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, flow: 0, held: false};
     function createView(canvas, rim = null) {
         const ctx = canvas.getContext('2d', {alpha: false}), edge = rim?.getContext('2d'), effects = window.ShooterEffects.create();
-        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
+        const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0, faceless: false};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
         let quiet = 1; // how strongly the rings and sparks round the ship show: a third while bullets are near, so that the orb stands out
@@ -86,7 +86,7 @@
 
         const digit = colour => DIGITS.map(rows => bake(rows, k => colour));
         /* One picture of a world, for whoever wants to remember it. */
-        function still(to, world, time) { if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); } sky(to, world, time, .4, {...REST, scroll: time * 16, beat: time, calm: true}); }
+        function still(to, world, time) { if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); } sky(to, world, time, .4, {...REST, faceless: true, scroll: time * 16, beat: time, calm: true}); }
         function enter(next) {
             world = next;
             const {hues, bullet} = world.palette;
@@ -413,7 +413,7 @@
             if (g.world !== world) enter(g.world);
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
-            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.shipY = g.ship.y; sight.dark = !!g.rules.dark;
+            sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.shipY = g.ship.y; sight.dark = !!g.rules.dark; sight.faceless = g.stage.id === 'xl';
             sight.eyes = g.eyes; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.flow = calm ? g.flow * .12 : g.flow; sight.held = !!g.rules.room?.held;
             const {def} = g.boss, whole = g.boss.on && (def.fills ? def.fills(g.boss) : def.whole); // it is the picture
             if (whole) g.boss.still = still;

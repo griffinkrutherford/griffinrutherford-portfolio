@@ -34,7 +34,7 @@
     /* ---------- The things ---------- x, y from -1 to 1; -y points to where everything falls. Each gives [made of, brightness 0..1] or null. */
 
     const dome = (x, y) => { const d = x * x + y * y; return d >= 1 ? 0 : sqrt(1 - d); };
-    /* A petal, narrow where it falls to. The line across it is only a vein, until it opens. */
+    /* A petal of teal glass, narrow where it falls to. The line across it is only a vein, until it opens. */
     function lid(x, y, open) {
         const wide = .8 * sqrt(max(0, 1 - y * y)) * (.74 + .3 * y) * (y < -.6 ? 1 - (-.6 - y) * .5 : 1), ax = abs(x); if (ax > wide) return null;
         const k = max(0, 1 - (ax / .62) ** 2), arc = .16 + .13 * k, up = arc - open * .52 * k, low = arc + open * .2 * k, rim = min(wide - ax, 1 - abs(y));
@@ -43,9 +43,9 @@
             if (r < .25) { if (r < .1 + .03 * (1 - open)) return hypot(ax - .05, y - cy + .08) < .032 ? [BONE, 1] : [PUPIL, .2]; const f = atan2(y - cy, x); return r > .215 ? [INK, .12] : hypot(ax - .09, y - cy + .11) < .04 ? [BONE, 1] : [BRASS, (.42 + .3 * sin(f * 23 + 3 * sin(f * 7)) * (r - .1) * 5 + (y - cy + .1) * 1.1) * (.4 + .6 * shade)]; }
             return [BONE, clamp((.92 * side - .1 * r) * (.3 + .7 * shade) - (r < .29 ? .25 : 0))];
         }
-        const above = y < (up + low) / 2, slit = above ? up - y : y - low; if (slit < .035 && ax < .64) return [WINE, .1];
+        const above = y < (up + low) / 2, slit = above ? up - y : y - low; if (slit < .035 && ax < .64) return [INK, .1];
         const ray = atan2(x, abs(y - arc) + .5), vein = sin(ray * 26) > .86 - (above ? .1 : .25) ? .17 : 0, fold = open > .04 && slit < .3 ? .1 * sin(slit * 40) : 0, edge = rim < .055;
-        return [edge ? BRASS : rim < .16 ? ROSE : SKIN, clamp(edge ? .7 : .24 + .5 * sqrt(clamp(rim / .55)) - (above ? .1 : 0) * y - vein + fold - .16 * exp(-slit * 10), .06, .95)];
+        return [edge ? BRASS : rim < .16 ? VIOLET : SEA, clamp(edge ? .7 : .24 + .5 * sqrt(clamp(rim / .55)) - (above ? .1 : 0) * y - vein + fold - .16 * exp(-slit * 10), .06, .95)];
     }
     function finger(x, y, bend) {
         /* Three bones; each turns a little further than the one before. */

@@ -993,7 +993,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Then why is there still a picture behind the credits?</p>
             <p class="kv-note">${game.score.toLocaleString('en-US')} points so far. This is an ending. You may stop here.</p>
-            <div class="kv-actions">${button('onward', 'Keep flying', '', true)}${button('finish', 'Stop here')}${button('again', `Round ${game.loop + 2}, faster`)}</div>`);
+            <div class="kv-actions">${button('turn', 'Next')}${button('onward', 'Keep flying', '', true)}${button('finish', 'Stop here')}${button('again', `Round ${game.loop + 2}, faster`)}</div>`);
     }
     const TRUE_ENDINGS = {
         free: ['Nobody is missing', 'The dark in the middle was only the hole one looks in through. You left by it, and everyone it ever held fell out behind you, whole.', 'Somewhere a child puts down a cardboard tube and rubs one eye.'],
@@ -1006,7 +1006,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             letGo(); sound.cue('ending'); if (game.outcome === 'free') early = performance.now() + 1000; // there somebody is still flying and firing when it comes
             showScreen('ending', `<h3>${last[0]}</h3><p>${last[1]}</p><p>${last[2]}</p>
                 <p class="kv-note">${game.score.toLocaleString('en-US')} points. That is the real number. It always was.</p>
-                <div class="kv-actions">${button('finish', 'The end', '', true)}${button('again', `Fly on: round ${game.loop + 2}, faster`)}</div>`);
+                <div class="kv-actions">${button('turn', 'Next')}${button('finish', 'The end', '', true)}${button('again', `Fly on: round ${game.loop + 2}, faster`)}</div>`);
             return;
         }
         letGo(); sound.cue('ending');
@@ -1014,12 +1014,19 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Somebody dropped it, and you caught it.</p>
             <p class="kv-note">${game.score.toLocaleString('en-US')} points so far.</p>
-            <div class="kv-actions">${button('again', `Fly on: round ${game.loop + 2}, faster`, '', true)}${button('finish', 'Stop here')}</div>`);
+            <div class="kv-actions">${button('turn', 'Next')}${button('again', `Fly on: round ${game.loop + 2}, faster`, '', true)}${button('finish', 'Stop here')}</div>`);
     }
 
+    /* An ending is told a few rows at a time (js/shooter-menu.js); after the last of them the choice is next. */
+    function turnPage(button) {
+        const {m} = menu; if (!m.pages) return;
+        m.page = (m.page + 1) % m.pages.length; const last = m.page === m.pages.length - 1;
+        button.textContent = last ? 'Read again' : 'Next'; (last ? button.nextElementSibling : button).focus({preventScroll: true});
+    }
     let early = 0; // until then a press was meant for the picture before
     function act(name, value, target, event) {
-        if ((name === 'finish' || name === 'again') && performance.now() < early) return;
+        if (['finish', 'again', 'turn'].includes(name) && performance.now() < early) return;
+        if (name === 'turn') turnPage(target);
         if (name === 'pause') pauseOrPower();
         if (name === 'mute') { sound.muted = !sound.muted; if (borrowed.sound === null) setting('mazeMuted', String(sound.muted)); sound.level(); showMute(); if (state === 'playing') ui.stage.focus(); }
         if (name === 'close') ui.dialog.close();

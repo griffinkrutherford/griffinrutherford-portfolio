@@ -68,9 +68,13 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:
     await page.evaluate(outcome=>{const g=ShooterGame.game;g.score=123450;if(outcome===null)g.begin('7-F');else if(outcome)g.outcome=outcome;g.state='ending';},outcome);
     if(outcome===null){await page.waitForTimeout(800);if(await state(page)!=='ending')await page.keyboard.press('Enter');}
     await page.waitForSelector('.kv-dialog[data-state="ending"]');await page.waitForTimeout(700);await fits(page,`${id}, ${name}`);assert.match(await page.locator('.kv-screen h3').textContent(),head);
-    assert.deepEqual(await page.locator('.kv-screen button.is-laid').evaluateAll(list=>list.map(b=>b.dataset.act)),acts);await shot(page,`ending-${id}-${name}`);
-    if(name==='desktop'){const met=new Set([await focus(page)]);for(const key of ['ArrowDown','ArrowRight','ArrowLeft','ArrowDown']){await page.keyboard.press(key);met.add(await focus(page));}assert.deepEqual([...met].sort(),[...acts].sort(),'the arrows reach every button');}
-    await page.waitForTimeout(1500);/* an ending does not hear a press in its first moments */await press('.kv-screen [data-act="finish"]');assert.notEqual(await state(page),'ending');await done();
+    assert.deepEqual(await page.locator('.kv-screen button.is-laid').evaluateAll(list=>list.map(b=>b.dataset.act)),['turn',...acts]);assert.equal(await focus(page),'turn');await shot(page,`ending-${id}-${name}`);
+    if(name==='desktop'){const met=new Set([await focus(page)]);for(const key of ['ArrowDown','ArrowDown','ArrowRight','ArrowLeft']){await page.keyboard.press(key);met.add(await focus(page));}assert.deepEqual([...met].sort(),['turn',...acts].sort(),'the arrows reach every button');}
+    // Told a few rows at a time: a press turns the page, the last one leads on to the choice, and the page itself always holds every word.
+    await page.waitForTimeout(1500);const whole=await page.locator('.kv-screen p').allTextContents();let turns=0;
+    while(await page.locator('.kv-screen [data-act="turn"]').textContent()==='Next'&&turns<9){await press('.kv-screen [data-act="turn"]');turns++;await shot(page,`ending-${id}-${name}-${turns+1}`);}
+    assert(turns>=2&&turns<6,`${turns} turns`);assert.equal(await focus(page),acts[0],'then the choice');assert.deepEqual(await page.locator('.kv-screen p').allTextContents(),whole);
+    /* an ending does not hear a press in its first moments */await press('.kv-screen [data-act="finish"]');assert.notEqual(await state(page),'ending');await done();
    }
   }
  };

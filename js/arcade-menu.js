@@ -41,14 +41,14 @@
     const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const FACE = "8px 'Portfolio Pixel Display'";
     const glyphs = new Map();
-    /* The font's own 8x8 pixels, on or off: the browser would smooth their edges. */
+    /* The font's own pixels, on or off, and two rows below the line for a g or a y: the browser would smooth their edges. */
     function glyph(letter) {
         const found = glyphs.get(letter);
         if (found) return found;
-        const c = canvas(8, 8), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
+        const c = canvas(8, 10), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
         ctx.font = FACE; ctx.fillStyle = '#fff'; ctx.fillText(letter, 0, 8);
-        const {data} = ctx.getImageData(0, 0, 8, 8), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
+        const {data} = ctx.getImageData(0, 0, 8, 10), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
+        for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
         if (document.fonts.check(FACE)) glyphs.set(letter, runs);
         return runs;
     }
@@ -68,9 +68,9 @@
             box(x, y, w, h, colour) { ctx.fillStyle = colour; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
             put(picture, x, y) { ctx.drawImage(picture, Math.round(x), Math.round(y)); },
             center(picture, x, y) { ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2)); },
-            /* Capitals, 8 pixels each; `edge` draws a dark line around them so that they stay readable over any picture. */
-            text(text, x, y, colour, {align = 'left', size = 1, edge = ''} = {}) {
-                const letters = [...String(text).toUpperCase()], wide = letters.length * 8 * size - size;
+            /* Capitals, 8 pixels each, or with `mixed` as they are written, for longer texts; `edge` draws a dark line around them so that they stay readable over any picture. */
+            text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false} = {}) {
+                const letters = [...(mixed ? String(text) : String(text).toUpperCase())], wide = letters.length * 8 * size - size;
                 x = Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x); y = Math.round(y);
                 const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
                 if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) run(dx * size, dy * size, edge);

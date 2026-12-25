@@ -438,8 +438,9 @@ window.ShooterMenu = (() => {
     /* ---------- How to play: seven things, each shown by the thing itself ---------- */
 
     const NARROW = 11; // from one row of a longer text to the next
-    /* A row to be read on the night: no star shines through its letters. */
-    const say = (pen, row, y, ink, style = PLAIN) => { const size = style.size || 1; pen.box(MID - row.length * 4 * size - 1, y - 1, row.length * 8 * size + 2, 8 * size + 2, NIGHT); pen.text(row, MID, y, ink, style); };
+    const PROSE = {...PLAIN, mixed: true}; // longer texts have small letters
+    /* A row to be read on the night: no star shines through its letters or beside them. */
+    const say = (pen, row, y, ink, style = PLAIN) => { pen.box(2, y - 2, W - 4, 8 * (style.size || 1) + (style.mixed ? 5 : 4), NIGHT); pen.text(row, MID, y, ink, style); };
     /* A switch at the foot of a screen: its name and a small box, filled when it is on. */
     function toggle(pen, m, item, text) {
         const [x, y, w, h] = item.box, on = item === m.items[m.at], wide = text.length * 8 + 13, left = Math.round(x + (w - wide) / 2), ty = y + (h >> 1) - 4, ink = on ? INK : item.el.disabled ? DIM : WHITE;
@@ -521,7 +522,7 @@ window.ShooterMenu = (() => {
             ctx.save(); ctx.beginPath(); ctx.rect(4, top, w, h); ctx.clip(); ctx.translate(MID, mid); LESSONS[m.topic](pen, m, w, h, m.still ? 1 : m.t); ctx.restore();
             for (const y of [top - 1, top + h]) pen.box(4, y, w, 1, RIM); for (const x of [3, 4 + w]) pen.box(x, top, 1, h, RIM);
             }
-            say(pen, item.text, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => say(pen, row, text + i * NARROW, WHITE));
+            say(pen, item.text, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => say(pen, row, text + i * NARROW, WHITE, PROSE));
             for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire'); else if (it.act === 'tube') toggle(pen, m, it, 'CRT');
             back(pen, m);
         }
@@ -570,7 +571,7 @@ window.ShooterMenu = (() => {
                 if (found) wheel(pen, x, at, r, 'drift', m.still ? 3 : m.t + 3, {hole: 14, seed: 17}); pen.disc(x, at, 14, INK); ring(pen, x, at, r, found ? SUN : RIM);
                 if (art.length) art.forEach((picture, i) => pen.center(picture, x + (art.length > 1 ? i * 10 - 5 : 0), at)); else pen.text('?', x + 1, at - 4, DIM, PLAIN); if (art.length && !found) pen.veil(x - 14, at - 14, 29, 29, INK, .5);
             }
-            rows.forEach((row, i) => say(pen, row, top + i * NARROW, on?.act === 'mixture' && chosen.el.classList.contains('is-found') ? WHITE : PALE));
+            rows.forEach((row, i) => say(pen, row, top + i * NARROW, on?.act === 'mixture' && chosen.el.classList.contains('is-found') ? WHITE : PALE, PROSE));
             for (const item of m.items) if (item.act === 'leaf') pressed(pen, m, item);
             back(pen, m);
         }
@@ -599,27 +600,38 @@ window.ShooterMenu = (() => {
             const small = Math.max(7, r >> 1); wheel(pen, -x, foot - small - 1, small, 'fever', m.still ? 3 : m.t * .4 + 3, {seed: 8}); ring(pen, -x, foot - small - 1, small, SUN);
         }
     };
-    const FINAL = ['onward', 'finish', 'again'], page = item => fold(item.el.textContent, item.box[2] - 4);
+    const FINAL = ['onward', 'finish', 'again'], label = item => fold(item.el.textContent, item.box[2] - 4), PAGE = 5;
+    /* What is said, a few rows at a time: whole sentences while they fit, and the points on a page of their own. */
+    function leaves(list) {
+        const pages = [];
+        for (const p of list) {
+            let text = '';
+            for (const sentence of p.textContent.trim().split(/(?<=[.?!]) /)) { const next = `${text} ${sentence}`.trim(); if (text && fold(next, W - 8).length > PAGE) { pages.push({p, rows: fold(text, W - 8)}); text = sentence; } else text = next; }
+            pages.push({p, rows: fold(text, W - 8)});
+        }
+        return pages.flatMap(({p, rows}) => Array.from({length: Math.ceil(rows.length / PAGE)}, (_, i) => ({ink: p.matches('.kv-note') ? ICE : WHITE, rows: rows.slice(i * PAGE, (i + 1) * PAGE)})));
+    }
     const ending = {
+        enter(m) { m.page = 0; },
         place(m) {
             const list = m.items.filter(item => FINAL.includes(item.act)), tall = Math.max(m.tap, 24), one = m.tap > 30, top = H - 3 - tall * (one || list.length < 2 ? 1 : 2), third = Math.floor((W - 4) / list.length); // where a finger needs a lot of the picture, all stand in one row
-            return m.items.map(item => { const i = list.indexOf(item); return i < 0 ? null : one ? [2 + i * third, top, third, tall] : i ? list.length === 2 ? [6, top + tall, W - 12, tall] : [i === 1 ? 4 : 90, top + tall, 86, tall] : [6, top, W - 12, tall]; });
+            m.pages = leaves([...list[0].el.closest('.kv-screen').querySelectorAll('p')].filter(p => !p.closest('.luna-card')));
+            return m.items.map(item => { if (item.act === 'turn') return [2, top - 80, W - 4, 76]; const i = list.indexOf(item); return i < 0 ? null : one ? [2 + i * third, top, third, tall] : i ? list.length === 2 ? [6, top + tall, W - 12, tall] : [i === 1 ? 4 : 90, top + tall, 86, tall] : [6, top, W - 12, tall]; });
         },
         draw(pen, m) {
-            const list = m.items.filter(item => item.box), said = [...list[0].el.closest('.kv-screen').querySelectorAll('p:not(.kv-note, .luna-card p)')].map(p => fold(p.textContent, W - 6)), note = fold(m.words('.kv-note'), W - 6), name = m.words('h3'), big = name.length < 12 ? 2 : 1;
-            const foot = list[0].box[1] - 4, tallAt = gap => (said.flat().length + note.length) * gap + said.length * 4 + big * 9 + 4, corner = m.out.top > 30 && m.tap < 31 ? 0 : m.tap > 30 ? 32 : 20, gap = foot - tallAt(NARROW) < corner ? 10 : NARROW, top = foot - tallAt(gap);
-            // Close and the sound keep the upper right corner, unless they stand above the picture.
+            const list = m.items.filter(item => item.box && item.act !== 'turn'), turn = m.items.find(item => item.act === 'turn'), {rows, ink} = m.pages[m.page], name = m.words('h3'), big = name.length < 12 ? 2 : 1, [, text] = turn.box, top = text - big * 8 - 6;
             backdrop(pen, m, m.info.home, m.info.ending === 'out' ? .9 : .55);
-            // An upright window has open sky over the words, a wide one beside them.
-            const wide = m.out.left > 100, high = wide ? 0 : corner ? corner : 26 - m.out.top, r = wide ? Math.min(64, Math.floor(m.out.left * ({out: .2, kept: .18}[m.info.ending] || .3))) : Math.min(44, ((top - 4 - high) >> 1) - 9), at = wide ? [-m.out.left >> 1, H >> 1] : [MID, high + ((top - 4 - high) >> 1)];
-            if (r > 9) { pen.ctx.save(); pen.ctx.translate(...at); LAST[m.info.ending](pen, m, r); pen.ctx.restore(); }
-            pen.veil(0, top - 4, W, H - top + 4, INK, .9);
-            let y = top; pen.text(name, MID, y, SUN, {...CENTER, size: big}); y += big * 9 + 5;
-            for (const rows of said) { for (const row of rows) { pen.text(row, MID, y, WHITE, PLAIN); y += gap; } y += 4; }
-            for (const row of note) { pen.text(row, MID, y, ICE, PLAIN); y += gap; }
+            // Close and the sound keep the upper right corner, unless they stand above the picture.
+            const high = m.out.top > 30 && m.tap < 31 ? 26 - m.out.top : m.tap > 30 ? 32 : 24, room = top - 4 - high, r = Math.min(50, (room >> 1) - 9);
+            if (r > 9) { pen.ctx.save(); pen.ctx.translate(MID, high + (room >> 1)); LAST[m.info.ending](pen, m, r); pen.ctx.restore(); }
+            pen.veil(0, top - 4, W, H - top + 4, INK, .9); pen.box(0, text - 1, W, 78, INK);
+            pen.text(name, MID, top, SUN, {...CENTER, size: big}); rows.forEach((row, i) => pen.text(row, MID, text + 3 + i * NARROW, ink, PROSE));
+            // Where one is in the text, and the way on.
+            const foot = text + 66, on = turn === m.items[m.at], word = turn.el.textContent, wide = word.length * 8; m.pages.forEach((_, i) => pen.box(10 + i * 8, foot + 1, 5, 5, i === m.page ? SUN : RIM));
+            if (on) pen.box(W - wide - 24, foot - 4, wide + 20, 15, SUN); pen.text(word, W - wide - 19, foot, on ? INK : SUN, {}); if (blink(m)) pen.arrow(W - 9, foot + 3, 'right', on ? INK : SUN, 4);
             for (const item of list) {
-                const [x, by, w, h] = item.box, rows = page(item), on = item === m.items[m.at], wide = Math.max(...rows.map(row => row.length)) * 8 + 10, high = rows.length * 10 + 8, at = by + ((h - high) >> 1);
-                if (on) pen.box(x + (w - wide) / 2, at, wide, high, SUN); rows.forEach((row, i) => pen.text(row, x + w / 2, at + 5 + i * 10, on ? INK : WHITE, PLAIN));
+                const [x, by, w, h] = item.box, lines = label(item), on = item === m.items[m.at], wide = Math.max(...lines.map(row => row.length)) * 8 + 10, high = lines.length * 10 + 8, at = by + ((h - high) >> 1);
+                if (on) pen.box(x + (w - wide) / 2, at, wide, high, SUN); lines.forEach((row, i) => pen.text(row, x + w / 2, at + 5 + i * 10, on ? INK : WHITE, PLAIN));
             }
         }
     };

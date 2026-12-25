@@ -19,7 +19,7 @@
             '......WWWWW', '....WWWWWWW', '...WWWWLWWW', '..WWWLWWWWW', '..WWWWWWWWW', '.WWKKKWWWWW', '.WWWKKKKWWW', '.WWWWWKKKWW', 'WWWWWPPWWWW', 'WWLWWPPWWWW', 'WWWWWWWWWWW',
             'WWWWWWWWOOO', 'WWWWWWWWWOO', 'WLWWKWWWWWO', '.WWWWKKKKKK', '.WWWWKWKWKW', '.LWWWWKKKKK', '..LWWWWWWWW', '..LLWWWLWWW', '...LLWWWWWW', '....LLLLWWW', '......LLLLL'
         ], colours: {W: '#f4faff', L: '#a9cdf0', K: '#2a3a66', P: '#1c2550', O: '#ff9d3d'},
-        second: {W: '#ffd0b8', L: '#ee8ea0', K: '#5a2846', P: '#3c1836', O: '#3ca4ec'}
+        second: {W: '#a88cf8', L: '#7048cc', K: '#2a1256', P: '#1e0c42', O: '#ffe05a'}
     }, { // The Mothership
         rows: [
             '....F......', '...F.F.....', '.......F...', 'DD......F..', 'DLDD.....FB', 'DLLLDD...BB', 'DLYYLLD.BBB', 'DLYKYLLDBEE', 'DLYYLLLDBEE', '.DLLLLLDBEE', '.DLLLLDDBBB',

@@ -390,7 +390,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 21 : 15; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 22 : 15; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');

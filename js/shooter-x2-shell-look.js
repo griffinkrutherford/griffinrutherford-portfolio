@@ -35,6 +35,7 @@
                 face(name, step, turn) { const key = [name, step, turn], id = key.join(); let px = faces.get(id); if (!px) { const {w, h, s} = spec(key), b = M.board(w, h, canvas); look.mask.paint(b, s); made(key, b); px = b.px; } return px; }
             };
             own.asleep = () => { let px = faces.get('asleep'); if (!px) { const {w, h, s} = spec(['asleep']), b = M.board(w, h, canvas); look.mask.paint(b, s); made(['asleep'], b); px = b.px; } return px; };
+            todo.push({run: () => breaks(own)}, {run: () => pieces(own)});
             return kits[n] = own;
         }
         /* Paints for a few milliseconds. True: there is nothing left to do. */
@@ -195,8 +196,8 @@
             const {cast} = kit || open(false), far = 90 * (1 - ease(t / 1.7)), step = calm || t > 1.7 ? 0 : 1, wave = calm ? 0 : sin(t * 3);
             put(ctx, cast.door(step * (floor(t * 5) & 1)), 6 - far, 208); put(ctx, cast.choir(calm ? 3 : floor(t * 3) % 3), 34 - far, 238); put(ctx, cast.ladder(58, 10, step * (floor(t * 5) % 6)), 130 + far, 188); put(ctx, cast.moth(calm ? 0 : FLAP[floor(t * 6) & 3]), 122 + far, 52 + 2 * wave); put(ctx, cast.umbrella(1), 10 - far, 44 + wave);
         }
-        /* Both masks take turns; which one it will be is only known when the fight begins. */
-        const prepare = () => { const own = open(false); return work(own, 6); };
+        /* Which mask it will be is only known when the fight begins, so both are made ready. */
+        const prepare = () => work(open(false), 6) && work(open(true), 6);
         return {draw, over, top, eye: () => shown, bar, back, prepare};
     }
     return {create};

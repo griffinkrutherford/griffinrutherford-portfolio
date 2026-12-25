@@ -193,7 +193,7 @@
         }
         /* The very end of all: they are back, and stay in the picture until it is turned off. */
         function back(ctx, t, calm) {
-            const {cast} = kit || open(false), far = 90 * (1 - ease(t / 1.7)), step = calm || t > 1.7 ? 0 : 1, wave = calm ? 0 : sin(t * 3);
+            const {cast} = kit || open(false), far = 90 * (1 - ease(t / 1.1)), step = calm || t > 1.1 ? 0 : 1, wave = calm ? 0 : sin(t * 3);
             put(ctx, cast.door(step * (floor(t * 5) & 1)), 6 - far, 208); put(ctx, cast.choir(calm ? 3 : floor(t * 3) % 3), 34 - far, 238); put(ctx, cast.ladder(58, 10, step * (floor(t * 5) % 6)), 130 + far, 188); put(ctx, cast.moth(calm ? 0 : FLAP[floor(t * 6) & 3]), 122 + far, 52 + 2 * wave); put(ctx, cast.umbrella(1), 10 - far, 44 + wave);
         }
         /* Which mask it will be is only known when the fight begins, so both are made ready. */

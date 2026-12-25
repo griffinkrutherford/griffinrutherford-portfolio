@@ -10,7 +10,7 @@ const FULL = ['star+star', 'star+crab'], STRONG = ['echo', 'bloom'], NEAR = 34;
 const SHIPS = {bare: () => ({wings: [], captives: false}), usual: world => ({wings: Squad.usual(world)}), full: () => ({wings: FULL}), best: () => ({wings: FULL})};
 
 function measure({stage, difficulty, ship, skill, seed, limit = 420, mixture = STRONG, balance}) {
-    const {world} = data.STAGES.find(s => s.id === stage);
+    const {world} = [...data.STAGES, ...data.ASIDE].find(s => s.id === stage);
     const g = core.createGame({data, difficulty, seed, start: stage, practice: true, ...(balance && {balance}), ...SHIPS[ship](world)});
     const pilot = pilots.create({...SKILLS[skill], seed: seed + 11, fuses: false}), {boss} = g;
     let hits = 0, lives = 0, steps = 0, on = 0, mixed = 0, near = 0, bullets = 0, fight = 0, wait = 0, attacks = 0, phase = -1, since = 0, before = '';
@@ -38,7 +38,7 @@ module.exports = {measure, SKILLS, SHIPS, FULL, STRONG};
 if (require.main === module) {
     const [balance = 'new', seeds = 2, split = '1/1', only, stage, one, mind] = process.argv.slice(2), [part, parts] = split.split('/').map(Number);
     let n = 0;
-    for (const s of data.STAGES) for (const difficulty of Object.keys(core.DIFFICULTIES)) for (const ship of Object.keys(SHIPS)) for (const skill of Object.keys(SKILLS)) for (let k = 0; k < seeds; k++) {
+    for (const s of [...data.STAGES, ...data.ASIDE]) for (const difficulty of Object.keys(core.DIFFICULTIES)) for (const ship of Object.keys(SHIPS)) for (const skill of Object.keys(SKILLS)) for (let k = 0; k < seeds; k++) {
         if (stage && stage !== '-' && s.id !== stage && !(stage === 'bosses' && s.kind === 'boss') || only && only !== '-' && difficulty !== only || one && one !== '-' && ship !== one || mind && skill !== mind || n++ % parts !== part - 1) continue;
         console.log(JSON.stringify(measure({stage: s.id, difficulty, ship, skill, seed: k * 77 + 5, balance})));
     }

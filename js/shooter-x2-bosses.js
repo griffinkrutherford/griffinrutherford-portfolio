@@ -163,7 +163,7 @@
                 const b = api.boss, s = b.wake; if (b.entering > 0 || b.ease > 0) return false; if (turn.shot(api, s, shot)) return true; if (shot.y > Y + 60) return false;
                 const d = hypot(shot.x - X, shot.y - Y); if (d > 26) return false; if (b.attack.id === 'echo' && b.attack.state === 'fire') attacks.ALL.echo.shot(api, shot);
                 if (s.wall) { api.emit('deflect', shot.x, shot.y); return true; }
-                b.hurt = 1; b.hp -= (shot.weight || 1) * WEAR[api.level]; api.gain(10 * api.g.multiplier); api.emit('hit', shot.x, shot.y, 1, 'boss');
+                b.hurt = 1; b.hp -= api.counts((shot.weight || 1) * WEAR[api.level]); api.gain(10 * api.g.multiplier); api.emit('hit', shot.x, shot.y, 1, 'boss');
                 if (s.full.on || s.solved < turn.STRETCHES && s.full.n <= s.solved) turn.hold(s, b, LIMITS); /* the wall waits for the ring of its stretch */ else if (s.solved === 4 ? b.hp <= 0 : b.hp <= b.maxHp * LIMITS[s.solved] + .5) { if (s.solved === 4) api.endPhase(); else open(api, s); }
                 return true;
             },

@@ -148,10 +148,13 @@
         spot: 'metal ring', bags: 'canvas bomb', puppet: 'canvas aimed', cuckoo: 'brass summon', umbrella: 'canvas ring', cloche: 'china bomb', dolls: 'china summon', teeth: 'china row', pill: 'throat aimed', gum: 'rubber bomb', tail: 'throat dash'
     })) ATTACKS[name] = [both.split(' ')[0], {none: both.split(' ')[1]}];
 
+    /* Attacks that any boss may borrow (shooter-layers.js), low, so that they stand apart from its own; `layer` announces a second one on top. */
+    const SHARED = {stairway: 'row -7', river: 'curtain -7', lattice: 'spiral -7', layer: 'summon -7'};
+
     /* {material, family, step} for an attack. `known` says whether somebody chose it. */
     function find(boss, id, world, own) {
-        const [material = WORLDS[world] || 'canvas', list = {}] = ATTACKS[boss] || [], [family, step = 0] = (own || list[id] || 'curtain').split(' ');
-        return {material, family: FAMILIES[family] ? family : 'curtain', step: +step, known: !!(own || list[id])};
+        const [material = WORLDS[world] || 'canvas', list = {}] = ATTACKS[boss] || [], [family, step = 0] = (own || list[id] || SHARED[id] || 'curtain').split(' ');
+        return {material, family: FAMILIES[family] ? family : 'curtain', step: +step, known: !!(own || list[id] || SHARED[id])};
     }
     /* They sit on the fifth of the key below the ship's home note: it fits, and it wants to go somewhere. A step also moves the noises. */
     const notes = (home, step = 0) => s => home / 2 * 2 ** (fit(s + step + 7) / 12);
@@ -164,5 +167,5 @@
     const beam = (material, {home, length}) => FAMILIES.laser.beam(notes(home), of(material), length), whine = (material, {home, length}) => FAMILIES.laser.warn(notes(home, 5), of(material), length);
     const common = (what, material, {home, v = 0, length = 0}) => { const n = notes(home), m = of(material), layers = COMMON[what](n, m, length || v % HITS); return what === 'small' ? [...layers, grit(n, m, 0.07)] : layers; };
 
-    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, find, warn, hit, beam, whine, common};
+    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, SHARED, find, warn, hit, beam, whine, common};
 });

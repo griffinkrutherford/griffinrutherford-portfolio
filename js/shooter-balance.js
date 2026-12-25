@@ -35,7 +35,8 @@
         free: all(1.5), keep: [.3, .2, .2, .2],
         bosses: {
             b1: [0.49, 0.78, 0.71, 0.55], b2: [0.57, 0.83, 0.71, 0.59], b3: [0.7, 0.98, 0.9, 0.77], b4: [0.67, 1.04, 0.89, 0.73], b5: [0.78, 1.16, 1.02, 0.86], b6: [0.83, 1.17, 1.04, 0.92], b7: [0.69, 1.08, 0.97, 0.8], final: [0.48, 0.72, 0.65, 0.58],
-            b8: [1.69, 2.43, 1.93, 1.63], b9: [1.5, 2.4, 2, 1.7]
+            b8: [1.69, 2.43, 1.93, 1.63], b9: [1.5, 2.4, 2, 1.7],
+            x2: [.2, .13, .14, .12], xl: [1, 1, 1, 1], xg: [.3, .25, .22, .2], x3: [.5, .35, .3, .28]
         },
         kills: [12, 12, 18, 26], bossItems: [15, 15, 24, 32], hanging: [2, 2, 2, 1],
         lasts: [1, 1, .85, .7], pause: [0, 0, 8, 14], refill: [1, 1, .6, .4],
@@ -45,11 +46,13 @@
         own: [0, 0, 0, 2], rest: [1, 1, .8, .5],
         ownBy: {b1: ['river', 'stairway'], b2: ['lattice', 'stairway'], b3: ['stairway', 'river', 'lattice'], b4: ['river', 'lattice', 'stairway'], b5: ['lattice', 'river', 'stairway'], b6: ['stairway', 'lattice', 'river'], b7: ['lattice', 'river', 'stairway'], final: ['river', 'stairway', 'lattice', 'river']}
     };
+    /* Behind the last stage: strong ships gain less there too, but nobody adds attacks to them, for each keeps its own time. */
+    const ALONE = ['x2', 'xl', 'xg', 'x3'];
     const TABLES = {old: OLD, new: NEW};
 
     /* One column of a table. */
     function pick(name, level) {
-        const table = TABLES[name] || NEW, tune = {name: TABLES[name] ? name : 'new', ownBy: table.ownBy};
+        const table = TABLES[name] || NEW, tune = {name: TABLES[name] ? name : 'new', ownBy: table.ownBy, alone: ALONE};
         for (const [key, row] of Object.entries(table)) if (Array.isArray(row)) tune[key] = row[level];
         tune.lifeOf = id => table.bosses[id]?.[level] ?? 1; tune.knows = id => id in table.bosses; tune.worldOf = id => table.worlds[id]?.[level] ?? 1;
         return tune;

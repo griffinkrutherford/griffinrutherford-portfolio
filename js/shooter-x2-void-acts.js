@@ -167,7 +167,7 @@
                 const b = api.boss, s = b.wake; for (const q of api.g.bullets) if (q.on && q.y < TOP - 1 && q.hue < SHARD) q.on = false; if (b.entering > 0) { s.age += dt; s.x = b.x; s.y = b.y; s.dim = 1; return; }
                 s.wild = 1 - b.hp / b.maxHp; step(api, s, dt); out.x = s.x; out.y = s.y;
             },
-            shot(api, shot) { const b = api.boss, s = b.wake; if (b.entering > 0 || hypot(shot.x - s.x, shot.y - s.y) > s.r * .85) return false; b.hp -= (shot.weight || 1) * WEAR[api.level]; api.gain(10 * api.g.multiplier); api.emit('hit', shot.x, shot.y, 1, 'boss'); if (b.hp <= 0) api.endPhase(); return true; },
+            shot(api, shot) { const b = api.boss, s = b.wake; if (b.entering > 0 || hypot(shot.x - s.x, shot.y - s.y) > s.r * .85) return false; b.hp -= api.counts((shot.weight || 1) * WEAR[api.level]); api.gain(10 * api.g.multiplier); api.emit('hit', shot.x, shot.y, 1, 'boss'); if (b.hp <= 0) api.endPhase(); return true; },
             hand(g, input) { input.exact = false; }, goal(g) { return g.boss.wake && g.boss.entering <= 0 ? shelter(g) : null; },
             dangers(g, danger) {
                 const s = g.boss.wake; if (!s) return; danger(s.x, s.y, 0, 0, s.r * .9, s.r * .9, 900);

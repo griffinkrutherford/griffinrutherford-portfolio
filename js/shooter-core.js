@@ -451,7 +451,7 @@
             well(x, y, pull, seconds) { const w = free(g.wells); if (!w) return; w.on = true; w.x = w.x0 = x; w.y = y; w.pull = pull; w.sway = 0; w.rate = 0; w.t = 0; w.left = seconds; },
             get ship() { return ship.x; }, get beat() { return g.beat; }, get level() { return mode.level; }, get time() { return boss.t; },
             /* For bosses that break the rules: the game itself, the player's hands, and the tools to change things. */
-            g, boss, mode, dream, emit, gain, knock() { force += 1 / SPAN; return Balance.worth(tune, force); }, worlds: WORLDS, bosses: BOSSES, half: false, struck: () => struck(), touches: (x, y, rx, ry, r) => touches(x, y, rx, ry, r), last: () => g.lives <= 1 && !ship.halo, endPhase: () => endPhase(), hands: null,
+            g, boss, mode, dream, emit, gain, knock() { force += 1 / SPAN; return Balance.worth(tune, force); }, /* what is left of a hit that a boss counts itself */ counts(damage) { force += damage / SPAN; return boss.tuned ? damage * Balance.worth(tune, force) : damage; }, worlds: WORLDS, bosses: BOSSES, half: false, struck: () => struck(), touches: (x, y, rx, ry, r) => touches(x, y, rx, ry, r), last: () => g.lives <= 1 && !ship.halo, endPhase: () => endPhase(), hands: null,
             clear() { for (const b of g.bullets) b.on = false; for (const b of g.beams) b.on = false; },
             /* A shot that nobody has aimed yet: where it goes is up to who asked for it. */
             raw(x, y) { return shoot(x, y, 0, 0); },
@@ -464,7 +464,7 @@
             for (let n = 0; n < def.phases.length; n++) for (let t = 0; t < 60; t += .25) { def.move(t, n, out); top = Math.min(top, out.y - def.h / 2); }
             boss.lift = Math.max(0, 13 - top);
             boss.on = true; boss.def = def; boss.t = 0; boss.entering = 1; boss.dying = 0; boss.hurt = 0; boss.x = 90; boss.y = -def.h;
-            boss.fresh = -1; boss.turns = 0; boss.tuned = tune.knows(def.id); boss.last = boss.wake = null; boss.off = false; api.half = half; setPhase(half && (def.resume ? def.resume(half) : def.checkpoint) || 0);
+            boss.fresh = -1; boss.turns = 0; boss.tuned = tune.knows(def.id); boss.own = tune.alone.includes(def.id); boss.last = boss.wake = null; boss.off = false; api.half = half; setPhase(half && (def.resume ? def.resume(half) : def.checkpoint) || 0);
         }
         function setPhase(n) {
             const phase = boss.def.phases[n];
@@ -510,7 +510,7 @@
                 if (p.hurt > 0) p.hurt = Math.max(0, p.hurt - dt * 6);
             }
             if (boss.ease > 0) return;
-            const {attacks} = boss, attack = attacks[a.index], length = a.state === 'tell' ? attack.tell : a.state === 'fire' ? attack.length : attack.rest * (boss.tuned ? tune.rest * (1 - tune.rush * g.might) : 1);
+            const {attacks} = boss, attack = attacks[a.index], length = a.state === 'tell' ? attack.tell : a.state === 'fire' ? attack.length : attack.rest * (boss.tuned && !boss.own ? tune.rest * (1 - tune.rush * g.might) : 1);
             a.t += dt; a.p = Math.min(1, a.t / length);
             if (a.state === 'fire' && ship.dead <= 0) {
                 attack.step(a.t, dt, api);
@@ -521,7 +521,7 @@
             if (a.t >= length) {
                 a.t = 0; a.p = 0;
                 if (a.state === 'rest') { if (boss.fresh === boss.phase) a.index = (a.index + 1) % attacks.length; boss.fresh = boss.phase; a.state = 'tell'; a.id = attacks[a.index].id; }
-                else if (a.state === 'tell') { a.state = 'fire'; boss.layer = g.might >= tune.layer && boss.tuned ? Layers.LAYERS[attack.over || Layers.TURNS[boss.turns++ % Layers.TURNS.length]] : null; }
+                else if (a.state === 'tell') { a.state = 'fire'; boss.layer = g.might >= tune.layer && boss.tuned && !boss.own ? Layers.LAYERS[attack.over || Layers.TURNS[boss.turns++ % Layers.TURNS.length]] : null; }
                 else { a.state = 'rest'; boss.layer = null; }
             }
         }

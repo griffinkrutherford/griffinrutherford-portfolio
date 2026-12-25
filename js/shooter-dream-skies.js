@@ -123,7 +123,7 @@
             }};
         }
 
-        /* 10. The set before it is tuned: grey rings from places off the screen, crossing. Where a face would be, they bend round it. */
+        /* 10. The set before it is tuned: grey rings from places off the screen, crossing. Where a face would be, they bend round it; not while Uncle Static presents (view.faceless), for he has one of his own. */
         const M = 60;
         const sorrow = (x, y) => { /* how deep a mournful face is at x, y; -1..1 both ways */
             const ax = Math.abs(x), head = Math.max(0, 1 - Math.hypot(x / 0.72, y / 0.95) ** 3), dent = (cx, cy, rx, ry) => Math.exp(-(((ax - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
@@ -140,12 +140,12 @@
             return {pal, paint(ix, t, live) {
                 /* view.flow is time as the game feels it: it runs back when the game does. */
                 const time = live.view.flow === undefined ? t : live.view.flow + 40, ax = Math.floor(M + 46 * wave(time * 0.021)), ay = Math.floor(M + 46 * wave(time * 0.017 + 0.2)), bx = Math.floor(M + 46 * wave(time * 0.019 + 0.6)), by = Math.floor(M + 46 * wave(time * 0.014 + 0.4));
-                const go = Math.floor(time * 21), back = Math.floor(time * 16), here = Math.floor((0.35 + 0.4 * live.open + 0.25 * wave(time * 0.037)) * 256), roll = Math.floor(time * 13);
+                const go = Math.floor(time * 21), back = Math.floor(time * 16), none = live.view.faceless, here = none ? 0 : Math.floor((0.35 + 0.4 * live.open + 0.25 * wave(time * 0.037)) * 256), roll = Math.floor(time * 13);
                 for (let y = 0, i = 0; y < h; y++) {
                     let a = (y + ay) * W + ax, b = (y + by) * W + bx; const slip = ((y + roll) % 97 < 5 ? 40 : 0), row = (y & 3) << 2;
                     for (let x = 0; x < w; x++, i++, a++, b++) {
                         const f = face[i] - 128, v = (one[a] - go & 255) + (two[b] + back & 255) + (f * here >> 7) + slip + BAYER[row | x & 3] & 1023;
-                        ix[i] = sum[v] + (f > 24 ? 64 : 0);
+                        ix[i] = sum[v] + (f > 24 && !none ? 64 : 0);
                     }
                 }
             }};

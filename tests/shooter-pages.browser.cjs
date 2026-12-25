@@ -75,7 +75,7 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:
     await page.waitForTimeout(1500);const whole=await page.locator('.kv-screen p').allTextContents();let turns=0;
     while(await page.locator('.kv-screen [data-act="turn"]').textContent()==='Next'&&turns<9){await press('.kv-screen [data-act="turn"]');turns++;await shot(page,`ending-${id}-${name}-${turns+1}`);}
     assert(turns>=2&&turns<6,`${turns} turns`);assert.equal(await focus(page),acts[0],'then the choice');assert.deepEqual(await page.locator('.kv-screen p').allTextContents(),whole);
-    /* an ending does not hear a press in its first moments */await press('.kv-screen [data-act="finish"]');assert.notEqual(await state(page),'ending');await done();
+    await page.waitForTimeout(1000);/* the choice does not hear a press in its first moments */await press('.kv-screen [data-act="finish"]');assert.notEqual(await state(page),'ending');await done();
    }
   },
   async turning(){

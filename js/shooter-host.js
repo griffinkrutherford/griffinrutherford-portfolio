@@ -184,6 +184,10 @@
         }
         function turned(ctx, art, x, y, flip) { if (flip > 0) { put(ctx, art, x, y); return; } ctx.save(); ctx.translate(0, round(y) * 2); ctx.scale(1, -1); put(ctx, art, x, y); ctx.restore(); }
 
+        /* Six pictures of a station that has gone. Its grays lie so near one another that no step between them is a flash; the bars stand still. */
+        const SNOW = ['#0c0f16', '#141922', '#1c222d', '#252d39', '#2e3845', '#38434f', '#434e5a'];
+        const snow = once(() => Array.from({length: 6}, (_, n) => { const c = document.createElement('canvas'); c.width = 180; c.height = 270; const ctx = c.getContext('2d'); let seed = 77 + n * 991; const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+            for (let y = 0; y < 270; y += 2) { const bar = .5 + .5 * sin(y * .07) * sin(y * .023 + 1); for (let x = 0; x < 180;) { const wide = 1 + floor(next() * 4); ctx.fillStyle = SNOW[clamp(floor(next() * 4 + bar * 2.6), 0, 6)]; ctx.fillRect(x, y, wide, 2); x += wide; } } return c; }));
         const DRAW = {
             body(ctx, boss, s, t, calm) {
                 const {x, y} = boss, nod = calm ? 0 : sin(t * 1.4), hit = id => { const p = boss.parts.find(q => q.id === id); return p && p.alive; };
@@ -204,8 +208,8 @@
                 if (s.ghost > 0) { const g = ghost(); pixels.fade(ctx, g, s.ghostX - g.width / 2, s.ghostY - g.height / 2, min(1, s.ghost) * .75); }
             },
             apart(ctx, boss, s, t, calm) {
-                /* The picture takes the wood and the glow back. What is left floats in it. */
-                const k = 1 - boss.ease; if (k > 0) pixels.fade(ctx, look.whirl('host', t, 240, .9, 1, calm), 0, 0, k * 1.2);
+                /* The set is off the air: snow takes the wood and the glow back, and what is left floats in it. */
+                const k = 1 - boss.ease; if (k > 0) pixels.fade(ctx, snow()[floor(t * (calm ? 2 : 10)) % 6], 0, 0, k * 1.2);
                 const {x, y} = boss, drift = calm ? s.drift : s.drift, at = i => { adrift(i, drift, spot); spot.x += x; spot.y += y; if (boss.ease > 0) { const e = boss.ease * boss.ease; spot.x += (x + (i - 3) * 9 - spot.x) * e; spot.y += (y - spot.y) * e; } return spot; };
                 /* Threads of the old shape, from each piece to the next. */
                 ctx.fillStyle = '#6c6480'; let px = 0, py = 0; for (let i = 0; i < PIECES; i++) { const p = at(i); if (i) for (let j = 1; j < 14; j++) { const f = j / 14; ctx.fillRect(round(px + (p.x - px) * f), round(py + (p.y - py) * f + (calm ? 0 : 3 * sin(t + j + i))), 1, 1); } px = p.x; py = p.y; }

@@ -64,10 +64,10 @@ dialog[data-view="cabinet"]:has(:is(.maze-stage, .kv-stage):focus-visible) .arca
 [data-view="cabinet"][data-view] .kv-stats [data-hud="lives"]::before { content: ''; width: calc(var(--dot) * 9); height: calc(var(--dot) * 9); background: var(--ship) center / contain no-repeat; image-rendering: pixelated; }
 [data-view="cabinet"][data-view] .kv-stats [data-hud="chain"] { color: #7dffb0; }
 [data-view="cabinet"][data-view] .kv-stats [data-hud="capsules"]::before { content: 'CAP '; color: #5ff2ff; }
-[data-view="cabinet"][data-view] .kv-power { position: absolute; left: calc(var(--dot) * 72); top: calc(var(--dot) * 1); width: calc(var(--dot) * 21); max-width: none; display: flex; flex-wrap: wrap; gap: 0 calc(var(--dot) * 1); padding: 0; background: none; }
+[data-view="cabinet"][data-view] .kv-power { position: absolute; left: calc(var(--dot) * 50); top: calc(var(--dot) * 1); width: calc(var(--dot) * 21); max-width: none; display: flex; flex-wrap: wrap; gap: 0 calc(var(--dot) * 1); padding: 0; background: none; }
 [data-view="cabinet"][data-view] .kv-power[hidden], [data-view="cabinet"][data-view] .kv-squad[hidden] { display: none; }
 [data-view="cabinet"][data-view] .kv-power canvas { width: calc(var(--dot) * 9); height: calc(var(--dot) * 9); } [data-view="cabinet"][data-view] .kv-power b { position: absolute; clip-path: inset(50%); } [data-view="cabinet"][data-view] .kv-power i { flex: 0 0 100%; height: calc(var(--dot) * 1); }
-[data-view="cabinet"][data-view] .kv-squad { position: absolute; left: calc(var(--dot) * 96); right: auto; top: calc(var(--dot) * 1); display: flex; align-items: center; } [data-view="cabinet"][data-view] .kv-squad ul { display: flex; gap: calc(var(--dot) * 1); padding: 0; background: none; }
+[data-view="cabinet"][data-view] .kv-squad { position: absolute; left: calc(var(--dot) * 71); right: auto; top: calc(var(--dot) * 1); display: flex; align-items: center; } [data-view="cabinet"][data-view] .kv-squad ul { display: flex; gap: calc(var(--dot) * 1); padding: 0; background: none; }
 [data-view="cabinet"][data-view] .kv-squad :is(b, span, .glass-btn) { display: none; } [data-view="cabinet"][data-view] .kv-squad canvas { width: calc(var(--dot) * 10); height: calc(var(--dot) * 10); }
 [data-view="cabinet"][data-view] .kv-squad:has(.glass-btn:not([hidden]))::after { content: 'F'; margin-left: calc(var(--dot) * 2); color: #ffd93d; }
 [data-view="cabinet"][data-view] :is(.kv-keys, .kv-hold) { display: none; }

@@ -60,7 +60,7 @@
         if (ship.dead > 0 && !q.met) { q.met = 'lost'; q.metAt = t; } // whoever has just lost a ship is left alone
         for (const o of q.pieces) {
             if (!o.on) continue; drift(api, q, o, dt); if (o.gone || q.met || ship.dead > 0) continue;
-            if (o.gold && t > AT.HOLD && api.touches(o.x, o.y, 0, 0, o.r)) { q.shell = true; q.missed = 0; for (const p of q.pieces) if (p.on) p.gone = dt; o.on = false; api.emit('collide', o.x, o.y, api.gain(500), 'shell'); break; }
+            if (o.gold && t > AT.HOLD && api.gathers(o.x, o.y, o.r)) { q.shell = true; q.missed = 0; for (const p of q.pieces) if (p.on) p.gone = dt; o.on = false; api.emit('collide', o.x, o.y, api.gain(500), 'shell'); break; }
             if (!o.gold && t > AT.CUTS && api.touches(o.x, o.y, 0, 0, CUT)) { o.gone = dt; api.struck(); }
         }
         if (t < AT.WALL) return; const was = q.r; q.r = radius(q); if (!was) api.emit('turn', X, Y);

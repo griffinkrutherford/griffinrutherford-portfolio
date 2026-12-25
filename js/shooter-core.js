@@ -452,7 +452,7 @@
             well(x, y, pull, seconds) { const w = free(g.wells); if (!w) return; w.on = true; w.x = w.x0 = x; w.y = y; w.pull = pull; w.sway = 0; w.rate = 0; w.t = 0; w.left = seconds; },
             get ship() { return ship.x; }, get beat() { return g.beat; }, get level() { return mode.level; }, get time() { return boss.t; },
             /* For bosses that break the rules: the game itself, the player's hands, and the tools to change things. */
-            g, boss, mode, dream, emit, gain, knock() { force += 1 / SPAN; return Balance.worth(tune, force); }, /* what is left of a hit that a boss counts itself */ counts(damage) { force += damage / SPAN; return boss.tuned ? damage * Balance.worth(tune, force) : damage; }, worlds: WORLDS, bosses: BOSSES, half: false, struck: () => struck(), touches: (x, y, rx, ry, r) => touches(x, y, rx, ry, r), last: () => g.lives <= 1 && !ship.halo, endPhase: () => endPhase(), hands: null,
+            g, boss, mode, dream, emit, gain, knock() { force += 1 / SPAN; return Balance.worth(tune, force); }, /* what is left of a hit that a boss counts itself */ counts(damage) { force += damage / SPAN; return boss.tuned ? damage * Balance.worth(tune, force) : damage; }, worlds: WORLDS, bosses: BOSSES, half: false, struck: () => struck(), touches: (x, y, rx, ry, r) => touches(x, y, rx, ry, r), gathers: (x, y, r) => gathers(x, y, r), last: () => g.lives <= 1 && !ship.halo, endPhase: () => endPhase(), hands: null,
             clear() { for (const b of g.bullets) b.on = false; for (const b of g.beams) b.on = false; },
             /* A shot that nobody has aimed yet: where it goes is up to who asked for it. */
             raw(x, y) { return shoot(x, y, 0, 0); },
@@ -638,6 +638,9 @@
         /* Only the orb can be hit: by a box or, with r, by a ball. The whole row reaches for items. */
         const touches = (x, y, rx, ry, r = 0) => meets(x, y, rx, ry, Squad.ORB + r, 0, 0);
         function catches(x, y, rx, ry) { return meets(x, y, rx, ry + 1.4, 2.6, -(ship.ships >> 1), ship.ships - 1 - (ship.ships >> 1)); }
+
+        /* A ball that does good counts for the whole row, just as items do. */
+        const gathers = (x, y, r) => meets(x, y, 0, 0, Squad.ORB + r, -(ship.ships >> 1), ship.ships - 1 - (ship.ships >> 1));
 
         /* ---------- Shots, bullets, items ---------- */
 

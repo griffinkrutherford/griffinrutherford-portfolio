@@ -42,21 +42,28 @@
             const key = `ray${s.ink % 5}`; let set = sets.get(key); if (!set) sets.set(key, set = ['#ffffff', s.p.inks[1 + s.ink % 5], s.p.inks[1 + s.ink % 5]]);
             return set;
         }
+        /* The same inks at dusk: too dark to count as a flash on a dark ground, whatever passes. For what a shot falls into at a boss. */
+        const light = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, DUSK = .085, dusks = new Map();
+        function dusk(inks) {
+            const key = String(inks); let set = dusks.get(key);
+            if (!set) dusks.set(key, set = inks.map(hex => { const [a, b, c] = rgb(hex).map(light), l = .2126 * a + .7152 * b + .0722 * c; return l > DUSK ? shade(hex, (DUSK / l) ** (1 / 2.3)) : hex; }));
+            return set;
+        }
         const stamp = (ctx, picture, x, y) => ctx.drawImage(picture, round(x - picture.width / 2), round(y - picture.height / 2));
         const crumb = s => s.loose && !s.p.name; // what a shot falls into has no name of its own
         /* The tails go under every head. */
-        function tail(ctx, s, hues) {
+        function tail(ctx, s, hues, dim) {
             const {tail: long} = s.p; if (!long) return;
-            const inks = inksOf(s, hues), v = hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v, thin = s.p.look === 'needle';
+            const inks = dim ? dusk(inksOf(s, hues)) : inksOf(s, hues), v = hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v, thin = s.p.look === 'needle';
             for (let k = 2; k < long; k++) {
                 const part = k / long, wide = thin || part > .66 ? 1 : part > .33 ? 2 : 3, sway = thin ? 1.6 * sin(k * .45 + s.life * 20) * part : 0;
                 if (!thin && part > .5 && k & 1) continue;
                 ctx.fillStyle = part < .35 ? inks[1] : inks[2]; ctx.fillRect(round(s.x - ux * k * 1.4 - uy * sway - wide / 2), round(s.y - uy * k * 1.4 + ux * sway), wide, 2);
             }
         }
-        function head(ctx, s, hues) {
+        function head(ctx, s, hues, dim) {
             /* Three fans at once are 27 shots a volley, six volleys a second. The side ships' ones count for less at a boss, and look it. */
-            stamp(ctx, shape(s.weight < 1 && s.p.shots.length > 1 ? 'chip' : s.p.look, inksOf(s, hues)), s.x, s.y);
+            stamp(ctx, shape(s.weight < 1 && s.p.shots.length > 1 ? 'chip' : s.p.look, dim ? dusk(inksOf(s, hues)) : inksOf(s, hues)), s.x, s.y);
             if (s.beat) { ctx.fillStyle = '#ffffff'; ctx.fillRect(round(s.x) - 4, round(s.y), 2, 1); ctx.fillRect(round(s.x) + 3, round(s.y), 2, 1); }
         }
         function ringOfDots(ctx, x, y, rx, ry, n, turn, colour) { ctx.fillStyle = colour; for (let k = 0; k < n; k++) { const a = k / n * TAU + turn; ctx.fillRect(round(x + cos(a) * rx), round(y + sin(a) * ry), 1, 1); } }
@@ -64,12 +71,12 @@
         return {
             shape,
             shots(ctx, g, hues) {
-                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues);
-                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues, g.boss.on && s.weight < 1);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues, g.boss.on && s.weight < 1);
             },
             /* Under the boss: sixty petals at once in front of a bright one flicker. */
             crumbs(ctx, g, hues) {
-                for (const s of g.shots) if (s.on && s.p.look && crumb(s)) { tail(ctx, s, hues); head(ctx, s, hues); }
+                for (const s of g.shots) if (s.on && s.p.look && crumb(s)) { tail(ctx, s, hues, g.boss.on); head(ctx, s, hues, g.boss.on); }
             },
             /* What is beside the ship. `ghost` is the echo's picture. */
             around(ctx, g, time, calm, ghost, place) {

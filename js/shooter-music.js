@@ -48,7 +48,7 @@
     /* What will be needed soon, most urgent first: this cue, the boss of its world, the world, and the one after it. */
     const soon = name => {
         const all = worlds(), i = all.findIndex(w => name === w.music || name === w.bossMusic || name === `${w.music}back`), world = all[i];
-        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : /^host/.test(name) ? [name, 'hostwrong', 'last'] : /^x2/.test(name) ? [name, 'x2', 'x2a', 'x2c', 'x2d', 'x2b'] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
+        const cues = name === 'last' || name === 'off' ? ['last', 'title'] : /^host/.test(name) ? [name, 'hostwrong', 'last'] : /^x2/.test(name) ? [name, 'x2', 'x2a', 'x2c', 'x2d', 'x2b', ...(name === 'x2b' ? ['x3'] : [])] : name === 'final' || name === 'ending' ? [name, 'ending', 'last', 'w8'] : world ? [name, world.bossMusic, world.music, all[i + 1]?.music || 'title'] : [name, 'title', all[0]?.music, all[0]?.bossMusic];
         return [...new Set(cues.map(cue => loopOf(cue)?.file).filter(Boolean))];
     };
     /* Every power-up has its own note, so the ear knows which one it was: half tones up or down. A kind that is not named finds one by its letters. */
@@ -71,8 +71,11 @@
     };
     Object.assign(RECORDED, takes?.shooter); // the second batch
     const MUSIC_LEVEL = 1.4, EFFECT_LEVEL = 1.6;
+    /* Who speaks behind the last stage, in syllables (js/arcade-voices.js): a set with a spring in it, or the same thing heard backward. */
+    const SPEAKERS = {'Uncle Static': {material: 'spring', pitch: -5, range: 4}, 'Somebody Left It On': {material: 'backward', pitch: -9, range: 2}}, TYPED = 1 / 2.2;
 
     /* Samples is window.ArcadeSamples, or nothing: then every sound is made here. `from` is the one this replaces: its loaded music moves over. */
+    const voices = () => typeof window === 'undefined' ? null : window.ArcadeVoices;
     function create(context, output, Samples = null, from = null, Ears = null) {
         const master = context.createDynamicsCompressor(), band = context.createGain(), fx = context.createGain(), hallIn = context.createGain(), echo = context.createDelay(1), again = context.createGain(), echoOut = context.createGain();
         master.threshold.value = -14; master.ratio.value = 5; master.connect(output);
@@ -212,18 +215,25 @@
                 if (next === name) return;
                 name = next; cue = CUES[next] || null; started = -1; hallIn.gain.setTargetAtTime(cue && cue.hall || 0.12, now(), 0.3);
                 if (!samples) return;
-                want(soon(next)); if (next === 'off') samples.music.stop(1.8, {sag: true});
+                want(soon(next)); if (next === 'last') voices()?.load('void', context.sampleRate);
+                if (next === 'off') samples.music.stop(1.8, {sag: true});
                 weight = 0; sagged = -99;
             },
             intensity(v) { level = v; },
+            /* A line of the last boss is appearing: its chatter instead of the one recorded murmur. False: there is none, play the murmur. */
+            speak(who, text, muted) {
+                const chatter = voices(); if (!samples || !chatter?.ready('void') || !SPEAKERS[who] || !text) return false;
+                ears?.takes('murmur'); return chatter.line(SPEAKERS[who], text, {context, out: over, seconds: TYPED, muted});
+            },
+            hush() { voices()?.hush(); },
             /* Called every frame. */
             sync(beat, bpm, playing) {
                 if (!samples) return;
                 if (name && name !== 'off' && playing) roll(beat, bpm); else { tapeOn = false; if (name !== 'off') samples.music.stop(0.15); }
             },
             sound(type, value, kind) { if (ears?.takes(type)) return; if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
-            stop() { ears?.hear(null); cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
+            stop() { voices()?.hush(); ears?.hear(null); cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
         };
     }
-    return {create, CUES, VOICES, loopOf, RECORDED, POWERS, noteOf, soon};
+    return {create, CUES, VOICES, SPEAKERS, loopOf, RECORDED, POWERS, noteOf, soon};
 });

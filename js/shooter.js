@@ -561,7 +561,8 @@
             this.keeper?.wake();
         },
         level() { if (this.out) this.out.gain.setValueAtTime(this.muted ? 0 : .2, this.context.currentTime); },
-        rest() { this.keeper?.rest(); },
+        rest() { this.music?.hush(); this.keeper?.rest(); },
+        speak(who, text) { return !!(this.music && !this.muted && this.keeper.live && this.music.speak(who, text, () => this.muted)); },
         play(type, value, kind) { if (this.music && !this.muted && this.keeper.live) this.music.sound(type, value, kind); },
         hear(game) { if (this.music && !this.muted && this.keeper.live) this.music.hear(game); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
@@ -1261,7 +1262,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         }
         for (let i = 0; i < game.eventCount; i++) {
             const e = game.events[i];
-            view.show(e, game); sound.play(e.type, e.value, e.role);
+            view.show(e, game); if (!(e.type === 'murmur' && game.boss?.last?.word && sound.speak(game.boss.def.name, game.boss.last.word))) sound.play(e.type, e.value, e.role);
             if (e.type === 'playerHit' && e.role === 'ship') { navigator.vibrate?.(60); ui.status.textContent = `Ship lost. ${game.lives} left.`; }
             if (e.type === 'bossPhase' && game.boss.def.pageMoment?.phase === e.value) window.HomeGlass?.gaze(game.boss.def.pageMoment.seconds);
             if (e.type === 'stage' && isAside(e.role)) learn(met, 'shooterMet', e.role);

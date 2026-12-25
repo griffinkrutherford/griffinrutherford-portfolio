@@ -71,7 +71,8 @@ window.addMazeRecordings = function (sound) {
             const file = fileOf(name, {boss, last}), worlds = order(), world = worlds.indexOf(name), next = worlds[world + 1];
             const soon = [file, world >= 0 && !next ? 'maze/last' : fileOf(name, {boss: true}), ...(next ? [fileOf(next)] : []), 'maze/theme'];
             scene = {file, last, next, heard: false, broken: name === 'glitch', pace: boss ? BOSS_PACE[name] || 1 : 1};
-            made.ambient(last ? name : null);
+            made.ambient(last ? name : null); sound.hush();
+            if (last && sound.context) window.ArcadeVoices?.load('maze', sound.context.sampleRate);
             if (samples) want(soon);
             roll(); timer = setInterval(roll, 50);
         },
@@ -94,6 +95,17 @@ window.addMazeRecordings = function (sound) {
             if (type === 'pellet') { samples.effects.play(file, {gain, rate: rate * (scene?.broken && Math.random() < 0.3 ? 2 : 1), vary: 0.04}); return; }
             samples.effects.play(file, {gain, rate: rate * pitch, vary, back: type === 'spat'});
         }
+    });
+    /* Who speaks behind the last level, in syllables (js/arcade-voices.js): the one without a name, and whoever answers the telephone, by their looks. */
+    const NAMELESS = {material: 'keyhole', pitch: -11, range: 0.5}, one = (material, pitch) => ({material, pitch, range: 3});
+    const CALLED = {0: one('stove', -7), 1: one('spoon', 7), 2: one(['tin', 'spoon'], 1), 10: one('purse', -8), 11: one(['stove', 'tin'], -4), 14: one(['spoon', 'purse', 'tin'], 0)};
+    const chatter = () => !sound.muted && sound.context && bus ? window.ArcadeVoices : null, silent = () => sound.muted;
+    Object.assign(sound, {
+        /* One syllable of the nameless one, while its line is typed. False: nothing there to say it with. */
+        syllable(ending, last) { return !!chatter()?.ready('maze') && chatter().syllable(NAMELESS, {context: sound.context, out: bus, ending, last}); },
+        /* A line that stands there at once, said by whoever answered. */
+        speak(text, who) { return !!chatter()?.line(CALLED[who?.[0]], text, {context: sound.context, out: bus, seconds: Math.min(2, text.length / 30), muted: silent}); },
+        hush() { window.ArcadeVoices?.hush(); }
     });
     sound.fileOf = fileOf;
     connect();

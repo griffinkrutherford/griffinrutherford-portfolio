@@ -400,7 +400,7 @@
             document.head.append(el);
         });
         return extras || (extras = Promise.all(['arcade-scores.css', 'maze-worlds.css', 'arcade-luna.css', 'arcade-scores.js', 'arcade-codes.js', 'arcade-luna.js', 'maze-dream-layouts.js', 'maze-ghosts.js', 'maze-bosses.js', 'maze-finale.js', 'maze-dreams.js', 'maze-luna.js', 'maze-levels.js', 'maze-progress.js',
-            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'luna-sprites.js', 'maze-luna-look.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-treatments.js', 'arcade-takes.js', 'arcade-samples.js', 'maze-recordings.js', 'arcade-menu.js', 'maze-menu.js', 'maze-screens.js'].map(add))
+            'maze-neighbours.js', 'maze-art.js', 'maze-dream-art.js', 'maze-skin.js', 'maze-dream-skin.js', 'maze-finale-view.js', 'luna-sprites.js', 'maze-luna-look.js', 'maze-dream-sound.js', 'arcade-sound-list.js', 'arcade-treatments.js', 'arcade-takes.js', 'arcade-samples.js', 'arcade-voices.js', 'maze-recordings.js', 'arcade-menu.js', 'maze-menu.js', 'maze-screens.js'].map(add))
             .then(() => {
                 const made = window.createMazeSkin(kit);
                 made.dream = window.createMazeDreamSkin(kit, made); made.finale = window.createMazeFinaleView(kit, made); made.dream.LOOKS.hollow = made.finale.look;
@@ -842,7 +842,7 @@
         const state = ui.dialog.dataset.state;
         if (state === 'scene') { screens.skipScene(); }
         if (!gameOpen || paused || ui.dialog.dataset.state !== 'playing') return;
-        paused = true; calling = false; loop.stop(); sound.rest();
+        paused = true; calling = false; loop.stop(); sound.hush?.(); sound.rest();
         ui.dialog.dataset.state = 'paused'; ui.pause.textContent = 'Resume';
         const how = howTo();
         ui.resume.textContent = 'Resume';
@@ -861,11 +861,12 @@
         ui.resume.textContent = 'Hang up';
         say(`You call ${answer.name}. ${answer.line}`);
         showOverlay(answer.name, answer.line, ['resume'], 'resume');
+        sound.speak?.(answer.line, answer.who);
     }
 
     function resume() {
         if (!paused) return;
-        paused = calling = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; hideMenu(); window.Arcade?.full?.ask();
+        sound.hush?.(); paused = calling = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; hideMenu(); window.Arcade?.full?.ask();
         sound.wake(); (finale?.naming ? ui.stage.querySelector('[data-erase]') : ui.stage).focus({preventScroll: true}); loop.start();
     }
 

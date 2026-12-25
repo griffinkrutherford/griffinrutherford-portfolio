@@ -27,7 +27,7 @@
     const LOUD = {playerHit: [-12, 0.7], over: [-12, 1.5], boss: [-7, 1.6], bossPhase: [-7, 0.9], bossDown: [-7, 1.6], bossPart: [-4, 0.5], murmur: [-7, 1.2], say: [-6, 0.6], note: [-6, 0.8], capture: [-7, 0.9], miniDown: [-6, 0.8]};
     /* The least time between two of the same kind. */
     const GAPS = {curtain: 0.11, spiral: 0.13, aimed: 0.12, row: 0.16, ring: 0.2, voice: 0.18, bomb: 0.22, dash: 0.25, summon: 0.2, laser: 0.2, collide: 0.15, small: 0.1, piece: 0.16, act: 0.2, dive: 0.9, rock: 0.8, shell: 0.06};
-    const OFF = 0, DIVE = 5, SNARE = 6, FALL = 7, CALL = 0.5, PULL = 2.6, SOFT = 0.012, WHINE = 1.2, BEAM = 2.4, GOLD = 1.6, LAYER = 0.9; // seconds: how long a captor calls and pulls, how a voice is ended without a click, and the one whine and the one beam that are cut to every length
+    const OFF = 0, DIVE = 5, SNARE = 6, FALL = 7, CALL = 0.5, PULL = 2.6, SOFT = 0.012, WHINE = 1.2, BEAM = 2.4, GOLD = 1.6, LAYER = 0.9, VOID_BEAM = 1.05; // seconds: how long a captor calls and pulls, how a voice is ended without a click, and the one whine and the one beam that are cut to every length
     const dB = v => 10 ** (v / 20), clock = () => typeof performance === 'undefined' ? Date.now() : performance.now();
     const tidy = seconds => Math.max(0.1, Math.round(seconds * 20) / 20);
 
@@ -85,13 +85,13 @@
             voice.level.gain.cancelScheduledValues(t); voice.level.gain.setValueAtTime(voice.gain, t); voice.level.gain.linearRampToValueAtTime(0, t + seconds); try { voice.source.stop(t + seconds + 0.01); } catch (over) { /* it had ended by itself */ }
         }
         /* pick: this variant; among: [from, to) of them. end: it begins so long before its end; until: then it fades. Returns the voice, or null. */
-        function play(name, group, {x = 90, gain = 1, pick = -1, among = null, cents = 12, end: left = 0, until = 0} = {}) {
+        function play(name, group, {x = 90, gain = 1, pick = -1, among = null, cents = 12, end: left = 0, until = 0, room = 0} = {}) {
             const sound = sounds.get(name), g = groups[group]; if (!sound) { stats.missed++; stats.late.add(name); return null; }
             let v = pick; if (v < 0) { const [a, b] = among || [0, sound.n], n = b - a; v = n > 1 ? a + (((last[name] ?? a) - a + 1 + (Math.random() * (n - 1) | 0)) % n) : a; }
             let take = sound.takes[v]; if (!take) { take = sound.takes.find(Boolean); v = sound.takes.indexOf(take); } if (!take) { stats.missed++; stats.late.add(name); return null; }
             last[name] = v;
             const t = now(), all = living();
-            if (g.live.length >= g.voices) { if (group === 'small') { stats.dropped++; return null; } end(g.live.shift()); }
+            if (g.live.length >= (room || g.voices)) { if (group === 'small') { stats.dropped++; return null; } end(g.live.shift()); }
             else if (all >= ALL) { const weak = Object.values(groups).filter(o => o.rank <= g.rank && o.live.length).sort((a, b) => a.rank - b.rank)[0]; if (!weak) { stats.dropped++; return null; } end(weak.live.shift()); }
             const source = context.createBufferSource(), level = context.createGain(), apart = tone() - take.k, bent = apart - 12 * Math.round(apart / 12), rate = 2 ** ((bent + (Math.random() * 2 - 1) * cents / 100) / 12);
             source.buffer = take.buffer; source.playbackRate.value = rate; level.gain.value = gain; source.connect(level);
@@ -115,7 +115,7 @@
         const cry = (boss, a, id) => Attacks.find(boss.def.id, id, game.stage?.world, a?.sound), worldOf = () => Attacks.WORLDS[game.stage?.world] || 'canvas';
         const materialOf = boss => cry(boss, null, '').material;
 
-        function forget() { fired = game ? game.firedAt : -1; attack = state = ''; on.bullets.length = on.shots.length = foes.length = 0; for (const ray of rays) if (ray?.voice) end(ray.voice, 0.05); rays.length = 0; if (warning) end(warning, 0.05); warning = null; if (game) look(true); }
+        function forget() { fired = game ? game.firedAt : -1; due.length = 0; calls = (game?.boss?.wake?.called ?? 0) - 1; attack = state = ''; on.bullets.length = on.shots.length = foes.length = 0; for (const ray of rays) if (ray?.voice) end(ray.voice, 0.05); rays.length = 0; if (warning) end(warning, 0.05); warning = null; if (game) look(true); }
         /* What is new in a pool since the last frame. The first look only learns what is there. */
         function look(quiet) {
             const fresh = {n: 0, x: 0, boss: 0, bossX: 0, piece: ''}, boss = game.boss, firing = boss?.on && boss.attack?.state === 'fire' && !(boss.dying > 0);
@@ -137,6 +137,7 @@
                 const material = materialOf(boss); want('shell');
                 for (const list of [...boss.def.phases.map(p => p.attacks), boss.attacks || []]) for (const a of list) { const spec = cry(boss, a, a.id); if (spec.family !== 'collide') for (const seconds of boss.def.tells?.(a.id, game.level) || [a.tell]) want(`warn:${boss.def.id}:${a.id}:${tidy(seconds)}`, spec); want(`hit:${boss.def.id}:${a.id}`, spec); if (spec.family === 'laser') { want(`whine:${material}:${WHINE}`); want(`beam:${material}:${BEAM}`); } }
             }
+            if (boss?.on && boss.def.id === 'x3') for (const [id, [material, family, , seconds]] of Object.entries(Attacks.VOID)) { const spec = Attacks.find('x3', id); want(`warn:x3:${id}:${seconds}`, spec); if (family === 'laser') want(`beam:${material}:${VOID_BEAM}`); else want(`hit:x3:${id}`, spec); }
             if (boss?.on && boss.tuned && !boss.own) for (const id of Attacks.LAYERS) want(`warn:${boss.def.id}:${id}:${LAYER}`, Attacks.find(boss.def.id, id, game.stage?.world));
             if (boss?.on && boss.def.guest) for (const g of boss.def.guests) { const spec = Attacks.find(g.boss, g.attack); want(`warn:${g.boss}:${g.attack}:${tidy(boss.def.lead(game))}`, spec); want(`hit:${g.boss}:${g.attack}`, spec); }
             if (boss?.on && boss.def.gold) want(`warn:${boss.def.id}:gold:${GOLD}`, {material: materialOf(boss), family: 'collide', step: 0});
@@ -177,6 +178,18 @@
             if (id !== attack) { attack = id; play(`warn:${next.boss}:${next.attack}:${tidy(lead)}`, 'warn', {x: boss.x, cents: 0}); duck(['own', 'mate', 'small'], -4, Math.min(lead, 0.7)); }
             if (is && fresh.boss) { const {family} = Attacks.find(is.boss, is.attack); if (every(`hit ${is.attack}`, GAPS[family])) play(`hit:${is.boss}:${is.attack}`, 'big', {x: fresh.bossX / fresh.boss, gain: Math.min(1, 0.55 + 0.12 * Math.sqrt(fresh.boss)) * (GAPS[family] < 0.14 ? 0.7 : 1)}); }
         }
+        /* Void: each thing it does is announced with its own warning, which ends when it hurts, and then sounds itself. */
+        let calls = -1; const due = [];
+        function voids() {
+            const {boss} = game, s = boss?.on && boss.def?.id === 'x3' && boss.wake;
+            if (!s || boss.dying > 0 || s.end) { if (due.length) { for (const one of due) if (one.voice) end(one.voice, 0.1); due.length = 0; } return; }
+            const t = now();
+            for (const c of s.calls) if (c.n > calls) { calls = c.n; due.push({at: t + c.seconds, id: c.id, voice: play(`warn:x3:${c.id}:${Attacks.VOID[c.id][3]}`, 'warn', {x: boss.x, cents: 0, end: c.seconds, room: 4})}); }
+            for (let i = due.length - 1; i >= 0; i--) if (t >= due[i].at) {
+                const [{id}] = due.splice(i, 1);
+                if (Attacks.VOID[id][1] === 'laser') play(`beam:${Attacks.VOID[id][0]}:${VOID_BEAM}`, 'beam', {x: boss.x, cents: 0}); else play(`hit:x3:${id}`, 'big', {x: boss.x});
+            }
+        }
         /* One sound for all the beams that begin together. It starts and ends with what is seen. */
         function beams() {
             if (!game.beams) return; let n = 0, x = 0, first = null; const lit = [];
@@ -214,7 +227,7 @@
             heardAt = t; stage = here; if (frame++ % 6 === 0) prepare();
             const fresh = look(false);
             if (g.firedAt !== fired) { fired = g.firedAt; own(); }
-            traits(); if (g.boss) bossAttacks(fresh); beams(); others(fresh);
+            traits(); if (g.boss) bossAttacks(fresh); voids(); beams(); others(fresh);
             if (fresh.piece && every('piece', GAPS.piece)) { if (want(`piece:${fresh.piece}`, null, true).takes.length) play(`piece:${fresh.piece}`, 'mate', {x: fresh.pieceX, gain: 0.8}); }
         }
         return {

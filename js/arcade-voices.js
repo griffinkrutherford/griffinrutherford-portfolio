@@ -4,6 +4,7 @@
  *   ArcadeVoices.load(game, rate)       'void' or 'maze': this game speaks now: fetches its sheet of syllables, once
  *   ArcadeVoices.syllable(voice, {context, out, ending, last})     one syllable now; silent while there is no sheet
  *        voice: {material, pitch, range} in semitones; two materials take turns. ending: '?', '!', '...' or ''. last: the line's last syllable
+ *   ArcadeVoices.line(voice, text, {context, out, seconds, muted})   a whole line that takes so long to appear; hush() ends it
  *   ArcadeVoices.hush()                 stops at once
  */
 (function (root, make) {
@@ -23,7 +24,25 @@
         return {game, family, n, from, rate, length: Math.min(length, LONGEST * rate), gain: LOUD * (ending === '!' ? 1.25 : ending === '...' && last ? 0.7 : 1) * (0.9 + random() * 0.2)};
     }
     function load(game, rate) { open = game; if (list.voices?.[game]) sheets[game] ??= samples.sheet(`voices-${game}`, rate).catch(() => null).then(buffer => { sheets[game] = buffer ? {buffer} : undefined; }); }
+    /* About every third letter, never faster than one syllable in 70 ms, the last one where the line ends. */
+    let waits = [];
+    function timing(text, seconds) {
+        const letters = [...text].map((letter, i) => /[a-z]/i.test(letter) ? i : -1).filter(i => i >= 0), most = Math.max(1, Math.floor(seconds / 0.07));
+        const every = Math.max(3, Math.ceil(letters.length / most)), ending = /(\.{3}|[?!])\W*$/.exec(text)?.[1] || '';
+        const due = letters.filter((_, k) => !(k % every));
+        return due.map((i, k) => ({at: seconds * i / text.length, ending: k === due.length - 1 ? ending : '', last: k === due.length - 1}));
+    }
+    function line(voice, text, {context, out, seconds, muted = () => false} = {}) {
+        hush(); if (!voice || !context || !out || muted()) return false;
+        for (const {at, ending, last} of timing(text, seconds)) waits.push(setTimeout(() => { if (!muted()) syllable(voice, {context, out, ending, last}); }, at * 1000));
+        return true;
+    }
+    const ready = game => !!sheets[game]?.buffer;
     function hush() {
+        for (const wait of waits) clearTimeout(wait); waits = [];
+        quiet();
+    }
+    function quiet() {
         if (!sounding) return;
         const {source, level, context} = sounding; sounding = null; level.gain.cancelScheduledValues(context.currentTime); level.gain.setTargetAtTime(0, context.currentTime, 0.004);
         try { source.stop(context.currentTime + 0.02); } catch { /* It was over already. */ }
@@ -32,12 +51,12 @@
         if (!voice || !context || !out || context.state !== 'running') return false;
         const one = choose(voice, {ending, last}); if (!one) return false;
         const sheet = sheets[one.game]?.buffer; if (!sheet) { load(one.game, context.sampleRate); return false; }
-        hush();
+        quiet();
         const source = context.createBufferSource(), level = context.createGain(), now = context.currentTime, over = now + one.length / one.rate;
         source.buffer = sheet; source.playbackRate.value = one.rate; level.gain.setValueAtTime(one.gain, now); level.gain.setValueAtTime(one.gain, Math.max(now, over - 0.012)); level.gain.linearRampToValueAtTime(0, over);
         source.connect(level).connect(out); source.onended = () => { level.disconnect(); if (sounding?.source === source) sounding = null; };
         source.start(now, one.from + (samples.delay || 0), one.length); sounding = {source, level, context}; samples.dip(context, DIP);
         return true;
     }
-    return {load, syllable, hush, choose};
+    return {load, syllable, line, timing, ready, hush, choose};
 });

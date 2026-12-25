@@ -45,23 +45,26 @@
     /* Beside most of what it does a few mouths go on. */
     const murmur = (api, s, o, dt, period, n = 1) => { if (o.t < o.length - 1 && api.every(o.t, dt, period)) for (let i = 0; i < n; i++) mouth(o, DOWN + (api.random() - .5) * 2.2, o.warn + i * .12, 3, .16, 50); };
 
+    /* For the ears (shooter-ears.js): a warning has just come into sight, and it hurts in so many seconds. Nothing here reads it. */
+    const call = (s, id, seconds) => { s.calls.push({id, seconds, n: s.called++}); if (s.calls.length > 8) s.calls.shift(); };
+
     /* ---------- What it does ---------- step(api, s, o, dt): o.t is the time since it was announced, o.warn how long that takes. */
     const ACTS = {
         spray: {skin: 'crowd', length: 7.5, light: true, step(api, s, o, dt) {
             const every = o.warn + .35; if (o.t < o.length - o.warn - .4 && (o.t <= dt || api.every(o.t, dt, every))) { // a row of open mouths with holes in it
-                const n = s.acts.length > 1 ? by(api, 5, 6, 6, 7) : by(api, 7, 9, 11, 13), hole = floor(api.random() * (n - 2)), way = api.random() < .5; for (let i = 0; i < n; i++) { const k = way ? i : n - 1 - i; if (k === hole || k === hole + 1) continue; mouth(o, .12 + (k + .5) / n * (PI - .24), o.warn + i * .045, by(api, 2, 3, 3, 4), .09, 60); }
+                const n = s.acts.length > 1 ? by(api, 5, 6, 6, 7) : by(api, 7, 9, 11, 13), hole = floor(api.random() * (n - 2)), way = api.random() < .5; call(s, 'spray', o.warn); for (let i = 0; i < n; i++) { const k = way ? i : n - 1 - i; if (k === hole || k === hole + 1) continue; mouth(o, .12 + (k + .5) / n * (PI - .24), o.warn + i * .045, by(api, 2, 3, 3, 4), .09, 60); }
             }
         }},
         laser: {skin: 'holes', length: 9.4, still: true, step(api, s, o, dt) {
             const {ship} = api.g, wait = AIM + o.warn, round_ = wait + 1.7, t = o.t % round_, x = s.x, y = s.y + 5, sweep = by(api, 0, .34, .46, .58), hold = by(api, .6, 1, 1.05, 1.1); if (o.t > o.length - 1.2 && t < dt * 1.5) o.t = o.length;
-            if (t < dt * 1.5) { o.way = ship.x > 90 ? -1 : 1; } const aim = atan2(ship.y - y, ship.x - x); if (t < AIM) o.a = (o.a ?? aim) + turnOf(o.a ?? aim, aim) * min(1, dt * 9);
+            if (t < dt * 1.5) { o.way = ship.x > 90 ? -1 : 1; call(s, 'laser', wait); } const aim = atan2(ship.y - y, ship.x - x); if (t < AIM) o.a = (o.a ?? aim) + turnOf(o.a ?? aim, aim) * min(1, dt * 9);
             s.eyeAt = o.a; o.load = ease(t / wait) * (1 - ease((t - wait - hold) / .3)); const b = o.a + o.way * sweep; if (t < AIM) { s.aim = {x, y, a: o.a}; return; } // first it only looks for the ship. It sweeps toward the wall that is nearer; the way out is behind it
             if (t < wait) s.areas.push({kind: 'beam', x, y, a: o.a, b, w: 5, at: wait - t, end: wait - t + hold, of: o.warn}); else if (t < wait + hold) { const k = (t - wait) / hold, now = o.a + o.way * sweep * k; s.areas.push({kind: 'beam', x, y, a: now, b: now, w: 5, at: 0, end: hold * (1 - k), hot: 'beam'}); if (sweep) s.areas.push({kind: 'beam', x, y, a: now, b, w: 5, at: .01, end: hold * (1 - k), of: o.warn, rest: true}); }
         }},
         bounce: {skin: 'press', length: 20, moves: true, step(api, s, o, dt) {
             const R = 29, v = by(api, 105, 128, 146, 162), x0 = R + 1, x1 = W - R - 1, y0 = TOP + R, y1 = FLOOR - R, many = by(api, 4, 5, 6, 7);
             const next = (x, y, vx, vy) => { const tx = vx > 0 ? (x1 - x) / vx : (x0 - x) / vx, ty = vy > 0 ? (y1 - y) / vy : (y0 - y) / vy, t = min(tx, ty); return {x: x + vx * t, y: y + vy * t, vx: tx <= ty ? -vx : vx, vy: ty <= tx ? -vy : vy, t}; };
-            if (!o.v) { const a = DOWN + (api.random() < .5 ? -1 : 1) * (.62 + api.random() * .3); o.v = [cos(a) * v, sin(a) * v]; o.n = 0; o.p = [s.x, s.y]; o.spin = 0; }
+            if (!o.v) { const a = DOWN + (api.random() < .5 ? -1 : 1) * (.62 + api.random() * .3); o.v = [cos(a) * v, sin(a) * v]; o.n = 0; o.p = [s.x, s.y]; o.spin = 0; call(s, 'bounce', o.warn); }
             s.goR = R; const wait = max(0, o.warn - o.t); o.lean = atan2(o.v[1], o.v[0]);
             if (wait) { s.squash = -.3 * ease(o.t / o.warn); s.lean = o.lean; o.p = [s.x, s.y]; }
             else if (o.n < many) { let left = dt; while (left > 0) { const h = next(o.p[0], o.p[1], ...o.v); if (h.t > left) { o.p[0] += o.v[0] * left; o.p[1] += o.v[1] * left; break; } left -= h.t; o.p = [h.x, h.y]; s.flat = {x: h.vx !== o.v[0] ? Math.sign(o.v[0]) : 0, y: h.vy !== o.v[1] ? Math.sign(o.v[1]) : 0, k: 1}; s.lean = h.vx !== o.v[0] ? 0 : DOWN; s.squash = -.36; s.bend = 0; o.v = [h.vx, h.vy]; o.n++; o.spin = 1; api.emit('thud', h.x, h.y); if (o.n >= many) { o.home = [h.x, h.y]; o.back = 0; break; } } s.x = o.p[0]; s.y = o.p[1]; }
@@ -72,25 +75,25 @@
             else if (o.back < 1) s.areas.push({kind: 'way', pts: line(s, HOME), r: R, at: .01, end: 1, of: o.warn, order: 1});
         }},
         wave: {skin: 'wood', length: 9, still: true, step(api, s, o, dt) {
-            const wait = max(1.2, o.warn + .3), hold = .75, t = o.t % (wait + hold + .35); if (t < dt * 1.5) { o.k = (o.k ?? -1) + 1; if (o.k >= 3) { o.t = o.length; return; } o.side = o.k ? (api.random() < .7 ? -o.side : o.side) : api.g.ship.x > 90 ? 1 : -1; }
+            const wait = max(1.2, o.warn + .3), hold = .75, t = o.t % (wait + hold + .35); if (t < dt * 1.5) { o.k = (o.k ?? -1) + 1; if (o.k >= 3) { o.t = o.length; return; } o.side = o.k ? (api.random() < .7 ? -o.side : o.side) : api.g.ship.x > 90 ? 1 : -1; call(s, 'wave', wait); }
             s.side = o.side; s.wave = {side: o.side, k: t / wait, front: max(0, t - wait) / hold}; const x = 90; if (t < wait) s.areas.push({kind: 'half', side: o.side, x, at: wait - t, end: wait - t + hold, of: wait}); else if (t < wait + hold) s.areas.push({kind: 'half', side: o.side, x, at: 0, end: wait + hold - t, hot: 'wave'}); else s.wave = null;
         }},
         fire: {skin: 'tiles', length: 9.5, moves: true, step(api, s, o, dt) {
-            const R = 30; s.goR = 32; if (!o.pts) { const w = api.random() < .5 ? 1 : -1, low = api.random() < .5, y = low ? 214 : 186; o.way = w; const key = [[HOME.x, HOME.y], [90 - w * 54, 132], [90 - w * 52, y], [90, y + (low ? 4 : -4)], [90 + w * 52, y], [90 + w * 54, 132], [HOME.x, HOME.y]], pts = []; for (let i = 0; i < key.length - 1; i++) { const at = q => key[clamp(q, 0, key.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; for (let k = 0; k < 8; k++) { const u = k / 8, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3); pts.push([f(0), f(1)]); } } pts.push(key.at(-1)); o.pts = pts; o.trail = []; }
+            const R = 30; s.goR = 32; if (!o.pts) { const w = api.random() < .5 ? 1 : -1, low = api.random() < .5, y = low ? 214 : 186; o.way = w; const key = [[HOME.x, HOME.y], [90 - w * 54, 132], [90 - w * 52, y], [90, y + (low ? 4 : -4)], [90 + w * 52, y], [90 + w * 54, 132], [HOME.x, HOME.y]], pts = []; for (let i = 0; i < key.length - 1; i++) { const at = q => key[clamp(q, 0, key.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; for (let k = 0; k < 8; k++) { const u = k / 8, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3); pts.push([f(0), f(1)]); } } pts.push(key.at(-1)); o.pts = pts; o.trail = []; call(s, 'fire', o.warn); }
             const going = by(api, 5.6, 4.9, 4.4, 4), k = clamp((o.t - o.warn) / going), n = (o.pts.length - 1) * k, i = min(o.pts.length - 2, floor(n)), f = n - i, p = o.pts[i], q = o.pts[i + 1]; o.burn = ease(o.t / o.warn) * (1 - ease((o.t - o.warn - going) / .8)); s.burn = o.burn;
             if (o.t < o.warn) { s.embers = o.t / o.warn; const near = min(1, dt * 2.5); s.x += (HOME.x - s.x) * near; s.y += (HOME.y - s.y) * near; } if (k > 0) { s.x = p[0] + (q[0] - p[0]) * f; s.y = p[1] + (q[1] - p[1]) * f; }
             if (k > 0 && k < 1 && api.every(o.t, dt, .11)) o.trail.push({x: s.x, y: s.y, t: 0}); for (const e of o.trail) e.t += dt; o.trail = o.trail.filter(e => e.t < 1.1); s.trail = o.trail;
             for (const e of o.trail) if (hypot(e.x - s.x, e.y - s.y) > 12) s.areas.push({kind: 'disc', x: e.x, y: e.y, r: 20 * (1 - e.t / 1.3), at: 0, end: 1.1 - e.t, hot: 'trail'}); if (k < 1) s.areas.push({kind: 'way', pts: o.pts.slice(i), r: R + 2, at: max(.01, o.warn - o.t), end: going * (1 - k), of: o.warn, order: 0, along: going * (1 - k)}); else if (o.t > o.warn + going + 1) o.t = o.length;
         }},
         glass: {skin: 'glass', length: 8.4, light: true, step(api, s, o, dt) {
-            const round_ = 1 + o.warn + .9; if (o.t < o.length - round_ && (o.t <= dt || api.every(o.t, dt, round_))) { const n = by(api, 9, 13, 16, 20), off = api.random() * TAU; for (let i = 0; i < n; i++) { const a = off + i / n * TAU, b = fire(api, ...rim(s, a, -6), a, 0, SHARD, 1.5); if (b) { b.n = 1; b.u = 36 + 26 * ((i * 5) % 4) / 3; b.v = o.warn; b.a = a; } } }
+            const round_ = 1 + o.warn + .9; if (o.t < o.length - round_ && (o.t <= dt || api.every(o.t, dt, round_))) { const n = by(api, 9, 13, 16, 20), off = api.random() * TAU; for (let i = 0; i < n; i++) { if (!i) call(s, 'glass', .9 + o.warn); const a = off + i / n * TAU, b = fire(api, ...rim(s, a, -6), a, 0, SHARD, 1.5); if (b) { b.n = 1; b.u = 36 + 26 * ((i * 5) % 4) / 3; b.v = o.warn; b.a = a; } } }
         }},
         faces: {skin: 'nest', length: 8.6, light: true, step(api, s, o, dt) {
-            const many = by(api, 5, 7, 9, 12), between = 4.8 / many; o.sent ??= 0; if (o.sent < many && o.t > .2 + o.sent * between) { const k = o.sent++, a = [-.5, PI + .5, .25, PI - .25][k % 4], b = fire(api, ...rim(s, a, 8), a, 0, FACE, 7); if (b) { b.n = 1; b.u = k; b.v = o.warn; b.a = a; } }
+            const many = by(api, 5, 7, 9, 12), between = 4.8 / many; o.sent ??= 0; if (o.sent < many && o.t > .2 + o.sent * between) { const k = o.sent++, a = [-.5, PI + .5, .25, PI - .25][k % 4], b = fire(api, ...rim(s, a, 8), a, 0, FACE, 7); call(s, 'faces', .35 + o.warn); if (b) { b.n = 1; b.u = k; b.v = o.warn; b.a = a; } }
         }},
         glitch: {skin: 'snow', length: 7.6, step(api, s, o, dt) {
             const {ship} = api.g, hold = .4, round_ = o.warn + hold + .35, t = o.t % round_; if (o.t > o.length - round_ && t < dt * 1.5) o.t = o.length;
-            if (t < dt * 1.5) { const all = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const b = {x: i * 45, y: LOW - 6 + j * 32, x1: i * 45 + 45, y1: LOW + 26 + j * 32}; if (ship.x < b.x - 4 || ship.x > b.x1 + 4 || ship.y < b.y - 4 || ship.y > b.y1 + 4) all.push(b); } while (all.length > by(api, 4, 5, 6, 7)) all.splice(floor(api.random() * all.length), 1); o.tiles = all; o.k = (o.k || 0) + 1; o.jump = [clamp(90 + (api.random() - .5) * 90, 50, 130), 74 + api.random() * 30]; }
+            if (t < dt * 1.5) { const all = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const b = {x: i * 45, y: LOW - 6 + j * 32, x1: i * 45 + 45, y1: LOW + 26 + j * 32}; if (ship.x < b.x - 4 || ship.x > b.x1 + 4 || ship.y < b.y - 4 || ship.y > b.y1 + 4) all.push(b); } while (all.length > by(api, 4, 5, 6, 7)) all.splice(floor(api.random() * all.length), 1); o.tiles = all; o.k = (o.k || 0) + 1; o.jump = [clamp(90 + (api.random() - .5) * 90, 50, 130), 74 + api.random() * 30]; call(s, 'glitch', o.warn); }
             if (t < o.warn + hold) for (const b of o.tiles) s.areas.push({kind: 'box', ...b, at: max(0, o.warn - t), end: o.warn + hold - t, of: o.warn, hot: 'tile'}); s.torn = t < o.warn ? .3 * t / o.warn : 1 - (t - o.warn) / (hold + .35); if (t >= o.warn && t - dt < o.warn) { s.x = o.jump[0]; s.y = o.jump[1]; api.emit('tear', s.x, s.y); }
         }},
         /* Something is let out at the bottom of the picture, and all of it runs there. Swim against it. */
@@ -98,7 +101,7 @@
             const {ship} = api.g, hold = by(api, 2.2, 2.4, 2.5, 2.6), round_ = o.warn + hold + .6, t = o.t % round_, r = by(api, 21, 23, 24, 25), pull = by(api, 40, 52, 62, 70);
             if (t < dt * 1.5) {
                 o.k = (o.k ?? -1) + 1; if (o.k >= 3) { o.t = o.length; return; } const two = o.k > by(api, 9, 1, 1, 0) && s.acts.length < 2; let x, y, n = 0;
-                do { x = 36 + api.random() * 108; y = 182 + api.random() * 46; } while (n++ < 40 && hypot(x - ship.x, y - ship.y) < r + 14); o.pits = [[x, y]];
+                do { x = 36 + api.random() * 108; y = 182 + api.random() * 46; } while (n++ < 40 && hypot(x - ship.x, y - ship.y) < r + 14); o.pits = [[x, y]]; call(s, 'drain', o.warn);
                 if (two) { n = 0; let u, v; do { u = 34 + api.random() * 112; v = 180 + api.random() * 50; } while (n++ < 60 && (hypot(u - x, v - y) < r * 2 + 34 || hypot(u - ship.x, v - ship.y) < r + 10)); if (n < 60) o.pits.push([u, v]); }
             }
             if (t < o.warn + hold) for (const [x, y] of o.pits) s.areas.push({kind: 'disc', x, y, r, at: max(0, o.warn - t), end: o.warn + hold - t, of: o.warn, hot: 'pit'});
@@ -108,7 +111,7 @@
         /* Rings of a lock come off it. Each has one opening, and that turns while the ring grows: the lane bends. */
         gates: {skin: 'lock', length: 30, still: true, step(api, s, o, dt) {
             const many = by(api, 3, 4, 5, 6), every = by(api, 2.3, 2, 1.8, 1.6), v = by(api, 46, 54, 60, 65), g = by(api, .23, .2, .18, .165); o.rings ||= []; o.sent ??= 0; if (!o.sent) { o.x = s.x; o.y = s.y; o.side = api.g.ship.x > 90 ? -1 : 1; }
-            if (o.sent < many && o.t >= o.sent * every) { const goes = DOWN + o.side * (.1 + api.random() * .3), turn = (api.random() < .5 ? -1 : 1) * (.2 + api.random() * .28); o.rings.push({t: 0, a: goes - turn, turn}); o.sent++; o.side = api.random() < .8 ? -o.side : o.side; }
+            if (o.sent < many && o.t >= o.sent * every) { const goes = DOWN + o.side * (.1 + api.random() * .3), turn = (api.random() < .5 ? -1 : 1) * (.2 + api.random() * .28); o.rings.push({t: 0, a: goes - turn, turn}); o.sent++; call(s, 'gates', o.warn + (66 - NEAR) / v); o.side = api.random() < .8 ? -o.side : o.side; }
             for (const q of o.rings) { q.t += dt; q.r = NEAR + v * max(0, q.t - o.warn); } o.rings = o.rings.filter(q => q.r < 190); if (o.sent >= many && !o.rings.length) { o.t = o.length; return; }
             const next = o.rings.filter(q => q.r < 150); o.rings.forEach(q => { const all = {x: o.x, y: o.y, r: q.r, a: q.a, turn: q.turn, g, v}; s.areas.push({kind: 'gate', ...all, at: max(.01, o.warn - q.t + (66 - NEAR) / v), end: 3, of: o.warn + (66 - NEAR) / v, order: max(0, next.indexOf(q))}); if (q.t > o.warn) s.areas.push({kind: 'arc', ...all, at: 0, end: 3, hot: 'arc'}); });
             if (next[0]) { const to = next[0].a + next[0].turn; o.a = (o.a ?? to) + turnOf(o.a ?? to, to) * min(1, dt * 3); s.eyeAt = o.a; }
@@ -117,6 +120,7 @@
         lamp: {skin: 'windows', length: 10.5, step(api, s, o, dt) {
             const r = by(api, 31, 29, 27, 26), v = by(api, 24, 33, 41, 48), STEP = .1, x0 = 32, x1 = 148, y0 = 178, y1 = 226, away = o.length - .9;
             if (!o.pts) { // the whole way is known from the start
+                call(s, 'lamp', o.warn);
                 let x = clamp(api.g.ship.x, x0, x1), y = clamp(api.g.ship.y, y0, y1), a = x > 90 ? PI : 0, to = null, slow = 0; o.pts = [];
                 for (let t = 0; t < o.length + 3; t += STEP) { o.pts.push([x, y]); if (t < o.warn + .3) continue; if (!to || hypot(to[0] - x, to[1] - y) < 14) { const w = to ? to[0] > 90 ? -1 : 1 : x > 90 ? -1 : 1; to = [90 + w * (14 + api.random() * 44), y0 + api.random() * (y1 - y0)]; } slow = min(1, slow + STEP / .8); a += clamp(turnOf(a, atan2(to[1] - y, to[0] - x)), -.3, .3); x = clamp(x + cos(a) * v * slow * STEP, x0, x1); y = clamp(y + sin(a) * v * slow * STEP, y0, y1); }
             }
@@ -127,7 +131,7 @@
         }},
         /* It crosses out where one has been, the same way and as fast. */
         scrawl: {skin: 'page', length: 9.6, step(api, s, o, dt) {
-            const {ship} = api.g, late = o.warn + .45, many = by(api, 1, 2, 2, 3) - (s.acts.length > 1 && api.level > 1 ? 1 : 0), next = by(api, .8, .8, .7, .45), r = by(api, 8, 8, 9, 9), EACH = .05, far = late + (many - 1) * next; o.log ||= []; if (ship.dead <= 0 && (!o.log.length || o.t - o.log.at(-1).t >= EACH - 1e-6)) o.log.push({x: ship.x, y: ship.y, t: o.t}); while (o.log.length && o.t - o.log[0].t > far + .5) o.log.shift();
+            const {ship} = api.g, late = o.warn + .45, many = by(api, 1, 2, 2, 3) - (s.acts.length > 1 && api.level > 1 ? 1 : 0), next = by(api, .8, .8, .7, .45), r = by(api, 8, 8, 9, 9), EACH = .05, far = late + (many - 1) * next; o.log ||= []; if (!o.called) { o.called = true; call(s, 'scrawl', late); } if (ship.dead <= 0 && (!o.log.length || o.t - o.log.at(-1).t >= EACH - 1e-6)) o.log.push({x: ship.x, y: ship.y, t: o.t}); while (o.log.length && o.t - o.log[0].t > far + .5) o.log.shift();
             const left = o.length - o.t, heads = []; for (let i = 0; i < many; i++) { const t = o.t - late - i * next; if (t < 0) continue; let k = o.log.findIndex(p => p.t >= t); if (k < 0) k = o.log.length - 1; if (!o.log[k] || !k && o.log[0].t > t + EACH) continue; const q = o.log[k], p = o.log[max(0, k - 1)], f = q.t > p.t ? clamp((t - p.t) / (q.t - p.t)) : 0, jump = hypot(q.x - p.x, q.y - p.y) > 20; heads.push({x: jump ? p.x : p.x + (q.x - p.x) * f, y: jump ? p.y : p.y + (q.y - p.y) * f}); }
             for (const h of heads) s.areas.push({kind: 'disc', x: h.x, y: h.y, r, at: 0, end: left, hot: 'scrawl'}); s.scrawl = {log: o.log, now: o.t, late, next, heads};
             let part = null, at = 0; for (const [n, p] of o.log.entries()) { const age = o.t - p.t; let due = 9; for (let i = 0; i < many; i++) if (late + i * next >= age) { due = late + i * next - age; break; } if (due > left + EACH * 2) { part = null; continue; } if (!part || abs(due - at) > .25) { if (part) part.pts.push([p.x, p.y]); part = {kind: 'ink', pts: n ? [[o.log[n - 1].x, o.log[n - 1].y]] : [], r, at: max(.01, due), end: left, of: late, order: 1}; at = due; s.areas.push(part); } part.pts.push([p.x, p.y]); part.at = min(part.at, max(.01, due)); }
@@ -153,7 +157,7 @@
         }
     }
 
-    const fresh = seed => ({x: HOME.x, y: HOME.y, r: 42, goR: 42, age: 0, rest: 1.6, acts: [], bag: [], did: '', met: {}, areas: [], lines: [], seed, lead: 'crowd', before: 'crowd', grow: 1, out: 0, end: null, worlds: 0, second: null, spin: 0, squash: 0, bend: 0, lean: 0, flat: {x: 0, y: 0, k: 0}, side: 1, wave: null, burn: 0, embers: 0, trail: [], torn: 0, flow: 0, pits: [], night: 0, lamp: null, scrawl: null, eyeAt: null, load: 0, wild: 0, dim: 0, sway: 0, wasX: HOME.x, wasY: HOME.y, struck: 0, hit: null, why: '', near: {x: 0, y: 0, hue: 0}, play: {lead: 'crowd', side: 0, second: '', until: 0, health: 1, step: '', t: 0}});
+    const fresh = seed => ({calls: [], called: 0, x: HOME.x, y: HOME.y, r: 42, goR: 42, age: 0, rest: 1.6, acts: [], bag: [], did: '', met: {}, areas: [], lines: [], seed, lead: 'crowd', before: 'crowd', grow: 1, out: 0, end: null, worlds: 0, second: null, spin: 0, squash: 0, bend: 0, lean: 0, flat: {x: 0, y: 0, k: 0}, side: 1, wave: null, burn: 0, embers: 0, trail: [], torn: 0, flow: 0, pits: [], night: 0, lamp: null, scrawl: null, eyeAt: null, load: 0, wild: 0, dim: 0, sway: 0, wasX: HOME.x, wasY: HOME.y, struck: 0, hit: null, why: '', near: {x: 0, y: 0, hue: 0}, play: {lead: 'crowd', side: 0, second: '', until: 0, health: 1, step: '', t: 0}});
     function begin(api, s, id, extra = 0) { const first = !s.met[id]; s.met[id] = true; const o = {id, t: 0, warn: WARN[api.level] + (first ? FIRST : 0) + extra, length: ACTS[id].length}; s.acts.push(o); return o; }
     /* From a bag; what is new comes alone. When it is weak, a second one may come beside. */
     function choose(api, s) {

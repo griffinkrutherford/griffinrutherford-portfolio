@@ -155,8 +155,16 @@
 
     const LAYERS = ['marks', 'rain', 'cross'];
 
+    /* What Void does in the last phase (shooter-x2-void-acts.js): the game knows it as one attack, so each act says itself when it is announced.
+       [material, family, half tones, seconds]: the seconds of the longest warning on any difficulty; a shorter one is heard from further in, and ends the same. */
+    const VOID = {
+        spray: ['throat', 'aimed', -3, 2.4], laser: ['void', 'laser', 0, 2.7], bounce: ['stone', 'dash', -5, 2.1], wave: ['leaf', 'curtain', -7, 2.4], fire: ['pot', 'bomb', 0, 2.1], glass: ['china', 'ring', 7, 3],
+        faces: ['choir', 'summon', 0, 2.45], glitch: ['static', 'row', 0, 2.1], drain: ['water', 'spiral', -5, 2.1], gates: ['metal', 'ring', -5, 2.65], lamp: ['brass', 'collide', -5, 2.1], scrawl: ['paper', 'voice', 5, 2.55]
+    };
+
     /* {material, family, step} for an attack. `known` says whether somebody chose it. */
     function find(boss, id, world, own) {
+        if (boss === 'x3' && VOID[id]) { const [material, family, step] = VOID[id]; return {material, family, step, known: true}; }
         const [material = WORLDS[world] || 'canvas', list = {}] = ATTACKS[boss] || [], [family, step = 0] = (own || list[id] || SHARED[id] || 'curtain').split(' ');
         return {material, family: FAMILIES[family] ? family : 'curtain', step: +step, known: !!(own || list[id] || SHARED[id])};
     }
@@ -171,5 +179,5 @@
     const beam = (material, {home, length}) => FAMILIES.laser.beam(notes(home), of(material), length), whine = (material, {home, length}) => FAMILIES.laser.warn(notes(home, 5), of(material), length);
     const common = (what, material, {home, v = 0, length = 0}) => { const n = notes(home), m = of(material), layers = COMMON[what](n, m, length || v % HITS); return what === 'small' ? [...layers, grit(n, m, 0.07)] : layers; };
 
-    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, SHARED, LAYERS, find, warn, hit, beam, whine, common};
+    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, VOID, SHARED, LAYERS, find, warn, hit, beam, whine, common};
 });

@@ -116,3 +116,17 @@ test('the shooter runs at the speed of its music on every screen', () => {
         assert.ok(Math.abs(steps / 7200 - 1) < 0.0125, `${hertz} Hz: ${(steps / 72).toFixed(1)} %`);
     }
 });
+
+test('nothing is fetched long before its place', () => {
+    const longs = Object.keys(list.music).filter(name => list.music[name].long);
+    for (const name of ['title', 'w2', 'b2', 'x2', 'x2a']) assert.ok(!soon(name).includes('void/third'), `${name} fetches the third phase`);
+    assert.ok(soon('x2b').includes('void/third') && soon('x3')[0] === 'void/third');
+    for (const name of ['w3', 'b3', 'last', 'ending']) assert.ok(!soon(name).some(file => longs.includes(file)), `${name} fetches a long piece`);
+    const maze_recorded = maze().recorded, files = musicOf(); assert.equal(files('street', {boss: true}), 'maze/street-boss'); assert.equal(files('ice', {boss: true}), 'maze/boss');
+    /* A world's effects come with that world, and none of another's. */
+    for (const [game, all] of [['shooter', RECORDED], ['maze', maze_recorded]]) {
+        const own = world => takes.packs[game][world].flatMap(type => all[type] ? takes.filesOf(all[type]) : []), common = new Set(takes.files(game, all, []));
+        for (const world of Object.keys(takes.packs[game])) for (const file of own(world)) if (!common.has(file)) assert.ok(Object.keys(takes.packs[game]).some(w => takes.files(game, all, [w]).includes(file)), file);
+        assert.ok(takes.files(game, all, []).length < takes.files(game, all, Object.keys(takes.packs[game])).length, `${game}: everything is fetched at once`);
+    }
+});

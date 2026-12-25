@@ -203,7 +203,7 @@ window.createMazeFinaleView = function (kit, skin) {
             frame(steps) {
                 const f = game.finale, loud = f.phase === 1 ? 1 - f.doubt * 0.95 : f.phase === 3 ? 0.5 : 1; // it holds its breath
                 if (Math.abs(loud - heard) > 0.06) { heard = loud; sound.mood?.(loud); }
-                if (written < line.length || spoken !== line) { written = still.matches ? line.length : Math.min(line.length, written + steps / 120 * 26); const text = line.slice(0, Math.ceil(written)); if (voice.textContent !== text) { voice.textContent = text; if (text.length % 3 === 1) sound.play('murmur'); } if (written >= line.length) spoken = line; }
+                if (written < line.length || spoken !== line) { written = still.matches ? line.length : Math.min(line.length, written + steps / 120 * 26); const text = line.slice(0, Math.ceil(written)); if (voice.textContent !== text) { voice.textContent = text; const done = text.length === line.length; if ((text.length % 3 === 1 || done) && !sound.syllable?.(done ? /(\.{3}|[?!])\W*$/.exec(line)?.[1] || '' : '', done) && text.length % 3 === 1) sound.play('murmur'); } if (written >= line.length) spoken = line; }
                 const mood = f.phase === 1 && f.doubt > 0.5 ? 'maze-voice is-near' : 'maze-voice'; if (voice.className !== mood) voice.className = mood;
                 ui.pause.classList.toggle('is-ringing', f.phase === 2 && f.arriving <= 0 && f.clock > 2);
                 if (f.phase === 3 && f.clock < 2) return; // first look who came

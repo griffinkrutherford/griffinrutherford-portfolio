@@ -10,7 +10,7 @@
  */
 window.ShooterMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash, ranks, fold} = window.ArcadeMenu;
+    const {canvas, createPen, dither, hash, ranks, viewOf, drawView, fold} = window.ArcadeMenu;
     const W = 180, H = 270, MID = W / 2;
     const INK = '#07040f', NIGHT = '#0a0820', SUN = '#ffd93d', ICE = '#7ffcff', WHITE = '#ffffff', PALE = '#cfc8e6', DIM = '#8a86c8', RIM = '#4a4680', RED = '#ff5c5c';
     const GLASS = {
@@ -174,7 +174,8 @@ window.ShooterMenu = (() => {
             const size = Math.max(m.tap, 28), spots = {};
             FAN.forEach((act, i) => { spots[act] = [Math.round(HUB.x + Math.cos(wayOf(i)) * AMID - size / 2), Math.round(HUB.y + Math.sin(wayOf(i)) * AMID - size / 2), size, size]; });
             const small = Math.max(m.tap, 20); spots.sky = [22 - (small >> 1), LOW - (small >> 1), small, small];
-            return m.items.map(({el, act}) => el.dataset.step ? [el.dataset.step === '-1' ? 0 : W - small, 78 - (small >> 1), small, small] : spots[act] || null);
+            const low = Math.max(m.tap, 22), views = {cabinet: [0, H - low, 96, low], standard: [96, H - low, 84, low]};
+            return m.items.map(item => item.el.dataset.step ? [item.el.dataset.step === '-1' ? 0 : W - small, 78 - (small >> 1), small, small] : spots[item.act] || views[viewOf(item)] || null);
         },
         draw(pen, m) {
             if (waiting(pen, m)) return;
@@ -196,9 +197,13 @@ window.ShooterMenu = (() => {
             pen.text(now === 'sky' ? 'Home sky' : 'Play', HUB.x, HUB.y - 22, WHITE, CENTER);
             pen.center(m.info.ship, HUB.x + (on < 0 || m.still ? 0 : (m.cursor.x - HUB.x) * .2), HUB.y - 4);
             if (blink(m)) pen.text(m.info.touch ? 'Tap to play' : 'Push start', MID, 238, SUN, CENTER);
-            if (m.info.best) pen.text(`Hi ${count(m.info.best)}`, MID, 254, ICE, CENTER);
+            if (m.info.best) pen.text(`Hi ${count(m.info.best)}`, MID, m.items.some(viewOf) ? 226 : 254, ICE, CENTER);
             for (const {el, act, box} of m.items) {
                 const lit = el === document.activeElement;
+                if (el.dataset.viewChoice && box) { // the way it is played now stands on a lit plate
+                    const now = el.getAttribute('aria-pressed') === 'true', x = box[0] + 4; if (now) { pen.box(x - 2, 248, box[2] - 5, 21, lit ? SUN : PALE); pen.box(x - 1, 249, box[2] - 7, 19, INK); }
+                    drawView(pen, m.items.find(item => item.el === el), x + 3, 249, lit ? SUN : now ? WHITE : PALE);
+                }
                 if (act === 'sky' && box) { wheel(pen, 22, LOW, 11, 'drift', m.still ? 4 : lit ? m.t * 2 + 4 : m.t * .3 + 4, {seed: 5}); ring(pen, 22, LOW, 12, lit ? SUN : PALE); }
                 if (el.dataset.step && box) pen.arrow(el.dataset.step === '-1' ? 3 : W - 4, 78, el.dataset.step === '-1' ? 'left' : 'right', lit ? SUN : PALE, 6);
             }
@@ -262,7 +267,8 @@ window.ShooterMenu = (() => {
                 }
                 if (el.tagName === 'INPUT') return [52, 224, 74, tall];
                 if (el.type === 'submit') return [126, 224, Math.max(m.tap, 40), tall];
-                return act === 'title' ? backBox(m) : act === 'from' ? [hang ? 7 : 45, 247, hang ? 72 : 90, tall] : act === 'hang' ? [84, 247, 86, tall] : null;
+                const low = Math.min(tall, m.H - 247); // down to the foot of the glass, never below it
+                return act === 'title' ? backBox(m) : act === 'from' ? [hang ? 7 : 45, 247, hang ? 72 : 90, low] : act === 'hang' ? [84, 247, 86, low] : null;
             });
         },
         /* Left and right follow the road stage by stage, up and down lead to the high road and from sky to sky. */
@@ -314,12 +320,14 @@ window.ShooterMenu = (() => {
 
     /* ---------- Pause: the tape stands still ---------- */
 
-    const PAUSED = ['resume', 'restart', 'auto', 'tube', 'calm', 'leave'];
+    const PAUSED = ['resume', 'restart', 'auto', 'view', 'tube', 'calm', 'leave'];
+    /* Where the list starts: under the large word, or on a small glass, where the buttons need the height, under a small one. */
+    const pauseTop = m => { const tall = Math.max(m.tap, 21), many = m.items.filter(item => PAUSED.includes(item.act)).length, y = 238 - many * tall; return y >= 82 ? 88 - Math.max(0, 88 - y) : Math.max(20, 254 - many * tall); };
     /* The frozen game with its sky around it. The canvas of the game may be gone by the next frame, so it is copied once. */
     function freeze(m) { const c = canvas(W, H); c.getContext('2d').drawImage(m.info.frame, 0, 0, W, H); m.frozen = c; }
     const paused = {
         enter: freeze,
-        place: m => place(m, column(m, PAUSED, 32, 88, 24)),
+        place: m => place(m, column(m, PAUSED, 32, pauseTop(m), 21)),
         draw(pen, m) {
             const {ctx} = pen, key = `${m.out.left} ${m.out.top}`;
             if (m.held?.key !== key || m.held.of !== m.frozen) { m.info.scene(paneCtx, m.info.stage, 7); spread(pen, m, .3); pen.put(m.frozen, 0, 0); const c = canvas(ctx.canvas.width, ctx.canvas.height); c.getContext('2d').drawImage(ctx.canvas, 0, 0); m.held = {key, of: m.frozen, c}; }
@@ -329,11 +337,11 @@ window.ShooterMenu = (() => {
             const step = m.still ? 0 : Math.floor(m.t * 8);
             for (const [at,, tall] of bands) for (let j = 0; j < tall >> 1; j++) for (let x = 0; x < c.width;) { const w = 1 + Math.floor(hash(x, at + j + step) * 14); if (hash(at + j, x + step) > .6) { ctx.fillStyle = DIM; ctx.fillRect(x, at + j, w, 1); } x += w + 1; }
             ctx.restore(); everything(pen, m, (...box) => pen.veil(...box, NIGHT, .35));
-            const up = 88 - (m.items.find(item => item.box && PAUSED.includes(item.act))?.box[1] ?? 88); // the heading goes along with the list
-            for (const x of [30, 41]) { pen.box(x - 1, 55 - up, 8, 24, INK); pen.box(x, 56 - up, 6, 22, WHITE); }
-            pen.text('Pause', 58, 60 - up, WHITE, {size: 2, edge: INK}); pen.text(m.info.label, W - 8, 32 - up, SUN, {align: 'right', edge: INK});
+            const top = m.items.find(item => item.box && PAUSED.includes(item.act))?.box[1] ?? pauseTop(m), small = top < 82, up = Math.max(0, 88 - top); // the heading goes along with the list
+            if (small) pen.text('Pause', 8, 6, WHITE, EDGE); else { for (const x of [30, 41]) { pen.box(x - 1, 53 - up, 8, 24, INK); pen.box(x, 54 - up, 6, 22, WHITE); } pen.text('Pause', 58, 58 - up, WHITE, {size: 2, edge: INK}); }
+            pen.text(m.info.label, W - 8, small ? 6 : 32 - up, SUN, {align: 'right', edge: INK});
             choices(pen, m, PAUSED);
-            const code = m.words('.kv-new'); if (code) pen.lines(code, MID, 238, W - 8, ICE, CENTER);
+            const code = m.words('.kv-new'); if (code) pen.lines(code, MID, small ? 258 : 242, W - 8, ICE, CENTER);
         }
     };
 

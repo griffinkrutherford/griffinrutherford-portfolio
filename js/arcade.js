@@ -15,6 +15,8 @@
  * Arcade.theme.set(primary, secondary) lends the page a game's colours, Arcade.theme.restore() gives the visitor's back.
  * The visitor's saved colours are never written.
  *
+ * `view` tells js/arcade-view.js how to put its dialog behind the glass of the machine.
+ *
  * Arcade.pixels keeps every pixel whole, whatever the screen's ratio of device pixels is:
  *   --ui-pixel (on the page, a CSS length) is one pixel of the panels: letters are 8 of them high, titles 16 or 24, borders 1, 2 or 3.
  *   pixels.ui             the same number
@@ -144,11 +146,16 @@
     try { const chosen = localStorage.getItem('arcadeTube'); if (chosen === 'on' || chosen === 'off') document.documentElement.dataset.tube = chosen; } catch (error) { /* storage is blocked */ }
     for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '47';
+    const VERSION = '48';
     const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [
-        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160]},
-        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270], styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-takes.js', 'js/arcade-samples.js', 'js/arcade-voices.js', 'js/arcade-synth.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
+        {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160],
+            view: {dialog: '.maze-dialog', panel: '.maze-panel', stage: '.maze-stage', side: '.maze-hud', sign: .66, whole: .8, crown: -.206, grow: [-.1, .02, .36], reach: [.336, .262, .21], keep: .7, display: [-.25, -.2055, .5, .04],
+                keys: {pause: [-.158, .214, .1, .038], close: [.07, .214, .1, .038]}, buttons: {left: ['enter'], right: ['p', 'm']}}},
+        {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270],
+            view: {dialog: '.kv-dialog', panel: '.kv-panel', stage: '.kv-stage', side: '.kv-side', follow: true, sign: .55, whole: .72, crown: -.278, ticker: '.kv-hint', high: 480, reach: [.385, .36, .28], keep: .66, strip: 20,
+                keys: {pause: [-.267, .302, .1, .036], mute: [-.104, .302, .1, .036], view: [.014, .302, .09, .036], close: [.17, .302, .09, .036]}, buttons: {fire: [' ', 'z', 'j', 'touch'], color: ['shift', 'x', 'k']}},
+            styles: ['css/arcade-scores.css', 'css/shooter.css', 'css/arcade-luna.css'], files: ['js/arcade-scores.js', 'js/arcade-codes.js', 'js/arcade-luna.js', 'js/arcade-menu.js', 'js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-takes.js', 'js/arcade-samples.js', 'js/arcade-voices.js', 'js/arcade-synth.js', 'js/luna-sprites.js', ...shooter, 'js/shooter.js']}
     ];
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
@@ -241,6 +248,7 @@
             host.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-label', `${button.dataset.step < 0 ? 'Previous' : 'Next'} game: ${step(now, Number(button.dataset.step)).name}`));
         };
         host.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => onPick(step(id, Number(button.dataset.step)).id, Number(button.dataset.step))));
+        if (inside && window.ArcadeView) host.append(window.ArcadeView.control());
         show(id);
         return {show};
     }
@@ -353,6 +361,7 @@
         onPick: (id, by = 1) => pick(id, by), onPlay: () => playButton.click(), say: text => { note.textContent = text; },
         fail() { cabinets = null; turning = false; for (const host of card.querySelectorAll('.maze-screen, .arcade-screen')) host.style.height = ''; showPlain(hostFor(current)); }
     }) || null;
+    window.ArcadeView?.create({games: GAMES, folder: base + FOLDER});
     if (cabinets) cabinets.show(current.id, 0); else showPlain(hostFor(current));
 
     window.Arcade = {pixels, full, watchSize, tube,

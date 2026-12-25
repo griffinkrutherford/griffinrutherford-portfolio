@@ -18,6 +18,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),throughWarning=
   await page.locator('#play-game').evaluate(b=>b.click());await page.waitForSelector(`${dialog}[open]`,{timeout:20000});await page.waitForFunction(([d,v])=>(document.querySelector(d).dataset.view||'standard')===v,[dialog,way],{timeout:15000});await page.waitForTimeout(500);
   // In through the menu, with the same hand.
   const press=async n=>{await page.evaluate(i=>{standIn.buttons[i]={pressed:true,value:1};},n);await page.waitForTimeout(90);await page.evaluate(i=>{standIn.buttons[i]={pressed:false,value:0};},n);await page.waitForTimeout(90);};
+  // A finger or a stick sent from outside the page is slower than a hand, so aMAZEment is played on Easy with them, chosen in its own menu.
+  if(game==='maze'&&hand!=='keys'){await page.locator('.maze-screens [data-act="modes"]').click();await page.locator('.maze-screens [data-act="mode"][data-value="easy"]').click();await page.waitForTimeout(400);if(hand==='pad')await page.locator(GAMES[game].play).focus();}
   if(finger)await page.locator(GAMES[game].play).tap();else if(hand==='pad')await press(0);else await page.keyboard.press('Enter');
   await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog,{timeout:20000});
   await page.evaluate(g=>{
@@ -36,7 +38,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),throughWarning=
     else{if(!held||spot[0]<30||spot[0]>360||spot[1]<420||spot[1]>780){if(held)await touch('touchEnd');spot=[195,600];await touch('touchStart',...spot);held=true;}spot=[spot[0]+now.x*5,spot[1]+now.y*5];await touch('touchMove',...spot);}
    }else if(now.d!==last&&now.d>=0){last=now.d;
     if(hand==='keys')await page.keyboard.press(ARROW[now.d]);else if(hand==='pad')await page.evaluate(([x,y])=>{standIn.axes[0]=x;standIn.axes[1]=y;},STEP[now.d]);
-    else{const [x,y]=STEP[now.d];await touch('touchStart',195,500);for(let i=1;i<=4;i++)await touch('touchMove',195+x*i*14,500+y*i*14);await touch('touchEnd');}}
+    else{const [x,y]=STEP[now.d];await touch('touchStart',195,500);await touch('touchMove',195+x*20,500+y*20);await touch('touchEnd');}}
    await page.waitForTimeout(12);
   }
   await hold([]);if(held)await touch('touchEnd');await page.screenshot({path:`${out}/${game}-${hand}-${way}.png`});

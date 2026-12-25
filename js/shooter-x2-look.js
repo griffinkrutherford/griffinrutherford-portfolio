@@ -39,7 +39,8 @@
         function scene(b, t, calm) {
             const s = b.wake, ship = {x: 90, y: 236}; if (!s) return {ship, ...REST[0], cap: .2};
             if (fight !== s) { fight = s; from = null; to = null; }
-            const now = !s.wall && b.entering <= 0 && b.attack.state !== 'rest' && F.ACTS[b.attack.id], want = s.wall && s.rest <= 0 ? ASKS[s.wall] : now ? suited[s.solved + b.attack.id] ||= {...REST[min(4, s.solved)], suite: now.suite} : to && !s.wall && from && s.solved === shown ? to : REST[min(4, s.solved)]; shown = s.solved;
+            // While a wall goes up the picture stays as it is and changes once, to what the wall asks: two changes of the whole picture so close together flicker.
+            const now = !s.wall && b.entering <= 0 && b.attack.state !== 'rest' && F.ACTS[b.attack.id], want = s.wall ? s.rest <= 0 ? ASKS[s.wall] : to || REST[min(4, s.solved)] : now ? suited[s.solved + b.attack.id] ||= {...REST[min(4, s.solved)], suite: now.suite} : to && !s.wall && from && s.solved === shown ? to : REST[min(4, s.solved)]; shown = s.solved;
             if (t < last) since -= last - t; last = t; // its clock starts again with each movement
             if (want !== to) { from = to; to = want; since = t; }
             const k = calm ? 1 : clamp((t - since) / 1.2), act = !s.wall && b.attack.state !== 'rest' ? F.ACTS[b.attack.id] : null, odd = calm ? '' : wrong(s), asked = s.step === 'gap' || s.step === 'open' || s.step === 'close' || s.step === 'again';

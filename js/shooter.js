@@ -848,12 +848,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     let fetching = '';
     function ready() { const go = ui.screen.querySelector('[data-act="from"]'); if (go) { go.textContent = fetching ? 'Loading' : 'Start'; go.setAttribute('aria-busy', String(!!fetching)); } }
     /* The files of a place that is not here yet. Whoever chooses something else meanwhile is not carried off. */
-    const SLOW = 12000;
+    const SLOW = 12000, packOf = stage => stage.place || stage.world; // Uncle Static stands in the tenth sky, but his files are with the others behind the glass
     function fetchFor(id) {
         if (fetching === id) return;
         const mine = fetching = id, here = state, still = () => fetching === mine && state === here; ready(); tell(`Loading ${nameOf(stageOf(id))}.`);
         const late = setTimeout(() => { if (still()) tell('This is taking long. Is there a connection?', true); }, SLOW);
-        packs.fetch(stageOf(id).world).then(() => { clearTimeout(late); if (still()) { fetching = ''; begin(id); } }, () => { clearTimeout(late); if (still()) { fetching = ''; ready(); tell('This stage could not be loaded. Check the connection and press Start again.', true); } });
+        packs.fetch(packOf(stageOf(id))).then(() => { clearTimeout(late); if (still()) { fetching = ''; begin(id); } }, () => { clearTimeout(late); if (still()) { fetching = ''; ready(); tell('This stage could not be loaded. Check the connection and press Start again.', true); } });
     }
     function toScores(place = 0) {
         shown.place = place;
@@ -919,7 +919,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* A run starts at the first stage or at any open one, and then goes on like every run. */
     function begin(id = null) {
         if (id !== trial?.start) trial = null;
-        const stage = id && stageOf(id); if (id && !packs.ready(stage.world)) { fetchFor(id); return; }
+        const stage = id && stageOf(id); if (id && !packs.ready(packOf(stage))) { fetchFor(id); return; }
         if (launch({start: id, wings: id ? usual(stage.home || stage.world) : [], ...(trial && {...trial, practice: true})})) { from = id; fell = false; for (const kind of trial?.powers || []) game.take(kind); }
     }
     /* The run that has just been lost, while its last screens are open. It may go on as often as the player likes: from the same stage (a long one: from its last mark), with all ships and no points. */

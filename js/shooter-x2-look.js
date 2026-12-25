@@ -53,6 +53,15 @@
             return out;
         }
 
+        /* When the mirrors have gone dark the piece one looks through is still there: a brass ring with teeth, and a star of cold glass in it that turns slowly. So one sees who is meant, and where. */
+        function lens(ctx, s, t, calm) {
+            art.lens ||= Array.from({length: 12}, (_, f) => cut(59, (x, y) => {
+                const r = hypot(x, y), a = atan2(y, x), w = TAU / 8, turn = a + f / 12 * w, i = floor((turn + TAU) / w) & 7, off = abs(((turn + TAU) % w) / w - .5) * 2, star = 19 - 9 * (1 - off), up = .5 - .5 * sin(a + .8);
+                if (r > 28.5) return null; if (r > 24.5) return cos(a * 14) > .1 ? r > 27.3 ? K : up > .6 ? '#d09c2c' : '#7a4e0c' : null; if (r > 23.3) return K; if (r > 20.4) return up > .75 ? '#ecc452' : up > .35 ? '#a87418' : '#5c3a0c'; if (r > 19.2) return K;
+                if (r < 5) return '#010103'; if (r < 6.4) return '#8fb4e8'; if (r > star) return i & 1 ? '#10152e' : '#1a2448'; return ((turn + TAU) % w) / w > .5 ? i & 1 ? '#4a6ea8' : '#7a5cc0' : i & 1 ? '#2f4a7c' : '#4c3888';
+            }));
+            put(ctx, art.lens[calm ? 0 : floor(t * 3) % 12], F.X, F.Y);
+        }
         /* What will happen where, in the same dashes as everything that follows later; and the eyes that look. */
         function signs(ctx, b, s, t) {
             if (s.wall || b.attack.state === 'rest') return; const {trace} = window.ShooterX2VoidLook;
@@ -79,7 +88,7 @@
             const pic = kept = art.glass.paint(now + 20, scene(b, t, calm));
             if (odd === 'mirror') { ctx.save(); ctx.translate(0, H); ctx.scale(1, -1); ctx.drawImage(pic, 0, 0); ctx.restore(); } else ctx.drawImage(pic, 0, 0);
             if (odd === 'step') for (let y = 40; y < H; y += 46) { const by = round((hash(y, floor(s.seed * 99)) - .5) * 24); ctx.drawImage(pic, 0, y, W, 20, by, y, W, 20); }
-            if (!s) return; signs(ctx, b, s, t); things(ctx, s, t, calm);
+            if (!s) return; if (s.solved > 2 && (!s.wall || s.rest > 0)) lens(ctx, s, t, calm); signs(ctx, b, s, t); things(ctx, s, t, calm);
         }
         /* What should be behind the ship and is not, the loose edges, and an end that nobody has to believe. */
         function over(ctx, b, t, calm) {

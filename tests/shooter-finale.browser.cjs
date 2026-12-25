@@ -7,10 +7,10 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,
 if(shots)fs.mkdirSync(shots,{recursive:true});
 (async()=>{
  const browser=await (process.env.BROWSER==='webkit'?webkit:chromium).launch(),errors=[];
- const open=async(options={},{lose}={})=>{
+ const open=async(options={},{lose,slow}={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),net={lose:!!lose,asked:[]};await throughWarning(page);page.setDefaultTimeout(20000);
   page.on('pageerror',e=>errors.push(e.stack));
-  await page.route('**/*',r=>{const url=r.request().url();net.asked.push(url);if(net.lose&&/shooter-x2-void-acts/.test(url))return r.abort();return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});
+  await page.route('**/*',async r=>{const url=r.request().url();net.asked.push(url);if(net.lose&&/shooter-x2-void-acts/.test(url))return r.abort();if(slow&&/shooter-(x2-(?!skies)|host)/.test(url)){await new Promise(done=>setTimeout(done,slow));}return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});
   await page.goto(new URL('index.html',root).href);await page.evaluate(()=>localStorage.setItem('mazeMuted','true'));
   await page.locator('.maze-card').scrollIntoViewIfNeeded();const next=page.locator('.arcade-bar .is-next');
   if(options.hasTouch)await next.tap();else await next.click();await page.waitForSelector('.arcade-screen[data-state="ready"]');
@@ -52,6 +52,14 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    await code(page,'paper tube');assert.match(await page.locator('.arcade-code').innerText(),/Behind the Glass is open/i);for(const id of PHASES)assert.equal(await stop(id).count(),1,id);await shot(page,'map');
    for(const id of PHASES){await stop(id).click();await shot(page,`chosen-${id}`);await page.locator('[data-act="practice"]').click();await flying(page,id);await page.waitForTimeout(3500);await shot(page,`play-${id}`);assert.equal(await stage(page),id);await toMap(page);}
    await context.close();
+  });
+  await part('first',async()=>{ // each of the four as the very first thing after loading, when none of the late files is there; also when they come slowly
+   for(const slow of [0,1500])for(const id of PHASES){
+    const {context,page,net}=await open({},{slow}),late=()=>net.asked.filter(u=>/shooter-x2-(bosses|void-acts)/.test(u)).length;await code(page,'papertube');assert.equal(late(),0,'nothing of it is there yet');
+    await page.locator(`.kv-stop[data-value="${id}"]`).click();await page.locator('[data-act="practice"]').click();
+    if(slow){assert.match(await said(page),/^Loading /,id);assert.equal(await state(page),'map');}
+    await page.waitForFunction(()=>document.querySelector('.kv-dialog').dataset.state==='playing'||/could not/.test(document.querySelector('.kv-pick')?.textContent));assert.equal(await state(page),'playing',`${id} starts${slow?' on a slow line':''}`);await flying(page,id);assert(late()>1);await context.close();
+   }
   });
   await part('failure',async()=>{
    const {context,page,net}=await open({},{lose:true});await code(page,'papertube');await page.locator('[data-act="practice"]').click();

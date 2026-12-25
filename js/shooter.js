@@ -815,12 +815,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     function ready() { const go = ui.screen.querySelector('[data-act="practice"]'); if (go) { go.textContent = fetching ? 'Loading' : 'Play'; go.setAttribute('aria-busy', String(!!fetching)); } }
     /* The files of a place that is not here yet. Whoever chooses something else meanwhile is not carried off. */
-    const SLOW = 12000;
+    const SLOW = 12000, packOf = stage => stage.place || stage.world; // Uncle Static stands in the tenth sky, but his files are with the others behind the glass
     function fetchFor(id, half) {
         if (fetching === id) return;
         const mine = fetching = id, from = state, still = () => fetching === mine && state === from; ready(); tell(`Loading ${nameOf(stageOf(id))}.`);
         const late = setTimeout(() => { if (still()) tell('This is taking long. Is there a connection?', true); }, SLOW);
-        packs.fetch(stageOf(id).world).then(() => { clearTimeout(late); if (still()) { fetching = ''; begin(id, half); } }, () => { clearTimeout(late); if (still()) { fetching = ''; ready(); tell('This stage could not be loaded. Check the connection and press Play again.', true); } });
+        packs.fetch(packOf(stageOf(id))).then(() => { clearTimeout(late); if (still()) { fetching = ''; begin(id, half); } }, () => { clearTimeout(late); if (still()) { fetching = ''; ready(); tell('This stage could not be loaded. Check the connection and press Play again.', true); } });
     }
     function walkMap(way) {
         const stops = [...ui.screen.querySelectorAll('.kv-stop:not(:disabled)')], here = stops.indexOf(document.activeElement), from = here < 0 ? stops.findIndex(s => s.dataset.value === chosen) : here;
@@ -895,7 +895,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
 
     function begin(id = null, half = false) {
-        const stage = id && stageOf(id); if (id && !packs.ready(stage.world)) { fetchFor(id, half); return; }
+        const stage = id && stageOf(id); if (id && !packs.ready(packOf(stage))) { fetchFor(id, half); return; }
         let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice: !!id, half, wings: id ? usual(stage.home || stage.world) : []}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return; }
         practice = !!id; giveBack(); game = made;
         startBest = board.best(); hudKey = powerKey = squadKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);

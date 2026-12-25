@@ -54,7 +54,7 @@
         /* The tails go under every head. */
         function tail(ctx, s, hues, dim) {
             const {tail: long} = s.p; if (!long) return;
-            const inks = dim ? dusk(inksOf(s, hues)) : inksOf(s, hues), v = hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v, thin = s.p.look === 'needle';
+            const thin = s.p.look === 'needle', inks = dim || thin ? dusk(inksOf(s, hues)) : inksOf(s, hues), v = hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v; // needles sew back and forth: a dozen bright threads flicker
             for (let k = 2; k < long; k++) {
                 const part = k / long, wide = thin || part > .66 ? 1 : part > .33 ? 2 : 3, sway = thin ? 1.6 * sin(k * .45 + s.life * 20) * part : 0;
                 if (!thin && part > .5 && k & 1) continue;

@@ -4,7 +4,7 @@
  */
 (function () {
     'use strict';
-    const FILES = {x2: ['pixels', 'bullets', 'bullet-families', 'voice', 'host', 'x2-skies', 'x2-glass', 'x2-void', 'x2-look', 'x2-shots', 'x2-collide', 'x2-collide-look', 'x2-attacks', 'x2-void-look', 'x2-void-acts', 'x2-glitch', 'x2-glitch-look', 'x2-after', 'x2-bosses']};
+    const FILES = {x2: ['pixels', 'bullets', 'bullet-families', 'voice', 'host', 'x2-skies', 'x2-glass', 'x2-void', 'x2-look', 'x2-shots', 'x2-collide', 'x2-collide-look', 'x2-attacks', 'x2-void-look', 'x2-void-acts', 'x2-glitch', 'x2-glitch-look', 'x2-after', 'shell-mask', 'shell-cast', 'shell-look', 'x2-shell', 'x2-shell-look', 'x2-bosses']};
     const src = document.currentScript.src, base = src.replace(/shooter-packs\.js.*$/, ''), tag = src.includes('?') ? src.slice(src.indexOf('?')) : '';
     const packs = new Map();
     const script = path => new Promise((done, fail) => { const el = document.createElement('script'); el.src = `${base}${path}${tag}`; el.async = false; el.onload = done; el.onerror = () => { el.remove(); fail(new Error(`Could not load ${path}`)); }; document.head.append(el); });

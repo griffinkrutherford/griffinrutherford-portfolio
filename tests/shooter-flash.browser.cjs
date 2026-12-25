@@ -163,8 +163,8 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
   // Every boss against the strongest ship, whose shots break into the most splinters. What it does is cut down, so that the fight lasts. LEVEL=, SEED=, BOSS=
   if(!only||only==='strong'){
    const {context,page}=await ready({});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));
-   const difficulty=process.env.LEVEL||'abyss',less={x2:1,xl:3,xg:12,x3:30};
-   for(const id of process.env.BOSS?process.env.BOSS.split(','):['x3','xg','xl','x2','10-F','9-B','8-B','7-F','7-B','6-B','5-B','4-B','3-B','2-B','1-B'])for(const seed of process.env.SEED?[+process.env.SEED]:[1]){
+   const difficulty=process.env.LEVEL||'abyss',less={x2:1,xl:3,xg:12,xs:6,x3:30};
+   for(const id of process.env.BOSS?process.env.BOSS.split(','):['x3','xs','xg','xl','x2','10-F','9-B','8-B','7-F','7-B','6-B','5-B','4-B','3-B','2-B','1-B'])for(const seed of process.env.SEED?[+process.env.SEED]:[1]){
     const [flashes,red,at,time]=await page.evaluate(async({id,difficulty,seed,less})=>{
      const box=document.body.appendChild(document.createElement('div')),canvas=box.appendChild(Object.assign(document.createElement('canvas'),{width:180,height:270})),ctx=canvas.getContext('2d',{willReadFrequently:true}),g=ShooterCore.createGame({data:{...ShooterStages,...ShooterWorlds,...ShooterBosses},difficulty,seed,start:id,practice:true,wings:['star+star','star+crab']}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(180,270,10,15,4,3,60);let top=0,reds=0,at='',was=0,f=0;
      const step=()=>{g.step(pilot.fly(g));if(g.boss.hp<was)g.boss.hp=was-(was-g.boss.hp)/less;was=g.boss.on&&!g.boss.dying?g.boss.hp:0;};
@@ -179,12 +179,12 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
    }
    await context.close();
   }
-  if(!only){assert.equal(seen.size,46,'all stages were filmed, and what lies behind the last one');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
+  if(!only){assert.equal(seen.size,47,'all stages were filmed, and what lies behind the last one');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
   // Behind the glass: from the stage before it and from the level select, through all four phases and into the ending. FROM=, LEVEL=, SEED=, CALM=1
   if(!only||only==='finale'){
    const difficulty=process.env.LEVEL||'abyss',from=process.env.FROM||(difficulty==='abyss'?'10-F':'x2'),plan={high:true,difficulty,seed:+process.env.SEED||1,from,before:true},options=process.env.CALM?{reducedMotion:'reduce'}:{};
    const planted=await journey('planted flicker, 5 a second',options,{...plan,from:'x3',plant:5,seconds:6});assert(planted.stages.x3.flashes>3,'the meter sees a flicker over this very picture');
-   const r=await journey(`behind the glass, ${difficulty}, seed ${plan.seed}`,options,plan);for(const id of ['x2','xl','xg','x3'])assert(r.stages[id]||from==='xl'||from==='xg'||from==='x3',id);
+   const r=await journey(`behind the glass, ${difficulty}, seed ${plan.seed}`,options,plan);for(const id of ['x2','xl','xg','xs','x3'])assert(r.stages[id]||from==='xl'||from==='xg'||from==='xs'||from==='x3',id);
    for(const [id,s] of Object.entries(r.stages)){console.log(`FINALE ${difficulty} ${plan.seed} ${id}: ${s.flashes} (${Math.round(s.area*100)}%) red ${s.red}`,s.at?.toFixed(1),s.state,s.attack,s.near);if(/^x/.test(id))assert.equal(s.red,0,`${id}: no red`);}
   }
   // The tube of the kaleidoscope by itself, again and again: its walls sink fast, and one flight in five showed a flicker the others did not. LEVEL=, SEED=

@@ -101,7 +101,7 @@ test('sounds are made in small steps, so no frame waits for one', () => {
 
 test('the last fight: nothing rustles for want of a name, the gold has its chime, and whoever is copied keeps their own sound', () => {
     const {data: all} = require('./shooter-sim.cjs');
-    for (const id of ['x2', 'xl', 'xg', 'x3']) {
+    for (const id of ['x2', 'xl', 'xg', 'xs', 'x3']) {
         const heard = new Set(); let gold = 0, chimes = 0;
         const {ears} = listen(id, 'abyss', {limit: 75, wings: ['star+crab', 'moth+bell'], each(game, ears, context, events) { if (events.includes('gold')) gold++; if (game.boss.on) for (const p of game.boss.def.phases) for (const a of p.attacks) heard.add(`${game.boss.def.id} ${a.id}`); for (const s of context.started) if (s.at === context.currentTime && s.buffer.duration > 1.2 && s.buffer.duration < 3 && events.includes('gold')) chimes++; }});
         assert.equal(ears.stats.missed, 0, `${id}: ${[...ears.stats.late]}`); assert.ok(ears.stats.most <= Ears.ALL); assert.ok(ears.stats.played > 30, id);
@@ -127,7 +127,7 @@ test('nothing in the whole game is without a sound: own, behind the last stage, 
     const all = everything(), Layers = BORROWS ? require('../js/shooter-layers.js') : {OWN: {}, LAYERS: null}, count = kind => all.filter(o => o.kind === kind).length;
     for (const {boss, a, kind} of all) { const spec = Attacks.find(boss, a.id, null, a.sound); assert.ok(spec.known, `${boss} ${a.id} (${kind}): add it to ATTACKS or SHARED in js/shooter-attack-sounds.js`); }
     for (const id of [...Object.keys(Layers.OWN), ...Object.keys(Layers.LAYERS || {})]) assert.ok(Attacks.SHARED[id], `${id}: add it to SHARED`); if (BORROWS) assert.deepEqual([...Attacks.LAYERS].sort(), Object.keys(Layers.LAYERS).sort());
-    for (const id of ['x2', 'xl', 'xg', 'x3']) assert.ok(all.some(o => o.boss === id), id); assert.ok(count('own') >= 80 && (!BORROWS || count('borrowed') >= 3 && count('layer') >= 3), JSON.stringify([count('own'), count('borrowed'), count('layer')]));
+    for (const id of ['x2', 'xl', 'xg', 'xs', 'x3']) assert.ok(all.some(o => o.boss === id), id); assert.ok(count('own') >= 80 && (!BORROWS || count('borrowed') >= 3 && count('layer') >= 3), JSON.stringify([count('own'), count('borrowed'), count('layer')]));
     /* and an unknown one is noticed */ assert.equal(Attacks.find('b1', 'something new').known, false);
 });
 

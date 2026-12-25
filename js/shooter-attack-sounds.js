@@ -140,6 +140,7 @@
         static: ['static', {}],
         x2: ['china', {garland: 'ring', lace: 'curtain', light: 'row', fingers: 'dash', eyes: 'aimed', echo: 'summon', shards: 'ring 7', mirrors: 'dash 5', tube: 'voice', one: 'bomb', rise: 'curtain 5', doors: 'spiral', rose: 'spiral 7', hush: 'ring -5', turn: 'collide'}],
         xg: ['static', {glitch: 'summon'}], x3: ['void', {void: 'voice'}],
+        xs: ['china', {smile: 'row', yawn: 'ring', glare: 'aimed', tears: 'curtain', leak: 'curtain -7'}],
         urchin: ['water', {shed: 'ring'}]
     };
     ATTACKS.xl = ['static', ATTACKS.last[1]]; // the same host, heard through a set that is badly tuned
@@ -162,9 +163,12 @@
         faces: ['choir', 'summon', 0, 2.45], glitch: ['static', 'row', 0, 2.1], drain: ['water', 'spiral', -5, 2.1], gates: ['metal', 'ring', -5, 2.65], lamp: ['brass', 'collide', -5, 2.1], scrawl: ['paper', 'voice', 5, 2.55]
     };
 
+    /* The same for those who look after the Shell (shooter-x2-shell.js), and for the glove with its tape. */
+    const SHELL = {door: ['stone', 'bomb', 0, 1.6], ladder: ['leaf', 'row', -5, 1.6], moth: ['paper', 'dash', 5, 1.6], umbrella: ['canvas', 'spiral', 0, 1.6], choir: ['choir', 'voice', 0, 1.6], tape: ['wool', 'summon', 5, 4.6]}, CALLED = {x3: VOID, xs: SHELL};
+
     /* {material, family, step} for an attack. `known` says whether somebody chose it. */
     function find(boss, id, world, own) {
-        if (boss === 'x3' && VOID[id]) { const [material, family, step] = VOID[id]; return {material, family, step, known: true}; }
+        if (CALLED[boss]?.[id]) { const [material, family, step] = CALLED[boss][id]; return {material, family, step, known: true}; }
         const [material = WORLDS[world] || 'canvas', list = {}] = ATTACKS[boss] || [], [family, step = 0] = (own || list[id] || SHARED[id] || 'curtain').split(' ');
         return {material, family: FAMILIES[family] ? family : 'curtain', step: +step, known: !!(own || list[id] || SHARED[id])};
     }
@@ -179,5 +183,5 @@
     const beam = (material, {home, length}) => FAMILIES.laser.beam(notes(home), of(material), length), whine = (material, {home, length}) => FAMILIES.laser.warn(notes(home, 5), of(material), length);
     const common = (what, material, {home, v = 0, length = 0}) => { const n = notes(home), m = of(material), layers = COMMON[what](n, m, length || v % HITS); return what === 'small' ? [...layers, grit(n, m, 0.07)] : layers; };
 
-    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, VOID, SHARED, LAYERS, find, warn, hit, beam, whine, common};
+    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, VOID, SHELL, CALLED, SHARED, LAYERS, find, warn, hit, beam, whine, common};
 });

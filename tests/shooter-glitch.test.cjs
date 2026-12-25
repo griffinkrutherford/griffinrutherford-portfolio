@@ -27,8 +27,8 @@ for (const [level, difficulty] of LEVELS.entries()) test(`${difficulty}: the nex
     assert(thrown > 20, `${thrown}`);
 });
 test('it can be flown unhurt on every difficulty', () => { for (const difficulty of LEVELS) assert([1, 2, 3].some(seed => fly(difficulty, seed).hits === 0), difficulty); });
-test('one bar for all of them, a minute and a half at the most, and Void after it', () => {
-    for (const difficulty of LEVELS) { const {g} = fly(difficulty, 8, () => {}, true); assert.equal(g.stage.id, 'x3', difficulty); assert(g.time > 40 && g.time < 125, `${difficulty} ${g.time.toFixed(0)}`); assert(OUT < .5); }
+test('one bar for all of them, a minute and a half at the most, and the shell round Void after it', () => {
+    for (const difficulty of LEVELS) { const {g} = fly(difficulty, 8, () => {}, true); assert.equal(g.stage.id, 'xs', difficulty); assert(g.time > 40 && g.time < 125, `${difficulty} ${g.time.toFixed(0)}`); assert(OUT < .5); }
     const g = make('drift', 2); while (!g.boss.wake) { g.step({}); g.drain(); } assert.equal(g.checkpoint.id, 'xg');
 });
 test('whoever has no shots of their own borrows shapes and colors that exist', () => {

@@ -12,8 +12,8 @@
  * the picture has no edges (boss.wake.wrap), things lie in the wrong order (.order), an end that is none (.end). They are off when it is.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(() => require('./shooter-x2-look.js'), () => require('./shooter-x2-attacks.js'), () => require('./shooter-x2-void-acts.js'), () => null, () => require('./shooter-x2-glitch.js'), () => null, () => require('./shooter-x2-after.js'), () => [require('./shooter-last.js'), require('./shooter-host.js'), require('./shooter-voice.js')], () => require('./shooter-x2-collide.js'), () => null); else root.ShooterX2Bosses = make(() => root.ShooterX2Look, () => root.ShooterX2Attacks, () => root.ShooterX2VoidActs, () => root.ShooterX2VoidLook, () => root.ShooterX2Glitch, () => root.ShooterX2GlitchLook, () => root.ShooterX2After, () => [root.ShooterLast, root.ShooterHost, root.ShooterVoice], () => root.ShooterX2Collide, () => root.ShooterX2CollideLook);
-})(typeof self !== 'undefined' ? self : this, function (looks, does, soul, soulLook, all, allLook, after, somebody, full, fullLook) {
+    if (typeof module === 'object' && module.exports) module.exports = make(() => require('./shooter-x2-look.js'), () => require('./shooter-x2-attacks.js'), () => require('./shooter-x2-void-acts.js'), () => null, () => require('./shooter-x2-glitch.js'), () => null, () => require('./shooter-x2-after.js'), () => [require('./shooter-last.js'), require('./shooter-host.js'), require('./shooter-voice.js')], () => require('./shooter-x2-collide.js'), () => null, () => require('./shooter-x2-shell.js'), () => null); else root.ShooterX2Bosses = make(() => root.ShooterX2Look, () => root.ShooterX2Attacks, () => root.ShooterX2VoidActs, () => root.ShooterX2VoidLook, () => root.ShooterX2Glitch, () => root.ShooterX2GlitchLook, () => root.ShooterX2After, () => [root.ShooterLast, root.ShooterHost, root.ShooterVoice], () => root.ShooterX2Collide, () => root.ShooterX2CollideLook, () => root.ShooterX2Shell, () => root.ShooterX2ShellLook);
+})(typeof self !== 'undefined' ? self : this, function (looks, does, soul, soulLook, all, allLook, after, somebody, full, fullLook, egg, eggLook) {
     'use strict';
     const {sin, cos, abs, min, max, floor, round, hypot, atan2, PI} = Math, DOWN = PI / 2, TAU = PI * 2, W = 180, H = 270, X = 90, Y = 104, BIG = {size: 2};
     const clamp = (v, low = 0, high = 1) => v < low ? low : v > high ? high : v, ease = v => (v = clamp(v)) * v * (3 - 2 * v);
@@ -134,8 +134,8 @@
     function bosses(brushes) {
         const attacks = does(), turn = full(), look = looks()?.create(brushes, {X, Y, collide: fullLook()?.create(brushes, turn), ACTS: attacks.ALL, LOOKS: attacks.LOOKS, marks: b => b.game ? attacks.marks(b.game) : [], SOCKET, HALF, TURN, STRIP, LIMITS}), heart = {id: 'heart', x: 0, y: 0, w: 60, h: 40, weak: true};
         const steer = (g, x, y, worth = 260) => ({worth, x, y});
-        const voids = soulLook()?.create(brushes, soul()), everybody = allLook()?.create(brushes, all(), {prepare: voids.prepare, trace: soulLook().trace}); let ready = 0; const [last, hosts, voice] = somebody();
-        return {xl: last.boss({id: 'xl', host: hosts.host(brushes), back: voice.BACK}), x3: soul().boss(voids), xg: all().boss(everybody), x2: {
+        const voids = soulLook()?.create(brushes, soul()), shell = eggLook()?.create(brushes, egg(), voids), everybody = allLook()?.create(brushes, all(), {prepare: () => voids.prepare() !== false && shell.prepare(), trace: soulLook().trace}); let ready = 0; const [last, hosts, voice] = somebody();
+        return {xl: last.boss({id: 'xl', host: hosts.host(brushes), back: voice.BACK}), x3: egg().after(soul().boss(voids), shell), xs: egg().boss(shell), xg: all().boss(everybody), x2: {
             id: 'x2', gold: true, tells: attacks.tells, calls: attacks.calls, name: 'Kaleidovoid', line: 'You have looked at it all this time.', w: 60, h: 40, enter: 5, trick: true, slow: true, whole: true,
             hints: {
                 piece: ['Every slice of it is the same. One place in it is empty.', 'All its rings leave the same place free.', 'Fly into the empty place and stay there for a moment.'],

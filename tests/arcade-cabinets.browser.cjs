@@ -162,7 +162,9 @@ const fs=require('node:fs'),path=require('node:path');
    assert.equal(await page.locator('.arcade-stage').count(),0);assert(await page.locator('#pacman-maze').isVisible(),'the plain card is back');
    await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');assert(await page.locator('.kv-marquee').isVisible());assert(!await page.locator('.maze-screen').isVisible());
    await page.waitForFunction(()=>document.querySelector('.arcade-screen canvas').dataset.running==='true');
-   await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');await context.close();
+   await page.locator('.arcade-bar .is-next').click();
+   await middle(page); // Playwright scrolls the page itself when the arrow still slides at its fifth try, and the maze rests out of sight
+   await page.waitForFunction(()=>document.getElementById('pacman-maze').dataset.running==='true');await context.close();
    // Only the angles are gone: the machines still change places.
    ({context,page}=await open({block:/turn-|machine\.bin/}));await near(page);await page.waitForTimeout(600);
    await page.locator('.arcade-bar .is-next').click();await settled(page,'shooter');await pinned(page,'shooter','without the angles');await context.close();

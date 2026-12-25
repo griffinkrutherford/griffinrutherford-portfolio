@@ -1035,7 +1035,7 @@
         const bar = innerWidth - document.documentElement.clientWidth;
         document.documentElement.style.setProperty('--scrollbar-gap', `${bar}px`);
         document.documentElement.classList.add('maze-open');
-        clearInterval(padTimer); padTimer = setInterval(readPad, 50);
+        clearInterval(padTimer); padTimer = setInterval(readPad, 16);
         window.Arcade?.full?.take(escape, pause); ui.dialog.showModal(); sizeStage();
         if (!skin) {
             ui.dialog.dataset.state = 'loading'; ui.overlay.hidden = true; ui.ready.hidden = false; ui.ready.textContent = 'Loading'; ui.pause.disabled = true;

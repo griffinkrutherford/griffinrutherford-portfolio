@@ -90,7 +90,7 @@
         if (!card?.isConnected) return;
         const ratio = window.devicePixelRatio || 1, host = card.parentElement;
         const scale = by => card.style.setProperty('--luna-pixel', `${Math.max(1, Math.round(by * ratio)) / ratio}px`);
-        scale(1);
+        scale(1); card.style.setProperty('--luna-small', card.style.getPropertyValue('--luna-pixel')); // the drawn menus keep her this size
         const room = host.clientWidth, over = () => card.scrollWidth > card.clientWidth + 1; // the letters are 1.3 to 2 pixels a dot, by the screen
         card.classList.toggle('is-narrow', room < 450); card.classList.toggle('is-slim', room < 270);
         for (const name of ['is-narrow', 'is-slim']) if (over()) card.classList.add(name);

@@ -62,7 +62,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    await page.locator('.kv-screen [data-act="map"]').click();await page.locator('[data-act="title"]').click();
    await page.locator('.kv-screen [data-act="play"]').click();let last='';
    for(let i=0;i<4;i++){await endShooter(page,'over','over');await check(page,'kaleidovoid','lost');assert(await page.locator('.kv-screen [data-act="continue"]').evaluate(el=>el===document.activeElement));const now=await words(page);assert.notEqual(now,last);last=now;if(i<3)await page.keyboard.press('Enter');}
-   await shot(page,'kv-lost-1440');await page.locator('.kv-screen [data-act="play"]').click();
+   await shot(page,'kv-lost-1440');await page.locator('.kv-screen [data-act="continue"]').click();
    await page.evaluate(()=>{ShooterGame.game.outcome='kept';ShooterGame.game.state='ending';});await page.waitForSelector('.kv-dialog[data-state="ending"]');await check(page,'kaleidovoid','ending');await inSight(page,'[data-act="finish"]');assert.match(await page.locator('.luna-about').innerText(),/coming soon to the App Store and Google Play/);await shot(page,'kv-ending-1440');
    await follow(page,()=>page.locator('.luna-link').click());assert.equal(await page.evaluate(()=>ShooterGame.game.state),'ending','the game is still there');
    await page.locator('[data-act="finish"]').click();await check(page,'kaleidovoid','ending');await context.close();
@@ -77,14 +77,14 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
     await toShooter(page);await check(page,'kaleidovoid','title');await pushesNothing(page,'.kv-screen [data-act="play"]');await shot(page,`kv-title-${name}`);
     await page.locator('.kv-screen [data-act="map"]').tap();await check(page,'kaleidovoid','map');await inSight(page,'[data-act="from"]');await shot(page,`kv-map-${name}`);
     const [wide,without]=await page.locator('.kv-screen').evaluate(el=>{const card=el.querySelector('.luna-card'),a=el.scrollWidth;card.remove();const b=el.scrollWidth;el.append(card);return [a,b];});assert(wide<=without,`she makes nothing wider: ${wide}, without her ${without}`);if(width<700)assert(wide<=width);await page.locator('.kv-screen').evaluate(el=>{el.scrollTop=9999;});await shot(page,`kv-map-luna-${name}`);
-    await page.locator('[data-act="title"]').tap();await page.locator('.kv-screen [data-act="play"]').tap();await endShooter(page,'over','over');await check(page,'kaleidovoid','lost');await inSight(page,'.kv-screen [data-act="play"]');await shot(page,`kv-lost-${name}`);await context.close();
+    await page.locator('.kv-screen [data-act="title"]').tap();await page.locator('.kv-screen [data-act="play"]').tap();await endShooter(page,'over','over');await check(page,'kaleidovoid','lost');await inSight(page,'.kv-screen [data-act="continue"]');await shot(page,`kv-lost-${name}`);await context.close();
    }
   });
   await part('pixels',async()=>{
    for(const deviceScaleFactor of [1,1.25,1.5,2,2.625]){
     const {context,page}=await open({deviceScaleFactor,reducedMotion:deviceScaleFactor===2?'reduce':'no-preference'});await toShooter(page);await page.locator('.kv-screen [data-act="play"]').click();await endShooter(page,'over','over');
     const {face,font}=await page.locator('.luna-face').evaluate(el=>({face:parseFloat(getComputedStyle(el).width),font:parseFloat(getComputedStyle(el).fontSize)}));
-    const whole=(css,unit)=>{const n=css*deviceScaleFactor/unit;assert(Math.abs(n-Math.round(n))<.02&&n>.9,`${deviceScaleFactor}: ${css} is ${n} per pixel`);};whole(face,114);assert.equal(font,await page.locator('.kv-screen .glass-btn').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),'letters as large as the buttons have');
+    const whole=(css,unit)=>{const n=css*deviceScaleFactor/unit;assert(Math.abs(n-Math.round(n))<.02&&n>.9,`${deviceScaleFactor}: ${css} is ${n} per pixel`);};whole(face,114);whole(font,8);assert(font<=await page.locator('.kv-screen .glass-btn').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),'her letters are sharp, and no larger than the drawn buttons');
     const frames=await page.evaluate(()=>new Promise(done=>{const seen=new Set(),el=document.querySelector('.luna-face'),t=setInterval(()=>seen.add(el.dataset.frame),40);setTimeout(()=>{clearInterval(t);done([...seen].sort().join(''));},7000);}));assert.equal(frames,deviceScaleFactor===2?'0':'0123');await shot(page,`kv-lost-ratio-${deviceScaleFactor}`);await context.close();
    }
    // With every level open there is no question mark to wonder about.

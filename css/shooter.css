@@ -310,7 +310,7 @@
 .kv-screen[data-drawn] > .luna-card { position: absolute; z-index: 2; left: calc(var(--play-x) + var(--play-w) + 16px); right: 16px; bottom: 16px; width: auto; }
 .kv-dialog .kv-screen[data-drawn] > .luna-card:not(.is-title) { width: auto; max-width: 420px; }
 @media (orientation: landscape) and (min-height: 561px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) { grid-template-areas: 'face says' 'face about' 'link link'; } } /* her link is wider than the room beside her face */
-.kv-screen[data-drawn] > .luna-card:not(.is-title) { --luna-pixel: 1px !important; }
+.kv-screen[data-drawn] > .luna-card:not(.is-title) { --luna-pixel: var(--luna-small, 1px) !important; }
 @media (orientation: portrait) {
     .kv-screen[data-drawn] > .luna-card { left: 8px; right: 8px; top: calc(var(--play-y) + var(--play-h)); bottom: auto; }
     .kv-screen[data-drawn] > .luna-card:not(.is-title) { gap: 2px 10px; padding: 4px 8px; }

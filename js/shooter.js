@@ -645,7 +645,7 @@
         view = createView(find('.kv-stage canvas'), find('.kv-around')); demo = createDemo(view); loop = createLoop(tick);
         ui.screen.addEventListener('pointerdown', () => { aimed = chosen; }, true); ui.screen.addEventListener('keydown', () => { aimed = null; }, true);
         shown.ship = squadLook.plain('', 1, 0, 0, 0, 0, '', 0);
-        menu = window.ArcadeMenu.create({screen: ui.screen, look: window.ShooterMenu.create(), info: () => shown, cue: () => sound.play('menu'),
+        menu = window.ArcadeMenu.create({screen: ui.screen, look: window.ShooterMenu.create(), motion: stillMotion, info: () => shown, cue: () => sound.play('menu'),
             frame: () => { const read = name => parseFloat(ui.stage.style.getPropertyValue(name)) || 0; return {el: ui.stage, pixel: read('--pixel'), x: read('--play-x'), y: read('--play-y'), W, H}; },
             change: (by, name) => { if (name === 'title') window.Arcade?.change('shooter', window.Arcade.neighbour('shooter', by), by); }});
         dialog.addEventListener('keydown', onKey); dialog.addEventListener('keyup', onKeyUp);

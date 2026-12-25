@@ -133,7 +133,7 @@ window.createMazeScreens = function (game) {
             get chosen() { return picked?.id; }, choose(id) { pick(ALL.find(s => s.id === id)); }
         };
     }
-    const drawn = (screen, change) => window.ArcadeMenu.create({screen, look: window.MazeMenu.create({figures: kit.figures}), info, frame: () => window.MazeMenu.frame(ui.stage), cue: () => sound.play('menu'), change});
+    const drawn = (screen, change) => window.ArcadeMenu.create({screen, motion: window.ArcadeWarning.motion('maze'), look: window.MazeMenu.create({figures: kit.figures}), info, frame: () => window.MazeMenu.frame(ui.stage), cue: () => sound.play('menu'), change});
     const menu = drawn(ui.screens, (by, name) => { if (name === 'title') window.Arcade?.change('maze', window.Arcade.neighbour('maze', by), by); }), pane = drawn(ui.overlay);
 
     function unlock(text) {

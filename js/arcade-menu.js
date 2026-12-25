@@ -4,7 +4,7 @@
  * The game still writes every screen as plain page: headings, text, real buttons. This file lays those buttons, unseen, over the drawing, so
  * screen readers, Tab, tests and fingers meet real controls. What a screen looks like is the business of one file per game (js/shooter-menu.js).
  *
- *   const menu = ArcadeMenu.create({screen, frame, look, info, cue, change});
+ *   const menu = ArcadeMenu.create({screen, frame, look, info, cue, change, motion}); // motion: {matches}, whether everything has to keep still
  *     screen      the element the game writes its screens into
  *     frame()     {el, pixel, x, y, W, H}: the picture's corner inside el in CSS pixels, the size of one game pixel, and the picture in game pixels.
  *                 The drawing covers all of el; (0, 0) is the picture's own corner, and nothing that matters may lie outside it
@@ -121,8 +121,8 @@
 
     const WAYS = {arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down'};
 
-    function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}}) {
-        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1), motion = matchMedia('(prefers-reduced-motion: reduce)');
+    function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}, motion = matchMedia('(prefers-reduced-motion: reduce)')}) {
+        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1);
         // The drawing stands in a shadow root of its own: whoever looks for the game's canvas finds only the game.
         const sheet = document.createElement('div'); sheet.className = 'arcade-menu'; sheet.setAttribute('aria-hidden', 'true');
         sheet.style.overflow = 'hidden'; picture.style.cssText = 'position: absolute; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);

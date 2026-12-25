@@ -86,30 +86,32 @@
     for (const list of [POWERS, MIXTURES]) for (const key of Object.keys(list)) list[key] = spec(list[key]);
 
     function create(g, {W, H, WING, SHOT_SPEED, SHIP_Y, OFF, BACK, emit, gain, hurt}) {
-        const {ship, boss} = g, power = g.power = {a: '', b: '', t: 0, full: 1, id: '', spec: PLAIN, charge: 0};
+        const {ship, boss} = g, power = g.power = {a: '', b: '', shield: 0, t: 0, full: 1, id: '', spec: PLAIN, charge: 0};
         const echoes = g.echoes = Array.from({length: 3}, () => ({on: false, x: 0, y: 0}));
         const guards = g.guards = Array.from({length: 6}, () => ({on: false, x: 0, y: 0, rest: 0}));
         const DELAY = 84, trailX = new Float32Array(DELAY * 3).fill(90), trailY = new Float32Array(DELAY * 3).fill(SHIP_Y);
-        let at = 0, clock = 0, pulse = 0, turning = 0, hold = 0;
+        let at = 0, clock = 0, pulse = 0, turning = 0, hold = 0, pause = 0, shield = 0;
+        const {tune} = g;
         g.lull = 1; // how fast enemy shots move
 
         const now = () => g.out || ship.dead > 0 ? PLAIN : power.spec; // over the page the ship has only itself
         const across = d => g.rules.wrap && abs(d) > W / 2 ? d - Math.sign(d) * W : d;
 
         function clear() { power.a = power.b = power.id = ''; power.t = 0; power.spec = PLAIN; hold = 0; for (const e of echoes) e.on = false; for (const o of guards) o.on = false; }
-        function settle() { // what the slots now hold
+        function settle(again) { // what the slots now hold; `again`: a mixture has taken the place of another
             power.id = power.b ? mixOf(power.a, power.b) : power.a;
-            power.spec = power.b ? MIXTURES[power.id] : POWERS[power.a]; power.t = power.full = power.spec.seconds * (g.stretch || 1); power.charge = 0; pulse = .2; turning = .2;
+            power.spec = power.b ? MIXTURES[power.id] : POWERS[power.a]; const left = power.t; power.full = power.spec.seconds * tune.lasts * (g.stretch || 1); power.t = again ? min(power.full, max(left, power.full * tune.refill)) : power.full; power.charge = 0; pulse = .2; turning = .2;
             const {echo, ring} = power.spec;
             echoes.forEach((e, i) => { const on = !!echo && i < echo.n; if (on && !e.on) { e.x = ship.x; e.y = ship.y; } e.on = on; });
             guards.forEach((o, i) => { o.on = !!ring && i < ring.n; o.rest = 0; });
         }
         function take(kind) {
-            if (kind === 'halo') ship.halo = true;
-            if (kind === power.a || kind === power.b) { power.t = power.full; return; }
-            if (power.b) power.a = power.b;
-            if (power.a) power.b = kind; else power.a = kind;
-            settle();
+            if (kind === 'halo') { ship.halo = true; shield = tune.halo; }
+            if (kind === power.a || kind === power.b) { power.t = min(power.full, max(power.t, 0) + power.full * tune.refill); return; }
+            const again = !!power.b;
+            if (again) power.a = power.b;
+            if (power.a && pause <= 0) power.b = kind; else power.a = kind;
+            settle(again);
             if (power.b) emit('mix', ship.x, ship.y, ORDER.indexOf(power.id), power.id);
         }
 
@@ -136,7 +138,9 @@
         const wide = r => r + (ship.ships - 1) * WING / 2;
 
         function tick(dt) {
-            if (power.t > 0 && (power.t -= dt) <= 0) { clear(); emit('ebb', ship.x, ship.y); }
+            if (pause > 0) pause -= dt;
+            if (power.t > 0 && (power.t -= dt) <= 0) { if (power.b) pause = tune.pause; clear(); emit('ebb', ship.x, ship.y); }
+            if (tune.halo) { if (!ship.halo) shield = 0; else if (shield <= 0) shield = tune.halo; else if ((shield -= dt) <= 0) ship.halo = false; power.shield = ship.halo ? shield : 0; } // shield: seconds the halo still has, where it fades
             const p = now();
             if (hold > 0) hold -= dt;
             g.lull = hold > 0 ? .1 : p.slow;
@@ -230,7 +234,7 @@
             const p = now();
             if (p.ring && abs(b.y - ship.y) < 42) for (let i = 0; i < p.ring.n; i++) {
                 const o = guards[i]; if (o.rest > 0 || abs(b.y - o.y) > 7 || abs(across(b.x - o.x)) > 7) continue;
-                o.rest = p.ring.rest; b.on = false; emit('deflect', b.x, b.y);
+                o.rest = p.ring.rest * tune.covers; b.on = false; emit('deflect', b.x, b.y);
                 if (p.ring.kind === 'pane') piece(o.x, o.y, atan2(o.y - ship.y, o.x - ship.x), 210, p === PLAIN ? PLAIN : SHARD);
                 return 0;
             }
@@ -250,7 +254,7 @@
         }
         function reaches(item) { const p = now(); if (p.echo?.kind === 'drift') for (const e of echoes) if (e.on && abs(e.x - item.x) < 12 && abs(e.y - item.y) < 14) return true; return false; }
 
-        return {launch, piece, scatterFrom, now, take, clear, follow, tick, volleyFrom, guide, landed, faded, pace, grazed, draw, reaches};
+        return {resting: () => pause > 0, launch, piece, scatterFrom, now, take, clear, follow, tick, volleyFrom, guide, landed, faded, pace, grazed, draw, reaches};
     }
     return {create, spec, KINDS, POWERS, MIXTURES, ORDER, PLAIN, MIX_SECONDS, mixOf};
 });

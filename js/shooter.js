@@ -310,6 +310,14 @@
             drawLit(b, calm);
             lights.forEach((p, i) => { p.hurt = were[i]; });
         }
+        /* Where the shots of an attack that does not come out of the boss itself will start: four small lights close in on each place. */
+        function drawWarn(b, calm) {
+            const p = Math.min(1, b.warned), far = Math.round(3 + (1 - p) * 9);
+            for (const [x, y] of b.warn) for (let k = 0; k < 4; k++) {
+                const a = k * 1.5708 + (calm ? .785 : p * 2), px = Math.round(x + Math.cos(a) * far), py = Math.round(y + Math.sin(a) * far);
+                ctx.fillStyle = '#07040f'; ctx.fillRect(px - 2, py - 2, 5, 5); ctx.fillStyle = '#ffe066'; ctx.fillRect(px - 1, py - 1, 3, 3);
+            }
+        }
         function drawLit(b, calm) {
             const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : b.def.dim ? b.def.dim(b) : 0;
             if (!shade) { b.def.draw(ctx, b, b.t, calm); return; }
@@ -421,6 +429,7 @@
             powerLook.crumbs(ctx, g, world.palette.hues);
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
+            if (g.boss.on && g.boss.warn && g.state === 'play') drawWarn(g.boss, calm);
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx, g.ship, quiet);
@@ -898,10 +907,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     const showAuto = () => { const b = ui.screen.querySelector('[data-act="auto"]'); if (b) { b.textContent = autoFire ? 'Auto-fire on' : 'Auto-fire off'; b.setAttribute('aria-pressed', String(autoFire)); } };
 
+    let trial = null; // one fight with a given ship, started by tests/shooter-try.html
     function begin(id = null, half = false) {
+        if (id !== trial?.start) trial = null;
         const stage = id && stageOf(id); if (id && !packs.ready(stage.world)) { fetchFor(id, half); return; }
-        let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice: !!id, half, wings: id ? usual(stage.home || stage.world) : []}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return; }
-        practice = !!id; giveBack(); game = made;
+        let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, start: id, practice: !!id, half, wings: id ? usual(stage.home || stage.world) : [], ...trial}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return; }
+        practice = !!id; giveBack(); game = made; for (const kind of trial?.powers || []) game.take(kind);
         startBest = board.best(); hudKey = powerKey = squadKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
         ui.practice.hidden = !practice;
         play(); sound.play('start');
@@ -1039,15 +1050,15 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.stageName.textContent = label(game.stage); ui.lives.textContent = Math.max(0, game.lives); ui.chain.textContent = `x${game.multiplier}`; ui.capsules.textContent = `${Math.min(CAPSULES, game.capsules)}/${CAPSULES}`;
         ui.dialog.dataset.score = game.score; ui.dialog.dataset.stage = game.stage.id;
     }
-    /* Both slots, what they are together, and how long it lasts. A halo stays until it is used up. */
+    /* Both slots, what they are together, and how long it lasts. A halo stays until it is used up; on Fever and Abyss it fades. */
     let powerKey = '';
     function showPower() {
-        const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), key = `${power.id}${time}${halo}`;
+        const {power, ship} = game, halo = ship.halo && power.a !== 'halo' && power.b !== 'halo', time = Math.ceil(power.t), shield = halo && power.shield ? ` ${Math.ceil(power.shield)}` : '', key = `${power.id}${time}${halo}${shield}`;
         if (key === powerKey) return;
         const was = ui.power.hidden; powerKey = key; ui.power.hidden = !power.a && !halo; if (was !== ui.power.hidden) fit();
         const [one, two, name, bar] = ui.power.children, spec = power.b ? MIXTURES[power.id] : POWERS[power.a];
         icon(power.a || 'halo', one); two.hidden = !power.b; if (power.b) icon(power.b, two);
-        name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : 'Halo'; ui.power.classList.toggle('is-mix', !!power.b);
+        name.textContent = spec ? `${spec.name} ${time}${halo ? ' + Halo' : ''}` : `Halo${shield}`; ui.power.classList.toggle('is-mix', !!power.b);
         bar.style.transform = `scaleX(${spec ? time / power.full : 0})`;
     }
     /* Who flies beside you, and what each one does. */
@@ -1299,5 +1310,12 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         window.Arcade?.full.leave(); window.Arcade?.closed();
     }
 
-    window.ShooterGame = {open, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
+    /* {start, difficulty, wings, powers, balance}: straight into one stage, not scored. */
+    function tryOut(given) {
+        if (state !== 'closed' || asking) return;
+        asking = true;
+        warning.before('shooter', () => { asking = false; enterGame({}); trial = given; chosen = given.start; begin(given.start); }, () => { asking = false; window.Arcade?.closed(); });
+    }
+
+    window.ShooterGame = {open, tryOut, sky, GLOOM, createView, close() { if (ui?.dialog.open) { ui.dialog.close(); } }, attract, get game() { return game; }};
 })();

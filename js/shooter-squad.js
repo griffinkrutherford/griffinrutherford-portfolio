@@ -135,7 +135,7 @@
             if (abs(b.y - ship.y) > 24 || ship.dead > 0 || ship.taken > 0) return false;
             for (const o of plates) {
                 if (!o.on || o.rest > 0 || abs(b.y - o.y) > 5 || abs(b.x - o.x) > 7) continue;
-                const {rest, then} = fighter(o.wing).plate; o.rest = rest; acts[o.wing] = g.time; b.on = false; emit('deflect', b.x, b.y);
+                const {rest, then} = fighter(o.wing).plate; o.rest = rest * g.tune.covers; acts[o.wing] = g.time; b.on = false; emit('deflect', b.x, b.y);
                 if (then === 'shot') powers.piece(o.x, o.y, UP, SHOT_SPEED, BACK_UP);
                 if (then === 'dart') powers.piece(o.x, o.y, UP, SHOT_SPEED * .6, CRANE);
                 if (then === 'link') link();

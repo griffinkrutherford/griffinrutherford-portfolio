@@ -4,9 +4,9 @@ const read = name => fs.readFileSync(path.join(__dirname, `../js/${name}`), 'utf
 
 /* A page with every early file, in its order, and nothing more. */
 function open() {
-    const asked = [], page = {document: {currentScript: {src: 'https://here/js/shooter-packs.js?v=7'}, createElement: () => ({remove() {}}), head: {append: el => asked.push(el)}}, setTimeout, console}; page.self = page.window = page; vm.createContext(page);
+    const asked = [], page = {addEventListener() {}, document: {addEventListener() {}, currentScript: {src: 'https://here/js/shooter-packs.js?v=7'}, createElement: () => ({remove() {}}), head: {append: el => asked.push(el)}}, setTimeout, console}; page.self = page.window = page; vm.createContext(page);
     for (const name of ['arcade-sound-list', 'arcade-treatments', 'arcade-samples']) vm.runInContext(read(`${name}.js`), page, {filename: name});
-    for (const name of names) if (!/^(credits|deep-look)$/.test(name)) vm.runInContext(read(`shooter-${name}.js`), page, {filename: name});
+    for (const name of names) if (!/^(credits|deep-look|menu)$/.test(name)) vm.runInContext(read(`shooter-${name}.js`), page, {filename: name});
     return {page, asked, data: {...page.ShooterStages, ...page.ShooterWorlds, ...page.ShooterBosses}, bring() { for (const el of asked.splice(0)) { vm.runInContext(read(el.src.split('/').at(-1).split('?')[0]), page); el.onload(); } }};
 }
 const still = {move: 0, climb: 0, drag: 0, lift: 0, fire: false, tap: false, shift: false}, run = (g, n) => { while (n--) { g.step(still); g.drain(); } };

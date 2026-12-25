@@ -24,13 +24,13 @@
         function make() {
             const body = window.ShooterX2Void.create(canvas), glass = window.ShooterX2Glass.create(canvas), solid = (size, r, hue, light) => cut(size, (x, y) => { const d = hypot(x, y); return d < 1.3 ? '#ffffff' : d < r ? x + y < -r * .7 ? light : hue : d < r + 1.3 ? K : null; });
             const shards = [['#d0b8f4', '#8a5cd8'], ['#ecc878', '#b87c24'], ['#f0a8c4', '#c0507e']].map(([light, dark]) => Array.from({length: 24}, (_, k) => { const c = cos(k / 24 * TAU), q = sin(k / 24 * TAU), on = (x, y) => { const u = x * c + y * q, v = y * c - x * q; return u > -6 && u < 9 && v > -2.8 * (1 - max(0, u) / 9) * (u < -3 ? (u + 6) / 3 : 1) && v < 2 * (1 - max(0, u) / 9); }; return cut(23, (x, y) => { if (on(x, y)) return hypot(x, y) < 1.3 ? '#ffffff' : y * c - x * q < -.4 ? light : dark; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (on(x + a, y + b)) return K; return null; }); }));
-            const mouths = [2, 3, 4, 5, 6].map(r => cut(17, (x, y) => { const d = hypot(x, y / 1.2); return d < r - 1 ? '#020103' : d < r ? '#d3b8bf' : d < r + 1.2 ? '#5a4170' : null; }));
+            const mouths = [2, 3, 4, 5, 6].map(r => cut(17, (x, y) => { const d = hypot(x, y / 1.2); return d < r - 1 ? '#020103' : d < r ? '#98b8cc' : d < r + 1.2 ? '#2c4868' : null; }));
             return {body, glass, small: solid(11, 2.4, PINK, PALE), large: solid(13, 3.4, PINK, PALE), shards, mouths, soot: canvas(W, H)};
         }
 
         const ring = (x, y, r, from = 0, to = TAU) => Array.from({length: 25}, (_, i) => { const a = from + (to - from) * i / 24; return [x + cos(a) * r, y + sin(a) * r]; });
-        /* A few still dots say that the inside is meant. */
-        function strew(ctx, o) { ctx.fillStyle = '#6a3c5c'; for (let y = STRIP + 4, k = 0; y < H; y += 5, k++) for (let x = k & 1 ? 1 : 4; x < W; x += 6) if (F.gap(o, x, y) < -2) ctx.fillRect(x, y, 1, 1); }
+        /* Still hatching says that the inside is meant; where there is none it is safe. */
+        function strew(ctx, o) { ctx.fillStyle = '#6a3c5c'; for (let y = STRIP + 4; y < H; y++) for (let x = 9 - y % 10; x < W; x += 10) if (F.gap(o, x, y) < -2) ctx.fillRect(x, y, 1, 1); }
         /* A path is a road of arrowheads, each as wide as what will come, with nothing round at either end; it may lead back to where it begins. Where it will strike stand four corners. */
         function chevrons(ctx, o, p, now, t, soft) {
             const P = o.pts, r = o.r; let gone = 14;

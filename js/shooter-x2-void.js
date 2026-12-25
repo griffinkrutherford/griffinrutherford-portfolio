@@ -18,18 +18,18 @@
     const DITHER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], v => (v + .5) / 16 - .5);
     /* Eight steps each. Pink and mint are missing: they belong to the shots and to the orb. */
     const INKS = [
-        ['#0b0714', '#1c1230', '#37254f', '#5a4170', '#82648c', '#ac8ca6', '#d3b8bf', '#f2e2d8'], // most of it: something that never saw light
-        ['#0a0a10', '#1d1c28', '#3a3844', '#5f5a62', '#89817f', '#b3a898', '#d8ccb2', '#f6eed2'],
-        ['#0c0510', '#260e26', '#4a1a3c', '#74304e', '#9c4c58', '#bf7266', '#dc9f80', '#f4d2a8'],
+        ['#0b0714', '#1c1230', '#37254f', '#5a4170', '#7c6690', '#a490b4', '#c8bcd4', '#eae4ee'], // most of it: something that never saw light
+        ['#0a0a10', '#1a1e28', '#343c48', '#565f6c', '#7c8894', '#a4b0ba', '#c8d2d8', '#ecf2f4'],
+        ['#04081a', '#0a1436', '#14265a', '#22407e', '#3c62a4', '#6488c4', '#9cb4de', '#dce6f6'],
         ['#040a14', '#0a1c2c', '#123448', '#1f5262', '#38757c', '#629a96', '#98beb0', '#d2e2cc'],
         ['#0a0618', '#1a1038', '#301f60', '#4c3888', '#6e58ac', '#957fc8', '#beace0', '#e6dcf4'],
         ['#010103', '#04030a', '#080612', '#0e0a1c', '#151028', '#1e1836', '#2a2246', '#3a3058'], // where there is no face
         ['#04070e', '#0c1626', '#1a2c46', '#2c4868', '#46688c', '#6a8eae', '#98b8cc', '#d4e6ee'], // mirror tiles
-        ['#0c0812', '#22142a', '#402446', '#623a5e', '#865674', '#a87a8c', '#caa4aa', '#ecd6d0'], // stretched
-        ['#0c0a0a', '#1c1614', '#0c0a0a', '#0c0a0a', '#b8a888', '#cbbb98', '#dccea8', '#ece0bc'], // ink and paper
-        ['#04100f', '#0a2a2c', '#145052', '#24787a', '#46a09a', '#7cc4b4', '#b4e0cc', '#e8fbee'], ['#0c0618', '#221240', '#40266c', '#643e98', '#8a62bc', '#b08cd6', '#d2b8ea', '#f2e6fb'], ['#16060a', '#3c1218', '#6c2628', '#a0443a', '#c86c50', '#e29a72', '#f2c69c', '#fdeccc'], // glass
+        ['#0c0812', '#1e1430', '#382650', '#563e74', '#785c98', '#9c80b8', '#c2a8d6', '#e8daf0'], // stretched
+        ['#0a0a0e', '#14181e', '#0a0a0e', '#0a0a0e', '#98a8b4', '#aebcc6', '#c4d0d8', '#dce6ea'], // ink and paper
+        ['#04100f', '#0a2a2c', '#145052', '#24787a', '#46a09a', '#7cc4b4', '#b4e0cc', '#e8fbee'], ['#0c0618', '#221240', '#40266c', '#643e98', '#8a62bc', '#b08cd6', '#d2b8ea', '#f2e6fb'], ['#0c0a02', '#2a220a', '#544610', '#80701c', '#ac9a2c', '#d0c04c', '#e8dc84', '#faf6cc'], // glass
         ['#08080c', '#121218', '#1c1c24', '#262730', '#31323c', '#3c3e49', '#474a56', '#525562'], // snow: no two steps of it are a flash apart
-        ['#0e0c10', '#2a2628', '#4c4644', '#746b60', '#9c907c', '#c2b596', '#dfd3b2', '#f6eed2'] // shell
+        ['#0a0c12', '#1e2630', '#384654', '#566a78', '#768e9c', '#9ab2bc', '#bed2d6', '#e4f0f0'] // shell, a cold stone
     ];
     const TILE = 6, HIDE = 7, PAPER = 8, GLASS = 9, SNOW = 12, SHELL = 13;
     /* Bands of fire. All are about equally bright, so that a band that passes does not flash. */
@@ -46,17 +46,27 @@
     };
 
     /* ---------- The faces ---------- x to the right, y down, -1 to 1 */
-    const LOOKS = [ // eyes: how far apart, how high, how wide and tall, how much they hang; mouth: how wide, how tall, how it bends, how high
-        {ex: .36, ey: -.16, ew: .21, eh: .13, hang: .1, mw: .3, mh: .3, bend: -.1, long: 1}, {ex: .33, ey: -.12, ew: .2, eh: .17, hang: .34, mw: .24, mh: .38, bend: -.3, long: 1.12},
-        {ex: .4, ey: -.2, ew: .25, eh: .1, hang: -.22, mw: .46, mh: .24, bend: .34, long: .92}, {ex: .3, ey: -.24, ew: .16, eh: .2, hang: 0, mw: .2, mh: .3, bend: 0, long: 1.18}, {ex: .42, ey: -.08, ew: .24, eh: .15, hang: .2, mw: .38, mh: .4, bend: -.18, long: .96},
-        {ex: .36, ey: -.34, ew: .24, eh: .15, hang: .75, mw: .22, mh: .56, bend: -.5, long: 1.2, my: .36}, {ex: .3, ey: -.4, ew: .2, eh: .2, hang: .5, mw: .3, mh: .5, bend: -.2, long: 1.2, my: .4}, // behind the tiles
-        {ex: .37, ey: -.26, ew: .24, eh: .17, hang: .3, mw: .32, mh: .42, bend: -.1, long: 1, my: .4}, {ex: .34, ey: -.3, ew: .22, eh: .2, hang: -.2, mw: .4, mh: .36, bend: .2, long: 1, my: .42}, // pressed
-        {ex: .4, ey: -.5, ew: .001, eh: .001, hang: 0, mw: .62, mh: .5, bend: 0, long: 1, my: .34}, // it has only the one eye
-        {ex: .4, ey: -.3, ew: .24, eh: .2, hang: .3, mw: .42, mh: .42, bend: 0, long: 1, my: .42}]; // the one that is in its own mouth
-    const oval = (x, y, l) => hypot(x / (.84 - .16 * max(0, y) * y), y / (y > 0 ? .98 : .9) * (y > 0 ? 1 / min(1.02, l.long) : 1)), bump = (x, y, w, h) => Math.exp(-(x * x / (w * w) + y * y / (h * h)));
-    const mouthOf = (x, y, l) => hypot(x / l.mw, (y - (l.my || .48) + l.bend * x * x * 2) / l.mh), eyeOf = (x, y, l) => { const u = (abs(x) - l.ex) / l.ew; return [u, (y - l.ey - l.hang * (abs(x) - l.ex)) / l.eh]; };
-    function height(x, y, l) {
-        const r = oval(x, y, l), [u, v] = eyeOf(x, y, l), m = mouthOf(x, y, l); let h = .62 * sqrt(max(0, 1 - r * r));
+    /* None of them is a mask with a long oval mouth under drooping eyes. flaps: the jaw is split and opens in so many parts; more: further
+     * mouths (x, y, how wide, how tall); teeth: a broad jagged mouth; slip: one half of the face has slid along a cut, as in a kaleidoscope;
+     * two: how large the left eye is beside the right one, off: how much higher it lies; jaw: how broad it gets below; notch: how deep the chin is split. */
+    const LOOKS = [ // eyes: how far apart, how high, how wide and tall, how much they rise outward (below 0); mouth: how wide, how tall, how it bends, how high
+        {ex: .4, ey: -.36, ew: .28, eh: .22, hang: -.2, two: .55, off: .08, mw: .74, mh: .62, my: .3, flaps: 3, soft: .22, jaw: .08, notch: .5}, {ex: .36, ey: -.42, ew: .22, eh: .17, hang: -.1, two: 1.35, off: -.06, mw: .4, mh: .22, my: .06, more: [[-.34, .5, .29, .22], [.3, .56, .34, .26]], jaw: .1},
+        {ex: .42, ey: -.4, ew: .26, eh: .15, hang: -.35, two: .7, off: .04, mw: .78, mh: .48, bend: .2, my: .34, teeth: 5, jaw: .12}, {ex: .38, ey: -.4, ew: .28, eh: .22, hang: 0, two: .6, off: 0, mw: .62, mh: .42, my: .3, slip: .34, lean: .5, jaw: .06}, {ex: .44, ey: -.42, ew: .2, eh: .16, hang: -.25, two: 1.5, off: .06, mw: .78, mh: .64, my: .3, flaps: 4, soft: .22, jaw: .12, notch: .4},
+        {ex: .42, ey: -.46, ew: .3, eh: .22, hang: -.2, two: .5, off: .06, mw: .44, mh: .24, my: .04, more: [[0, .58, .6, .28]], jaw: .12}, {ex: .4, ey: -.44, ew: .3, eh: .2, hang: -.3, two: .6, off: 0, mw: .74, mh: .46, my: .34, slip: .34, lean: .4, teeth: 3, jaw: .08}, // behind the tiles
+        {ex: .4, ey: -.42, ew: .3, eh: .2, hang: -.2, two: .55, off: .08, mw: .78, mh: .66, my: .28, flaps: 3, soft: .22, jaw: .08, notch: .5}, {ex: .38, ey: -.44, ew: .22, eh: .18, hang: -.15, two: 1.4, off: -.04, mw: .42, mh: .24, my: .02, more: [[-.36, .48, .3, .26], [.32, .54, .36, .28]], jaw: .12}, // pressed
+        {ex: .4, ey: -.5, ew: .001, eh: .001, hang: 0, mw: .86, mh: .62, my: .3, flaps: 4, soft: .13, jaw: .12, notch: .5}, // it has only the one eye
+        {ex: .44, ey: -.46, ew: .32, eh: .24, hang: -.25, two: .55, off: .04, mw: .7, mh: .7, my: .34, flaps: 4, soft: .24, jaw: .1, notch: .5}]; // the one that is in its own mouth
+    const bump = (x, y, w, h) => Math.exp(-(x * x / (w * w) + y * y / (h * h)));
+    const oval = (x, y, l) => hypot(x / (.84 + l.jaw * max(0, y) - .16 * max(0, y) ** 6), y / (y > 0 ? .95 : .9)) + (l.notch ? l.notch * bump(x, y - 1, .11, .22) : 0);
+    const mouthOf = (x, y, l) => {
+        const u = x / l.mw, v = (y - l.my + (l.bend || 0) * x * x * 2) / l.mh; let m = hypot(u, v);
+        if (l.flaps) { const soft = l.soft || .3; m /= 1 - soft - soft * sin(l.flaps * Math.atan2(v, u) + (l.flaps === 4 ? PI / 2 : 0)); }
+        if (l.teeth) m += .34 * abs((u * l.teeth / 2 + 9) % 1 * 2 - 1) * min(1, m); if (l.more) for (const o of l.more) m = min(m, hypot((x - o[0]) / o[2], (y - o[1]) / o[3])); return m;
+    };
+    const eyeOf = (x, y, l) => { const left = x < 0, k = left ? l.two || 1 : 1, u = (abs(x) - l.ex) / (l.ew * k); return [u, (y - l.ey + (left ? l.off || 0 : 0) - l.hang * (abs(x) - l.ex)) / (l.eh * k)]; };
+    const slid = (x, y, l) => { if (!l.slip) return [x, y]; const c = Math.cos(l.lean), s = sin(l.lean), k = (x * c + y * s > .02 ? 1 : -1) * l.slip / 2; return [x - s * k, y + c * k]; };
+    function height(X, Y, l) {
+        const [x, y] = slid(X, Y, l), r = oval(x, y, l), [u, v] = eyeOf(x, y, l), m = mouthOf(x, y, l); let h = .62 * sqrt(max(0, 1 - r * r));
         h += .2 * bump(x, y - .08, .1, .24) + .1 * bump(x, y - .2, .15, .08); // nose
         h += .11 * bump(abs(x) - l.ex, y - l.ey + .24 - l.hang * (abs(x) - l.ex), .24, .08) + .1 * bump(abs(x) - .42, y - .2, .2, .17); // brow and cheek
         h -= .26 * bump(u * .8, v * .55, 1, 1); h += .1 * Math.exp(-((hypot(u, v) - 1.15) ** 2) * 26); // the socket and the lids round it
@@ -70,8 +80,8 @@
             const size = ALL * N * N, shade = new Uint8Array(size), mouth = new Uint8Array(size), lid = new Uint8Array(size), eyeX = new Int8Array(size), eyeY = new Int8Array(size);
             LOOKS.forEach((l, k) => {
                 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-                    const x = (i + .5) / N * 2 - 1, y = (j + .5) / N * 2 - 1, at = (k * N + j) * N + i, e = .02, r = oval(x, y, l); if (r >= 1) { shade[at] = 0; mouth[at] = lid[at] = 255; continue; }
-                    const nx = (height(x - e, y, l) - height(x + e, y, l)) / e / 2, ny = (height(x, y - e, l) - height(x, y + e, l)) / e / 2, q = 1 / sqrt(nx * nx + ny * ny + 1), lit = (nx * -.45 + ny * -.62 + .64) * q;
+                    const X = (i + .5) / N * 2 - 1, Y = (j + .5) / N * 2 - 1, [x, y] = slid(X, Y, l), at = (k * N + j) * N + i, e = .02, r = oval(x, y, l); if (r >= 1) { shade[at] = 0; mouth[at] = lid[at] = 255; continue; }
+                    const nx = (height(X - e, Y, l) - height(X + e, Y, l)) / e / 2, ny = (height(X, Y - e, l) - height(X, Y + e, l)) / e / 2, q = 1 / sqrt(nx * nx + ny * ny + 1), lit = (nx * -.45 + ny * -.62 + .64) * q;
                     const [u, v] = eyeOf(x, y, l); shade[at] = round(clamp(.1 + lit * .95 - max(0, r - .86) * 3.2, .02, 1) * 254) + 1; mouth[at] = min(255, round(mouthOf(x, y, l) * 160));
                     lid[at] = abs(u) < 1 ? min(255, round(abs(v) / sqrt(1 - u * u) * 160)) : 255; eyeX[at] = round(clamp(u, -1, 1) * 100) * (x < 0 ? -1 : 1); eyeY[at] = round(clamp(v, -1, 1) * 100);
                 }
@@ -146,7 +156,7 @@
                 for (; p.below < DEEP; p.below++) {
                     const c = (kind * N + J) * N + I, far = wide[id];
                     if (mouth[c] < far) {
-                        const l = LOOKS[kind], o = far / 160, fx = ((I + .5) / N * 2 - 1) / (l.mw * o), fy = ((J + .5) / N * 2 - 1 - (l.my || .48)) / (l.mh * o); if (p.below === DEEP - 1 || far < 34) { light = .02; break; }
+                        const l = LOOKS[kind], o = far / 160, fx = ((I + .5) / N * 2 - 1) / (l.mw * o), fy = ((J + .5) / N * 2 - 1 - (l.my || .48)) / (l.mh * o); if (p.below === DEEP - 1 || far < 34 || mouth[c] > far * .8) { light = .02; break; }
                         id = (id * 7 + 31) % faces.length; kind = kinds[id]; p.ink = faces[id].ink; I = clamp((fx * .92 + 1) / 2 * N | 0, 0, N - 1); J = clamp((fy * .92 + 1) / 2 * N | 0, 0, N - 1); if (!shade[(kind * N + J) * N + I]) { light = 0; break; } continue;
                     }
                     light = glance(c, lids[id], p); if (light < 0) { light = shade[c] / 255; if (lid[c] < lids[id] + 22) light *= .5; } break;
@@ -169,15 +179,15 @@
                 }
                 return .02;
             },
-            /* Cut in wood. There is nothing but the lines, and the lines are the scream. */
+            /* Cut in wood. There is nothing but the lines, and the lines are the scream, out of a mouth torn in three. */
             wood(p) {
-                const {shade} = tables, mx = -.3 * is.side, x = p.u - mx, y = p.v - .34, d = sqrt(x * x / .5 + y * y / .62), c = point(7, p.u - mx * .4, p.v * .98), dark = c < 0 || !shade[c] ? .5 : 1 - shade[c] / 255; p.ink = PAPER; if (d < .3 + .22 * is.voice) return d < .24 + .22 * is.voice ? 0 : 1.1;
+                const {shade} = tables, mx = -.3 * is.side, x = p.u - mx, y = p.v - .34, d = sqrt(x * x / .62 + y * y / .5) / (.86 - .22 * sin(3 * Math.atan2(y, x) + 1.1 * is.side)), c = point(7, p.u - mx * .4, p.v * .98), dark = c < 0 || !shade[c] ? .5 : 1 - shade[c] / 255; p.ink = PAPER; if (d < .3 + .22 * is.voice) return d < .24 + .22 * is.voice ? 0 : 1.1;
                 const ring = d * 6.5 + .3 * sin(Math.atan2(y, x) * 5 + d * 3) - is.go * .4; return ring - floor(ring) < .2 + .5 * dark ? .06 : .62 + .4 * p.round;
             },
             /* A skin with somebody behind it, who presses against it, and against the wall it hits. */
             press(p) {
-                const {shade} = tables, f = row(p, .74), c = point(7 + (f.id & 1), f.x * .98, f.y * .98), h = hash(f.id, 3), push = (.3 + .7 * sin(is.go * (.6 + h) + h * 9) ** 2) * (1 - clamp((p.u * is.flatX + p.v * is.flatY) * 1.4)) * (.45 + .55 * is.voice); p.ink = HIDE;
-                const deep = c >= 0 && shade[c] ? shade[c] / 255 - .52 : -.2, i = point(7 + (f.id & 1), f.x * .98 + .16, f.y * .98 + .16), relief = deep * .8 + (c >= 0 && i >= 0 && shade[c] && shade[i] ? (shade[c] - shade[i]) / 255 * .9 : 0); return (.2 + .36 * p.round) + relief * push * (1.9 - is.dim * .7) + (relief * push > .3 ? .18 : 0); // where it is stretched the most it shines
+                const {shade, mouth} = tables, f = row(p, .74), c = point(7 + (f.id & 1), f.x * .98, f.y * .98), h = hash(f.id, 3), push = (.3 + .7 * sin(is.go * (.6 + h) + h * 9) ** 2) * (1 - clamp((p.u * is.flatX + p.v * is.flatY) * 1.4)) * (.45 + .55 * is.voice); p.ink = HIDE;
+                const deep = c >= 0 && shade[c] ? shade[c] / 255 - .52 : -.2, i = point(7 + (f.id & 1), f.x * .98 + .16, f.y * .98 + .16), relief = c >= 0 && mouth[c] < 50 + 90 * is.voice ? -.75 : deep * .8 + (c >= 0 && i >= 0 && shade[c] && shade[i] ? (shade[c] - shade[i]) / 255 * .9 : 0); return (.2 + .36 * p.round) + relief * push * (1.9 - is.dim * .7) + (relief * push > .3 ? .18 : 0); // where it is stretched the most it shines
             },
             /* A shell with openings. Through them one sees what is behind it. */
             holes(p) {
@@ -287,10 +297,10 @@
         /* One that has come off and flies by itself: k says which color, open (0 to 3) how far it screams. A pink rim, like all that hurts. */
         const loose = [];
         function face(k, open) {
-            if (!tables) cut(); const at = (k % 5) * 4 + open; if (loose[at]) return loose[at]; const {shade, mouth, lid} = tables, size = 23, c = loose[at] = makeCanvas(size, size), ctx = c.getContext('2d'), inks = INKS[[2, 3, 4, 1, 0][k % 5]];
+            if (!tables) cut(); const at = (k % 5) * 4 + open; if (loose[at]) return loose[at]; const {shade, mouth, lid, eyeX, eyeY} = tables, size = 23, c = loose[at] = makeCanvas(size, size), ctx = c.getContext('2d'), inks = INKS[[2, 3, 4, 9, 0][k % 5]]; // none is white, and its eyes are awake: no mask
             for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
                 const fx = (x - 11) / 9.5, fy = (y - 11) / 9.5, i = point(10, fx, fy), d = hypot(fx, fy); if (i < 0 || !shade[i]) { if (d < 1.12) { ctx.fillStyle = d < 1.02 ? '#ff5c8c' : '#05030a'; ctx.fillRect(x, y, 1, 1); } continue; }
-                ctx.fillStyle = mouth[i] < 70 + open * 30 || lid[i] < 140 ? '#05030a' : inks[clamp(floor(shade[i] / 255 * 5.4 + 2.4), 0, 7)]; ctx.fillRect(x, y, 1, 1);
+                ctx.fillStyle = mouth[i] < 70 + open * 30 ? '#05030a' : lid[i] < 165 ? hypot(eyeX[i], eyeY[i]) < 52 ? '#05030a' : '#d8f4f0' : inks[clamp(floor(shade[i] / 255 * 5.4 + 2.4), 0, 7)]; ctx.fillRect(x, y, 1, 1);
             }
             return c;
         }

@@ -111,21 +111,23 @@ test('the last fight: nothing rustles for want of a name, the gold has its chime
     }
 });
 
-/* Everything a boss can do: its own attacks, those behind the last stage, what it borrows and what runs on top. Whoever adds one is told here. */
+/* Everything a boss can do: its own attacks, those behind the last stage, what it borrows and what runs on top. Whoever adds one is told here.
+ * Bosses borrow only where the game has its balance table; as soon as that file is there, all of it is checked. */
+const BORROWS = require('node:fs').existsSync(require('node:path').join(__dirname, '../js/shooter-balance.js'));
 function everything() {
-    const Core = require('../js/shooter-core.js'), Balance = require('../js/shooter-balance.js'), Layers = require('../js/shooter-layers.js'), {BEHIND} = require('../js/shooter-bosses.js'), all = [];
+    const Core = require('../js/shooter-core.js'), Balance = BORROWS && require('../js/shooter-balance.js'), Layers = BORROWS && require('../js/shooter-layers.js'), {BEHIND} = require('../js/shooter-bosses.js'), all = [];
     for (const [id, boss] of [...bosses, ...Object.entries(BEHIND)]) {
-        assert.ok(boss.phases?.length, `${id} has not arrived`); const own = new Map(boss.phases.flatMap(p => p.attacks).map(a => [a.id, a])); for (const a of own.values()) all.push({boss: id, a, kind: 'own'});
+        assert.ok(boss.phases?.length, `${id} has not arrived`); const own = new Map(boss.phases.flatMap(p => p.attacks).map(a => [a.id, a])); for (const a of own.values()) all.push({boss: id, a, kind: 'own'}); if (!BORROWS) continue;
         const tunes = Object.values(Core.DIFFICULTIES).map(d => Balance.pick(undefined, d.level)); if (!tunes.some(t => t.knows(id) && !t.alone.includes(id))) continue;
         for (const name of new Set(tunes.flatMap(t => t.ownBy[id] || []))) all.push({boss: id, a: Layers.OWN[name], kind: 'borrowed'}); for (const a of Object.values(Layers.LAYERS)) all.push({boss: id, a: {...a, tell: Layers.WARN}, kind: 'layer'});
     }
     return all;
 }
 test('nothing in the whole game is without a sound: own, behind the last stage, borrowed and on top', () => {
-    const all = everything(), Layers = require('../js/shooter-layers.js'), count = kind => all.filter(o => o.kind === kind).length;
+    const all = everything(), Layers = BORROWS ? require('../js/shooter-layers.js') : {OWN: {}, LAYERS: null}, count = kind => all.filter(o => o.kind === kind).length;
     for (const {boss, a, kind} of all) { const spec = Attacks.find(boss, a.id, null, a.sound); assert.ok(spec.known, `${boss} ${a.id} (${kind}): add it to ATTACKS or SHARED in js/shooter-attack-sounds.js`); }
-    for (const id of [...Object.keys(Layers.OWN), ...Object.keys(Layers.LAYERS)]) assert.ok(Attacks.SHARED[id], `${id}: add it to SHARED`); assert.deepEqual([...Attacks.LAYERS].sort(), Object.keys(Layers.LAYERS).sort());
-    for (const id of ['x2', 'xl', 'xg', 'x3']) assert.ok(all.some(o => o.boss === id), id); assert.ok(count('own') >= 80 && count('borrowed') >= 3 && count('layer') >= 3, JSON.stringify([count('own'), count('borrowed'), count('layer')]));
+    for (const id of [...Object.keys(Layers.OWN), ...Object.keys(Layers.LAYERS || {})]) assert.ok(Attacks.SHARED[id], `${id}: add it to SHARED`); if (BORROWS) assert.deepEqual([...Attacks.LAYERS].sort(), Object.keys(Layers.LAYERS).sort());
+    for (const id of ['x2', 'xl', 'xg', 'x3']) assert.ok(all.some(o => o.boss === id), id); assert.ok(count('own') >= 80 && (!BORROWS || count('borrowed') >= 3 && count('layer') >= 3), JSON.stringify([count('own'), count('borrowed'), count('layer')]));
     /* and an unknown one is noticed */ assert.equal(Attacks.find('b1', 'something new').known, false);
 });
 

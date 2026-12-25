@@ -24,7 +24,17 @@
         voice: ['#020408', '#04101c', '#0a2438', '#243a5c', '#6a4a6c', '#2a2a54', '#0e142c', '#04060e'],
         power: ['#050506', '#101014', '#26242c', '#44404c', '#6c6474', '#443c4c', '#221e2a', '#0a0a0e']
     };
-    let made = null;
+    /* On the highest difficulty: what an old tube does when its red gives out. Deep blue, dust, violet and sepia, each as dark as the color it stands for. */
+    const FADED = {
+        feed: ['#01020c', '#010513', '#040f24', '#0f2347', '#21437c', '#3564b4', '#162f5b', '#07132c', '#020615', '#01020d'],
+        frame: ['#070301', '#120a02', '#241705', '#3a270b', '#694a1c', '#37250b', '#1e1304', '#0c0602'],
+        voice: ['#06020e', '#19091c', '#331837', '#522a57', '#77407e', '#432149', '#210e26', '#0a0314'],
+        power: ['#060502', '#121009', '#292519', '#474230', '#6f674c', '#443f2d', '#232015', '#0d0a05']
+    };
+    /* The small colors of its face and its looks: first as they are, then faded. */
+    const FACE = [['#fff4ec', '#f0cfd4', '#c891a8', '#8a5478', '#4a2850', '#150818'], ['#eef9ee', '#c6dccd', '#84a995', '#486d5b', '#233a2f', '#040f0a']];
+    const LOOK = [{lid: '#8a3a50', white: '#f0d8d4', edge: '#2a0d1c', rim: '#8a5a6a', ball: '#c8a0a8', iris: '#5a1632', dot: '#f4e4e4'}, {lid: '#3a6850', white: '#dce8d8', edge: '#0c2018', rim: '#5a7a68', ball: '#a4bcac', iris: '#0f4430', dot: '#e8f4e8'}];
+    let made = null, worn = 0;
     function make() {
         const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
         const ctx = canvas.getContext('2d'), image = ctx.createImageData(W, H), px = new Uint32Array(image.data.buffer), BW = W + M * 2, BH = H + M * 2;
@@ -40,7 +50,7 @@
             ring[y << 8 | x] = floor(32 + 22 * sin(y / 256 * TAU * 3 + 1.4 * sin(x / 256 * TAU * 4)) + 7 * sin(x / 256 * TAU * 6));
         }
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) face[y * W + x] = clamp(floor(sorrow((x - 89.5) / 78, (y - 112) / 104) * 104), -127, 127);
-        for (const [name, list] of Object.entries(COLOURS)) {
+        for (const [name, list] of [...Object.entries(COLOURS), ...Object.entries(FADED).map(([name, list]) => [`${name} faded`, list])]) {
             const pal = pals[name] = new Uint32Array(256 * 8), stops = list.map(c => [1, 3, 5].map(i => line(parseInt(c.slice(i, i + 2), 16))));
             for (let shade = 0; shade < 8; shade++) for (let i = 0; i < 256; i++) {
                 const at = i / 256 * list.length, a = stops[floor(at)], b = stops[(floor(at) + 1) % list.length], k = at - floor(at); let c = a.map((v, j) => (v + (b[j] - v) * k) * (shade / 7) ** 1.4);
@@ -48,13 +58,13 @@
                 pal[shade << 8 | i] = (255 << 24 | round(back(c[2])) << 16 | round(back(c[1])) << 8 | round(back(c[0]))) >>> 0;
             }
         }
-        return made = {canvas, ctx, image, px, BW, deep, turn, far, tile, ring, face, pals, slip: new Int8Array(H), little: null};
+        return made = {canvas, ctx, image, px, BW, deep, turn, far, tile, ring, face, pals, slip: new Int8Array(H), little: [null, null]};
     }
     const ORDER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
     /* size: how far it reaches; near: how much the large face shows; fever: how hard the rows slide. */
     function whirl(kind, t, size, near, fever, calm) {
-        const m = made || make(), {px, BW, deep, turn, far, tile, ring, face, slip} = m, pal = m.pals[kind], time = calm ? t * 0.08 : t;
+        const m = made || make(), {px, BW, deep, turn, far, tile, ring, face, slip} = m, pal = m.pals[worn ? `${kind} faded` : kind], time = calm ? t * 0.08 : t;
         const go = floor(time * 15) + 4096, roll = floor(time * 7 + 18 * wave(time * 0.031)) + 4096, away = floor(time * 11) + 4096, unroll = 8192 - floor(time * 9), shift = floor(time * 9), bend = floor(near * 256);
         const cx = M + floor(M * 0.8 * wave(time * 0.053)), cy = M + floor(M * 0.8 * wave(time * 0.041 + 0.3));
         for (let y = 0; y < H; y++) slip[y] = calm ? 0 : clamp(round(fever * (5 * wave(y / 83 + time * 0.23) + 3 * wave(y / 19 - time * 0.41) * max(0, wave(time * 0.17 + y / 400)))), -M + 3, M - 3) >> 1;
@@ -73,9 +83,9 @@
 
     /* Out of the sound, or out of the picture, it is small: a pale face with nothing behind it. */
     function little() {
-        const m = made || make(); if (m.little) return m.little;
-        m.little = [0, 1].map(open => {
-            const c = document.createElement('canvas'), w = 46, h = 58; c.width = w; c.height = h; const x = c.getContext('2d'), tones = ['#fff4ec', '#f0cfd4', '#c891a8', '#8a5478', '#4a2850', '#150818'];
+        const m = made || make(); if (m.little[worn]) return m.little[worn];
+        m.little[worn] = [0, 1].map(open => {
+            const c = document.createElement('canvas'), w = 46, h = 58; c.width = w; c.height = h; const x = c.getContext('2d'), tones = FACE[worn];
             for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
                 const u = (i - 22.5) / 25, v = (j - 27) / 27, tail = j > 44 && abs(i - 22.5 - 3 * sin(j * .5)) < (h - j) * .55, d = sorrow(u, v), head = hypot(u / 0.72, v / 0.93) < 1, mouth = open && hypot(u / 0.2, (v - 0.55) / 0.2) < 1;
                 if (!head && !tail) continue;
@@ -84,7 +94,7 @@
             }
             return c;
         });
-        return m.little;
+        return m.little[worn];
     }
 
     function speak(ctx, s, t, calm, y = 40, colour = '#ffd8dc') {
@@ -109,9 +119,9 @@
         }
     }
     function small(ctx, x, y, open, lx, ly) {
-        x = round(x); y = round(y); ctx.fillStyle = '#8a3a50'; ctx.fillRect(x - 5, y - 2, 10, 5); ctx.fillRect(x - 3, y - 3, 6, 7);
+        x = round(x); y = round(y); ctx.fillStyle = LOOK[worn].lid; ctx.fillRect(x - 5, y - 2, 10, 5); ctx.fillRect(x - 3, y - 3, 6, 7);
         if (!open) { ctx.fillStyle = '#15060f'; ctx.fillRect(x - 4, y, 8, 1); return; }
-        ctx.fillStyle = '#f0d8d4'; ctx.fillRect(x - 4, y - 1, 8, 3); ctx.fillRect(x - 2, y - 2, 4, 5); ctx.fillStyle = '#15060f'; ctx.fillRect(x - 1 + round(lx * 2), y - 1 + round(ly), 3, 3);
+        ctx.fillStyle = LOOK[worn].white; ctx.fillRect(x - 4, y - 1, 8, 3); ctx.fillRect(x - 2, y - 2, 4, 5); ctx.fillStyle = '#15060f'; ctx.fillRect(x - 1 + round(lx * 2), y - 1 + round(ly), 3, 3);
     }
     /* Light from beside the picture, down where the ship is, and dust that drifts out into it. */
     function doors(ctx, s, t, calm) {
@@ -133,11 +143,11 @@
         const go = calm ? 0 : sin(t * 1.1) + .6 * sin(t * 2.7), lx = clamp(go, -1, 1), wide = clamp(s.stuck * 2);
         for (const side of [-1, 1]) for (let j = -22; j <= 22; j++) {
             const cx = 90 + side * 41, cy = 118, tilt = side * j * .22, half = 30 * Math.sqrt(max(0, 1 - (j / 23) ** 2)), lid = 23 * wide; if (half < 1) continue;
-            const y = cy + j, l = round(cx - half + tilt); ctx.fillStyle = '#2a0d1c'; ctx.fillRect(l - 3, y, round(half * 2) + 6, 1);
+            const y = cy + j, l = round(cx - half + tilt); ctx.fillStyle = LOOK[worn].edge; ctx.fillRect(l - 3, y, round(half * 2) + 6, 1);
             if (abs(j) > lid) continue;
-            ctx.fillStyle = abs(j) > 17 ? '#8a5a6a' : '#c8a0a8'; ctx.fillRect(l, y, round(half * 2), 1);
-            const r = 13, a = j; if (abs(a) < r) { const e = Math.sqrt(r * r - a * a); ctx.fillStyle = '#5a1632'; ctx.fillRect(round(cx + lx * 14 + tilt - e), y, round(e * 2), 1); if (abs(a) < 6) { const q = Math.sqrt(36 - a * a); ctx.fillStyle = '#05030a'; ctx.fillRect(round(cx + lx * 14 + tilt - q), y, round(q * 2), 1); } }
-            if (j > -9 && j < -4) { ctx.fillStyle = '#f4e4e4'; ctx.fillRect(round(cx + lx * 14 + tilt - 7), y, 4, 1); }
+            ctx.fillStyle = abs(j) > 17 ? LOOK[worn].rim : LOOK[worn].ball; ctx.fillRect(l, y, round(half * 2), 1);
+            const r = 13, a = j; if (abs(a) < r) { const e = Math.sqrt(r * r - a * a); ctx.fillStyle = LOOK[worn].iris; ctx.fillRect(round(cx + lx * 14 + tilt - e), y, round(e * 2), 1); if (abs(a) < 6) { const q = Math.sqrt(36 - a * a); ctx.fillStyle = '#05030a'; ctx.fillRect(round(cx + lx * 14 + tilt - q), y, round(q * 2), 1); } }
+            if (j > -9 && j < -4) { ctx.fillStyle = LOOK[worn].dot; ctx.fillRect(round(cx + lx * 14 + tilt - 7), y, 4, 1); }
         }
     }
     /* A note that has been let go: the whole width of the picture, but for one quiet place. */
@@ -185,5 +195,5 @@
         const blink = floor(t * 1.1) % 4 === 0 && t * 1.1 % 1 < .2; ctx.fillStyle = '#0a1020'; if (!blink) { ctx.fillRect(x - 1, y - 1, 1, 2); ctx.fillRect(x + 1, y - 1, 1, 2); } else { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); }
         if (!dying) { const word = s.word && s.wordT < 1.9 ? s.word : ''; if (word) letters.write(ctx, word, clamp(x, 40, 140), y + (near ? -14 : 16), '#9fb8e0'); }
     }
-    return {draw, speak, whirl, little, small, sorrow, COLOURS};
+    return {draw, speak, whirl, little, small, sorrow, COLOURS, wear(on) { worn = on ? 1 : 0; }};
 });

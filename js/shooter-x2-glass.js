@@ -31,6 +31,17 @@
         [HAZE]: ['#020206', '#05060d', '#090c17', '#0f1423', '#161e31', '#202b42', '#2d3c57', '#3e5070']
     };
 
+    /* The same on the highest difficulty: a winter morning. Silver for brass, malachite for the teal glass, sapphire for rose. Every tone is as light as the one it stands for. */
+    const FROST = {
+        [SKIN]: ['#0a0314', '#201128', '#3f274b', '#674377', '#876795', '#a48daf', '#c2b0cb', '#e0d1e8'],
+        [SEA]: ['#010902', '#041a09', '#0c3017', '#194c28', '#3d6947', '#62886a', '#86ad8d', '#acd5b3'],
+        [BRASS]: ['#03070e', '#121922', '#293543', '#47596e', '#6e8095', '#98a6b6', '#bdcad6', '#dee9f3'],
+        [WINE]: ['#000407', '#010f16', '#051f2a', '#0a3140', '#264653', '#405e68', '#5c7c86', '#7fa5af'],
+        [VIOLET]: ['#0c0201', '#1d0b04', '#35190a', '#542b15', '#6b4633', '#846756', '#aa8f7c', '#dac1ab'],
+        [ROSE]: ['#020514', '#09142d', '#172a52', '#2a4581', '#4d649b', '#7485ad', '#9baccd', '#c4d4ef']
+    };
+    let frost = false;
+
     /* ---------- The things ---------- x, y from -1 to 1; -y points to where everything falls. Each gives [made of, brightness 0..1] or null. */
 
     const dome = (x, y) => { const d = x * x + y * y; return d >= 1 ? 0 : sqrt(1 - d); };
@@ -123,8 +134,8 @@
     /* Colors for how much of them is left: 0 whole, 1 gone. Wine stays longest, lamplight for good. */
     const mixed = new Map();
     function colors(drain, cap) {
-        const key = round(drain * 24) * 100 + round(cap * 100); let pal = mixed.get(key); if (pal) return pal; pal = new Uint32Array(16 * 8); drain = round(drain * 24) / 24;
-        for (const [m, list] of Object.entries(INKS)) list.forEach((c, i) => {
+        const key = (round(drain * 24) * 100 + round(cap * 100)) * 2 + (frost ? 1 : 0); let pal = mixed.get(key); if (pal) return pal; pal = new Uint32Array(16 * 8); drain = round(drain * 24) / 24;
+        for (const [m, list] of Object.entries(frost ? {...INKS, ...FROST} : INKS)) list.forEach((c, i) => {
             let rgb = [1, 3, 5].map(k => line(parseInt(c.slice(k, k + 2), 16))); const light = rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722, keep = 1 - drain * (+m === LAMP || +m === HAZE ? 0 : +m === WINE ? .82 : .94), top = +m === LAMP || +m === BONE ? cap * 1.5 : cap;
             rgb = rgb.map((v, k) => mix(light * [.98, 1, 1.08][k], v, keep)); const knee = top * .55, k = light > knee ? knee + (top - knee) * (1 - exp(-(light - knee) / (top - knee) * .6)) : light, by = k / max(light, 1e-5);
             pal[m << 3 | i] = (255 << 24 | round(back(min(1, rgb[2] * by))) << 16 | round(back(min(1, rgb[1] * by))) << 8 | round(back(min(1, rgb[0] * by)))) >>> 0;
@@ -216,5 +227,5 @@
         }
         return {paint, cut};
     }
-    return {create, KINDS, cut, S, INKS, SUITES, smooth, clamp, mix, hash};
+    return {create, wear(on) { frost = on; }, KINDS, cut, S, INKS, SUITES, smooth, clamp, mix, hash};
 });

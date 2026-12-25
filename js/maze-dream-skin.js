@@ -112,7 +112,7 @@ window.createMazeDreamSkin = function (kit, skin) {
     /* Wide Awake: a ball of an eye. lid is how much of it has gone to sleep, 0 to 1. */
     const LID = {rim: '#33254f', lash: '#8d76b5', lid: '#7a63a5', edge: '#b7a7d6', vein: '#b48ad0', shade: '#cfc2e4', white: '#f6f0ff', ring: '#0f5a66', iris: '#3cc7bd'};
     /* The same eye on the highest difficulty: up since dawn, with an apricot lid and an iris like a cornflower. */
-    const DAWN = {rim: '#4a2438', lash: '#d89878', lid: '#c47c68', edge: '#f4c8a4', vein: '#e8a498', shade: '#f0d4bc', white: '#fffaec', ring: '#28408c', iris: '#6c94f0'};
+    const DAWN = {rim: '#4a2438', lash: '#d89878', lid: '#c47c68', edge: '#f4c8a4', vein: '#e8a498', shade: '#ecc8a4', white: '#ffeed4', ring: '#28408c', iris: '#6c94f0'};
     const eyeball = (lid, ink) => disc(28, (x, y, i, j) => {
         const r = Math.hypot(x, y * 1.12), edge = -12 + lid * 23 + Math.abs(x) * 0.12;
         if (r > 13) return null;

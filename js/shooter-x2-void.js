@@ -33,6 +33,21 @@
     ];
     const TILE = 6, HIDE = 7, PAPER = 8, GLASS = 9, SNOW = 12, SHELL = 13;
     /* Bands of fire. All are about equally bright, so that a band that passes does not flash. */
+    /* The same body on the highest difficulty: old jade that has lain in the celadon egg, veined with ocher, moss and garnet. Tone for tone as light as above, so nothing flickers that did not before. */
+    const JADE = [
+        ['#020b07', '#091b14', '#173327', '#2a5342', '#537663', '#839e8a', '#b1c6b2', '#daebd6'],
+        ['#0e0a05', '#221e15', '#413b2d', '#675d49', '#908671', '#b6ae9a', '#d7d0bc', '#f7f1dd'],
+        ['#14040c', '#270f19', '#411e2e', '#653248', '#825668', '#a07e8a', '#caabb4', '#fbdee6'],
+        ['#100901', '#241904', '#3f2e0b', '#604816', '#816939', '#a28e5e', '#c8b47f', '#f0dca0'],
+        ['#050a02', '#121a07', '#242f12', '#3b4c20', '#5b6c40', '#839067', '#adba8e', '#dae6b6'],
+        ['#000101', '#010503', '#010905', '#031009', '#06170f', '#0c2017', '#152c21', '#1f3c2d'],
+        ['#0c0601', '#1e1404', '#38290e', '#58431b', '#78623c', '#9b8863', '#c3b28b', '#f2e2b6'],
+        ['#020c09', '#0c1c18', '#1a332d', '#2d5047', '#4c6f66', '#749288', '#9db8ae', '#cae5d9'],
+        INKS[8],
+        ['#1b0902', '#3b1e0a', '#6c3c1b', '#a05c2c', '#c3845d', '#dcad8e', '#f4d0b1', '#fff6e1'], ['#03081b', '#0f1b34', '#21345b', '#365187', '#5f74a5', '#8b9bbe', '#b5c3dc', '#dfebfe'], ['#010c0e', '#06272b', '#154e56', '#267b85', '#60a4ac', '#95c7cb', '#b8e2e4', '#d6fbfb'],
+        ['#060906', '#0f1410', '#181e19', '#222923', '#2c352d', '#384139', '#444d44', '#4f584f'],
+        ['#110b06', '#2d241c', '#514235', '#796352', '#9a8777', '#baac9e', '#d8ccc1', '#f6ece0']
+    ];
     const FLAMES = ['#b8603e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
     const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), word = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, dark = (c, k) => c.map(v => round(v * k));
     /* The colors of the eye: once round in 24 steps, all of them equally bright, so that they can travel without a flash. What would be pure red is coral. */
@@ -75,7 +90,8 @@
         return h + .1 * bump(x, y - .86, .2, .12) + .012 * sin(y * 46 + x * x * 20) * (y < -.42 ? 1 : 0);
     }
 
-    function create(makeCanvas) {
+    function create(makeCanvas, worn = () => false) {
+        const coat = () => tables.coats[worn() ? 1 : 0]; // its inks, light and deep, in one set of colors or the other
         let sheet = null, image, out, flames, glow, blaze, tables = null, fire, warm, heats, burnt = 0, last = -9, odd = 0; const embers = Array.from({length: 22}, () => ({t: 0, x: 0, y: 0, vx: 0, vy: 0}));
         function cut() {
             const size = ALL * N * N, shade = new Uint8Array(size), mouth = new Uint8Array(size), lid = new Uint8Array(size), eyeX = new Int8Array(size), eyeY = new Int8Array(size);
@@ -101,9 +117,9 @@
                 for (let f = 0; f < faces.length; f++) { const {p, size, down, side, look} = faces[f], d = x * p[0] + y * p[1] + z * p[2]; if (d < .5) continue; const u = (x * side[0] + y * side[1] + z * side[2]) / size, v = (x * down[0] + y * down[1] + z * down[2]) / size; if (abs(u) >= 1 || abs(v) >= 1) continue; const I = floor((u + 1) / 2 * N), J = floor((v + 1) / 2 * N); if (!shade[(look * N + J) * N + I]) continue; who[at] = f; px[at] = I; py[at] = J; break; }
             }
             const grow = new Uint8Array(MAP * MAP); for (let i = 0; i < grow.length; i++) { const f = who[i]; grow[i] = f === COLD ? 250 : min(250, mouthOf((px[i] + .5) / N * 2 - 1, (py[i] + .5) / N * 2 - 1, LOOKS[faces[f].look]) * 34 + hash(f, 11) * 90); } // a change begins in the mouths, not in all at once
-            const inks = new Uint32Array(INKS.length * 8), deep = new Uint32Array(INKS.length * 8), hot = new Uint32Array(8 * 8), iris = new Uint32Array(29 * 4); for (let i = 0; i < 29; i++) { const c = i < HUES ? wheel(i) : i < 27 ? even(rgb(['#fff4d8', '#f0c050', '#e8dcc0'][i - 24]), .56) : i < 28 ? rgb('#e0d4b4') : rgb('#16120e'); [.4, .62, .86, 1].forEach((k, n) => { iris[i * 4 + n] = word(dark(c, k)); }); }
-            INKS.forEach((list, k) => list.forEach((c, i) => { inks[k * 8 + i] = word(rgb(c)); deep[k * 8 + i] = word(dark(rgb(c), .55)); })); FLAMES.forEach((c, k) => { for (let i = 0; i < 8; i++) hot[k * 8 + i] = word(i < 5 ? dark(rgb(c), .14 + i * .2) : rgb(c).map(v => round(mix(v, 236, (i - 4) * .16)))); });
-            tables = {grow, shade, mouth, lid, eyeX, eyeY, faces, who, px, py, inks, deep, hot, iris, wide: new Float32Array(FACES), lids: new Float32Array(FACES), turnC: new Float32Array(FACES), turnS: new Float32Array(FACES), small: new Float32Array(FACES), kinds: new Uint8Array(FACES), rowX: new Float32Array(H), colY: new Float32Array(W)};
+            const coats = [INKS, JADE].map(set => ({inks: Uint32Array.from(set.flat(), c => word(rgb(c))), deep: Uint32Array.from(set.flat(), c => word(dark(rgb(c), .55)))})), hot = new Uint32Array(8 * 8), iris = new Uint32Array(29 * 4); for (let i = 0; i < 29; i++) { const c = i < HUES ? wheel(i) : i < 27 ? even(rgb(['#fff4d8', '#f0c050', '#e8dcc0'][i - 24]), .56) : i < 28 ? rgb('#e0d4b4') : rgb('#16120e'); [.4, .62, .86, 1].forEach((k, n) => { iris[i * 4 + n] = word(dark(c, k)); }); }
+            FLAMES.forEach((c, k) => { for (let i = 0; i < 8; i++) hot[k * 8 + i] = word(i < 5 ? dark(rgb(c), .14 + i * .2) : rgb(c).map(v => round(mix(v, 236, (i - 4) * .16)))); });
+            tables = {grow, shade, mouth, lid, eyeX, eyeY, faces, who, px, py, coats, hot, iris, wide: new Float32Array(FACES), lids: new Float32Array(FACES), turnC: new Float32Array(FACES), turnS: new Float32Array(FACES), small: new Float32Array(FACES), kinds: new Uint8Array(FACES), rowX: new Float32Array(H), colY: new Float32Array(W)};
             sheet = makeCanvas(W, H); image = sheet.getContext('2d').createImageData(W, H); out = new Uint32Array(image.data.buffer); flames = makeCanvas(W, H); glow = flames.getContext('2d').createImageData(W, H); blaze = new Uint32Array(glow.data.buffer); fire = new Uint8Array(FW * FH); warm = new Float32Array(FW * FH); heats = new Float32Array(FH);
         }
 
@@ -242,7 +258,7 @@
         let now = 'crowd', before = 'crowd', change = 1, turned = 0, atX = 0, atY = 0, slidAt = -9; const NONE = [];
 
         function paint(ctx, t, s) {
-            if (!tables) cut(); const {inks, deep, hot, iris, rowX, colY, grow} = tables, calm = !!s.calm, go = calm ? t * .25 : t;
+            if (!tables) cut(); const {hot, iris, rowX, colY, grow} = tables, {inks, deep} = coat(), calm = !!s.calm, go = calm ? t * .25 : t;
             const {r} = s, ix = round(s.x) - 90, iy = round(s.y) - 135, cx = s.x - ix, cy = s.y - iy, shipX = s.ship.x - ix, shipY = s.ship.y - iy; // it is painted where it is at home, and laid where it is now
             const long = s.long || 1, lean = s.lean || 0, LC = cos(lean), LS = sin(lean), thin = 1 / sqrt(long), buds = s.buds || [], voice = s.voice ?? .6, waver = (s.waver ?? 1) * (calm ? .4 : 1), burning = s.fire || 0;
             stir(go, voice, calm); if (s.skin && s.skin !== now) { before = now; now = s.skin; } change = s.change ?? 1; const guests = s.guests || NONE, second = s.second || null;
@@ -296,7 +312,7 @@
         let lens = null, lensImage, lensOut; const LW = 72, LH = 56;
         function gaze(t, s) {
             if (!lens) { lens = makeCanvas(LW, LH); lensImage = lens.getContext('2d').createImageData(LW, LH); lensOut = new Uint32Array(lensImage.data.buffer); }
-            const {inks, iris} = tables, {w} = s, calm = !!s.calm, go = is.go, wild = calm ? 0 : s.wild || 0, dim = 1 - (s.dim || 0) * .5, white = (dim * 2 - 1 + (2 - dim * 2) * .42) * .8, lamp = 1.01 - (s.out || 0) * 1.02, second = s.second || null, open = TALL * (1 + (calm ? 0 : .04 * sin(t * 2.2)));
+            const {iris} = tables, {inks} = coat(), {w} = s, calm = !!s.calm, go = is.go, wild = calm ? 0 : s.wild || 0, dim = 1 - (s.dim || 0) * .5, white = (dim * 2 - 1 + (2 - dim * 2) * .42) * .8, lamp = 1.01 - (s.out || 0) * 1.02, second = s.second || null, open = TALL * (1 + (calm ? 0 : .04 * sin(t * 2.2)));
             const to = s.aim ?? Math.atan2(s.ship.y - s.y, s.ship.x - s.x), px = .2 * cos(to), py = .1 * sin(to);
             for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
                 const at = y * LW + x, dx = x + .5 - LW / 2, dy = y + .5 - LH / 2, dot = DITHER[(y & 3) << 2 | x & 3], inside = k => { const g = 1 - (dx / (w + k * 1.4)) ** 2; return g > 0 && abs(dy) < (open * w + k) * g ** .8; };
@@ -319,7 +335,7 @@
         /* One that has come off and flies by itself: k says which color, open (0 to 3) how far it screams. A pink rim, like all that hurts. */
         const loose = [];
         function face(k, open) {
-            if (!tables) cut(); const at = (k % 5) * 4 + open; if (loose[at]) return loose[at]; const {shade, mouth, lid, eyeX, eyeY} = tables, size = 23, c = loose[at] = makeCanvas(size, size), ctx = c.getContext('2d'), inks = INKS[[2, 3, 4, 9, 0][k % 5]]; // none is white, and its eyes are awake: no mask
+            if (!tables) cut(); const at = (k % 5) * 4 + open + (worn() ? 20 : 0); if (loose[at]) return loose[at]; const {shade, mouth, lid, eyeX, eyeY} = tables, size = 23, c = loose[at] = makeCanvas(size, size), ctx = c.getContext('2d'), inks = (worn() ? JADE : INKS)[[2, 3, 4, 9, 0][k % 5]]; // none is white, and its eyes are awake: no mask
             for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
                 const fx = (x - 11) / 9.5, fy = (y - 11) / 9.5, i = point(10, fx, fy), d = hypot(fx, fy); if (i < 0 || !shade[i]) { if (d < 1.12) { ctx.fillStyle = d < 1.02 ? '#ff5c8c' : '#05030a'; ctx.fillRect(x, y, 1, 1); } continue; }
                 ctx.fillStyle = mouth[i] < 70 + open * 30 ? '#05030a' : lid[i] < 165 ? hypot(eyeX[i], eyeY[i]) < 52 ? '#05030a' : '#d8f4f0' : inks[clamp(floor(shade[i] / 255 * 5.4 + 2.4), 0, 7)]; ctx.fillRect(x, y, 1, 1);

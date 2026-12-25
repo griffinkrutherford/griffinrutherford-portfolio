@@ -9,6 +9,9 @@ window.createMazeFinaleView = function (kit, skin) {
     const {still} = kit, {dream} = skin, {canvasOf, rgb, disc, looking} = dream, TILE = kit.pixels.TILE, rules = window.MazeFinale;
     const word = colours => Uint32Array.from(colours.map(colour => { const [r, g, b] = rgb(colour); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; }));
     const FLESH = word(['#06030a', '#0e050d', '#190812', '#280b16', '#3a0f1b', '#4d1420', '#631b26', '#7a272c', '#923a38', '#aa5548']);
+    /* On the highest difficulty it is the color of the money it swallowed: tarnished brass, every tone as dark as the flesh it stands for. */
+    const BRASS = word(['#040402', '#090801', '#100e02', '#181503', '#221f05', '#2e290a', '#3d3514', '#4e431d', '#635628', '#7e6c36']);
+    let worn = false;
     /* Where help has reached it, the places it swallowed show through. */
     const FREED = word(['#05040d', '#070814', '#0a0d1f', '#0d132c', '#101a3a', '#13234a', '#172f58', '#1e3f64', '#2a5670', '#4a7a80']);
     const wave = Float32Array.from({length: 1024}, (_, i) => Math.sin(i / 1024 * Math.PI * 2)), sin = v => wave[(v * 162.97466) & 1023];
@@ -19,7 +22,7 @@ window.createMazeFinaleView = function (kit, skin) {
         const w = W / 2, h = H / 2, picture = canvasOf(W, H), c = picture.getContext('2d'), image = c.createImageData(W, H), out = new Uint32Array(image.data.buffer), unit = Math.min(w, h * 1.35);
         let drawn = -1;
         return (into, mood, time) => {
-            const tick = Math.floor(time * 20);
+            const flesh = worn ? BRASS : FLESH, tick = Math.floor(time * 20);
             if (tick !== drawn) {
                 const first = drawn < 0; drawn = tick;
                 const t = time * 0.5, zoom = 2.5 / unit / mood.size, eyeX = 0.56 + 0.05 * sin(t * 0.6), eyeY = -0.42 + 0.06 * sin(t * 0.37), open = mood.open, gape = mood.gape, hurt = mood.hurt;
@@ -38,7 +41,7 @@ window.createMazeFinaleView = function (kit, skin) {
                         if (mouth < 0.36 + gape * 0.1) v *= mouth < 0.3 + gape * 0.1 ? 0.12 : 1.25;
                         v = v * mood.bright + BAYER[(column & 3) + (row & 3) * 4] * 0.1;
                         const shade = v <= 0 ? 0 : v >= 0.999 ? 9 : (v * 10) | 0;
-                        out[i] = hurt > 0 && 0.5 + 0.28 * sin(nx * 3.1 + t * 0.4 + 2) + 0.27 * sin(ny * 3.7 - t * 0.3 + nx) < hurt ? FREED[shade] : FLESH[shade];
+                        out[i] = hurt > 0 && 0.5 + 0.28 * sin(nx * 3.1 + t * 0.4 + 2) + 0.27 * sin(ny * 3.7 - t * 0.3 + nx) < hurt ? FREED[shade] : flesh[shade];
                     }
                 }
                 c.putImageData(image, 0, 0);
@@ -49,7 +52,7 @@ window.createMazeFinaleView = function (kit, skin) {
         function eyePlace(width, mood) { return 0.6 * mood.size * (unit * 2) / 2.5; }
     }
 
-    const irises = [5, 9, 13, 17].map(size => disc(size, (x, y) => { const r = Math.hypot(x, y) / size * 2; return r > 1.02 ? null : x < 0 && y < 0 && r > 0.35 && r < 0.75 ? '#ffd9c8' : r < 0.6 ? '#050207' : '#b0484a'; }));
+    const [red, gold] = [['#ffd9c8', '#b0484a'], ['#f4f0c8', '#8a7424']].map(([light, ring]) => [5, 9, 13, 17].map(size => disc(size, (x, y) => { const r = Math.hypot(x, y) / size * 2; return r > 1.02 ? null : x < 0 && y < 0 && r > 0.35 && r < 0.75 ? light : r < 0.6 ? '#050207' : ring; })));
     const glance = disc(9, (x, y) => { const r = Math.hypot(x, y); return r > 4.4 ? null : r > 3.6 ? '#7a2a30' : '#ffe9dc'; }), shutEye = disc(9, (x, y) => Math.hypot(x, y) > 4.4 ? null : Math.abs(y - 1) < 0.6 ? '#2a0a14' : '#8d3a40');
     /* Where they stand: how many tiles from you, and how far to the side of the line to the face. */
     const NEAR = [[2.3, -0.33], [2.3, 0.33], [2.3, -1], [2.3, 1]], FAR = [[4.9, 0], [4.9, -0.62], [4.9, 0.62], [7.9, 0], [7.9, -0.38], [7.9, 0.38], [7.9, -0.76], [7.9, 0.76]];
@@ -121,7 +124,7 @@ window.createMazeFinaleView = function (kit, skin) {
                 if (f.phase > 2 && f.known < 2 + side) continue;
                 const x = W / 2 + (side ? 1 : -1) * seen.eyeX, y = seen.eyeY + (side ? -3 : 2), drift = still.matches ? 0 : time * 0.5 + side * 2;
                 const reach = 7 * mood.size, [dx, dy] = awake ? looking({x: x / TILE - 0.5, y: y / TILE - 0.5}, pac, reach) : [Math.round(Math.cos(drift) * reach * 0.8), Math.round(Math.sin(drift * 0.7) * reach * 0.5)];
-                const picture = irises[awake ? 3 : f.doubt > 0.6 ? 0 : f.doubt > 0.25 ? 1 : 2];
+                const picture = (worn ? gold : red)[awake ? 3 : f.doubt > 0.6 ? 0 : f.doubt > 0.25 ? 1 : 2];
                 c.drawImage(picture, Math.round(x + dx - picture.width / 2), Math.round(y + dy - picture.height / 2));
             }
         }
@@ -222,5 +225,5 @@ window.createMazeFinaleView = function (kit, skin) {
             lives: () => game && game.finale.phase < 4 ? game.finale.lives : null
         };
     }
-    return {look, controls};
+    return {look, controls, wear(on) { worn = on; }};
 };

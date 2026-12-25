@@ -628,10 +628,12 @@
     }
 
     Object.assign(BOSSES, after.bosses({paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, own, ink, DARK, WHITE, WARN}), {last: last.boss()});
-    for (const id of Object.keys(SECOND)) { const def = BOSSES[id], plain = def?.draw; if (plain) def.draw = (ctx, boss, t, calm) => { dress = worn ? SECOND[id] : null; plain(ctx, boss, t, calm); dress = null; }; }
+    /* Whoever has a second set in shooter-second.js draws in it while it is worn. */
+    const both = defs => { for (const def of Object.values(defs)) if (SECOND[def.id] && def.draw) { const plain = def.draw; def.draw = (ctx, boss, t, calm) => { dress = worn ? SECOND[def.id] : null; plain(ctx, boss, t, calm); dress = null; }; } return defs; };
+    both(BOSSES);
     owner = '';
     /* Those behind the glass come later (shooter-packs.js): until then there is only the name, for the map. */
     const BEHIND = Object.fromEntries(Object.entries(x2.BOSSES).map(([id, name]) => [id, {id, name}]));
-    const join = pack => Object.assign(BEHIND, pack.bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, DARK, WHITE, WARN})); if (behind) join(behind);
-    return {BOSSES, BEHIND, join, ready, wear(on) { worn = on; }, prepare(makeCanvas) { newCanvas = makeCanvas; }};
+    const join = pack => Object.assign(BEHIND, both(pack.bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, own, ink, worn: () => worn, DARK, WHITE, WARN}))); if (behind) join(behind);
+    return {BOSSES, BEHIND, join, ready, wear(on) { worn = on; last.wear(on); }, prepare(makeCanvas) { newCanvas = makeCanvas; }};
 });

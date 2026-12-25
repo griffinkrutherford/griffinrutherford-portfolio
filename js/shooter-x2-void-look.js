@@ -16,13 +16,13 @@
         ctx.fillStyle = K; for (let i = 0; i < at.length; i += 2) ctx.fillRect(at[i] - 1, at[i + 1] - 1, wide + 2, wide + 2); // dark all round, so that it can be seen on anything
         ctx.fillStyle = ink; for (let i = 0; i < at.length; i += 2) ctx.fillRect(at[i], at[i + 1], wide, wide);
     }
-    function create({clamp, smooth}, F) {
+    function create({clamp, smooth, worn}, F) {
         const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hash = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); }, dot = (ctx, x, y, w = 1, h = w) => ctx.fillRect(round(x), round(y), w, h);
         const cut = (size, ink) => { const c = canvas(size, size), ctx = c.getContext('2d'), m = (size - 1) / 2; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const v = ink(x - m, y - m); if (v) { ctx.fillStyle = v; ctx.fillRect(x, y, 1, 1); } } return c; }, put = (ctx, c, x, y) => ctx.drawImage(c, round(x - c.width / 2), round(y - c.height / 2));
         let art = null, fight = null, at = {x: 0, y: 0, size: .56, voice: .5, sway: 1, host: 0, rest: 0, idle: 0}, seen = 0, half = 0, back = null, shown = null, dotted = null;
 
         function make() {
-            const body = window.ShooterX2Void.create(canvas), glass = window.ShooterX2Glass.create(canvas), solid = (size, r, hue, light) => cut(size, (x, y) => { const d = hypot(x, y); return d < 1.3 ? '#ffffff' : d < r ? x + y < -r * .7 ? light : hue : d < r + 1.3 ? K : null; });
+            const body = window.ShooterX2Void.create(canvas, worn), glass = window.ShooterX2Glass.create(canvas), solid = (size, r, hue, light) => cut(size, (x, y) => { const d = hypot(x, y); return d < 1.3 ? '#ffffff' : d < r ? x + y < -r * .7 ? light : hue : d < r + 1.3 ? K : null; });
             const shards = [['#d0b8f4', '#8a5cd8'], ['#ecc878', '#b87c24'], ['#f0a8c4', '#c0507e']].map(([light, dark]) => Array.from({length: 24}, (_, k) => { const c = cos(k / 24 * TAU), q = sin(k / 24 * TAU), on = (x, y) => { const u = x * c + y * q, v = y * c - x * q; return u > -6 && u < 9 && v > -2.8 * (1 - max(0, u) / 9) * (u < -3 ? (u + 6) / 3 : 1) && v < 2 * (1 - max(0, u) / 9); }; return cut(23, (x, y) => { if (on(x, y)) return hypot(x, y) < 1.3 ? '#ffffff' : y * c - x * q < -.4 ? light : dark; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (on(x + a, y + b)) return K; return null; }); }));
             const mouths = [2, 3, 4, 5, 6].map(r => cut(17, (x, y) => { const d = hypot(x, y / 1.2); return d < r - 1 ? '#020103' : d < r ? '#98b8cc' : d < r + 1.2 ? '#2c4868' : null; }));
             return {body, glass, small: solid(11, 2.4, PINK, PALE), large: solid(13, 3.4, PINK, PALE), shards, mouths, soot: canvas(W, H)};
@@ -101,7 +101,7 @@
         function draw(ctx, b, t, calm) {
             art ||= make(); const s = b.wake; shown = null; if (!s) return; if (fight !== s) { fight = s; seen = s.age; } const dt = clamp(s.age - seen, 0, .1); seen = s.age; const ship = {x: 90, y: 236}, V = window.ShooterX2Void, wild = calm ? 0 : s.wild, act = s.acts[0];
             const e = s.end; if (!e && taking < window.ShooterWorlds.WORLDS.length && s.age > taking * 1.4) take(b); if (e && taking < window.ShooterWorlds.WORLDS.length) take(b, true);
-            half ^= 1; if (e && e.step !== 'doubt') behind(ctx, s, calm); else if (half || !back) back = art.glass.paint(s.age % 400 + 20, {suite: 'dark', n: 3, many: 6, big: 1.3, hollow: 1, drain: 1, ship, fall: calm ? .01 : .03, spin: calm ? 0 : s.age * .02}); if (e?.step === 'doubt') behind(ctx, s, calm); else if (!e) ctx.drawImage(back, 0, 0);
+            half ^= 1; if (e && e.step !== 'doubt') behind(ctx, s, calm); else if (half || !back) window.ShooterX2Glass.wear(worn()), back = art.glass.paint(s.age % 400 + 20, {suite: 'dark', n: 3, many: 6, big: 1.3, hollow: 1, drain: 1, ship, fall: calm ? .01 : .03, spin: calm ? 0 : s.age * .02}); if (e?.step === 'doubt') behind(ctx, s, calm); else if (!e) ctx.drawImage(back, 0, 0);
             for (const o of s.areas) if (o.hot === 'tile' && o.at <= 0 || o.hot === 'wave' || o.hot === 'pit' && o.at <= 0) filled(ctx, o, s.age, s, calm); if (s.flow > .02) flow(ctx, s); if (s.lamp) night(ctx, s); for (const o of s.areas) if (o.at > 0 && o.kind !== 'out' && o.kind !== 'ink') outline(ctx, o, s.age, s);
             if (s.scrawl) scrawl(ctx, s); for (const o of s.areas) if (o.hot === 'arc') filled(ctx, o, s.age, s, calm);
             if (s.aim) links(ctx, s.aim.x, s.aim.y, s.aim.a); // it looks for the ship

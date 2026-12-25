@@ -13,7 +13,7 @@
     const ASKS = [null, {suite: 'glass', n: 8}, {suite: 'glass', n: 6, crack: .35}, {suite: 'petals', n: 5, crack: .7, drain: .55}, {suite: 'lids', n: 4, many: 6, big: 1.5, hollow: 1, drain: 1}];
     const ODD = ['slice', 'full', 'mirror', 'step', 'over', 'eye', 'late', 'still'], ODD_AT = [[], [], [9, 19], [3, 16, 27], [4, 18, 29]]; // things that are wrong for a moment, each at most once
 
-    function create({clamp, smooth}, F) {
+    function create({clamp, smooth, worn}, F) {
         const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hash = (a, b) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };
         const cut = (size, ink) => { const c = canvas(size, size), ctx = c.getContext('2d'), m = (size - 1) / 2; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const v = ink(x - m, y - m); if (v) { ctx.fillStyle = v; ctx.fillRect(x, y, 1, 1); } } return c; };
         const put = (ctx, c, x, y) => ctx.drawImage(c, round(x - c.width / 2), round(y - c.height / 2));
@@ -56,12 +56,13 @@
 
         /* When the mirrors have gone dark the piece one looks through is still there: a brass ring with teeth, and a star of cold glass in it that turns slowly. So one sees who is meant, and where. */
         function lens(ctx, s, t, calm) {
-            art.lens ||= Array.from({length: 12}, (_, f) => cut(59, (x, y) => {
+            const cold = worn(), [LIT, SHADY, HIGH, MID, LOW] = cold ? ['#98a6b6', '#47596e', '#bdcad6', '#6e8095', '#354250'] : ['#d09c2c', '#7a4e0c', '#ecc452', '#a87418', '#5c3a0c'];
+            const lenses = (art.lens ||= [])[cold ? 1 : 0] ||= Array.from({length: 12}, (_, f) => cut(59, (x, y) => {
                 const r = hypot(x, y), a = atan2(y, x), w = TAU / 8, turn = a + f / 12 * w, i = floor((turn + TAU) / w) & 7, off = abs(((turn + TAU) % w) / w - .5) * 2, star = 19 - 9 * (1 - off), up = .5 - .5 * sin(a + .8);
-                if (r > 28.5) return null; if (r > 24.5) return cos(a * 14) > .1 ? r > 27.3 ? K : up > .6 ? '#d09c2c' : '#7a4e0c' : null; if (r > 23.3) return K; if (r > 20.4) return up > .75 ? '#ecc452' : up > .35 ? '#a87418' : '#5c3a0c'; if (r > 19.2) return K;
+                if (r > 28.5) return null; if (r > 24.5) return cos(a * 14) > .1 ? r > 27.3 ? K : up > .6 ? LIT : SHADY : null; if (r > 23.3) return K; if (r > 20.4) return up > .75 ? HIGH : up > .35 ? MID : LOW; if (r > 19.2) return K;
                 if (r < 5) return '#010103'; if (r < 6.4) return '#8fb4e8'; if (r > star) return i & 1 ? '#10152e' : '#1a2448'; return ((turn + TAU) % w) / w > .5 ? i & 1 ? '#4a6ea8' : '#7a5cc0' : i & 1 ? '#2f4a7c' : '#4c3888';
             }));
-            put(ctx, art.lens[calm ? 0 : floor(t * 3) % 12], F.X, F.Y);
+            put(ctx, lenses[calm ? 0 : floor(t * 3) % 12], F.X, F.Y);
         }
         /* What will happen where, in the same dashes as everything that follows later; and the eyes that look. */
         function signs(ctx, b, s, t) {
@@ -84,6 +85,7 @@
         }
         function draw(ctx, b, t, calm) {
             art ||= make(); after ||= window.ShooterX2After.create(canvas, F); if (b.wake && abs(b.t - asked) > .5) { asked = b.t; after.ready(); } // its clock may start again
+            window.ShooterX2Glass.wear(worn());
             if (b.wake?.gone) { after.draw(ctx, b, calm, () => kept || art.glass.paint(t + 20, scene(b, t, calm))); return; }
             const s = b.wake, again = s && s.wall === 4 && s.rest <= 0, odd = s && !calm ? wrong(s) : '', now = again ? 500 + s.stepT : odd === 'still' ? floor(t * 2) / 2 : calm ? t * .2 : t;
             const pic = kept = art.glass.paint(now + 20, scene(b, t, calm));

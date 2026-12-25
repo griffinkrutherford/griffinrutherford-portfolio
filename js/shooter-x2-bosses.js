@@ -135,7 +135,8 @@
         const attacks = does(), turn = full(), look = looks()?.create(brushes, {X, Y, collide: fullLook()?.create(brushes, turn), ACTS: attacks.ALL, LOOKS: attacks.LOOKS, marks: b => b.game ? attacks.marks(b.game) : [], SOCKET, HALF, TURN, STRIP, LIMITS}), heart = {id: 'heart', x: 0, y: 0, w: 60, h: 40, weak: true};
         const steer = (g, x, y, worth = 260) => ({worth, x, y});
         const voids = soulLook()?.create(brushes, soul()), shell = eggLook()?.create(brushes, egg(), voids), everybody = allLook()?.create(brushes, all(), {prepare: () => voids.prepare() !== false && shell.prepare(), trace: soulLook().trace}); let ready = 0; const [last, hosts, voice] = somebody();
-        return {xl: last.boss({id: 'xl', host: hosts.host(brushes), back: voice.BACK}), x3: egg().after(soul().boss(voids), shell), xs: egg().boss(shell), xg: all().boss(everybody), x2: {
+        brushes.own('xl'); const stage = hosts.host(brushes); brushes.own('');
+        return {xl: last.boss({id: 'xl', host: stage, back: voice.BACK}), x3: egg().after(soul().boss(voids), shell), xs: egg().boss(shell), xg: all().boss(everybody), x2: {
             id: 'x2', gold: true, tells: attacks.tells, calls: attacks.calls, name: 'Kaleidovoid', line: 'You have looked at it all this time.', w: 60, h: 40, enter: 5, trick: true, slow: true, whole: true,
             hints: {
                 piece: ['Every slice of it is the same. One place in it is empty.', 'All its rings leave the same place free.', 'Fly into the empty place and stay there for a moment.'],

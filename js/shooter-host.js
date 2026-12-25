@@ -23,7 +23,7 @@
     const PIECES = 7; // two eyes, a mustache, two plugs, the dial, the doily
     const adrift = (i, t, out) => { out.x = 66 * sin(t * (.27 + i * .023) + i * 2.4); out.y = -14 + 44 * sin(t * (.21 + i * .017) + i * 1.7); return out; };
 
-    function host({paint, once, put, waver, eye, tone, clamp, telling, gather}) {
+    function host({paint, ink, once, put, waver, eye, tone, clamp, telling, gather}) {
         const spot = {x: 0, y: 0};
 
         /* ---------- What it throws ---------- */
@@ -160,7 +160,7 @@
         function rods(ctx, x, y, t, calm, up = -1) {
             for (const side of [-1, 1]) {
                 const sway = calm ? 0 : 1.6 * sin(t * 2.1 + side), at = k => side < 0 ? [-2 - k * 1.15 + sway * k / 18, k * .9] : [2 + (k < 10 ? k * .7 : 7 + (k - 10) * 1.7) + sway * k / 18, k < 10 ? k * 1.25 : 12.5 + (k - 10) * .2];
-                for (let pass = 0; pass < 2; pass++) { ctx.fillStyle = pass ? '#b8bccc' : INK; for (let k = 0; k < 18; k++) { const [u, v] = at(k), px = round(x + u), py = round(y + up * v); pass ? ctx.fillRect(px, py, 1, 2) : ctx.fillRect(px - 1, py - 1, 3, 4); } } const [u, v] = at(18); put(ctx, foil(), x + u, y + up * v);
+                for (let pass = 0; pass < 2; pass++) { ctx.fillStyle = ink(pass ? '#b8bccc' : INK); for (let k = 0; k < 18; k++) { const [u, v] = at(k), px = round(x + u), py = round(y + up * v); pass ? ctx.fillRect(px, py, 1, 2) : ctx.fillRect(px - 1, py - 1, 3, 4); } } const [u, v] = at(18); put(ctx, foil(), x + u, y + up * v);
             }
         }
         /* The face, put together from its pieces. flip: 1 as it should be, -1 the other way up. */
@@ -177,10 +177,10 @@
         function slipped(n, t, calm) { if (calm) return 0; const roam = floor((t * .22 % 1) * 26) - 6; return n < 2 || n > 10 ? round(2.2 * sin(t * 1.3 + n * 1.9)) : n === roam ? 3 : n === roam + 1 ? -2 : 0; }
         /* An eye with lids. half: how wide to one side, tall: how high. */
         function glance(ctx, x, y, half, tall, lx, shut, flip, white) {
-            x = round(x); y = round(y); if (shut) { ctx.fillStyle = TUBE[5]; ctx.fillRect(x - half, y, half * 2 + 1, 1); return; }
-            for (let j = -tall - 1; j <= tall; j++) { const w = round(half * Math.sqrt(max(0, 1 - (j / (tall + 1)) ** 2))) + 1, q = y + j * flip; ctx.fillStyle = TUBE[5]; ctx.fillRect(x - w, q, w * 2 + 1, 1); if (j > -tall - 1 && w > 1) { ctx.fillStyle = white; ctx.fillRect(x - w + 1, q, w * 2 - 1, 1); } }
-            const iris = max(1, round(tall * .8)), ix = x + round(lx * (half - iris)); for (let j = -iris; j <= iris; j++) { const w = round(Math.sqrt(iris * iris - j * j + .4)); ctx.fillStyle = tall > 2 ? TUBE[3] : TUBE[5]; ctx.fillRect(ix - w, y + j, w * 2 + 1, 1); }
-            if (tall > 2) { ctx.fillStyle = TUBE[5]; ctx.fillRect(ix - 1, y - 1, 3, 3); ctx.fillStyle = WHITE; ctx.fillRect(ix - 2, y - 2, 2, 2); }
+            x = round(x); y = round(y); if (shut) { ctx.fillStyle = ink(TUBE[5]); ctx.fillRect(x - half, y, half * 2 + 1, 1); return; }
+            for (let j = -tall - 1; j <= tall; j++) { const w = round(half * Math.sqrt(max(0, 1 - (j / (tall + 1)) ** 2))) + 1, q = y + j * flip; ctx.fillStyle = ink(TUBE[5]); ctx.fillRect(x - w, q, w * 2 + 1, 1); if (j > -tall - 1 && w > 1) { ctx.fillStyle = ink(white); ctx.fillRect(x - w + 1, q, w * 2 - 1, 1); } }
+            const iris = max(1, round(tall * .8)), ix = x + round(lx * (half - iris)); for (let j = -iris; j <= iris; j++) { const w = round(Math.sqrt(iris * iris - j * j + .4)); ctx.fillStyle = ink(tall > 2 ? TUBE[3] : TUBE[5]); ctx.fillRect(ix - w, y + j, w * 2 + 1, 1); }
+            if (tall > 2) { ctx.fillStyle = ink(TUBE[5]); ctx.fillRect(ix - 1, y - 1, 3, 3); ctx.fillStyle = WHITE; ctx.fillRect(ix - 2, y - 2, 2, 2); }
         }
         function turned(ctx, art, x, y, flip) { if (flip > 0) { put(ctx, art, x, y); return; } ctx.save(); ctx.translate(0, round(y) * 2); ctx.scale(1, -1); put(ctx, art, x, y); ctx.restore(); }
 
@@ -202,9 +202,9 @@
                 shine(ctx, x + 6, y + 4); const beckon = calm ? 0 : 3 * sin(t * 2.6); put(ctx, mitt(), x + 6 + dx, y + 4 + beckon); turned(ctx, tie(), x + 32, y - 30, -1);
                 arm(ctx, x - at.x * .4, y - at.y * .4, x - at.x, y - at.y + 4); turned(ctx, mitt(), x - at.x, y - at.y + (calm ? 0 : 2 * sin(t * 2)), -1);
                 arm(ctx, x + at.x * .4, y + at.y * .4, x + at.x, y + at.y);
-                const fx = x + at.x + dx, fy = y + at.y; ctx.fillStyle = INK; ctx.fillRect(round(fx) - 25, round(fy) - 18, 50, 36); ctx.fillStyle = GLOW[3]; ctx.fillRect(round(fx) - 24, round(fy) - 17, 48, 34); person(ctx, fx, fy, t, boss, -1, s.wordT < 1.2, calm);
+                const fx = x + at.x + dx, fy = y + at.y; ctx.fillStyle = INK; ctx.fillRect(round(fx) - 25, round(fy) - 18, 50, 36); ctx.fillStyle = ink(GLOW[3]); ctx.fillRect(round(fx) - 24, round(fy) - 17, 48, 34); person(ctx, fx, fy, t, boss, -1, s.wordT < 1.2, calm);
                 /* The next house: a frame of dots that closes on its place. */
-                if (s.stay < WARN && s.next !== s.house && boss.ease <= 0) { const n = HOUSES[s.next], k = 1 - s.stay / WARN, half = 24 + (1 - k) * 14, tall = 17 + (1 - k) * 14; ctx.fillStyle = '#ffe066'; for (let a = -4; a <= 4; a++) for (const side of [-1, 1]) { ctx.fillRect(round(x + n.x + a / 4 * half) - 1, round(y + n.y + side * tall), 2, 2); ctx.fillRect(round(x + n.x + side * half), round(y + n.y + a / 4 * tall) - 1, 2, 2); } }
+                if (s.stay < WARN && s.next !== s.house && boss.ease <= 0) { const n = HOUSES[s.next], k = 1 - s.stay / WARN, half = 24 + (1 - k) * 14, tall = 17 + (1 - k) * 14; ctx.fillStyle = ink('#ffe066'); for (let a = -4; a <= 4; a++) for (const side of [-1, 1]) { ctx.fillRect(round(x + n.x + a / 4 * half) - 1, round(y + n.y + side * tall), 2, 2); ctx.fillRect(round(x + n.x + side * half), round(y + n.y + a / 4 * tall) - 1, 2, 2); } }
                 if (s.ghost > 0) { const g = ghost(); pixels.fade(ctx, g, s.ghostX - g.width / 2, s.ghostY - g.height / 2, min(1, s.ghost) * .75); }
             },
             apart(ctx, boss, s, t, calm) {
@@ -212,7 +212,7 @@
                 const k = 1 - boss.ease; if (k > 0) pixels.fade(ctx, snow()[floor(t * (calm ? 2 : 10)) % 6], 0, 0, k * 1.2);
                 const {x, y} = boss, drift = calm ? s.drift : s.drift, at = i => { adrift(i, drift, spot); spot.x += x; spot.y += y; if (boss.ease > 0) { const e = boss.ease * boss.ease; spot.x += (x + (i - 3) * 9 - spot.x) * e; spot.y += (y - spot.y) * e; } return spot; };
                 /* Threads of the old shape, from each piece to the next. */
-                ctx.fillStyle = '#6c6480'; let px = 0, py = 0; for (let i = 0; i < PIECES; i++) { const p = at(i); if (i) for (let j = 1; j < 14; j++) { const f = j / 14; ctx.fillRect(round(px + (p.x - px) * f), round(py + (p.y - py) * f + (calm ? 0 : 3 * sin(t + j + i))), 1, 1); } px = p.x; py = p.y; }
+                ctx.fillStyle = ink('#6c6480'); let px = 0, py = 0; for (let i = 0; i < PIECES; i++) { const p = at(i); if (i) for (let j = 1; j < 14; j++) { const f = j / 14; ctx.fillRect(round(px + (p.x - px) * f), round(py + (p.y - py) * f + (calm ? 0 : 3 * sin(t + j + i))), 1, 1); } px = p.x; py = p.y; }
                 for (let i = 3; i < 5; i++) { const p = at(i), lean = (calm ? 0 : t * .3) + i; pixels.turned(ctx, mitt(), p.x, p.y, lean); }
                 { const p = at(5); put(ctx, tie(), p.x, p.y); } { const p = at(6); turned(ctx, hair(), p.x, p.y, -1); }
                 const hurt = i => boss.parts[i] && boss.parts[i].hurt > .4;
@@ -221,9 +221,9 @@
             }
         };
         function mirror(ctx, art, x, y, side) { if (side > 0) { put(ctx, art, x, y); return; } ctx.save(); ctx.translate(round(x) * 2, 0); ctx.scale(-1, 1); put(ctx, art, x, y); ctx.restore(); }
-        function arm(ctx, x0, y0, x1, y1) { const n = max(4, round(hypot(x1 - x0, y1 - y0) / 3)); for (let pass = 0; pass < 2; pass++) for (let k = 0; k <= n; k++) { const f = k / n, px = round(x0 + (x1 - x0) * f), py = round(y0 + (y1 - y0) * f + 4 * sin(f * PI)); ctx.fillStyle = pass ? (k & 1 ? '#8a7aa8' : '#5c4c7c') : INK; pass ? ctx.fillRect(px - 2, py - 2, 4, 4) : ctx.fillRect(px - 3, py - 3, 6, 6); } }
+        function arm(ctx, x0, y0, x1, y1) { const n = max(4, round(hypot(x1 - x0, y1 - y0) / 3)); for (let pass = 0; pass < 2; pass++) for (let k = 0; k <= n; k++) { const f = k / n, px = round(x0 + (x1 - x0) * f), py = round(y0 + (y1 - y0) * f + 4 * sin(f * PI)); ctx.fillStyle = ink(pass ? (k & 1 ? '#8a7aa8' : '#5c4c7c') : INK); pass ? ctx.fillRect(px - 2, py - 2, 4, 4) : ctx.fillRect(px - 3, py - 3, 6, 6); } }
         /* A glint in the corner of the glass. It keeps still: a bar of light that rolls over the face would flicker. */
-        function shine(ctx, x, y) { ctx.fillStyle = GLOW[1]; for (let k = 0; k < 7; k++) ctx.fillRect(round(x) - 26, round(y) - 8 - k, 1 + (k > 3 ? k - 3 : 0), 1); ctx.fillStyle = GLOW[0]; ctx.fillRect(round(x) - 25, round(y) - 15, 6, 1); }
+        function shine(ctx, x, y) { ctx.fillStyle = ink(GLOW[1]); for (let k = 0; k < 7; k++) ctx.fillRect(round(x) - 26, round(y) - 8 - k, 1 + (k > 3 ? k - 3 : 0), 1); ctx.fillStyle = ink(GLOW[0]); ctx.fillRect(round(x) - 25, round(y) - 15, 6, 1); }
 
         function draw(ctx, boss, t, calm) { const s = boss.last; DRAW[s.kind](ctx, boss, s, t, calm); if (telling(boss) && s.kind !== 'apart') gather(ctx, boss.x, boss.y + 22, boss.attack.p, t, '#a8f0e8', 26); look.speak(ctx, s, t, calm || s.kind === 'body', s.kind === 'apart' ? 176 : 156, s.kind === 'body' ? '#fff6d8' : '#cfe4dc'); }
 
@@ -234,8 +234,8 @@
                 const full = i > n ? 1 : i < n ? 0 : left, x0 = 10 + i * 54, dx = loose ? 12 * sin(time * .4 + i * 2) : 0, dy = loose ? 6 + 5 * sin(time * .33 + i * 1.7) : 0;
                 for (let pass = 0; pass < 2; pass++) for (let k = 0; k < wide; k += 2) {
                     const on = slip ? k >= wide * (1 - full) : k < wide * full, y = 5 + round(dy + (slip ? 3 * sin(k * .09 + i + time * .9) + i * 1.5 : loose ? 2.5 * sin(k * .2 + time) : 0)), x = round(x0 + k + dx);
-                    if (!pass) { ctx.fillStyle = '#07040f'; ctx.fillRect(x - 1, y - 1, 4, 5); continue; }
-                    ctx.fillStyle = on ? colour : '#4a4266'; ctx.fillRect(x, y, 2, 3); if (on) { ctx.fillStyle = WHITE; ctx.fillRect(x, y, 2, 1); }
+                    if (!pass) { ctx.fillStyle = ink('#07040f'); ctx.fillRect(x - 1, y - 1, 4, 5); continue; }
+                    ctx.fillStyle = ink(on ? colour : '#4a4266'); ctx.fillRect(x, y, 2, 3); if (on) { ctx.fillStyle = WHITE; ctx.fillRect(x, y, 2, 1); }
                 }
             }
             const name = slip ? WRONG[(1 + floor(t / 2.6)) % WRONG.length] : NAME;

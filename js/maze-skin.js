@@ -32,7 +32,7 @@ window.createMazeSkin = function (kit) {
         worn = on; first = first || bosses.slice();
         if (on && !second) second = [...art.BOSSES.map(boss => portrait(boss, boss.second || boss.colours)), ...own.dream?.seconds() || []];
         (on ? second : first).forEach((look, i) => { bosses[i] = look; });
-        own.dream?.wear(on);
+        own.dream?.wear(on); own.finale?.wear(on);
     }
     const fruit = Object.fromEntries(Object.entries({...art.FRUIT, ...art.ITEMS}).map(([name, rows]) => [name, sprite(rows, art.PALETTE)]));
     const marks = Object.fromEntries(Object.entries(art.MARKS).map(([name, rows]) => [name, sprite(rows, art.PALETTE)]));

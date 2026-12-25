@@ -233,5 +233,5 @@
             bar: (ctx, b, colour, t, calm) => usual(b) && (host.bar(ctx, b, colour, t, calm), true), slotX, slots, lineY, blocked
         };
     }
-    return {boss, WORDS, HINTS};
+    return {boss, WORDS, HINTS, wear: on => look.wear(on)};
 });

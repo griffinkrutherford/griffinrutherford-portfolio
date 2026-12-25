@@ -12,8 +12,8 @@
     const {sin, floor, round, max, hypot, atan2, PI} = Math, TAU = PI * 2;
     const RIM = '#8dffae', GLOW = '#2fe070', DARK = '#04160c', PULSE = 2, LEVELS = 4, TURNS = 6, DASHES = 8;
     const ORDER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // fades are thinned out, never half clear
-    /* How bright it is now, 0 to 3, and how far the dashes have turned. With Reduce Motion they stand still, a little below the middle. */
-    const level = (time, calm) => calm ? 1 : round((LEVELS - 1) * (.5 + .5 * sin(time * TAU / PULSE)));
+    /* How bright it is now, 0 to 3, and how far the dashes have turned. They stand still with Reduce Motion. */
+    const level = (time, calm) => calm ? 2 : round((LEVELS - 1) * (.5 + .5 * sin(time * TAU / PULSE)));
     const turn = (time, calm) => calm ? 0 : floor(time * 5) % TURNS;
     /* The ring stands clear of the picture. `far`: how far the light reaches beyond it. */
     const radius = picture => max(6, Math.ceil(max(picture.width, picture.height) / 2) + 1);

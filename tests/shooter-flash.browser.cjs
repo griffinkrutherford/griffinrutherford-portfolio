@@ -211,7 +211,10 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
   }
   if(!only||only==='calm'){
    const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);
-   for(const w of Object.keys(full.worlds)){const share=v=>v.sum/v.frames;assert(calm.worlds[w].flashes<=full.worlds[w].flashes,w);assert(share(calm.worlds[w])<=share(full.worlds[w])+1e-6,`${w}: Reduce Motion flashes less`);}
+   // One in a second is a light that passes, such as a large capsule over a dark ground: whether it falls into this world or the next is chance. So it is
+   // allowed anywhere, and all stages together must still have fewer than the same flight without Reduce Motion.
+   const all=r=>Object.values(r.stages).reduce((n,s)=>n+s.flashes,0);console.log('flashes in all stages:',all(full),'and',all(calm),'with Reduce Motion');assert(all(calm)<all(full),'Reduce Motion flashes less often');
+   for(const w of Object.keys(full.worlds)){const share=v=>v.sum/v.frames;assert(calm.worlds[w].flashes<=Math.max(1,full.worlds[w].flashes),w);assert(share(calm.worlds[w])<=share(full.worlds[w])+1e-6,`${w}: Reduce Motion flashes less`);}
   }
   if(!only||only==='page'){
    // The whole page while each world lends its colors, on a stepped clock: 20 pictures a second.

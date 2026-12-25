@@ -362,6 +362,7 @@
     const demoBox = demoCanvas.parentElement;
     const watchSize = window.Arcade?.watchSize || ((run, ...boxes) => { const seen = new ResizeObserver(([{contentRect}]) => requestAnimationFrame(() => run(contentRect))); for (const box of boxes) seen.observe(box); }); // legacy/ has no js/arcade.js
     watchSize(({width, height}) => {
+        if (!width) return; // hidden behind the other game: it keeps its size, or the page jumps when it comes back
         // The screen hugs the maze, because a whole-number size rarely fills the width.
         const card = demoBox.matches('.maze-screen');
         demoSize = [width, card ? Infinity : height];

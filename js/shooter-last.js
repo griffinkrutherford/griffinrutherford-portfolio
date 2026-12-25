@@ -1,7 +1,7 @@
 /*
  * The last boss: Somebody Left It On. Shots do not hurt it; it likes them. This file holds its rules (pure logic, played by
  * shooter-core.js), shooter-last-look.js its picture, and shooter.js lends it the page: the score panel, the Sound button
- * and the Pause button. Four phases, told apart by `kind` (behind the glass Uncle Static comes before them, see boss()):
+ * and the Pause button. Four phases, told apart by `kind`:
  *   feed    every shot feeds it. Hold fire and it starves.
  *   frame   the picture closes. Fly out past its edge, over the page, and shoot the score it hides behind.
  *   voice   it lives in the sound. Change the Sound button and it is out in the open. The player's setting is put back after.
@@ -39,14 +39,8 @@
         power: ['Nobody can shoot a picture.', 'Every set has a switch. One of the buttons has changed.', 'Press Power, where Pause used to be (or P, or Start).']
     };
 
-    /* host: the first half of the fight behind the glass, from shooter-host.js, beaten the normal way; then a checkpoint, then the
-       four phases. back: what else is said in them (shooter-voice.js). Without both it is the boss of the last stage. */
-    function boss({id = 'last', host = null, back = null} = {}) {
-        const usual = b => !!b.last && !!host?.mine(b.last.kind), words = back ? {...WORDS} : WORDS;
-        /* What a trick costs whoever has not seen through it yet: anything but the last ship. There is always time for the last hint. */
-        const cost = api => { const {ship} = api.g; if (api.last()) ship.safe = max(ship.safe, 1.6); else api.struck(); };
-        for (const [list, more] of Object.entries(back || {})) words[list] = more.flatMap((line, i) => [line, ...WORDS[list].slice(i, i === more.length - 1 ? undefined : i + 1)]); // every second time
-        const say = (s, list, api) => { s.word = words[list][s.nth++ % words[list].length]; s.wordT = 0; api?.emit('murmur', 90, 60, s.nth); };
+    function boss() {
+        const say = (s, list, api) => { s.word = WORDS[list][s.nth++ % WORDS[list].length]; s.wordT = 0; api?.emit('murmur', 90, 60, s.nth); };
         const slots = g => max(4, min(9, floor((g.outside.w - 6) / SLOT)));
         const slotX = (g, i) => g.outside.w / 2 + (i - (slots(g) - 1) / 2) * SLOT, lineY = g => SHIP_Y + 12 - g.outside.tall + g.outside.line;
         const exposed = (s, hands) => (hands.heard !== false) !== s.home;
@@ -106,7 +100,7 @@
                 s.key = 'frame'; s.stuck += dt; s.door = min(1, s.door + dt * .5);
                 s.ix += clamp(ship.x - s.ix, -70 * dt, 70 * dt); s.iy += clamp(ship.y - s.iy, -70 * dt, 70 * dt);
                 if (s.reopen) { s.iris = min(OPEN, s.iris + dt * 160); if (s.iris >= OPEN) s.reopen = false; }
-                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; cost(api); api.emit('squeeze', ship.x, ship.y); } }
+                else { s.iris = max(SHUT, s.iris - dt * (11 + api.level * 1.5 + s.iris * .05)); if (s.iris <= SHUT) { s.reopen = true; const {ship: held} = g; if (g.lives > 1 || held.halo) api.struck(); else held.safe = max(held.safe, 1.6); /* it never takes the last ship: there is always time to find the way out */ api.emit('squeeze', ship.x, ship.y); } }
                 if (s.wordT > 3.6) say(s, 'closing', api);
                 const push = (hands.move || 0) + clamp((hands.drag || 0) * 3, -1, 1), edge = ship.x < (ship.ships > 1 ? 25 : 11) ? -1 : ship.x > W - (ship.ships > 2 ? 25 : 11) ? 1 : 0;
                 s.push = edge && push * edge > .2 && s.door > .4 && ship.dead <= 0 ? s.push + max(dt, abs(hands.drag || 0) / 288) : max(0, s.push - dt * .5);
@@ -121,7 +115,7 @@
                 for (const w of s.waves) {
                     if (!w.on) continue;
                     const above = w.y < s.shipY; w.y += w.speed * dt; w.t += dt;
-                    if (above !== w.y < ship.y && blocked(g, w)) if (host) cost(api); else api.struck(); // it reached the ship, or the ship flew into it
+                    if (above !== w.y < ship.y && blocked(g, w)) api.struck(); // it reached the ship, or the ship flew into it
                     if (w.y > 280) w.on = false;
                 }
                 s.shipY = ship.y;
@@ -147,13 +141,9 @@
 
         const heart = {id: 'heart', x: 0, y: 0, w: 120, h: 96, weak: true};
         return {
-            id, name: host ? 'Uncle Static' : 'Somebody Left It On', line: host ? 'He has kept your seat.' : 'It is so glad you came.', w: 120, h: 96, enter: 4, trick: true, whole: true, hints: HINTS,
-            /* The half that is like any other boss needs no holding back, and leaves the sky in place until the set comes apart. */
-            ...(host ? {restraint: b => !usual(b), fills: b => !usual(b) || b.last.kind === 'apart' && b.ease <= 0, checkpoint: host.PHASES.length} : {restraint: true}),
-            cue: b => b.last.off ? 'off' : b.last.kind === 'body' ? 'host' : b.last.kind === 'slip' ? 'hostwrong' : 'last',
-            move(t, phase, out) { const {kind} = this.phases[phase]; if (host?.mine(kind)) { host.move(t, kind, out); return; } out.x = 90 + 5 * sin(t * .4); out.y = 100 + 4 * sin(t * .53); },
+            id: 'last', name: 'Somebody Left It On', line: 'It is so glad you came.', w: 120, h: 96, enter: 4, trick: true, restraint: true, whole: true, hints: HINTS,
+            move(t, phase, out) { out.x = 90 + 5 * sin(t * .4); out.y = 100 + 4 * sin(t * .53); },
             phases: [
-                ...(host ? host.PHASES : []),
                 {kind: 'feed', hp: 100, parts: [heart], attacks: [spiral, tears, arms]},
                 {kind: 'frame', hp: 11, parts: [heart], attacks: [peer]},
                 {kind: 'voice', hp: 46, parts: [heart], attacks: [howl]},
@@ -164,23 +154,21 @@
                 if (!b.last || b.phase === 0) b.last = {hunger: 1, quiet: 0, lull: 0, lag: 0, word: '', wordT: 9, nth: 0, stuck: 0, key: '', eaten: -1, pulse: 0,
                     iris: OPEN, ix: 90, iy: SHIP_Y, reopen: false, door: 0, push: 0, at: 3, hop: 0, loose: 0, hitT: 0,
                     home: true, bare: false, show: 0, shipY: g.ship.y, done: 0, gap: 90, waves: Array.from({length: 8}, () => ({on: false, y: 0, gap: 90, wide: 50, speed: 0, pitch: 4, t: 0})),
-                    off: 0, dotT: 0, dotX: 90, dotY: 110, end: '', ...host?.fresh()};
+                    off: 0, dotT: 0, dotX: 90, dotY: 110, end: ''};
                 const s = b.last; s.kind = phase.kind; s.key = phase.kind; s.stuck = 0; s.wordT = 9;
                 g.out = false; g.safety = false; g.outcome = '';
                 if (phase.kind === 'feed') say(s, 'start', api);
-                if (host?.mine(phase.kind)) { s.wordT = 3; s.house = s.next = 0; }
                 if (phase.kind === 'voice') { s.home = hands.heard !== false; s.shipY = g.ship.y; }
             },
             steer(api, phase, out, dt) {
                 const {boss: b} = api, s = b.last; s.wordT += dt; s.low = api.g.out ? 190 : api.g.hint > 0 ? 72 : 0; // where its words go when something else is at the top
                 s.pulse = max(0, s.pulse - dt * 3); s.hitT = max(0, s.hitT - dt * 4);
-                if (host?.mine(phase.kind)) { host.steer(api, s, dt); return; }
                 if (b.entering > 0 || b.ease > 0) return;
                 STEPS[phase.kind](api, s, dt);
             },
-            /* Every shot asks here first. True: it is used up. Nothing: it is a shot like any other. */
+            /* Every shot asks here first. True: it is used up. */
             shot(api, shot) {
-                const {g, boss: b} = api, s = b.last; if (host?.mine(s.kind)) return undefined;
+                const {g, boss: b} = api, s = b.last;
                 if (b.entering > 0 || b.ease > 0) return false;
                 if (g.out) {
                     if (shot.y > lineY(g) + 6) return false;
@@ -215,7 +203,7 @@
             /* How the pilot plays it: the same tricks, a moment after it could have seen them. */
             hand(g, input) {
                 const s = g.boss.last, b = g.boss; input.power = false;
-                if (!s || host?.mine(s.kind)) return;
+                if (!s) return;
                 if (input.heard === undefined) input.heard = true;
                 if (b.entering > 0 || b.ease > 0 || b.dying) { input.fire = input.tap = false; return; }
                 if (s.kind === 'feed') input.fire = input.tap = false;
@@ -224,13 +212,10 @@
                 if (s.kind === 'power') { input.power = s.stuck > 2.5; if (s.off && s.dotT < 1) input.fire = input.tap = false; }
             },
             targets(g, consider) {
-                const s = g.boss.last, b = g.boss;
-                if (host?.mine(s.kind)) { if (!b.entering) for (const p of b.parts) if (p.alive && !p.solid) consider(b.x + p.x, b.y + p.y, 0, p.weak ? 80 : 60, -1); return; }
+                const s = g.boss.last;
                 if (g.out) consider(slotX(g, s.at), lineY(g), 0, 90, -1); else if (s.dotT) consider(s.dotX, s.dotY, 0, 90, -1); else if (s.kind === 'voice' && s.bare) consider(g.boss.x, g.boss.y, 0, 80, -1);
             },
-            draw(ctx, b, t, calm) { if (usual(b) && !b.dying) host.draw(ctx, b, t, calm); else look.draw(ctx, b, t, calm); },
-            /* Three bars with a name to begin with, and four more behind them. */
-            bar: (ctx, b, colour, t, calm) => usual(b) && (host.bar(ctx, b, colour, t, calm), true), slotX, slots, lineY, blocked
+            draw(ctx, b, t, calm) { look.draw(ctx, b, t, calm); }, slotX, slots, lineY, blocked
         };
     }
     return {boss, WORDS, HINTS};

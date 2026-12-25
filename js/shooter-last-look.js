@@ -185,5 +185,5 @@
         const blink = floor(t * 1.1) % 4 === 0 && t * 1.1 % 1 < .2; ctx.fillStyle = '#0a1020'; if (!blink) { ctx.fillRect(x - 1, y - 1, 1, 2); ctx.fillRect(x + 1, y - 1, 1, 2); } else { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); }
         if (!dying) { const word = s.word && s.wordT < 1.9 ? s.word : ''; if (word) letters.write(ctx, word, clamp(x, 40, 140), y + (near ? -14 : 16), '#9fb8e0'); }
     }
-    return {draw, speak, whirl, little, small, sorrow, COLOURS};
+    return {draw, whirl, little, small, sorrow, COLOURS};
 });

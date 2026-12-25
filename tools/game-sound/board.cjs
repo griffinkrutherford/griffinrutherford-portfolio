@@ -1,7 +1,0 @@
-/* Makes one file of tests/shooter-sound-board.html, with the scripts, the music and the effects inside, to open from anywhere. Usage: node tools/game-sound/board.cjs OUT.html */
-const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '../..'), read = f => fs.readFileSync(path.join(root, f));
-const page = read('tests/shooter-sound-board.html').toString(), names = page.match(/for \(const name of \[(.*?), \.\.\.'(.*?)'/s), files = [...names[1].match(/[a-z-]+/g), ...names[2].split(' ').map(n => `shooter-${n}`)];
-const sounds = {}; for (const folder of ['void', 'fx']) for (const f of fs.readdirSync(path.join(root, 'audio/arcade', folder))) if (f.endsWith('.mp3')) sounds[`${folder}/${f}`] = read(`audio/arcade/${folder}/${f}`).toString('base64');
-const inline = `<script>{ const sounds = ${JSON.stringify(sounds)}, real = window.fetch; window.fetch = (url, more) => { const name = String(url).match(/((?:void|fx)\\/[a-z0-9-]+\\.mp3)/)?.[1]; return sounds[name] ? Promise.resolve(new Response(Uint8Array.from(atob(sounds[name]), c => c.charCodeAt(0)))) : real(url, more); }; }</script>\n`
-    + files.map(f => `<script>${read(`js/${f}.js`).toString().replace(/<\/script/g, '<\\/script')}</script>`).join('\n');
-fs.writeFileSync(process.argv[2], page.replace(/<!-- scripts -->.*<!-- \/scripts -->/s, () => inline)); console.log(`${files.length} scripts, ${Object.keys(sounds).length} sounds, ${(fs.statSync(process.argv[2]).size / 1e6).toFixed(1)} MB`);

@@ -1,6 +1,6 @@
 /*
  * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
- *   PART=high|low|finale|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there. REPORT=1 also lists the worst moments.
+ *   PART=high|low|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there. REPORT=1 also lists the worst moments.
  *
  * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
  * A transition is a change of .1 in relative luminance with the darker side under .8, or, for saturated red
@@ -77,30 +77,25 @@ function meterSource(){
 }
 
 /* Flies the whole journey through the game's own drawing and measures every frame. */
-async function film({high,difficulty,seed,from,before,plant,seconds=3600}){
+async function film({high,difficulty,seed,from}){
  const core=ShooterCore,data={...ShooterStages,...ShooterWorlds,...ShooterBosses},W=180,H=270;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
  const box=document.createElement('div');box.append(canvas);
  const g=core.createGame({data,difficulty,seed,...(from&&{start:from})}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(W,H,10,15,4,3,60);
  const stages={},events={},moments=[];let tail=0,time=0,hit='',last='',taken='',recent=[];
- // The level select as it is drawn: another sky under the dark of the page. The meter sees it first.
- if(before){const d=core.createGame({data,difficulty:'drift',seed:3}),p=ShooterPilot.create();for(let f=0;f<240;f++){d.step(p.fly(d));d.step(p.fly(d));d.drain();view.step(1/60,d);view.draw(d,f/60);if(f<120)continue;ctx.fillStyle='rgba(7,4,15,.84)';ctx.fillRect(0,0,W,H);meter.add(ctx.getImageData(0,0,W,H).data);}view.clear();}
- // The way on from Kaleidovoid is the ring in its middle, once the glass has fallen: fly in, and do not shoot at it.
- const hands=()=>{const h=pilot.fly(g),b=g.boss;if(g.stage.id==='x2'&&b.on&&b.wake?.gone)return {...h,fire:false,tap:false,drag:0,lift:0,move:Math.abs(b.x-g.ship.x)>2?Math.sign(b.x-g.ship.x):0,climb:Math.abs(b.y-g.ship.y)>2?Math.sign(g.ship.y-b.y):0};return h;};
- while(tail<120&&time<seconds){
+ while(tail<120&&time<3600){
   g.lives=Math.max(g.lives,4);
   if(g.state==='ending'&&g.stage.onward)g.onward(); // past the false ending
   if(g.stage.next?.low)g.capsules=high?2:0;
   // Every stage also loses a ship.
-  if(g.state==='play'&&hit!==g.stage.id&&g.stageTime>(g.stage.kind==='boss'?9:7)&&g.ship.dead<=0&&g.ship.taken<=0&&!g.boss.dying){hit=g.stage.id;g.ship.ships=1;g.wings.fill("");for(const o of g.plates)o.on=false;g.ship.halo=false;g.ship.safe=0;Object.assign(g.bullets[0],{on:true,kind:'',safe:false,x:g.ship.x,y:246,vx:0,vy:1,size:2,t:0,near:false});}
-  for(let k=0;k<2;k++)g.step(hands());
+  if(g.state==='play'&&hit!==g.stage.id&&g.stageTime>(g.stage.kind==='boss'?9:7)&&g.ship.dead<=0&&g.ship.taken<=0&&!g.boss.dying){hit=g.stage.id;g.ship.ships=1;g.wings.fill("");for(const o of g.plates)o.on=false;g.ship.halo=false;g.ship.safe=0;Object.assign(g.bullets[0],{on:true,x:g.ship.x,y:246,vx:0,vy:1,size:2,t:0,near:false});}
+  for(let k=0;k<2;k++)g.step(pilot.fly(g));
   time+=1/60;
   for(let i=0;i<g.eventCount;i++){const e=g.events[i];view.show(e,g);const name=e.type==='playerHit'?'playerHit '+e.role:e.type;events[name]=(events[name]||0)+1;recent.push([time,name]);}
   g.drain();view.step(1/60,g);view.draw(g,time);
   // The banner is part of the page, so its dark band is painted here at the same place and strength.
   if(g.state==='ready'||g.state==='clear'||g.mirrorWarn||(g.mirrored&&g.mirrorLeft>5)){ctx.fillStyle='rgba(7,4,15,.86)';ctx.fillRect(0,108,W,g.state==='ready'?70:32);}
   if(g.state==='ending'||g.state==='over'){tail++;ctx.fillStyle='rgba(7,4,15,.84)';ctx.fillRect(0,0,W,H);}
-  if(plant&&time>2&&Math.floor(time*plant*2)%2){ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(0,0,W,H);}
   const [general,red]=meter.add(ctx.getImageData(0,0,W,H).data),s=stages[g.stage.id]||(stages[g.stage.id]={flashes:0,area:0,red:0,redArea:0,alone:0,sum:0,frames:0});
   if(general.flashes>s.flashes||(general.flashes===s.flashes&&general.flashes&&general.area>s.area)){s.flashes=general.flashes;s.area=general.area;
    while(recent.length&&recent[0][0]<time-1)recent.shift();s.at=g.stageTime;s.state=g.state;s.attack=g.boss.on?g.boss.attack.id+' '+g.boss.attack.state+' phase '+(g.boss.phase+1)+(g.boss.dying?' dying':''):'';s.near=[...new Set(recent.map(r=>r[1]))].filter(n=>n!=='shot').join(', ');}
@@ -122,14 +117,13 @@ async function film({high,difficulty,seed,from,before,plant,seconds=3600}){
  };
  const ready=async options=>{const o=await open(options);await o.page.locator('.maze-card').scrollIntoViewIfNeeded();await o.page.locator('.maze-card .arcade-bar .is-next').click();await o.page.waitForSelector('.arcade-screen[data-state="ready"]');return o;};
  const journey=async(name,options,plan)=>{
-  const {context,page}=await ready(options);await page.evaluate(()=>{document.querySelector('.maze-card').style.display='none';});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));const r=await page.evaluate(film,plan);await context.close();
-  const worlds={},home=id=>/^x/.test(id)?id:'w'+parseInt(id);
-  for(const [id,s] of Object.entries(r.stages)){const w=worlds[home(id)]||(worlds[home(id)]={flashes:0,area:0,stage:'',red:0,redArea:0,alone:0,sum:0,frames:0});if(s.flashes>w.flashes||(s.flashes===w.flashes&&s.area>w.area)){w.flashes=s.flashes;w.area=s.area;w.stage=id;}w.red=Math.max(w.red,s.red);w.redArea=Math.max(w.redArea,s.redArea);w.alone=Math.max(w.alone,s.alone);w.sum+=s.sum;w.frames+=s.frames;}
+  const {context,page}=await ready(options);await page.evaluate(()=>{document.querySelector('.maze-card').style.display='none';});const r=await page.evaluate(film,plan);await context.close();
+  const worlds={};
+  for(const [id,s] of Object.entries(r.stages)){const w=worlds['w'+parseInt(id)]||(worlds['w'+parseInt(id)]={flashes:0,area:0,stage:'',red:0,redArea:0,alone:0,sum:0,frames:0});if(s.flashes>w.flashes||(s.flashes===w.flashes&&s.area>w.area)){w.flashes=s.flashes;w.area=s.area;w.stage=id;}w.red=Math.max(w.red,s.red);w.redArea=Math.max(w.redArea,s.redArea);w.alone=Math.max(w.alone,s.alone);w.sum+=s.sum;w.frames+=s.frames;}
   console.log(`${name}: ${Object.keys(r.stages).length} stages, ${Math.round(r.time)} s, ${r.state}`);
   console.table(Object.fromEntries(Object.entries(worlds).map(([w,v])=>[w,{'flashes a second':v.flashes,'of the field':Math.round(v.area*100)+'%',stage:v.stage,'red a second':v.red,alone:v.alone,'mean share flashing':(v.sum/v.frames*100).toFixed(1)+'%'}])));
   if(process.env.REPORT)for(const [id,s] of Object.entries(r.stages))if(s.flashes>1||s.red>1)console.log(id,`${s.flashes} (${Math.round(s.area*100)}%) red ${s.red} (${Math.round(s.redArea*100)}%) alone ${s.alone}`,`at ${s.at?.toFixed(1)} s`,s.state,s.attack,'|',s.near);
   if(process.env.REPORT)console.log(JSON.stringify(r.events));
-  if(plan.plant)return r;
   assert.equal(r.state,'ending',name);
   for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red])assert(n<=LIMIT,`${id}: ${n} flashes a second`);
   return {...r,worlds};
@@ -142,14 +136,7 @@ async function film({high,difficulty,seed,from,before,plant,seconds=3600}){
    for(const name of ['small patch, 10 a second','faint, 10 a second','one lasting change'])assert.deepEqual(known[name],[0,0],name);}
   if(!only||only==='high')keep(await journey('high roads, Drift',{}, {high:true,difficulty:process.env.LEVEL||'drift',seed:+process.env.SEED||5,from:process.env.FROM}));
   if(!only||only==='low')keep(await journey('low roads, Abyss',{}, {high:false,difficulty:process.env.LEVEL||'abyss',seed:+process.env.SEED||9,from:process.env.FROM}));
-  if(!only){assert.equal(seen.size,46,'all stages were filmed, and what lies behind the last one');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
-  // Behind the glass: from the stage before it and from the level select, through all four phases and into the ending. FROM=, LEVEL=, SEED=, CALM=1
-  if(!only||only==='finale'){
-   const difficulty=process.env.LEVEL||'abyss',from=process.env.FROM||(difficulty==='abyss'?'10-F':'x2'),plan={high:true,difficulty,seed:+process.env.SEED||1,from,before:true},options=process.env.CALM?{reducedMotion:'reduce'}:{};
-   const planted=await journey('planted flicker, 5 a second',options,{...plan,from:'x3',plant:5,seconds:6});assert(planted.stages.x3.flashes>3,'the meter sees a flicker over this very picture');
-   const r=await journey(`behind the glass, ${difficulty}, seed ${plan.seed}`,options,plan);for(const id of ['x2','xl','xg','x3'])assert(r.stages[id]||from==='xl'||from==='xg'||from==='x3',id);
-   for(const [id,s] of Object.entries(r.stages)){console.log(`FINALE ${difficulty} ${plan.seed} ${id}: ${s.flashes} (${Math.round(s.area*100)}%) red ${s.red}`,s.at?.toFixed(1),s.state,s.attack,s.near);if(/^x/.test(id))assert.equal(s.red,0,`${id}: no red`);}
-  }
+  if(!only){assert.equal(seen.size,42,'all stages were filmed');for(const e of ['hit','kill','capture','rescue','playerHit ship','bossPhase','bossPart','bossDown','perfect','mirror','wall','hatch','time','choke','exit','power','stage','ending'])assert(events.has(e),`${e} was filmed`);}
   if(!only||only==='calm'){
    const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);
    for(const w of Object.keys(full.worlds)){const share=v=>v.sum/v.frames;assert(calm.worlds[w].flashes<=full.worlds[w].flashes,w);assert(share(calm.worlds[w])<=share(full.worlds[w])+1e-6,`${w}: Reduce Motion flashes less`);}

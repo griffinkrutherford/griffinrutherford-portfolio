@@ -49,7 +49,6 @@
     /* Little shapes and letters for the other worlds, made once. */
     const shapes = {}, veils = {};
     const shape = (key, w, h, paint) => shapes[key] || (shapes[key] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return c; })());
-    const glow = window.ArcadeGlow.create((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, 4); // the green light round power-ups
     const kit = {
         pixels, core, sprite, turned, art, figures, street, shape, still: stillMotion,
         dot: (colour, size) => shape(`dot${colour}${size}`, size, size, c => { c.fillStyle = colour; c.fillRect(0, 0, size, size); }),
@@ -218,13 +217,6 @@
             }
         }
 
-        /* What helps lies in the green light (arcade-glow.js): the power-up of the moment, Luna's helmet, and the tokens. Coins and treats only pay. */
-        function drawHelp(game, time) {
-            const at = (picture, t, dy) => glow.around(ctx, picture, (t % maze.W + 0.5) * TILE, ((t / maze.W | 0) + 0.5) * TILE + dy, time, stillMotion.matches);
-            for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 2) at(figures.token[0], t, 0);
-            if (game.item && !game.fruit) at(skin.fruit[game.item.name], game.item.t, 0);
-        }
-
         function draw(game, time, blend = 1) {
             if (!maze) return; // Hidden behind the other game, it has no size yet.
             const W = maze.W * TILE, H = maze.H * TILE;
@@ -240,7 +232,6 @@
             }
             if (stage) skin.slam(ctx, maze, time);
             deep?.over?.(ctx, game, time);
-            drawHelp(game, time);
             if (deep?.dots) deep.dots(ctx, game, time);
             else for (let t = 0; t < maze.N; t++) {
                 const kind = game.pellets[t];
@@ -388,7 +379,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 18 : 11; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 17 : 11; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');

@@ -1,6 +1,6 @@
 /*
  * Small capitals for things that are said inside the picture: 5 x 5 pixels, drawn for this site.
- * write(ctx, text, x, y, colour, {size, outline, dx(i), dy(i), skip(i), ink(i)}) puts the text's middle at x. Letters are cut once per colour.
+ * write(ctx, text, x, y, colour, {size, outline, dx(i), dy(i), skip(i)}) puts the text's middle at x. Letters are cut once per colour.
  */
 (function (root, make) {
     if (typeof module === 'object' && module.exports) module.exports = make(); else root.ShooterLetters = make();
@@ -32,11 +32,11 @@
     }
     const NONE = {};
     const wide = (text, size = 1) => text.length * 6 * size - size;
-    function write(ctx, text, x, y, colour, {size = 1, dx, dy, skip, edge, ink} = NONE) {
+    function write(ctx, text, x, y, colour, {size = 1, dx, dy, skip, edge} = NONE) {
         const left = Math.round(x - wide(text, size) / 2);
         for (let i = 0; i < text.length; i++) {
             if (!BITS[text[i]] || skip && skip(i)) continue;
-            ctx.drawImage(letter(text[i], ink ? ink(i) || colour : colour, size, edge), left + i * 6 * size - 1 + Math.round(dx ? dx(i) : 0), Math.round(y - 2.5 * size) - 1 + Math.round(dy ? dy(i) : 0));
+            ctx.drawImage(letter(text[i], colour, size, edge), left + i * 6 * size - 1 + Math.round(dx ? dx(i) : 0), Math.round(y - 2.5 * size) - 1 + Math.round(dy ? dy(i) : 0));
         }
     }
     return {BITS, letter, write, wide, prepare(makeCanvas) { newCanvas = makeCanvas; }};

@@ -203,8 +203,7 @@ for (let k = 0; k < 16; k++) { const r = 0.5 + k * 0.2, a = k * 0.55 - turn; for
         n.globalCompositeOperation = 'destination-out';
         const cut = (at, radius) => { const h = hole(radius); n.drawImage(h, Math.round((at.x + 0.5) * TILE - h.width / 2), Math.round((at.y + 0.5) * TILE - h.height / 2)); };
         cut(pac, Math.round(game.light * TILE + (still.matches ? 0 : Math.sin(time * 6))));
-        for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 2) cut({x: t % maze.W, y: (t / maze.W) | 0}, 11); // their green light shows in the dark
-        if (game.item) cut({x: game.item.t % maze.W, y: (game.item.t / maze.W) | 0}, 13);
+        for (let t = 0; t < maze.N; t++) if (game.pellets[t] === 2) cut({x: t % maze.W, y: (t / maze.W) | 0}, 7);
         for (const {t} of game.regrow) cut({x: t % maze.W, y: (t / maze.W) | 0}, 7);
         for (const mark of game.marks) cut({x: mark.t % maze.W, y: (mark.t / maze.W) | 0}, mark.on ? 26 : 9);
         c.drawImage(night, 0, 0);

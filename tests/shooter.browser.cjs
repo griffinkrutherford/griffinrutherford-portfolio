@@ -105,9 +105,7 @@ const fs=require('node:fs');
    await page.waitForFunction(()=>ShooterGame.game.state==='play'&&ShooterGame.game.shots.some(s=>s.on),null,{timeout:9000}); // auto-fire
    await game(page,g=>g.begin('3-1'));await page.waitForSelector('[data-act="shift"]:visible');await inside(390,844);await page.locator('[data-act="shift"]').tap();await page.waitForFunction(()=>ShooterGame.game.ship.hue===1);
    await page.screenshot({path:`${out}/phone-game.png`});
-   await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);
-   await page.waitForFunction(()=>innerWidth===844&&document.querySelector('.kv-stage canvas').getBoundingClientRect().bottom<=innerHeight+1,null,{timeout:1000}).catch(()=>{}); // a busy machine tells the page late that it was turned
-   await inside(844,390);await page.screenshot({path:`${out}/phone-landscape.png`});
+   await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);await inside(844,390);await page.screenshot({path:`${out}/phone-landscape.png`});
    await context.close();
    for(const [width,height] of [[320,568],[768,1024],[1440,700]]){
     const {context,page}=await open({viewport:{width,height},hasTouch:width<800});

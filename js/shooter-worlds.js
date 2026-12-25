@@ -4,8 +4,8 @@
  * No sky colour is brighter than CAP, so shots and ships always stand out. Nothing is allocated while a frame is drawn.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-skies.js'), require('./shooter-x2.js'), () => require('./shooter-x2-skies.js')); else root.ShooterWorlds = make(root.ShooterDreamSkies, root.ShooterX2, () => root.ShooterX2Skies);
-})(typeof self !== 'undefined' ? self : this, function (after, x2, x2Skies) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-skies.js')); else root.ShooterWorlds = make(root.ShooterDreamSkies);
+})(typeof self !== 'undefined' ? self : this, function (after) {
     'use strict';
 
     const w = 180, h = 270, SIZE = w * h, TAU = Math.PI * 2;
@@ -472,9 +472,6 @@
         world(6, behind, {name: 'What Was Behind It', line: 'It was there in every sky. You flew past it six times.', bpm: 92, palette: {primary: '#3a2f9a', secondary: '#8a2a5a', hues: ['#c4ccff', '#ffd27a'], bullet: '#b47bff', dark: '#04020c'}})
     ];
     WORLDS[5].under = threads;
-    const tools = {w, h, SIZE, CAP, WIDE, ramp, clamp, wave, SIN, BAYER, random, noise, hex, pack};
-    after(tools).forEach(([make, facts]) => WORLDS.push(world(WORLDS.length, make, facts)));
-    /* The place behind the glass is no world of the journey: it is in no list, and its sky comes with its files. */
-    const PLACES = [Object.assign(world(28, seed => x2Skies()(tools)[x2.ID](seed), x2.WORLD), {music: x2.ID, bossMusic: x2.ID, looks: WORLDS.at(-1).looks})]; // nobody lives there; what is carried in looks as it did
-    return {WORLDS, PLACES, W: w, H: h, CAP, WIDE, EYES: {x: EYE_X, y: EYE_Y}, random, noise, luminance: (r, g, b) => luminance([r, g, b].map(v => toLinear(v / 255)))};
+    after({w, h, SIZE, CAP, WIDE, ramp, clamp, wave, SIN, BAYER, random, noise, hex, pack}).forEach(([make, facts]) => WORLDS.push(world(WORLDS.length, make, facts)));
+    return {WORLDS, W: w, H: h, CAP, WIDE, EYES: {x: EYE_X, y: EYE_Y}, random, noise, luminance: (r, g, b) => luminance([r, g, b].map(v => toLinear(v / 255)))};
 });

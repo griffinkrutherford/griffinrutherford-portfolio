@@ -115,8 +115,7 @@
 .kv-legend b { display: inline-flex; align-items: center; gap: calc(var(--u) * 4); font-weight: 400; }
 .kv-legend span { transform-origin: center; margin-left: calc(var(--u) * 2); }
 .kv-legend .is-boss, .kv-legend .is-formation { width: calc(var(--u) * 9); height: calc(var(--u) * 9); } .kv-legend .is-boss { width: calc(var(--u) * 12); height: calc(var(--u) * 12); } .kv-legend .is-scroll { height: calc(var(--u) * 11); }
-.kv-pick { color: #ffd93d; min-height: 1.7em; } .kv-pick.is-wrong { color: #ffb0a0; }
-.kv-actions > .kv-pick { flex: 1 0 100%; margin: 0; text-align: center; }
+.kv-pick { color: #ffd93d; min-height: 1.7em; }
 .kv-pad { display: none; }
 .kv-hold { padding: 0 calc(var(--u) * 3); } .kv-hold .glass-btn { width: 100%; } .kv-hold:not(:has(button:not([hidden]))) { display: none; }
 .kv-dialog [data-act="hold"][aria-pressed="true"] { background: #ffd93d; color: #120a24; }
@@ -183,7 +182,7 @@
 @media (min-width: 700px) and (max-height: 560px) { .kv-banner { top: 14%; } .kv-banner p { font-size: calc(var(--u) * 8); line-height: 1.5; }}
 
 /* Stages that still need their code */
-.kv-stop.is-locked { pointer-events: none; } .kv-lock { position: relative; display: block; cursor: help; }
+.kv-stop.is-locked { cursor: default; }
 .kv-stop.is-locked i { background: #3a3350; }
 .kv-map li.is-locked { min-height: calc(var(--u) * 48); margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 5); grid-template-columns: 1fr; justify-items: center; background: #0d0818; }
 .kv-map li.is-locked .kv-road { display: none; }

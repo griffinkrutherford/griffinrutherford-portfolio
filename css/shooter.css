@@ -300,8 +300,13 @@
 .kv-dialog .kv-screen[data-drawn] { inset: 0; display: block; padding: 0; overflow: hidden; background: #07040f; touch-action: none; }
 .kv-screen[data-drawn] > :not(.arcade-menu, .luna-card) { opacity: 0; pointer-events: none; }
 .kv-screen[data-drawn] :is(button, input).is-laid { position: absolute; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; transform: none; pointer-events: auto; font-size: 16px; } /* 16: a phone zooms into smaller fields */
+/* The unseen words keep to the picture's pixels and to their buttons, so that a screen reader's frame and a search in the page land on them. */
+.kv-screen[data-drawn] button.is-laid { font-size: calc(var(--pixel, 2px) * 8); white-space: normal; overflow-wrap: anywhere; }
+.kv-screen[data-drawn] .kv-logo { position: absolute; left: 0; top: 0; margin: 0; }
+.kv-screen[data-drawn] .kv-cabinet .arcade-name { position: absolute; left: calc(var(--play-x) + var(--pixel, 2px) * 24 + 44px); top: var(--play-y); }
 .kv-screen[data-drawn] > .luna-card { position: absolute; z-index: 2; left: calc(var(--play-x) + var(--play-w) + 16px); right: 16px; bottom: 16px; width: auto; }
 .kv-dialog .kv-screen[data-drawn] > .luna-card:not(.is-title) { width: auto; max-width: 420px; }
+@media (orientation: landscape) and (min-height: 561px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) { grid-template-areas: 'face says' 'face about' 'link link'; } } /* her link is wider than the room beside her face */
 .kv-screen[data-drawn] > .luna-card:not(.is-title) { --luna-pixel: 1px !important; }
 @media (orientation: portrait) {
     .kv-screen[data-drawn] > .luna-card { left: 8px; right: 8px; top: calc(var(--play-y) + var(--play-h)); bottom: auto; }
@@ -319,11 +324,13 @@
     .kv-dialog[data-full][data-state="playing"] .kv-tools { position: absolute; top: calc(var(--u) * 4); left: calc(var(--play-x) + var(--play-w) + var(--u) * 6); }
     .kv-dialog[data-full] .kv-power { left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 60); }
     .kv-dialog[data-full] .kv-squad { right: auto; left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 110); }
+    .kv-dialog[data-full] .kv-panel:has(.kv-power:not([hidden]), .kv-squad:not([hidden])) .kv-hint { top: 30%; } /* below the ships and the chain; the power-up and the crew stand on the other side */
 }
 /* The keys everybody finds alone stay away; the two that only some places need are named beside the picture while they do. */
 @media (min-aspect-ratio: 1/1) and (pointer: fine) {
     .kv-dialog[data-full][data-state="playing"] .kv-side > .kv-keys:has(> :is(.kv-color-key, .kv-hold-key):not([hidden])) { position: absolute; display: grid; gap: calc(var(--u) * 6); left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 240); padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
     .kv-dialog[data-full] .kv-keys > :not(.kv-color-key, .kv-hold-key) { display: none; }
+    .kv-dialog[data-full] .kv-squad .glass-btn:not([hidden]) { display: flex; justify-self: start; pointer-events: auto; } .kv-dialog[data-full] .kv-pad [data-act="fuse"] { display: none; } /* with its key, under the two it joins */
 }
 /* Sound and Close in the picture's own letters, in its upper right corner, across from Back. */
 .kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { gap: 0; }

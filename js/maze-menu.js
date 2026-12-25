@@ -283,6 +283,14 @@ window.MazeMenu = (() => {
                     return act === 'title' ? backBox(m) : act === 'from' ? [0, y, 67, low] : act === 'hang' ? [70, y, 102, low] : null;
                 });
             },
+            /* Left and right go from level to level, on into the next world; on the tall map up and down go from world to world. */
+            step(m, from, way) {
+                const {act, value} = m.items[from]; if (act !== 'stop') return -1;
+                const find = id => m.items.findIndex(item => item.act === 'stop' && item.value === id && !item.el.disabled), levels = m.items.filter(item => item.act === 'stop' && !item.el.disabled), at = levels.findIndex(item => item.value === value), by = way === 'left' || way === 'up' ? -1 : 1;
+                if (way === 'left' || way === 'right') return m.items.indexOf(levels[at + by]);
+                if (!upright(m) || worldAt(m, value) < 0) return -1;
+                const world = worldAt(m, value), next = m.info.worlds[world + by]; return next ? find(next.stops[Math.min(next.stops.length - 1, m.info.worlds[world].stops.findIndex(stop => stop.id === value))].id) : -1;
+            },
             draw(pen, m) {
                 const s = sheet(m), SHOWN = shownParts(m), all = parts(m), seen = all.slice(m.page, m.page + SHOWN), chosen = m.info.worlds.flatMap(w => w.stops).find(stop => stop.id === m.info.chosen);
                 still(pen, m, `${m.page} ${all.length}`, (p, area) => {

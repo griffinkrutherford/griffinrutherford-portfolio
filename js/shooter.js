@@ -840,10 +840,10 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             const id = b.dataset.value, part = partOf(id), found = part.found.has(id), at = b.firstElementChild;
             if (found && part === PARTS.fighter) at.append(face(id)); else if (found || hinted(id)) at.append(...id.split('+').map(part.art)); else at.textContent = '?';
         }
-        for (const type of ['focusin', 'pointerover']) ui.screen.addEventListener(type, pickMixture);
+        for (const type of ['focusin', 'pointermove']) ui.screen.addEventListener(type, pickMixture);
         showMixture(ORDER.find(id => mixed.has(id)) || ORDER[0]);
     }
-    const pickMixture = event => { const b = event.target.closest('.kv-mix'); if (b) showMixture(b.dataset.value); };
+    const pickMixture = event => { const b = event.target.closest('.kv-mix'); if (b && !b.hasAttribute('data-chosen')) showMixture(b.dataset.value); }; // moving over one, not a mouse that rests where the list opens
     function showMixture(id) {
         const {found, of} = partOf(id), made = madeOf(id);
         for (const b of ui.screen.querySelectorAll('.kv-mix')) b.toggleAttribute('data-chosen', b.dataset.value === id);

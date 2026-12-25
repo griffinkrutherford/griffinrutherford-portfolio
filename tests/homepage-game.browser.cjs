@@ -185,7 +185,7 @@ const fs=require('node:fs');
   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='over',null,{timeout:120000});
   assert.match(await page.locator('.maze-overlay-text').innerText(),/You made the top ten\. Continue from 256\. Your score starts again at zero/i);assert.equal(await page.locator('.arcade-entry').count(),1,'this run counts');
   const lastScore=await score(page);assert(lastScore>0);
-  assert.deepEqual(await page.evaluate(()=>[Number(localStorage.getItem('mazeHighScore')),JSON.parse(localStorage.getItem('arcadeScores.maze')||'{"rows":[]}').rows.length,JSON.parse(localStorage.getItem('mazeProgress')).open]),[lastScore,0,0],'the board waits for the initials, and starting there opens nothing for good');
+  assert.deepEqual(await page.evaluate(()=>[Number(localStorage.getItem('mazeHighScore')),JSON.parse(localStorage.getItem('arcadeScores.maze')||'{"rows":[]}').rows.length,JSON.parse(localStorage.getItem('mazeProgress')||'{"open":0}').open]),[lastScore,0,0],'the board waits for the initials, and starting there opens nothing for good');
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
   await page.waitForFunction(old=>document.documentElement.style.getPropertyValue('--tint-primary')===old,mine);
 
@@ -201,7 +201,7 @@ const fs=require('node:fs');
   assert.match(await page.locator('.arcade-board').innerText(),/kept on this device/i);await page.screenshot({path:`${out}/scores.png`});
   assert(await page.evaluate(()=>Number(localStorage.getItem('mazeHighScore'))>0));
   await page.getByRole('button',{name:'Clear scores'}).click();assert.match(await page.locator('.maze-ask').innerText(),/Clear all/);
-  await page.getByRole('button',{name:'No',exact:true}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),1);
+  await page.getByRole('button',{name:'No',exact:true}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),2,'this run and the one from level 256, which counted too');
   await page.getByRole('button',{name:'Clear scores'}).click();await page.getByRole('button',{name:'Yes, clear'}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),0);
   await page.keyboard.press('Escape');assert.equal(await state(page),'screen');assert.equal(await page.locator('.maze-screens').getAttribute('data-screen'),'title','Escape goes back to the start street');
 

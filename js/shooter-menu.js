@@ -110,7 +110,7 @@ window.ShooterMenu = (() => {
     function back(pen, m) { const on = ['title', 'end'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
     /* A column of choices with the ship in front of the chosen one. */
     function column(m, acts, x, y, step) {
-        const list = m.items.filter(item => acts.includes(item.act)), wide = Math.max(0, ...list.map(item => item.text.length)) * 8 + 20, tall = Math.max(m.tap, step);
+        const list = m.items.filter(item => acts.includes(item.act)), wide = Math.min(m.W + Math.max(0, m.out.right - 1) - x + 10, Math.max(0, ...list.map(item => item.text.length)) * 8 + 20), tall = Math.max(m.tap, step);
         return Object.fromEntries(list.map((item, i) => [item.act, [x - 10, y + i * tall, wide, tall]]));
     }
     function choices(pen, m, acts) {

@@ -47,7 +47,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    await page.keyboard.press('p');assert.equal(await page.locator('.maze-dialog').getAttribute('data-state'),'paused');await page.keyboard.press('p');
    for(let k=0;await page.evaluate(()=>window.run.finale.known>0);k++){assert(k<400);await page.keyboard.press(k%3?'Backspace':'Enter');await page.waitForTimeout(90);}
    await shot(page,'9-3-nameless-1440');
-   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='cleared',null,{timeout:15000});
+   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene',null,{timeout:15000});
    assert.equal(await boards(page),before,'it never touches a stored score');assert(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('999'),'nor leaves one');
    await context.close();
   });
@@ -58,7 +58,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    for(const box of await page.locator('.maze-naming button').evaluateAll(all=>all.map(b=>b.getBoundingClientRect().toJSON())))assert(box.width>=44&&box.height>=44&&box.left>=0&&box.right<=390);
    await page.waitForFunction(()=>window.run.finale.ink.reduce((a,b)=>a+b)>=8);await shot(page,'9-3-name-390');
    for(let k=0;await page.evaluate(()=>window.run.finale.known>0);k++){assert(k<400);await page.locator(k%4?'[data-erase]':'[data-slot="0"]').tap({timeout:3000}).catch(()=>{});await page.waitForTimeout(70);}
-   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='cleared',null,{timeout:15000});await context.close();
+   await page.waitForFunction(()=>document.querySelector('.maze-dialog').dataset.state==='scene',null,{timeout:15000});await context.close();
   });
 
   // Reduced motion: the picture stands still unless the game itself moves, and every new stage can be played.

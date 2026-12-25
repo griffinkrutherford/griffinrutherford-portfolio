@@ -601,9 +601,10 @@
             mute() { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); showMute(); sound.mood?.(1); if (!paused && game.state !== 'over') ui.stage.focus(); },
             close: () => dialog.close(), resume, next: () => advance(), call: () => callSomeone(),
             restart() { levelAgain(); }, new() { if (saveEntry()) begin({difficulty: run.difficulty}); },
-            continue() { goOn = true; if (entry) sign(); else levelAgain(); }, skip() { entry = null; ui.entry.replaceChildren(); if (goOn) levelAgain(); else showEnd(); },
+            // Continue plays at once: a score for the board goes there under the last initials, as on every way out of this screen.
+            continue() { if (saveEntry()) levelAgain(); }, skip() { entry = null; ui.entry.replaceChildren(); showEnd(); },
             title() { if (saveEntry()) openScreen('title'); },
-            sign() { goOn = false; sign(); }, map() { if (saveEntry()) openScreen('map'); },
+            sign, map() { if (saveEntry()) openScreen('map'); },
             scores() { if (saveEntry()) openScreen('scores'); },
             pad() { const was = howTo(); padHidden = !padHidden; setting('mazePad', padHidden ? 'hidden' : 'shown'); showPad(); ui.text.textContent = ui.text.textContent.replace(was, howTo()); const copy = ui.screens.querySelector('[data-act="pad"]'); if (copy) copy.textContent = ui.padSwitch.textContent; screens?.refresh(); },
             keep() { keepLook(stage.theme); ui.keep.textContent = 'Colors kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.new : ui.resume).focus(); }
@@ -889,7 +890,7 @@
         say(`${title}. ${text}`); showEnd(); tellAward();
     }
     /* The end screen, also on the way back from the high scores. A lost run may go on as often as the player likes. */
-    let ended = null, goOn = false; // goOn: Continue was pressed, and only the initials come before it
+    let ended = null;
     const lost = () => !!ended?.lost && !!stage && ui.dialog.dataset.state !== 'playing' && game?.state === 'over';
     function showEnd() {
         ui.dialog.dataset.state = 'over'; ui.pause.disabled = true; // first: a run that still plays is not lost

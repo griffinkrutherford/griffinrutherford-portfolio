@@ -125,7 +125,7 @@
         const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1), motion = matchMedia('(prefers-reduced-motion: reduce)');
         // The drawing stands in a shadow root of its own: whoever looks for the game's canvas finds only the game.
         const sheet = document.createElement('div'); sheet.className = 'arcade-menu'; sheet.setAttribute('aria-hidden', 'true');
-        picture.style.cssText = 'display: block; width: 100%; height: 100%; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);
+        sheet.style.overflow = 'hidden'; picture.style.cssText = 'position: absolute; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);
         const m = {name: '', W: 0, H: 0, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
         let frame = 0, last = 0, began = 0, size = null, pads = [];
         const drawn = () => look[m.name];
@@ -138,7 +138,7 @@
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
         function lay() {
             for (const item of m.items) item.far = false;
-            const boxes = drawn().place(m), {pixel} = size, corner = sheet.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            const boxes = drawn().place(m), {pixel} = size, corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
             m.items.forEach((item, i) => {
                 const {style} = item.el, box = item.box = boxes[i] || null;
                 item.el.classList.toggle('is-laid', !!box); if (!box) return;
@@ -220,8 +220,10 @@
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
                 const wide = out.left + m.W + out.right, tall = out.top + m.H + out.bottom;
                 if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
-                sheet.style.width = `${wide * pixel}px`; sheet.style.height = `${tall * pixel}px`; sheet.style.left = sheet.style.top = '0';
-                const at = sheet.getBoundingClientRect(); sheet.style.left = `${area.left + x - out.left * pixel - at.left}px`; sheet.style.top = `${area.top + y - out.top * pixel - at.top}px`;
+                // The picture ends in whole game pixels, a little past the screen; the sheet cuts it there, so that nothing can be scrolled to.
+                Object.assign(picture.style, {width: `${wide * pixel}px`, height: `${tall * pixel}px`, left: `${x - out.left * pixel}px`, top: `${y - out.top * pixel}px`});
+                Object.assign(sheet.style, {width: `${area.width}px`, height: `${area.height}px`, left: '0', top: '0'});
+                const at = sheet.getBoundingClientRect(); sheet.style.left = `${area.left - at.left}px`; sheet.style.top = `${area.top - at.top}px`;
                 lay(); paint(performance.now());
             },
             key(event) {

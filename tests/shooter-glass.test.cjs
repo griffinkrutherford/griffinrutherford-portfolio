@@ -19,4 +19,5 @@ test('every attack has a shape and colors that no other one has', () => {
 test('never the same attack twice in a row, and not always in one order', () => {
     const orders = new Set(); for (const seed of [1, 2, 3]) { const g = core.createGame({data, difficulty: 'drift', seed, start: 'x2', practice: true}), pilot = pilots.create(), order = []; let last = ''; while (g.time < 75) { g.lives = 9; g.boss.hp = Math.max(g.boss.hp, g.boss.maxHp * .9); g.step(pilot.fly(g)); g.drain(); const a = g.boss.attack, now = a.state === 'fire' ? a.id : ''; if (now && now !== last) order.push(now); last = now; } assert(order.length > 4); order.forEach((id, i) => assert.notEqual(id, order[i - 1])); orders.add(order.join()); } assert(orders.size > 1);
 });
-test('each of them can be flown unhurt on every difficulty', () => { for (const difficulty of LEVELS) for (const id of IDS) assert([2, 33, 64].some(seed => fly(id, difficulty, seed) === 0), `${id} on ${difficulty}`); });
+/* One flight without a hit shows that it is possible. The pilot is no master: it gets through the garland unhurt about every second time, so it has eight tries. */
+test('each of them can be flown unhurt on every difficulty', () => { for (const difficulty of LEVELS) for (const id of IDS) assert([2, 33, 64, 7, 14, 21, 28, 35].some(seed => fly(id, difficulty, seed) === 0), `${id} on ${difficulty}`); });

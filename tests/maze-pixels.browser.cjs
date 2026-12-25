@@ -26,7 +26,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
    await page.waitForSelector('.arcade-stage.is-ready'); // until its machine is there the card's picture is hidden
    assert(await check('card','.maze-card')>0||await page.locator('.maze-card .arcade-plate.is-between').count()>0);
    await page.locator('#maze-levels').click();await page.locator('.maze-worlds').waitFor();await page.waitForTimeout(500);await rest();await check('map','.maze-screens');
-   await page.keyboard.press('Escape');await page.waitForTimeout(400);
+   await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);await page.waitForTimeout(400); // the map, the start street, out
    for(const id of ['1-1','3-3','7-2','8-1','9-3']){
     await page.evaluate(()=>{if(!document.querySelector('.maze-dialog').open)document.querySelector('#maze-levels').click();});await page.waitForSelector(`[data-level="${id}"]`,{state:'attached'});
     await page.evaluate(id=>{document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Start').click();},id);

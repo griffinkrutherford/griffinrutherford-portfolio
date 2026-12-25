@@ -34,7 +34,7 @@ test('while the set is off no press does anything, and it takes its whole time',
 });
 test('for one second after it the buttons of the ending ignore every press, and a key that is still held never counts', () => {
     const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/shooter.js'), 'utf8'), cut = (from, to = '\n    }\n') => { const a = text.indexOf(from); assert(a > 0, from); return text.slice(a, text.indexOf(to, a) + to.length); };
-    let now = 5000; const did = [], stub = () => {}, known = {state: 'playing', performance: {now: () => now}, game: {outcome: 'free', score: 0, loop: 0}, sound: {cue: stub}, ui: {dialog: {}}, showScreen(name) { known.state = name; }, finish: () => did.push('finish'), toMap: () => did.push('map'), String, Number, Math};
+    let now = 5000; const did = [], stub = () => {}, known = {state: 'playing', performance: {now: () => now}, game: {outcome: 'free', score: 0, loop: 0}, sound: {cue: stub}, ui: {dialog: {}}, showScreen(name) { known.state = name; }, finish: () => did.push('finish'), toMap: () => did.push('map'), menu: {key: () => false} /* js/arcade-menu.js leaves Enter and Space alone */, String, Number, Math};
     const scope = new Proxy(known, {has: (o, k) => k !== 'undefined' && typeof k === 'string', get: (o, k) => k === Symbol.unscopables ? undefined : k in o ? o[k] : /^again$/.test(k) ? undefined : (...a) => { did.push(k); }});
     const {act, onKey, toEnding} = new Function('scope', `with (scope) { ${cut('    const TRUE_ENDINGS', '\n    };\n')} ${cut('    function toEnding(')} ${cut('    let early = 0;')} ${cut('    function onKey(event)')} return {act, onKey, toEnding}; }`)(scope);
     toEnding(); assert.equal(known.state, 'ending'); did.length = 0;

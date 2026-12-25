@@ -1,6 +1,6 @@
 /*
  * Runs from any open stage, and continues without end, in both games. Serve the site, then:
- *   SITE_URL=http://127.0.0.1:8796/ node tests/continues.browser.cjs     PART=shooter|maze|pad|touch, BROWSER=webkit, SHOTS=folder keeps the pictures.
+ *   SITE_URL=http://127.0.0.1:8796/ node tests/continues.browser.cjs     PART=shooter|maze|pad|touch|map, BROWSER=webkit, SHOTS=folder keeps the pictures.
  */
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs'),fs=require('node:fs');
 const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,shots=process.env.SHOTS;
@@ -79,6 +79,17 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
      const all=await page.locator(css).evaluateAll(all=>all.filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect().toJSON()));all.forEach((a,i)=>all.slice(i+1).forEach(b=>assert(a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1,`${width}x${height}: two buttons lie on each other`)));};
     await page.locator('#play-game').tap();await page.locator('.maze-screens [data-act="play"]').tap();await mzLose(page,70);await page.waitForTimeout(1500);await shot(page,`maze-over-${width}`);await big('.maze-overlay button.is-laid');await page.locator('.maze-overlay [data-act="continue"]').tap();await page.waitForTimeout(500);await shot(page,`maze-initials-${width}`);await big('.maze-overlay button.is-laid');await page.locator('.maze-overlay [data-act="skip"]').tap();assert.equal((await mzLive(page,'1-1')).score,0);
     await page.locator('.maze-dialog').evaluate(d=>d.close());await toKv(page,'tap');await page.locator('.kv-screen [data-act="play"]').tap();await kvLive(page,'1-1');await kvLose(page,70);await page.waitForTimeout(500);await shot(page,`kv-initials-${width}`);await big('.kv-screen button.is-laid');await page.locator('.kv-screen [data-act="end"]').tap();await page.waitForTimeout(1500);await shot(page,`kv-over-${width}`);await big('.kv-screen button.is-laid');await page.locator('.kv-screen [data-act="continue"]').tap();assert.equal((await kvLive(page,'1-1')).score,0);await context.close();
+   }
+  });
+  /* The map from the page: Escape leads out of it, and a finger reaches the farthest level on a narrow phone. */
+  await part('map',async()=>{
+   for(const [width,height] of [[1440,900],[390,844]]){
+    const touch=width===390,{context,page}=await open({viewport:{width,height},...(touch&&{hasTouch:true,isMobile:true})},{'arcadeCodes.maze':'9-3'}),act=touch?'tap':'click';
+    await page.locator('#maze-levels')[act]();await page.waitForSelector('.maze-screens[data-screen="map"]');
+    await page.keyboard.press('Escape');await page.waitForSelector('.maze-screens[data-screen="title"]');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.maze-dialog').open);
+    await page.locator('#maze-levels')[act]();const far=page.locator('[data-level="9-3"]');await far[act]();await page.waitForTimeout(400);
+    if(await page.locator('.maze-dialog').getAttribute('data-state')==='screen')await page.locator('.maze-screens [data-act="from"]')[act]();
+    await mzLive(page,'9-3');await context.close();
    }
   });
   assert.deepEqual(errors,[]);console.log('PASS');

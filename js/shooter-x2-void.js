@@ -55,7 +55,7 @@
         {ex: .42, ey: -.46, ew: .3, eh: .22, hang: -.2, two: .5, off: .06, mw: .44, mh: .24, my: .04, more: [[0, .58, .6, .28]], jaw: .12}, {ex: .4, ey: -.44, ew: .3, eh: .2, hang: -.3, two: .6, off: 0, mw: .74, mh: .46, my: .34, slip: .34, lean: .4, teeth: 3, jaw: .08}, // behind the tiles
         {ex: .4, ey: -.42, ew: .3, eh: .2, hang: -.2, two: .55, off: .08, mw: .78, mh: .66, my: .28, flaps: 3, soft: .22, jaw: .08, notch: .5}, {ex: .38, ey: -.44, ew: .22, eh: .18, hang: -.15, two: 1.4, off: -.04, mw: .42, mh: .24, my: .02, more: [[-.36, .48, .3, .26], [.32, .54, .36, .28]], jaw: .12}, // pressed
         {ex: .4, ey: -.5, ew: .001, eh: .001, hang: 0, mw: .86, mh: .62, my: .3, flaps: 4, soft: .13, jaw: .12, notch: .5}, // it has only the one eye
-        {ex: .44, ey: -.46, ew: .32, eh: .24, hang: -.25, two: .55, off: .04, mw: .62, mh: .62, my: .3, flaps: 3, soft: .2, jaw: .1, notch: .5}]; // the one that is in its own mouth
+        {ex: .44, ey: -.46, ew: .32, eh: .24, hang: -.25, two: .55, off: .04, mw: .7, mh: .7, my: .34, flaps: 4, soft: .24, jaw: .1, notch: .5}]; // the one that is in its own mouth
     const bump = (x, y, w, h) => Math.exp(-(x * x / (w * w) + y * y / (h * h)));
     const oval = (x, y, l) => hypot(x / (.84 + l.jaw * max(0, y) - .16 * max(0, y) ** 6), y / (y > 0 ? .95 : .9)) + (l.notch ? l.notch * bump(x, y - 1, .11, .22) : 0);
     const mouthOf = (x, y, l) => {
@@ -297,10 +297,10 @@
         /* One that has come off and flies by itself: k says which color, open (0 to 3) how far it screams. A pink rim, like all that hurts. */
         const loose = [];
         function face(k, open) {
-            if (!tables) cut(); const at = (k % 5) * 4 + open; if (loose[at]) return loose[at]; const {shade, mouth, lid} = tables, size = 23, c = loose[at] = makeCanvas(size, size), ctx = c.getContext('2d'), inks = INKS[[2, 3, 4, 1, 0][k % 5]];
+            if (!tables) cut(); const at = (k % 5) * 4 + open; if (loose[at]) return loose[at]; const {shade, mouth, lid, eyeX, eyeY} = tables, size = 23, c = loose[at] = makeCanvas(size, size), ctx = c.getContext('2d'), inks = INKS[[2, 3, 4, 9, 0][k % 5]]; // none is white, and its eyes are awake: no mask
             for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
                 const fx = (x - 11) / 9.5, fy = (y - 11) / 9.5, i = point(10, fx, fy), d = hypot(fx, fy); if (i < 0 || !shade[i]) { if (d < 1.12) { ctx.fillStyle = d < 1.02 ? '#ff5c8c' : '#05030a'; ctx.fillRect(x, y, 1, 1); } continue; }
-                ctx.fillStyle = mouth[i] < 70 + open * 30 || lid[i] < 140 ? '#05030a' : inks[clamp(floor(shade[i] / 255 * 5.4 + 2.4), 0, 7)]; ctx.fillRect(x, y, 1, 1);
+                ctx.fillStyle = mouth[i] < 70 + open * 30 ? '#05030a' : lid[i] < 165 ? hypot(eyeX[i], eyeY[i]) < 52 ? '#05030a' : '#d8f4f0' : inks[clamp(floor(shade[i] / 255 * 5.4 + 2.4), 0, 7)]; ctx.fillRect(x, y, 1, 1);
             }
             return c;
         }

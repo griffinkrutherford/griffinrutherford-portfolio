@@ -1,6 +1,6 @@
 /*
  * Playing in the cabinet and on the full screen: the same game, with everything it says and every button on the machine itself. Serve the site, then: node tests/arcade-view.browser.cjs
- * PART=maze|shooter|phone|default|finger|menus|same|warning|lost|fallback|quiet runs one part; without it all of them run.
+ * PART=maze|shooter|phone|default|finger|menus|turn|same|warning|lost|fallback|sound|quiet runs one part; without it all of them run.
  */
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
@@ -90,12 +90,13 @@ const fs=require('node:fs');
     await page.reload();await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);await menu(page,game);await settled(page,game,'cabinet');await context.close();
    }
   },
-  /* One finger on the glass or anywhere else steers, and the machine's stick leans with it. Only Chromium takes real touches from a test. */
+  /* One finger on the glass or anywhere else steers, and the machine's stick leans with it. Only Chromium takes real touches from a test;
+     WebKit is given the pointer events a finger makes. */
   async finger(){
-   if(engine!==chromium)return console.log('finger: needs Chromium');
    for(const game of ['maze','shooter']){
     const {context,page}=await open(game,{view:'cabinet',viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});await play(page,game);await settled(page,game,'cabinet');
-    const {dialog}=GAMES[game],cdp=await context.newCDPSession(page),touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+    const {dialog}=GAMES[game],cdp=engine===chromium?await context.newCDPSession(page):null,touch=(type,x,y)=>cdp?cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]}):page.evaluate(([type,x,y])=>{
+     if(type==='touchStart')window.finger={on:document.elementFromPoint(x,y)};if(x!==undefined)Object.assign(finger,{x,y});finger.on.dispatchEvent(new PointerEvent({touchStart:'pointerdown',touchMove:'pointermove',touchEnd:'pointerup'}[type],{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:finger.x,clientY:finger.y}));},[type,x,y]);
     const stick=()=>page.evaluate(d=>[...document.querySelectorAll(`${d} .arcade-booth .arcade-part`)].filter(p=>/play-(stick|eye)/.test(p.style.backgroundImage)&&p.style.visibility!=='hidden').map(p=>p.style.backgroundPosition).join(),dialog);
     if(game==='shooter')assert.equal(await page.locator(dialog).getAttribute('data-full'),null,'the machine takes the place of full screen');else assert.equal(await page.locator(dialog).getAttribute('data-tall'),'','upright, the maze has a tall glass'); // and inside it the near view of the full screenif(game==='maze')assert(!await page.locator('.maze-pad').isVisible(),'no arrows over the machine');
     await page.waitForTimeout(1200);assert.equal(await page.locator(dialog).getAttribute('data-state'),'playing');assert.equal(await stick(),'','the stick stands');
@@ -187,6 +188,27 @@ const fs=require('node:fs');
     assert.equal(await score(page,game),before,`${game}: the same run and score`);await gone(page,'run');
     await page.keyboard.press('p');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog);await page.waitForFunction(([g,t])=>(g==='maze'?window.MazeGame:window.ShooterGame).game.time>t,[game,JSON.parse(before)[2]],{timeout:8000}); // the run goes on
     await context.close();
+   }
+  },
+  /* Sound in the machine: it starts with the first tap, the sound button silences it, and a hidden page is silent. The level is read where the game hands
+     its sound to the speakers, so the browser itself may stay muted. */
+  async sound(){
+   const tapped=()=>{const connect=AudioNode.prototype.connect,taps=new Map();AudioNode.prototype.connect=function(to,...rest){if(!(to instanceof AudioDestinationNode)||to.context instanceof OfflineAudioContext)return connect.call(this,to,...rest);
+     let tap=taps.get(to.context);if(!tap){tap=to.context.createAnalyser();tap.fftSize=2048;connect.call(tap,to);taps.set(to.context,tap);}connect.call(this,tap,...rest);return to;};
+    window.heard=async ms=>{let peak=0;const data=new Float32Array(2048),end=performance.now()+ms;while(performance.now()<end){for(const [context,tap] of taps)if(context.state==='running'){tap.getFloatTimeDomainData(data);for(const v of data)peak=Math.max(peak,Math.abs(v));}await new Promise(r=>setTimeout(r,30));}return {peak,states:[...taps.keys()].map(c=>c.state)};};};
+   for(const game of ['maze','shooter']){
+    const {context,page}=await open(game,{view:'cabinet',viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:engine===chromium,setup:tapped}),{dialog}=GAMES[game],hear=ms=>page.evaluate(ms=>heard(ms),ms),state=want=>page.waitForFunction(([d,w])=>document.querySelector(d).dataset.state===w,[dialog,want]),panel=act=>page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="${act}"]`);
+    assert.equal((await hear(100)).peak,0,`${game}: nothing sounds before the first tap`);
+    await page.locator('#play-game').tap();await state(game==='maze'?'screen':'title');await settled(page,game,'cabinet');await page.locator(game==='maze'?'.maze-screens [data-act="play"]':'.kv-screen [data-act="play"]').tap();await state('playing');
+    const on=await hear(5000);assert(on.peak>.001&&on.states.includes('running'),`${game}: sound after the tap (${JSON.stringify(on)})`);
+    // The sound button: on the panel in Kaleidovoid, in the pause menu in aMAZEment.
+    if(game==='shooter')await panel('mute').tap();else{await panel('pause').tap();await state('paused');await page.locator(`${dialog} [data-act="sound"]:visible`).tap();await page.locator(`${dialog} [data-act="resume"]:visible`).first().tap();await state('playing');}
+    await page.waitForTimeout(500);const muted=await hear(2500);assert(muted.peak<.0005,`${game}: silent when the sound button says so (${muted.peak})`);
+    if(game==='shooter')await panel('mute').tap();else{await panel('pause').tap();await state('paused');await page.locator(`${dialog} [data-act="sound"]:visible`).tap();await page.locator(`${dialog} [data-act="resume"]:visible`).first().tap();await state('playing');}
+    const again=await hear(5000);assert(again.peak>.001,`${game}: and back again (${again.peak})`);
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'});document.dispatchEvent(new Event('visibilitychange'));});
+    await page.waitForTimeout(1500);const hidden=await hear(1500);assert(hidden.peak<.0005&&!hidden.states.includes('running'),`${game}: a hidden page is silent (${JSON.stringify(hidden)})`);
+    console.log(`${game} sound: peak ${on.peak.toFixed(3)}, muted ${muted.peak.toFixed(4)}, again ${again.peak.toFixed(3)}, hidden ${hidden.states}`);await context.close();
    }
   },
   async quiet(){

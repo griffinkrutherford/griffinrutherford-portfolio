@@ -203,7 +203,8 @@ const fs=require('node:fs');
   await page.getByRole('button',{name:'Clear scores'}).click();assert.match(await page.locator('.maze-ask').innerText(),/Clear all/);
   await page.getByRole('button',{name:'No',exact:true}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),2,'this run and the one from level 256, which counted too');
   await page.getByRole('button',{name:'Clear scores'}).click();await page.getByRole('button',{name:'Yes, clear'}).click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('arcadeScores.maze')).rows.length),0);
-  await page.keyboard.press('Escape');assert.equal(await state(page),'screen');assert.equal(await page.locator('.maze-screens').getAttribute('data-screen'),'title','Escape goes back to the start street');
+  await page.keyboard.press('Escape');assert.equal(await state(page),'over','Escape leads from the table back to the end screen');assert(await page.locator('.maze-overlay [data-act="continue"]').isVisible(),'and Continue is still there');
+  await page.locator('.maze-overlay [data-act="title"]').click();assert.equal(await state(page),'screen');assert.equal(await page.locator('.maze-screens').getAttribute('data-screen'),'title','from there back to the start street');
 
   // Keeping a look is the only thing that changes the saved colours.
   await page.locator('.maze-screens [data-act="play"]').click();await settle(page);await page.keyboard.press('p');await page.locator('[data-act="keep"]').click();

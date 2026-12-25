@@ -324,7 +324,7 @@
     /* Other skins that come up out of single mouths. While something is going on they are small, and the leader keeps most of it; at rest (0 to 1) they wander into one another. wild: how often. */
     function guests(t, lead, wild = 0, rest = 0) {
         return [0, 1, 2].map(i => {
-            const long = mix(3.4, 2.2, wild) * (1 + i * .23), at = t / long + i * .41, n = floor(at), k = at - n, late = hash(n, i) * .25, comes = hash(n, i + 5) < .45 + wild * .5 || rest > 0, a = hash(n, i + 9) * TAU, q = .35 + .4 * hash(n, i + 13), other = SKINS.filter(v => v !== lead), busy = i < 2 && comes ? [.13, .07][i] : 0;
+            const long = mix(3.4, 2.2, wild) * (1 + i * .23), at = t / long + i * .41, n = floor(at), k = at - n, late = hash(n, i) * .25, comes = hash(n, i + 5) < .45 + wild * .5, a = hash(n, i + 9) * TAU, q = .35 + .4 * hash(n, i + 13), other = SKINS.filter(v => v !== lead), busy = i < 2 && comes ? [.13, .07][i] : 0;
             return {skin: other[floor(hash(n, i + 17) * other.length)], x: q * cos(a), y: q * sin(a), z: sqrt(1 - q * q), size: mix(busy, .3 + .12 * i, rest) * smooth((k - late) / .28) * (1 - smooth((k - .76) / .24))};
         });
     }

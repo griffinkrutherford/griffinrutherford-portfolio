@@ -24,14 +24,14 @@
         ['#040a14', '#0a1c2c', '#123448', '#1f5262', '#38757c', '#629a96', '#98beb0', '#d2e2cc'],
         ['#0a0618', '#1a1038', '#301f60', '#4c3888', '#6e58ac', '#957fc8', '#beace0', '#e6dcf4'],
         ['#010103', '#04030a', '#080612', '#0e0a1c', '#151028', '#1e1836', '#2a2246', '#3a3058'], // where there is no face
-        ['#120806', '#34160e', '#62301a', '#94562a', '#c08444', '#deb06a', '#f0d49a', '#fcf0cc'], // wax
+        ['#04070e', '#0c1626', '#1a2c46', '#2c4868', '#46688c', '#6a8eae', '#98b8cc', '#d4e6ee'], // mirror tiles
         ['#0c0812', '#22142a', '#402446', '#623a5e', '#865674', '#a87a8c', '#caa4aa', '#ecd6d0'], // stretched
         ['#0c0a0a', '#1c1614', '#0c0a0a', '#0c0a0a', '#b8a888', '#cbbb98', '#dccea8', '#ece0bc'], // ink and paper
         ['#04100f', '#0a2a2c', '#145052', '#24787a', '#46a09a', '#7cc4b4', '#b4e0cc', '#e8fbee'], ['#0c0618', '#221240', '#40266c', '#643e98', '#8a62bc', '#b08cd6', '#d2b8ea', '#f2e6fb'], ['#16060a', '#3c1218', '#6c2628', '#a0443a', '#c86c50', '#e29a72', '#f2c69c', '#fdeccc'], // glass
         ['#08080c', '#121218', '#1c1c24', '#262730', '#31323c', '#3c3e49', '#474a56', '#525562'], // snow: no two steps of it are a flash apart
         ['#0e0c10', '#2a2628', '#4c4644', '#746b60', '#9c907c', '#c2b596', '#dfd3b2', '#f6eed2'] // shell
     ];
-    const WAX = 6, HIDE = 7, PAPER = 8, GLASS = 9, SNOW = 12, SHELL = 13;
+    const TILE = 6, HIDE = 7, PAPER = 8, GLASS = 9, SNOW = 12, SHELL = 13;
     /* Bands of fire. All are about equally bright, so that a band that passes does not flash. */
     const FLAMES = ['#c9502e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
     const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), word = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, dark = (c, k) => c.map(v => round(v * k));
@@ -42,14 +42,14 @@
     /* Its patterns: how many mirrors, how the pieces lie, how many rings, how fast they travel outward, and which colors (steps of the wheel; none: all of them). */
     const EYES = {
         rest: {n: 8, cut: 'star', rings: 3.2, go: .35, hues: null}, crowd: {n: 8, cut: 'star', rings: 3.4, go: .5, hues: [1, 11, 17, 3, 20]}, holes: {n: 2, cut: 'slit', rings: 3, go: .8, hues: [24, 25, 26]}, press: {n: 5, cut: 'petal', rings: 3, go: .45, hues: [20, 13, 4, 18]},
-        wood: {n: 1, cut: 'ring', rings: 4.4, go: .7, hues: [27, 28]}, wax: {n: 12, cut: 'star', rings: 5, go: 1.1, hues: null}, glass: {n: 6, cut: 'facet', rings: 3, go: .4, hues: [13, 17, 12, 18, 14, 16]}, nest: {n: 3, cut: 'spiral', rings: 4, go: .7, hues: [7, 4, 10, 5]}, snow: {n: 7, cut: 'torn', rings: 3.6, go: .5, hues: [12, 20, 7]}
+        wood: {n: 1, cut: 'ring', rings: 4.4, go: .7, hues: [27, 28]}, tiles: {n: 12, cut: 'star', rings: 5, go: 1.1, hues: null}, glass: {n: 6, cut: 'facet', rings: 3, go: .4, hues: [13, 17, 12, 18, 14, 16]}, nest: {n: 3, cut: 'spiral', rings: 4, go: .7, hues: [7, 4, 10, 5]}, snow: {n: 7, cut: 'torn', rings: 3.6, go: .5, hues: [12, 20, 7]}
     };
 
     /* ---------- The faces ---------- x to the right, y down, -1 to 1 */
     const LOOKS = [ // eyes: how far apart, how high, how wide and tall, how much they hang; mouth: how wide, how tall, how it bends, how high
         {ex: .36, ey: -.16, ew: .21, eh: .13, hang: .1, mw: .3, mh: .3, bend: -.1, long: 1}, {ex: .33, ey: -.12, ew: .2, eh: .17, hang: .34, mw: .24, mh: .38, bend: -.3, long: 1.12},
         {ex: .4, ey: -.2, ew: .25, eh: .1, hang: -.22, mw: .46, mh: .24, bend: .34, long: .92}, {ex: .3, ey: -.24, ew: .16, eh: .2, hang: 0, mw: .2, mh: .3, bend: 0, long: 1.18}, {ex: .42, ey: -.08, ew: .24, eh: .15, hang: .2, mw: .38, mh: .4, bend: -.18, long: .96},
-        {ex: .36, ey: -.34, ew: .24, eh: .15, hang: .75, mw: .22, mh: .56, bend: -.5, long: 1.2, my: .36}, {ex: .3, ey: -.4, ew: .2, eh: .2, hang: .5, mw: .3, mh: .5, bend: -.2, long: 1.2, my: .4}, // wax
+        {ex: .36, ey: -.34, ew: .24, eh: .15, hang: .75, mw: .22, mh: .56, bend: -.5, long: 1.2, my: .36}, {ex: .3, ey: -.4, ew: .2, eh: .2, hang: .5, mw: .3, mh: .5, bend: -.2, long: 1.2, my: .4}, // behind the tiles
         {ex: .37, ey: -.26, ew: .24, eh: .17, hang: .3, mw: .32, mh: .42, bend: -.1, long: 1, my: .4}, {ex: .34, ey: -.3, ew: .22, eh: .2, hang: -.2, mw: .4, mh: .36, bend: .2, long: 1, my: .42}, // pressed
         {ex: .4, ey: -.5, ew: .001, eh: .001, hang: 0, mw: .62, mh: .5, bend: 0, long: 1, my: .34}, // it has only the one eye
         {ex: .4, ey: -.3, ew: .24, eh: .2, hang: .3, mw: .42, mh: .42, bend: 0, long: 1, my: .42}]; // the one that is in its own mouth
@@ -153,11 +153,11 @@
                 }
                 return lit(light, p) * (1 - sunk * .5) - p.below * .1;
             },
-            /* Wax. In columns they run down over one another, and the longer they run the longer they are. */
-            wax(p) {
-                const {shade, mouth, lid} = tables, lon = Math.atan2(p.X, p.Z) / .86 + 8, col = floor(lon), x = (lon - col) * 2 - 1, run = p.Y * 1.02 - is.go * (.1 + .07 * hash(col, 1)) + hash(col, 2) * 9 + .1 * sin(x * 7 + col * 2) * (1 + sin(is.go * .5 + col)), row = floor(run), q = run - row, y = q ** .78 * 2 - 1, c = point(5 + (col + row & 1), x * .96, y);
-                p.ink = WAX; if (c < 0 || !shade[c]) return lit(.34 + .2 * sin(x * 9 + col), p); if (mouth[c] < 60 + 100 * is.voice) return .03; const eye = lid[c]; if (eye < 130) return eye < 95 ? .02 : lit(.2, p);
-                return lit(shade[c] / 255 * .94 + .16 * max(0, sin(x * 17 + y * 1.5 + col)) ** 6, p);
+            /* Mirrors, cold and square, in rows round the ball, with dark joints between them. In one of three somebody screams behind the glass. */
+            tiles(p) {
+                const {shade, mouth, lid} = tables, lat = (Math.asin(clamp(p.Y, -1, 1)) / PI + .5) * 11, row = floor(lat), many = max(3, round(20 * sin((row + .5) / 11 * PI))), lon = (Math.atan2(p.X, p.Z) / TAU + .5) * many, i = floor(lon), x = (lon - i) * 2 - 1, y = (lat - row) * 2 - 1, h = hash(i + 3, row * 7); p.ink = TILE;
+                if (max(abs(x), abs(y)) > .8) return .04; const edge = x < -.52 || y < -.52 ? .16 : x > .56 || y > .56 ? -.12 : 0, flat = .34 + .34 * h + edge;
+                if (h < .67 || edge) return lit(flat, p); const c = point(5 + (i & 1), x * 1.7, y * 1.7); return lit(c < 0 || !shade[c] ? flat : mouth[c] < 60 + 100 * is.voice || lid[c] < 130 ? .04 : .3 + shade[c] / 255 * .6, p);
             },
             /* One face with one eye. In its mouth a face, in whose mouth a face. One falls through them without end. */
             nest(p) {
@@ -243,7 +243,7 @@
                 let light = SKIN[wears](P); if (wears === 'wood' && now === wears && change < .9 && light < .2) { P.below = 0; light = SKIN[before](P); } // first the light lines come, and the old skin stays between them
                 const {ink, below} = P; if (P.hole) { out[at] = light > 0 ? inks[5 * 8 + 2] : 0; continue; }
                 light = (light - max(0, d2 - .8) * 1.9) * dim; // it is round: the rim is dark
-                if (ablaze && wears === 'wax') { const i = ((y + iy) / 3 | 0) * FW + ((x + ix) / 3 | 0); if (y + iy >= 0 && y + iy < H && x + ix >= 0 && x + ix < W) fire[i] = max(fire[i], burning * (170 + 80 * light) | 0); if (burning > .5 || dot + .5 < burning * 2) { const band = floor(a * 3 + y * .045 - go * 1.4 + 80) % 8; out[at] = hot[band * 8 + clamp(floor(3 - (1 - dim) * 4.4 + light / dim * (2.4 + dim) + dot), 0, 6)]; continue; } }
+                if (ablaze && wears === 'tiles') { const i = ((y + iy) / 3 | 0) * FW + ((x + ix) / 3 | 0); if (y + iy >= 0 && y + iy < H && x + ix >= 0 && x + ix < W) fire[i] = max(fire[i], burning * (170 + 80 * light) | 0); if (burning > .5 || dot + .5 < burning * 2) { const band = floor(a * 3 + y * .045 - go * 1.4 + 80) % 8; out[at] = hot[band * 8 + clamp(floor(3 - (1 - dim) * 4.4 + light / dim * (2.4 + dim) + dot), 0, 6)]; continue; } }
                 out[at] = (below ? deep : inks)[ink * 8 + clamp(floor(light * 7.7 + dot), 0, 7)];
             } }
             /* Flames that sweep over a place stay below what counts as a flash. */
@@ -310,7 +310,7 @@
         const buds = [0, 1, 2, 3].map(i => { const long = 8.5 + i * 1.7, at = t / long + i * .37, m = floor(at), q = at - m, off = calm ? 0 : smooth((q - .35) / .2) * (1 - smooth((q - .72) / .2)) * (hash(m, i) < .5 + wild * .4 ? 1 : .35), away = hash(m, i + 20) * TAU + t * .12, reach = 22 + 9 * sin(t * .4 + i * 2) + off * 40; return {x: cos(away) * reach, y: sin(away) * reach * .9, r: 11 + 3 * sin(t * .5 + i) + (1 - off) * 3}; });
         return {look, buds, turn: .3 + t * .1, tilt: .35 * sin(t * .28), voice: .5 + .45 * sin(t * .9) ** 2 + wild * .15, waver: .6 + wild * .2, long: 1 + (calm ? 0 : .05 * sin(t * 2.7) + .03 * sin(t * 4.3) * wild)};
     }
-    const SKINS = ['crowd', 'holes', 'press', 'wood', 'wax', 'glass', 'nest', 'snow'];
+    const SKINS = ['crowd', 'holes', 'press', 'wood', 'tiles', 'glass', 'nest', 'snow'];
     /* Other skins that come up out of single mouths. While something is going on they are small, and the leader keeps most of it; at rest (0 to 1) they wander into one another. wild: how often. */
     function guests(t, lead, wild = 0, rest = 0) {
         return [0, 1, 2].map(i => {

@@ -69,7 +69,7 @@
             const wait = max(1.2, o.warn + .3), hold = .75, t = o.t % (wait + hold + .35); if (t < dt * 1.5) { o.k = (o.k ?? -1) + 1; if (o.k >= 3) { o.t = o.length; return; } o.side = o.k ? (api.random() < .7 ? -o.side : o.side) : api.g.ship.x > 90 ? 1 : -1; }
             s.side = o.side; s.wave = {side: o.side, k: t / wait, front: max(0, t - wait) / hold}; const x = 90; if (t < wait) s.areas.push({kind: 'half', side: o.side, x, at: wait - t, end: wait - t + hold, of: wait}); else if (t < wait + hold) s.areas.push({kind: 'half', side: o.side, x, at: 0, end: wait + hold - t, hot: 'wave'}); else s.wave = null;
         }},
-        fire: {skin: 'wax', length: 9.5, moves: true, step(api, s, o, dt) {
+        fire: {skin: 'tiles', length: 9.5, moves: true, step(api, s, o, dt) {
             const R = 30; s.goR = 32; if (!o.pts) { const w = api.random() < .5 ? 1 : -1, low = api.random() < .5, y = low ? 214 : 186; o.way = w; const key = [[HOME.x, HOME.y], [90 - w * 54, 132], [90 - w * 52, y], [90, y + (low ? 4 : -4)], [90 + w * 52, y], [90 + w * 54, 132], [HOME.x, HOME.y]], pts = []; for (let i = 0; i < key.length - 1; i++) { const at = q => key[clamp(q, 0, key.length - 1)], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; for (let k = 0; k < 8; k++) { const u = k / 8, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3); pts.push([f(0), f(1)]); } } pts.push(key.at(-1)); o.pts = pts; o.trail = []; }
             const going = by(api, 5.6, 4.9, 4.4, 4), k = clamp((o.t - o.warn) / going), n = (o.pts.length - 1) * k, i = min(o.pts.length - 2, floor(n)), f = n - i, p = o.pts[i], q = o.pts[i + 1]; o.burn = ease(o.t / o.warn) * (1 - ease((o.t - o.warn - going) / .8)); s.burn = o.burn;
             if (o.t < o.warn) { s.embers = o.t / o.warn; const near = min(1, dt * 2.5); s.x += (HOME.x - s.x) * near; s.y += (HOME.y - s.y) * near; } if (k > 0) { s.x = p[0] + (q[0] - p[0]) * f; s.y = p[1] + (q[1] - p[1]) * f; }
@@ -131,7 +131,7 @@
     }
     /* ---------- Its end ---------- It cannot decide what it is. Behind it every world passes, its faces let go, its eye goes out ring by
        ring, the picture folds into where the eye was. Then the first world is there again as if nothing had been, and somebody turns it off. steps(n): how long each part takes with n worlds. */
-    const PASS = 1.1, steps = n => [['doubt', 2.2], ['worlds', n * PASS], ['out', 3], ['fold', 4.2], ['home', 2.4], ['off', 2.6], ['nothing', 3.4]], total = n => steps(n).reduce((v, [, d]) => v + d, 0), SKINS = ['press', 'holes', 'wood', 'nest', 'snow', 'glass', 'wax', 'crowd'];
+    const PASS = 1.1, steps = n => [['doubt', 2.2], ['worlds', n * PASS], ['out', 3], ['fold', 4.2], ['home', 2.4], ['off', 2.6], ['nothing', 3.4]], total = n => steps(n).reduce((v, [, d]) => v + d, 0), SKINS = ['press', 'holes', 'wood', 'nest', 'snow', 'glass', 'tiles', 'crowd'];
     function die(api, dt) {
         const {g, boss: b} = api, s = b.wake, n = s.worlds, e = s.end ||= {step: '', t: 0, k: 0, all: 0, gone: [], shed: 0}, {ship} = g; e.all += dt; s.age += dt; let at = e.all, now = 'nothing', long = 1;
         for (const [id, d] of steps(n)) { if (at < d || id === 'nothing') { now = id; long = d; break; } at -= d; } if (now !== e.step) { e.step = now; api.emit('end', s.x, s.y, 0, now); } e.t = at; e.k = clamp(at / long);

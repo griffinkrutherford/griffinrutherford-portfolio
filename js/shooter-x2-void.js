@@ -42,7 +42,8 @@
     /* Its patterns: how many mirrors, how the pieces lie, how many rings, how fast they travel outward, and which colors (steps of the wheel; none: all of them). */
     const EYES = {
         rest: {n: 8, cut: 'star', rings: 3.2, go: .35, hues: null}, crowd: {n: 8, cut: 'star', rings: 3.4, go: .5, hues: [1, 11, 17, 3, 20]}, holes: {n: 2, cut: 'slit', rings: 3, go: .8, hues: [24, 25, 26]}, press: {n: 5, cut: 'petal', rings: 3, go: .45, hues: [20, 13, 4, 18]},
-        wood: {n: 1, cut: 'ring', rings: 4.4, go: .7, hues: [27, 28]}, tiles: {n: 12, cut: 'star', rings: 5, go: 1.1, hues: null}, glass: {n: 6, cut: 'facet', rings: 3, go: .4, hues: [13, 17, 12, 18, 14, 16]}, nest: {n: 3, cut: 'spiral', rings: 4, go: .7, hues: [7, 4, 10, 5]}, snow: {n: 7, cut: 'torn', rings: 3.6, go: .5, hues: [12, 20, 7]}
+        wood: {n: 1, cut: 'ring', rings: 4.4, go: .7, hues: [27, 28]}, tiles: {n: 12, cut: 'star', rings: 5, go: 1.1, hues: null}, glass: {n: 6, cut: 'facet', rings: 3, go: .4, hues: [13, 17, 12, 18, 14, 16]}, nest: {n: 3, cut: 'spiral', rings: 4, go: .7, hues: [7, 4, 10, 5]}, snow: {n: 7, cut: 'torn', rings: 3.6, go: .5, hues: [12, 20, 7]},
+        whirl: {n: 5, cut: 'spiral', rings: 5, go: .8, hues: [14, 16, 18, 12]}, lock: {n: 4, cut: 'ring', rings: 5, go: .3, hues: [9, 15, 10, 14]}, windows: {n: 9, cut: 'petal', rings: 3.4, go: .3, hues: [4, 5, 13, 3]}, page: {n: 11, cut: 'torn', rings: 4, go: .4, hues: [13, 26, 14]}
     };
 
     /* ---------- The faces ---------- x to the right, y down, -1 to 1 */
@@ -208,6 +209,27 @@
             snow(p) {
                 const {shade, mouth, lid} = tables, c = point(7, p.u * 1.05 + .12 * sin(is.go * 1.3), p.v * 1.05), k = is.tick, there = c >= 0 && shade[c] > 0, open = there && (mouth[c] < 60 + 100 * is.voice || lid[c] < 150); p.ink = SNOW;
                 return hash(p.x >> (open ? 1 : 0), open ? p.y + k * 3 : there ? p.y - k : p.y) * .95 - (open ? .16 : 0) + (there ? .06 : 0);
+            },
+            /* All its faces run round and down into the middle, smaller and smaller. */
+            whirl(p) {
+                const {shade, mouth, lid} = tables, r = sqrt(p.u * p.u + p.v * p.v) + .02, l = Math.log(r) * 1.27, a = (Math.atan2(p.v, p.u) / TAU + 2) * 8 + l * 1.5 + is.go * .1, d = l + is.go * .24 + 40 + (floor(a) & 1) * .5, i = floor(a) % 8, j = floor(d), kind = 7 + ((i * 3 + j) & 1);
+                p.ink = [3, 2, 4][(i + j) % 3]; const c = point(kind, (a - floor(a)) * 2.1 - 1.05, (d - j) * -2.1 + 1.05); if (c < 0 || !shade[c]) return .05 + .1 * p.round; return lit(mouth[c] < 50 + 90 * is.voice || lid[c] < 130 ? .04 : .12 + shade[c] / 255 * .8, p) * (.45 + .55 * min(1, r * 1.6));
+            },
+            /* Rings in rings, each turning its own way, each with one opening. They never stand right. */
+            lock(p) {
+                const r = sqrt(p.u * p.u + p.v * p.v) * 6.4, k = floor(r), f = r - k, a = (Math.atan2(p.v, p.u) / TAU + 3 + is.go * (k & 1 ? -.05 : .04) * (1 + hash(k, 4)) + hash(k, 5)) % 1, wide = .5 / (k + 2); p.ink = k & 1 ? 1 : 13;
+                if (f < .16) return .03; if (a < wide) return p.hole = false, .02 + .12 * p.round; if (a < wide + .02 || a > .98) return .85; const tick = a * (k + 2) * 6 % 1 < .14 && f > .6; return lit(tick ? .1 : .34 + .22 * hash(k, 9) + (f < .34 ? .24 : f > .86 ? -.16 : 0), p);
+            },
+            /* A house at night. In some of its windows there is light, and in the light somebody stands and looks out. */
+            windows(p) {
+                const {shade, mouth, lid} = tables, y = Math.asin(clamp(p.Y, -1, 1)) * 3.1 + 9, j = floor(y), many = max(3, round(19 * sqrt(max(.03, 1 - ((j - 8.5) / 3.1 / 1.57) ** 2)))), x = (Math.atan2(p.X, p.Z) / TAU + .5) * many, i = floor(x), u = (x - i) * 2 - 1, v = (y - j) * 2 - 1, h = hash(i, j), on = smooth(sin(is.go * (.25 + .3 * h) + h * 40) * 2.4 + .1);
+                p.ink = 4; if (abs(u) > .66 || v < -.76 || v > .7) return (abs(u) < .84 && v > .7 && v < .88 ? .42 : .13 + .12 * p.round) + .03 * ((p.x + p.y) & 1); if (abs(u) > .56 || v < -.66 || v > .6) return .04;
+                const c = point(7 + (floor(h * 9) & 1), u * 1.5 + .3 * (h - .5), v * 1.35 - .25); if (c >= 0 && shade[c]) { if (on < .3 || mouth[c] < 40 + 80 * is.voice || lid[c] < 125) return on > .3 ? .02 : .07; p.ink = 11; return on * (.08 + shade[c] / 255 * .3); } p.ink = on > .3 ? 11 : 2; return .1 + on * .52;
+            },
+            /* A page written full. What it says does not matter: line by line it is crossed out. */
+            page(p) {
+                const y = p.v * 5.4 / (.55 + .45 * p.z) + 20.5, j = floor(y), v = y - j, x = p.u * 3.4 / (.55 + .45 * p.z) + 6 + hash(j, 1) * 3, word = floor(x), w = x - word, far = (is.go * .1 + hash(j, 2)) % 1, through = clamp(min(far * 3, (1 - far) * 6)) * 14; p.ink = PAPER;
+                if (hash(j, 6) < .6 && x < through && abs(v - .52 - .05 * sin(x * 5 + j)) < .09) return .02; if (w > .1 && w < .86 && v > .14 && v < .9) { const n = floor(x * 9), i = x * 9 - n, h = hash(n, j), top = h > .75 ? .16 : .36, foot = h < .2 ? .88 : .7; if (v > top && v < foot && (i < .3 || abs(v - (h * 7 % 1 > .5 ? top + .06 : foot - .06)) < .06)) return .1; } return .56 + .3 * p.round;
             }
         };
         /* One point of the iris: which color and how bright, as a place in the table. The pieces turn slowly, the colors travel from the pupil outward. */
@@ -320,7 +342,7 @@
         const buds = [0, 1, 2, 3].map(i => { const long = 8.5 + i * 1.7, at = t / long + i * .37, m = floor(at), q = at - m, off = calm ? 0 : smooth((q - .35) / .2) * (1 - smooth((q - .72) / .2)) * (hash(m, i) < .5 + wild * .4 ? 1 : .35), away = hash(m, i + 20) * TAU + t * .12, reach = 22 + 9 * sin(t * .4 + i * 2) + off * 40; return {x: cos(away) * reach, y: sin(away) * reach * .9, r: 11 + 3 * sin(t * .5 + i) + (1 - off) * 3}; });
         return {look, buds, turn: .3 + t * .1, tilt: .35 * sin(t * .28), voice: .5 + .45 * sin(t * .9) ** 2 + wild * .15, waver: .6 + wild * .2, long: 1 + (calm ? 0 : .05 * sin(t * 2.7) + .03 * sin(t * 4.3) * wild)};
     }
-    const SKINS = ['crowd', 'holes', 'press', 'wood', 'tiles', 'glass', 'nest', 'snow'];
+    const SKINS = ['crowd', 'holes', 'press', 'wood', 'tiles', 'glass', 'nest', 'snow', 'whirl', 'lock', 'windows', 'page'];
     /* Other skins that come up out of single mouths. While something is going on they are small, and the leader keeps most of it; at rest (0 to 1) they wander into one another. wild: how often. */
     function guests(t, lead, wild = 0, rest = 0) {
         return [0, 1, 2].map(i => {

@@ -3,7 +3,8 @@
  * Everything that can hurt is an AREA, and it is one from the moment it is announced: `at` seconds from now it hurts, `end` seconds from
  * now it is over. The rules hurt inside the areas whose time has come, the picture draws the outline of the others, and the pilot reads
  * the same list. So what is marked is what hits, and nothing hits that was not marked. Shots are announced by the line they will fly.
- *   disc {x, y, r}   box {x, y, x1, y1}   beam {x, y, a, b, w}: from a to b, w is half its width   way {pts, r}: along a path   half {side, x}
+ *   disc {x, y, r}   box {x, y, x1, y1}   beam {x, y, a, b, w}: from a to b, w is half its width   way, ink {pts, r}: along a path   half {side, x}
+ *   out {x, y, r}: all but the disc   gate {x, y, r, a, turn, g}: all round x, y that is farther than r, but for a lane that bends   arc: the same, only where r is
  * Each act has one skin, always the same. warn() is how long it is announced: longer when it comes for the first time, or beside another one.
  */
 (function (root, make) {
@@ -16,12 +17,16 @@
 
     /* ---------- Areas ---------- */
     const far = (px, py, x, y, a) => { const dx = px - x, dy = py - y, along = dx * cos(a) + dy * sin(a); return along < 0 ? hypot(dx, dy) : abs(dy * cos(a) - dx * sin(a)); };
+    const NEAR = 42, SPAN = 110, SLIM = 13, ARC = 3; // a gate begins at the skin; its lane has turned by `turn` when it is SPAN farther out, and is nowhere narrower than SLIM to each side
+    const laneAt = (o, d) => o.a + o.turn * (d - NEAR) / SPAN, laneWide = (o, d) => max(SLIM, o.g * d);
     /* How far a point is from an area; 0 or less is inside. */
     function gap(o, px, py) {
         if (o.kind === 'disc') return hypot(px - o.x, py - o.y) - o.r;
         if (o.kind === 'box') return max(o.x - px, px - o.x1, o.y - py, py - o.y1);
         if (o.kind === 'half') return o.side > 0 ? o.x - px : px - o.x;
-        if (o.kind === 'way') { let d = 999; for (let i = 0; i < o.pts.length; i++) d = min(d, hypot(px - o.pts[i][0], py - o.pts[i][1])); return d - o.r; }
+        if (o.kind === 'out') return o.r - hypot(px - o.x, py - o.y);
+        if (o.kind === 'gate' || o.kind === 'arc') { const d = hypot(px - o.x, py - o.y), lane = laneWide(o, d) - abs(turnOf(laneAt(o, d), atan2(py - o.y, px - o.x))) * d; return o.kind === 'arc' ? max(abs(d - o.r) - ARC, lane) : max(o.r - ARC - d, lane); }
+        if (o.kind === 'way' || o.kind === 'ink') { let d = 999; for (let i = 0; i < o.pts.length; i++) d = min(d, hypot(px - o.pts[i][0], py - o.pts[i][1])); return d - o.r; }
         const at = atan2(py - o.y, px - o.x), span = turnOf(o.a, o.b), into = turnOf(o.a, at); if (span && into * span > 0 && abs(into) < abs(span)) return -1; return min(far(px, py, o.x, o.y, o.a), far(px, py, o.x, o.y, o.b)) - o.w;
     }
 
@@ -86,9 +91,49 @@
             const {ship} = api.g, hold = .4, round_ = o.warn + hold + .35, t = o.t % round_; if (o.t > o.length - round_ && t < dt * 1.5) o.t = o.length;
             if (t < dt * 1.5) { const all = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const b = {x: i * 45, y: LOW - 6 + j * 32, x1: i * 45 + 45, y1: LOW + 26 + j * 32}; if (ship.x < b.x - 4 || ship.x > b.x1 + 4 || ship.y < b.y - 4 || ship.y > b.y1 + 4) all.push(b); } while (all.length > by(api, 4, 5, 6, 7)) all.splice(floor(api.random() * all.length), 1); o.tiles = all; o.k = (o.k || 0) + 1; o.jump = [clamp(90 + (api.random() - .5) * 90, 50, 130), 74 + api.random() * 30]; }
             if (t < o.warn + hold) for (const b of o.tiles) s.areas.push({kind: 'box', ...b, at: max(0, o.warn - t), end: o.warn + hold - t, of: o.warn, hot: 'tile'}); s.torn = t < o.warn ? .3 * t / o.warn : 1 - (t - o.warn) / (hold + .35); if (t >= o.warn && t - dt < o.warn) { s.x = o.jump[0]; s.y = o.jump[1]; api.emit('tear', s.x, s.y); }
+        }},
+        /* Something is let out at the bottom of the picture, and all of it runs there. Swim against it. */
+        drain: {skin: 'whirl', length: 20, step(api, s, o, dt) {
+            const {ship} = api.g, hold = by(api, 2.2, 2.4, 2.5, 2.6), round_ = o.warn + hold + .6, t = o.t % round_, r = by(api, 21, 23, 24, 25), pull = by(api, 40, 52, 62, 70);
+            if (t < dt * 1.5) {
+                o.k = (o.k ?? -1) + 1; if (o.k >= 3) { o.t = o.length; return; } const two = o.k > by(api, 9, 1, 1, 0) && s.acts.length < 2; let x, y, n = 0;
+                do { x = 36 + api.random() * 108; y = 182 + api.random() * 46; } while (n++ < 40 && hypot(x - ship.x, y - ship.y) < r + 14); o.pits = [[x, y]];
+                if (two) { n = 0; let u, v; do { u = 34 + api.random() * 112; v = 180 + api.random() * 50; } while (n++ < 60 && (hypot(u - x, v - y) < r * 2 + 34 || hypot(u - ship.x, v - ship.y) < r + 10)); if (n < 60) o.pits.push([u, v]); }
+            }
+            if (t < o.warn + hold) for (const [x, y] of o.pits) s.areas.push({kind: 'disc', x, y, r, at: max(0, o.warn - t), end: o.warn + hold - t, of: o.warn, hot: 'pit'});
+            const [x, y] = o.pits[0], k = o.flow = ease((t - o.warn + .25) / .5) * (1 - ease((t - o.warn - hold + .1) / .3)); s.eyeAt = atan2(y - s.y, x - s.x); s.flow = max(ease(t / o.warn) * .5, k) * (1 - ease((t - o.warn - hold) / .5)); s.pits = o.pits; if (t >= o.warn && t - dt < o.warn) api.emit('thud', x, y);
+            if (k > 0 && ship.dead <= 0) for (const [px, py] of o.pits) { const d = hypot(px - ship.x, py - ship.y) || 1, v = pull * k * clamp(1.3 - d / 140) * dt; if (d > 2) { ship.x += (px - ship.x) / d * v; ship.y = clamp(ship.y + (py - ship.y) / d * v, LOW, 246); } }
+        }},
+        /* Rings of a lock come off it. Each has one opening, and that turns while the ring grows: the lane bends. */
+        gates: {skin: 'lock', length: 30, still: true, step(api, s, o, dt) {
+            const many = by(api, 3, 4, 5, 6), every = by(api, 2.3, 2, 1.8, 1.6), v = by(api, 46, 54, 60, 65), g = by(api, .23, .2, .18, .165); o.rings ||= []; o.sent ??= 0; if (!o.sent) { o.x = s.x; o.y = s.y; o.side = api.g.ship.x > 90 ? -1 : 1; }
+            if (o.sent < many && o.t >= o.sent * every) { const goes = DOWN + o.side * (.1 + api.random() * .3), turn = (api.random() < .5 ? -1 : 1) * (.2 + api.random() * .28); o.rings.push({t: 0, a: goes - turn, turn}); o.sent++; o.side = api.random() < .8 ? -o.side : o.side; }
+            for (const q of o.rings) { q.t += dt; q.r = NEAR + v * max(0, q.t - o.warn); } o.rings = o.rings.filter(q => q.r < 190); if (o.sent >= many && !o.rings.length) { o.t = o.length; return; }
+            const next = o.rings.filter(q => q.r < 150); o.rings.forEach(q => { const all = {x: o.x, y: o.y, r: q.r, a: q.a, turn: q.turn, g, v}; s.areas.push({kind: 'gate', ...all, at: max(.01, o.warn - q.t + (66 - NEAR) / v), end: 3, of: o.warn + (66 - NEAR) / v, order: max(0, next.indexOf(q))}); if (q.t > o.warn) s.areas.push({kind: 'arc', ...all, at: 0, end: 3, hot: 'arc'}); });
+            if (next[0]) { const to = next[0].a + next[0].turn; o.a = (o.a ?? to) + turnOf(o.a ?? to, to) * min(1, dt * 3); s.eyeAt = o.a; }
+        }},
+        /* The light goes out, but for one window; it wanders, and whoever stays in it is safe. */
+        lamp: {skin: 'windows', length: 10.5, step(api, s, o, dt) {
+            const r = by(api, 31, 29, 27, 26), v = by(api, 24, 33, 41, 48), STEP = .1, x0 = 32, x1 = 148, y0 = 178, y1 = 226, away = o.length - .9;
+            if (!o.pts) { // the whole way is known from the start
+                let x = clamp(api.g.ship.x, x0, x1), y = clamp(api.g.ship.y, y0, y1), a = x > 90 ? PI : 0, to = null, slow = 0; o.pts = [];
+                for (let t = 0; t < o.length + 3; t += STEP) { o.pts.push([x, y]); if (t < o.warn + .3) continue; if (!to || hypot(to[0] - x, to[1] - y) < 14) { const w = to ? to[0] > 90 ? -1 : 1 : x > 90 ? -1 : 1; to = [90 + w * (14 + api.random() * 44), y0 + api.random() * (y1 - y0)]; } slow = min(1, slow + STEP / .8); a += clamp(turnOf(a, atan2(to[1] - y, to[0] - x)), -.3, .3); x = clamp(x + cos(a) * v * slow * STEP, x0, x1); y = clamp(y + sin(a) * v * slow * STEP, y0, y1); }
+            }
+            const where = t => { const n = max(0, t) / STEP, i = min(o.pts.length - 2, floor(n)), f = min(1, n - i), [p, q] = [o.pts[i], o.pts[i + 1]]; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; }, [x, y] = where(o.t), ahead = WARN[api.level] + .15;
+            s.night = ease(o.t / o.warn) * (1 - ease((o.t - away) / .8)); s.lamp = {x, y, r, on: o.t > o.warn, next: o.t < away - .3 ? Array.from({length: 9}, (_, i) => where(o.t + (i + 1) * .22)) : []}; const [u, w] = where(o.t + 1); s.eyeAt = atan2(w - s.y, u - s.x);
+            if (o.t < away) { s.areas.push({kind: 'out', x, y, r, at: max(0, o.warn - o.t), end: away - o.t, of: o.warn, hot: 'dark'}); for (let i = 1; i <= 5; i++) { const at = ahead * i / 5; if (o.t + at > away) break; const [x, y] = where(o.t + at); s.areas.push({kind: 'out', x, y, r, at: max(at, o.warn - o.t), end: 1, of: o.warn, rest: true, order: 1}); } }
+        }},
+        /* It crosses out where one has been, the same way and as fast. */
+        scrawl: {skin: 'page', length: 9.6, step(api, s, o, dt) {
+            const {ship} = api.g, late = o.warn + .45, many = by(api, 1, 2, 2, 3), next = by(api, .8, .8, .7, .45), r = by(api, 8, 8, 9, 9), EACH = .05, far = late + (many - 1) * next; o.log ||= []; if (ship.dead <= 0 && (!o.log.length || o.t - o.log.at(-1).t >= EACH - 1e-6)) o.log.push({x: ship.x, y: ship.y, t: o.t}); while (o.log.length && o.t - o.log[0].t > far + .5) o.log.shift();
+            const left = o.length - o.t, heads = []; for (let i = 0; i < many; i++) { const t = o.t - late - i * next; if (t < 0) continue; let k = o.log.findIndex(p => p.t >= t); if (k < 0) k = o.log.length - 1; const q = o.log[k], p = o.log[max(0, k - 1)], f = q.t > p.t ? clamp((t - p.t) / (q.t - p.t)) : 0, jump = hypot(q.x - p.x, q.y - p.y) > 20; heads.push({x: jump ? p.x : p.x + (q.x - p.x) * f, y: jump ? p.y : p.y + (q.y - p.y) * f}); }
+            for (const h of heads) s.areas.push({kind: 'disc', x: h.x, y: h.y, r, at: 0, end: left, hot: 'scrawl'}); s.scrawl = {log: o.log, now: o.t, late, next, heads};
+            let part = null, at = 0; for (const p of o.log) { const age = o.t - p.t; let due = 9; for (let i = 0; i < many; i++) if (late + i * next >= age) { due = late + i * next - age; break; } if (due > left) { part = null; continue; } if (!part || abs(due - at) > .25) { if (part) part.pts.push([p.x, p.y]); part = {kind: 'ink', pts: [], r, at: max(.01, due), end: left, of: late, order: 1}; at = due; s.areas.push(part); } part.pts.push([p.x, p.y]); part.at = min(part.at, max(.01, due)); }
+            const look = heads[0] || o.log[0]; if (look) { const a = atan2(look.y - s.y, look.x - s.x); o.a = (o.a ?? a) + turnOf(o.a ?? a, a) * min(1, dt * 5); s.eyeAt = o.a; }
         }}
     };
-    const KEYS = Object.keys(ACTS), BESIDE_OF = {laser: ['spray'], wave: ['spray'], fire: [], glass: ['spray'], faces: [], glitch: ['spray'], spray: ['glass'], bounce: []};
+    const KEYS = Object.keys(ACTS), BESIDE_OF = {laser: ['spray'], wave: ['spray'], fire: [], glass: ['spray'], faces: [], glitch: ['spray'], spray: ['glass'], bounce: [], drain: ['spray'], gates: [], lamp: [], scrawl: ['glass']};
+    const LATER = {drain: .55, scrawl: .5}; // these two become pairs only when it is weak
 
     /* What its shots do on their own: glass stops, turns, shows its line and leaves; a face looks where it will go, swells and goes. */
     function mind(api, s, dt) {
@@ -106,26 +151,26 @@
         }
     }
 
-    const fresh = seed => ({x: HOME.x, y: HOME.y, r: 42, goR: 42, age: 0, rest: 1.6, acts: [], bag: [], did: '', met: {}, areas: [], lines: [], seed, lead: 'crowd', before: 'crowd', grow: 1, out: 0, end: null, worlds: 0, second: null, spin: 0, squash: 0, bend: 0, lean: 0, flat: {x: 0, y: 0, k: 0}, side: 1, wave: null, burn: 0, embers: 0, trail: [], torn: 0, eyeAt: null, load: 0, wild: 0, dim: 0, sway: 0, wasX: HOME.x, wasY: HOME.y, struck: 0, hit: null, why: '', near: {x: 0, y: 0, hue: 0}, play: {lead: 'crowd', side: 0, second: '', until: 0, health: 1, step: '', t: 0}});
+    const fresh = seed => ({x: HOME.x, y: HOME.y, r: 42, goR: 42, age: 0, rest: 1.6, acts: [], bag: [], did: '', met: {}, areas: [], lines: [], seed, lead: 'crowd', before: 'crowd', grow: 1, out: 0, end: null, worlds: 0, second: null, spin: 0, squash: 0, bend: 0, lean: 0, flat: {x: 0, y: 0, k: 0}, side: 1, wave: null, burn: 0, embers: 0, trail: [], torn: 0, flow: 0, pits: [], night: 0, lamp: null, scrawl: null, eyeAt: null, load: 0, wild: 0, dim: 0, sway: 0, wasX: HOME.x, wasY: HOME.y, struck: 0, hit: null, why: '', near: {x: 0, y: 0, hue: 0}, play: {lead: 'crowd', side: 0, second: '', until: 0, health: 1, step: '', t: 0}});
     function begin(api, s, id, extra = 0) { const first = !s.met[id]; s.met[id] = true; const o = {id, t: 0, warn: WARN[api.level] + (first ? FIRST : 0) + extra, length: ACTS[id].length}; s.acts.push(o); return o; }
     /* From a bag; what is new comes alone. When it is weak, a second one may come beside. */
     function choose(api, s) {
-        if (!s.bag.length) s.bag = [...KEYS]; let k = floor(api.random() * s.bag.length); if (s.bag[k] === s.did) k = (k + 1) % s.bag.length; const id = s.bag.splice(k, 1)[0], first = !s.met[id]; s.did = id; const beside = BESIDE_OF[id].filter(v => s.met[v]), both = !first && beside.length && s.wild > by(api, .8, .6, .45, .3);
+        if (!s.bag.length) s.bag = [...KEYS]; let k = floor(api.random() * s.bag.length); if (s.bag[k] === s.did) k = (k + 1) % s.bag.length; const id = s.bag.splice(k, 1)[0], first = !s.met[id]; s.did = id; const beside = BESIDE_OF[id].filter(v => s.met[v]), both = !first && beside.length && s.wild > max(by(api, .8, .6, .45, .3), LATER[id] || 0);
         begin(api, s, id, both ? BESIDE : 0); s.before = s.lead; s.lead = ACTS[id].skin; s.grow = s.before === s.lead ? 1 : 0; s.later = both ? {id: beside[floor(api.random() * beside.length)], in: .4} : null;
     }
     function step(api, s, dt) {
-        const {ship} = api.g; s.age += dt; s.areas.length = 0; s.goR = 42; s.eyeAt = null; s.aim = null; s.wave = null; s.burn = 0; s.embers = 0; s.trail = []; s.torn = 0;
+        const {ship} = api.g; s.age += dt; s.areas.length = 0; s.goR = 42; s.eyeAt = null; s.aim = null; s.wave = null; s.burn = 0; s.embers = 0; s.trail = []; s.torn = 0; s.flow = 0; s.night = 0; s.lamp = s.scrawl = null;
         if (!s.acts.length) { s.rest -= dt; if (s.rest <= 0) choose(api, s); }
         else if (s.later && (s.later.in -= dt) <= 0) { begin(api, s, s.later.id, BESIDE); s.second = {skin: ACTS[s.later.id].skin, x: s.x > 90 ? -.8 : .8, y: .6, k: 0}; s.later = null; }
         const lead = s.acts[0]; if (lead) s.grow = min(1, s.grow + dt / lead.warn); if (s.second?.leaves) { s.second.k -= dt / .7; if (s.second.k <= 0) s.second = null; } else if (s.second) s.second.k = min(1, s.second.k + dt / 1); // it goes as it came: gone at once is a flash
         let moved = false; for (const o of s.acts) { o.t += dt; const def = ACTS[o.id]; if (def.moves) moved = true; def.step(api, s, o, dt); if (o.id === 'laser' || o.id === 'fire') murmur(api, s, o, dt, by(api, 2.6, 2, 1.5, 1.1) * (o.id === 'fire' ? 1.7 : 1)); mouths(api, s, o, dt); if (def.moves) moved = o.t > o.warn; }
-        const ended = s.acts.filter(o => o.t < o.length); if (ended.length < s.acts.length) { if (!ended.length) { s.rest = by(api, 2.1, 1.7, 1.4, 1.2) - s.wild * .4; if (s.second) s.second.leaves = true; } s.acts = ended; }
+        const ended = s.acts.filter(o => o.t < o.length); if (ended.length < s.acts.length) { if (!ended.length) { s.rest = by(api, 2.1, 1.7, 1.4, 1.2) - s.wild * .6; if (s.second) s.second.leaves = true; } s.acts = ended; }
         if (!moved && !s.acts.some(o => ACTS[o.id].still)) { const x = HOME.x + 9 * sin(s.sway * .28), y = HOME.y + 3 * sin(s.sway * .4), k = min(1, dt * (s.acts[0]?.id === 'bounce' || s.acts[0]?.id === 'fire' ? 0 : .7)); s.sway += dt; s.x += (x - s.x) * k; s.y += (y - s.y) * k; }
         s.r += (s.goR - s.r) * min(1, dt * 5); s.bend += (-s.squash * 210 - s.bend * 9) * dt; s.squash += s.bend * dt; s.flat.k = max(0, s.flat.k - dt * 2.2); const fast = hypot(s.x - s.wasX, s.y - s.wasY) / dt; s.wasX = s.x; s.wasY = s.y; s.dim += (max(moved ? 1 : 0, clamp(fast / 14 - .3), s.areas.some(o => o.kind === 'way') ? 1 : 0, lead && s.grow < 1 ? .6 : s.lead === 'glass' ? .5 : s.acts.length > 1 ? .4 : lead ? 0 : .35) - s.dim) * min(1, dt * (moved ? 8 : 4)); // what rushes past must be dark, or it flashes
         s.load = s.acts.reduce((v, o) => max(v, o.load || 0), 0); mind(api, s, dt);
         Object.assign(s.play, {lead: s.lead, side: s.wave ? s.side : 0, second: s.second && !s.second.leaves ? s.second.skin : '', until: lead ? max(0, lead.warn - lead.t) : 0, health: 1 - s.wild});
         /* What has hit stays to be seen for a moment. */
-        const struck = ship.dead > 0 ? 2 : ship.safe > 1.2 ? 1 : 0; if (struck > s.struck) s.hit = {...(s.why && s.areas.find(o => o.hot === s.why) || {...s.near, shot: true}), for: .9}; s.struck = struck; if (s.hit && (s.hit.for -= dt) <= 0) s.hit = null; s.why = '';
+        const struck = ship.dead > 0 ? 2 : ship.safe > 1.2 ? 1 : 0; if (struck > s.struck) s.hit = {...(s.why && s.areas.find(o => o.hot === s.why) || {...s.near, shot: true}), for: .9, px: ship.x, py: ship.y}; s.struck = struck; if (s.hit && (s.hit.for -= dt) <= 0) s.hit = null; s.why = '';
         let near = 30; s.near.hue = 0; for (const b of api.g.bullets) if (b.on) { const d = hypot(b.x - ship.x, b.y - ship.y); if (d < near) { near = d; Object.assign(s.near, {x: b.x, y: b.y, a: b.a, hue: b.hue, size: b.size, u: b.u, n: b.n, v: b.v}); } }
         if (ship.dead <= 0) { const orb = 2; if (hypot(ship.x - s.x, ship.y - s.y) < s.r * .9 + orb) { s.why = 'body'; api.struck(); } else for (const o of s.areas) if (o.at <= 0 && gap(o, ship.x, ship.y) < orb - .5) { s.why = o.hot; api.struck(); break; } }
     }
@@ -135,7 +180,7 @@
     function die(api, dt) {
         const {g, boss: b} = api, s = b.wake, n = s.worlds, e = s.end ||= {step: '', t: 0, k: 0, all: 0, gone: [], shed: 0}, {ship} = g; e.all += dt; s.age += dt; let at = e.all, now = 'nothing', long = 1;
         for (const [id, d] of steps(n)) { if (at < d || id === 'nothing') { now = id; long = d; break; } at -= d; } if (now !== e.step) { e.step = now; api.emit('end', s.x, s.y, 0, now); } e.t = at; e.k = clamp(at / long);
-        if (e.all <= dt * 1.5) { s.acts = []; s.areas.length = s.lines.length = 0; s.second = null; s.hit = null; s.burn = s.torn = s.load = 0; s.wave = null; s.eyeAt = s.aim = null; s.trail = []; g.safety = true; g.checkpoint = null; }
+        if (e.all <= dt * 1.5) { s.acts = []; s.flow = s.night = 0; s.lamp = s.scrawl = null; s.areas.length = s.lines.length = 0; s.second = null; s.hit = null; s.burn = s.torn = s.load = 0; s.wave = null; s.eyeAt = s.aim = null; s.trail = []; g.safety = true; g.checkpoint = null; }
         ship.safe = 2; ship.dead = 0; ship.y += (min(ship.y, 236) - ship.y) * dt; const near = .5 * min(1, e.all / 2); s.x += (HOME.x - s.x) * near * dt; s.y += (112 - s.y) * near * dt;
         const through = now === 'doubt' ? 0 : now === 'worlds' ? e.k : 1, skin = SKINS[min(7, floor(through * 8))]; if (skin !== s.lead) { s.before = s.lead; s.lead = skin; s.grow = 0; } s.grow = min(1, s.grow + dt / 1.6);
         s.r += ((now === 'doubt' ? 42 : now === 'fold' ? 24 - 21 * ease(e.k * 1.6 - .6) : 42 - 18 * through) - s.r) * min(1, dt * (now === 'fold' ? 5 : 2)); s.squash += ((now === 'doubt' ? .08 * sin(e.t * 2.4) : 0) - s.squash) * min(1, dt * 5); s.dim += ((now === 'doubt' ? 1 : .35) - s.dim) * min(1, dt * (now === 'doubt' ? 9 : 1.2)); s.wild = .4 * (1 - through); s.flat.k = 0;
@@ -146,10 +191,11 @@
     /* ---------- The boss ---------- */
     /* Where nothing is announced: this is all the pilot knows of what comes, and it is all that a player is told. */
     function shelter(g) {
-        const s = g.boss.wake, {ship} = g; let best = 1e9, bx = ship.x, by_ = ship.y;
+        const s = g.boss.wake, {ship} = g; let best = 1e9, bx = ship.x, by_ = ship.y; const ink = s.scrawl ? s.areas.filter(o => o.kind === 'ink' && o.at < 1.1 || o.hot === 'scrawl').flatMap(o => o.pts ? o.pts.filter((_, i) => !(i & 1)).map(([x, y]) => [x, y, o.at]) : [[o.x, o.y, 0]]) : null;
         for (let y = LOW + 4; y <= 244; y += 10) for (let x = 11; x <= 169; x += 7) {
             let cost = hypot(x - ship.x, y - ship.y) * .16 + abs(x - 90) * .03 + max(0, 34 + s.r - hypot(x - s.x, y - s.y)) * 1.2;
             for (const o of s.areas) { if (o.at > 1.9) continue; const d = gap(o, x, y); if (d < 5) cost += 90 / (.35 + o.at); else if (d < 14) cost += (14 - d) * 2.6; }
+            if (ink) { cost += max(0, abs(x - 90) - 48) * .35 + max(0, abs(y - 202) - 26) * .35; const l = hypot(x - ship.x, y - ship.y); for (let q = 8; q < min(l, 70); q += 8) { const u = ship.x + (x - ship.x) * q / l, v = ship.y + (y - ship.y) * q / l; for (const [a, b, at] of ink) if (abs(a - u) < 12 && abs(b - v) < 12 && abs(at - q / 120) < .5) { cost += 26; break; } } } // what is crossed out lies in the way, too
             for (const l of s.lines) if (l.at < 1.1) { const d = far(x, y, l.x, l.y, l.a) - (l.w || 2); if (d < 4) cost += 16; else if (d < 9) cost += 3; }
             for (const o of s.acts) if (o.mouths) for (const m of o.mouths) { const d = far(x, y, s.x, s.y, m.a); if (d < 6) cost += 9; }
             if (cost < best) { best = cost; bx = x; by_ = y; }
@@ -157,10 +203,10 @@
         return {worth: 420, x: bx, y: by_};
     }
     function boss(look) {
-        const heart = {id: 'heart', x: 0, y: 0, w: 70, h: 70, weak: true}, WEAR = [.9, 1.05, 1.3, 1.65];
+        const heart = {id: 'heart', x: 0, y: 0, w: 70, h: 70, weak: true}, WEAR = [.83, 1, 1.28, 1.75];
         return {
             id: 'x3', name: 'Void', line: 'There was somebody in there.', w: 60, h: 60, enter: 4, trick: true, slow: true, whole: true, fills: () => true, cue: b => { const now = b.wake?.end?.step; return now === 'off' || now === 'nothing' ? 'off' : now === 'home' ? 'w1' : 'x3'; },
-            move(t, phase, out) { out.x = HOME.x; out.y = HOME.y; }, phases: [{hp: 460, parts: [heart], attacks: [{id: 'void', tell: 1, length: 1e6, rest: 1, step() {}}]}],
+            move(t, phase, out) { out.x = HOME.x; out.y = HOME.y; }, phases: [{hp: 690, parts: [heart], attacks: [{id: 'void', tell: 1, length: 1e6, rest: 1, step() {}}]}],
             start(api) { const {g} = api; api.boss.wake = Object.assign(fresh(api.random()), {worlds: api.worlds.length}); api.boss.off = false; g.outcome = ''; g.safety = false; g.checkpoint = {id: g.stage.id, part: 0, score: g.score, danced: 0}; }, shelter,
             dies: b => total(b.wake.worlds), die,
             steer(api, phase, out, dt) {
@@ -173,6 +219,9 @@
                 const s = g.boss.wake; if (!s) return; danger(s.x, s.y, 0, 0, s.r * .9, s.r * .9, 900);
                 for (const o of s.areas) {
                     if (o.at > .9) continue; if (o.kind === 'disc') danger(o.x, o.y, 0, 0, o.r, o.r, 900); else if (o.kind === 'box') danger((o.x + o.x1) / 2, (o.y + o.y1) / 2, 0, 0, (o.x1 - o.x) / 2, (o.y1 - o.y) / 2, 900); else if (o.kind === 'half') danger(o.side > 0 ? 135 : 45, 200, 0, 0, 45, 60, 900);
+                    else if (o.kind === 'ink') for (let i = 0; i < o.pts.length; i += 2) danger(o.pts[i][0], o.pts[i][1], 0, 0, o.r, o.r, 900);
+                    else if (o.kind === 'out') { if (o.at < .4) for (let y = 150; y < 254; y += 10) for (let x = 5; x < W; x += 10) if (gap(o, x, y) < 0) danger(x, y, 0, 0, 5, 5, 900); }
+                    else if (o.kind === 'gate') continue; else if (o.kind === 'arc') { const {v} = o, w = o.turn * v / SPAN; for (let a = .2; a < 2.95; a += 7 / o.r) { const x = o.x + cos(a) * o.r, y = o.y + sin(a) * o.r; if (y > 100 && x > 0 && x < W && gap(o, x, y) < 0) danger(x, y, cos(a) * v - sin(a) * o.r * w, sin(a) * v + cos(a) * o.r * w, ARC + 1, ARC + 1, 900); } }
                     else if (o.kind === 'way') { for (const [x, y] of o.pts) if (y > 110 && (!o.along || hypot(x - s.x, y - s.y) < 80)) danger(x, y, 0, 0, o.r * .8, o.r * .8, 900); }
                     else { const n = 1 + floor(abs(turnOf(o.a, o.b)) / .06); for (let i = 0; i <= n; i++) { const a = o.a + turnOf(o.a, o.b) * i / n; for (let q = 50; q < 210; q += 9) { const y = o.y + sin(a) * q; if (y > 140 && y < 262) danger(o.x + cos(a) * q, y, 0, 0, o.w, o.w, 900); } } }
                 }
@@ -182,5 +231,5 @@
             draw(ctx, b, t, calm) { look?.draw(ctx, b, t, calm); }, over(ctx, b, t, calm) { look?.over(ctx, b, t, calm); }, top(ctx, b) { look?.top(ctx, b); }, eye: () => look?.eye() || null, shard(ctx, q, b) { look?.shard(ctx, q, b); }, bar: (ctx, b, color, t, calm) => look ? (look.bar(ctx, b, t, calm), true) : false
         };
     }
-    return {ACTS, KEYS, PASS, steps, total, boss, shelter, HOME, WARN, SHOT, SHARD, FACE, LOW, FLOOR, fresh, step, gap, rim, clamp, ease, turnOf};
+    return {ACTS, KEYS, PASS, steps, total, boss, shelter, HOME, WARN, SHOT, SHARD, FACE, LOW, FLOOR, fresh, step, gap, laneAt, laneWide, rim, clamp, ease, turnOf};
 });

@@ -113,8 +113,8 @@ dialog[data-view="cabinet"]:has(:is(.maze-stage, .kv-stage):focus-visible) .arca
 /* Nothing stands beside the machine or over its glass; Luna's card is on the full screen. */
 dialog[data-view="cabinet"] .luna-card { display: none !important; }
 /* aMAZEment on an upright phone: a taller glass, and the game's near view in it (js/maze-camera.js). */
-[data-view="cabinet"][data-tall] > .maze-panel > .maze-stage { inset: var(--glass-top) auto auto var(--glass-left); overflow: hidden; }
-[data-view="cabinet"][data-tall] > .maze-panel > .maze-around { display: none; } /* the machine is what stands around it */
+[data-view="cabinet"][data-tall] > .maze-panel > .maze-stage { inset: var(--glass-top) auto auto var(--glass-left); z-index: auto; translate: none !important; overflow: hidden; } /* no layer of its own: the rows of the screen blend with the streets behind them */
+[data-view="cabinet"][data-tall] > .maze-panel > .maze-around { z-index: 0; margin: var(--glass-top) 0 0 var(--glass-left); } /* the streets next door fill the rest of the glass */
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-signs { left: var(--glass-left); top: var(--glass-top); z-index: 3; }
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-map { z-index: 3; left: calc(var(--glass-left) + 6px); right: auto; top: auto; bottom: calc(100% - var(--glass-top) - var(--glass-high) + 6px); }
 [data-view="cabinet"][data-tall] > .maze-panel > .maze-map.is-right, [data-view="cabinet"][data-tall]:not([data-near]) > .maze-panel > .maze-map { left: auto; right: calc(100% - var(--glass-left) - var(--glass-wide) + 6px); }

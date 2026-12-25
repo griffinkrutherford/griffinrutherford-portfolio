@@ -766,6 +766,8 @@
         ui.canvas.style.left = `${x}px`; ui.canvas.style.top = `${y}px`; ui.canvas.style.translate = '';
         for (const [name, v] of [['--maze-x', x + w / 2], ['--maze-y', y + h / 2], ['--maze-top', y], ['--line-low', above]]) ui.stage.style.setProperty(name, `${v}px`);
         view.surround(ui.around, width, height, x, y);
+        const {style} = ui.around, px = side => parseFloat(style[side]); // inside its machine the town ends where the glass does
+        style.clipPath = ui.dialog.dataset.view ? `inset(${-px('top')}px ${px('left') + px('width') - width}px ${px('top') + px('height') - height}px ${-px('left')}px)` : '';
     }
     /* The panel, its numbers and its plates start on whole device pixels too. */
     function tidy() { const snap = window.Arcade?.pixels?.snap; if (snap) for (const node of [ui.stage.parentElement, ui.stage, ui.stage.parentElement.querySelector('.maze-stats'), ui.ready, ui.boss, ui.overlay]) snap(node); view.settle(); }

@@ -28,15 +28,15 @@ const fs=require('node:fs');
  const check=async(page,game,label)=>{
   const {dialog,canvas,size:[w,h]}=GAMES[game];
   const seen=await page.evaluate(([dialog,canvas])=>{const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.width,b.height];},d=document.querySelector(dialog),c=document.querySelector(canvas),shown=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden',side=d.querySelector('.maze-hud, .kv-side');
-   return {canvas:box(c),picture:box(d.querySelector('.arcade-booth img')),ratio:devicePixelRatio,line:box(side),dark:box(d.querySelector('.arcade-dark')),says:!!side.querySelector('.arcade-says:not([hidden])'),words:[...side.querySelectorAll('dd, .arcade-says:not([hidden])')].filter(shown).map(e=>({text:e.textContent,box:box(e)})),buttons:[...side.querySelectorAll('button')].filter(shown).map(e=>({act:e.dataset.act||'view',name:(e.getAttribute('aria-label')||e.textContent).trim(),box:box(e)})),width:innerWidth,height:innerHeight};},[dialog,canvas]);
-  const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),game),k=seen.canvas[2]*seen.ratio/w;
-  assert(k>=1&&Math.abs(k-Math.round(k))<.02,`${label}: whole pixels, not ${k}`);assert(Math.abs(seen.canvas[3]*seen.ratio/h-k)<.02,`${label}: square pixels`);
+   return {canvas:box(c),picture:box(d.querySelector('.arcade-booth img')),ratio:devicePixelRatio,line:box(side),dark:box(d.querySelector('.arcade-dark')),wide:c.width,high:c.height,tall:d.hasAttribute('data-tall'),says:!!side.querySelector('.arcade-says:not([hidden])'),words:[...side.querySelectorAll('dd, .arcade-says:not([hidden])')].filter(shown).map(e=>({text:e.textContent,box:box(e)})),buttons:[...side.querySelectorAll('button')].filter(shown).map(e=>({act:e.dataset.act||'view',name:(e.getAttribute('aria-label')||e.textContent).trim(),box:box(e)})),width:innerWidth,height:innerHeight};},[dialog,canvas]);
+  const sheet=await page.evaluate(id=>fetch(`images/arcade/${id}/cabinet.json`).then(r=>r.json()),game),k=seen.canvas[2]*seen.ratio/seen.wide;assert(seen.tall||seen.wide===w&&seen.high===h,`${label}: ${seen.wide} by ${seen.high} dots`);
+  assert(k>=1&&Math.abs(k-Math.round(k))<.02,`${label}: whole pixels, not ${k}`);assert(Math.abs(seen.canvas[3]*seen.ratio/seen.high-k)<.02,`${label}: square pixels`);
   for(const v of seen.canvas.slice(0,2))assert(Math.abs(v*seen.ratio-Math.round(v*seen.ratio))<.05,`${label}: on the display's own pixels, not ${v}`);
-  const box=sheet.close.box,metre=seen.picture[2]/box[2],glass=[seen.picture[0]+(-sheet.screen[0]/2-box[0])*metre,seen.picture[1]+(-sheet.screen[1]/2-box[1])*metre,sheet.screen[0]*metre,sheet.screen[1]*metre];
+  const box=sheet.close.box,metre=seen.picture[2]/box[2],glass=seen.tall?seen.dark:[seen.picture[0]+(-sheet.screen[0]/2-box[0])*metre,seen.picture[1]+(-sheet.screen[1]/2-box[1])*metre,sheet.screen[0]*metre,sheet.screen[1]*metre];
   const inside=(a,b,slack=1)=>a[0]>=b[0]-slack&&a[1]>=b[1]-slack&&a[0]+a[2]<=b[0]+b[2]+slack&&a[1]+a[3]<=b[1]+b[3]+slack,over=(a,b)=>a[0]<b[0]+b[2]-.5&&b[0]<a[0]+a[2]-.5&&a[1]<b[1]+b[3]-.5&&b[1]<a[1]+a[3]-.5,window=[0,0,seen.width,seen.height];
-  assert(inside(seen.canvas,glass),`${label}: behind the glass (${glass} against ${seen.canvas})`);assert(Math.abs(seen.canvas[1]+seen.canvas[3]-glass[1]-glass[3])<1,`${label}: down to the foot of the glass`);
+  assert(inside(seen.canvas,glass),`${label}: behind the glass (${glass} against ${seen.canvas})`);assert(seen.tall||Math.abs(seen.canvas[1]+seen.canvas[3]-glass[1]-glass[3])<1,`${label}: down to the foot of the glass`);
   // The owner's rule: everything the game says is on the machine. Kaleidovoid's score is on the glass; the maze has a lit display between sign and glass.
-  if(game==='shooter')assert(inside(seen.line,glass),`${label}: the score is on the glass (${seen.line} in ${glass})`);else assert(seen.line[1]+seen.line[3]<=glass[1]+1&&seen.line[1]>glass[1]-glass[3]*.35&&inside([seen.line[0],0,seen.line[2],1],[glass[0]-1,0,glass[2]+2,1]),`${label}: the display is right above the glass (${seen.line})`);
+  if(game==='shooter')assert(inside(seen.line,glass),`${label}: the score is on the glass (${seen.line} in ${glass})`);else assert(seen.line[1]+seen.line[3]<=glass[1]+1&&seen.line[1]>glass[1]-glass[2]*.35&&inside([seen.line[0],0,seen.line[2],1],[glass[0]-1,0,glass[2]+2,1]),`${label}: the display is right above the glass (${seen.line})`);
   assert(!over(seen.line,seen.canvas),`${label}: the score never covers play`);assert(seen.words.length>=(seen.says?3:4),`${label}: score, best, level and lives are shown, or score, best and a hint (${seen.words.map(w=>w.text)})`);
   for(const w of seen.words)assert(inside(w.box,seen.line,2),`${label}: "${w.text}" is on the display (${w.box} in ${seen.line})`);
   for(const a of seen.words)for(const b of seen.words)if(a!==b)assert(!over(a.box,b.box),`${label}: ${a.text} and ${b.text} do not touch`);
@@ -73,7 +73,7 @@ const fs=require('node:fs');
     let {context,page,asked}=await open(game,{viewport:{width,height},deviceScaleFactor,hasTouch:true});await play(page,game);await page.waitForTimeout(600);assert.equal(await view(page,game),'standard','small windows start in the standard view');assert.equal(asked.length,0,'and fetch nothing for the other');await context.close();
     ({context,page}=await open(game,{view:'cabinet',viewport:{width,height},deviceScaleFactor,hasTouch:true}));await play(page,game);
     // In the machine the maze is made for its glass from the first level on, also on a phone held upright.
-    await settled(page,game,'cabinet');const seen=await check(page,game,`${game} on ${width}x${height}`);if(game==='maze'&&width<450)assert(seen.canvas[2]>=width*.9,`${width}: the glass fills the width, not ${seen.canvas[2]}`);await page.screenshot({path:`${out}/${game}-${width}x${height}.png`});await context.close();
+    await settled(page,game,'cabinet');const seen=await check(page,game,`${game} on ${width}x${height}`);if(game==='maze'&&width<450){assert(seen.tall,`${width}: a tall glass`);assert(seen.dark[2]>=width*.9,`${width}: the glass fills the width, not ${seen.dark[2]}`);assert(seen.canvas[2]+seen.wide/seen.ratio>seen.dark[2],`${width}: one whole pixel more would not fit (${seen.canvas[2]} of ${seen.dark[2]})`);};await page.screenshot({path:`${out}/${game}-${width}x${height}.png`});await context.close();
    }
   },
   /* One finger on the glass or anywhere else steers, and the machine's stick leans with it. Only Chromium takes real touches from a test. */
@@ -107,6 +107,22 @@ const fs=require('node:fs');
     await page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="pause"]`).click();await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',dialog);
     await page.keyboard.press('Escape');await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog);assert(await page.locator(dialog).evaluate(d=>d.open),'Escape pauses first');
     await context.close();
+   }
+  },
+  /* The phone is turned and turned back: the run goes on, the game stays on the screen. Back pauses first and closes only then. */
+  async turn(){
+   for(const game of ['maze','shooter']){
+    const {context,page}=await open(game,{view:'cabinet',viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:engine===chromium}),{dialog,canvas}=GAMES[game];await play(page,game);await settled(page,game,'cabinet');
+    const points=()=>page.evaluate(g=>{const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;return [x.score,x.time];},game),state=()=>page.locator(dialog).getAttribute('data-state');let [score0,time0]=await points();
+    for(const [width,height] of [[844,390],[390,844]]){
+     await page.setViewportSize({width,height});await page.waitForTimeout(900);const [points1,time1]=await points(),box=await page.locator(canvas).boundingBox();console.log(`${game} turned to ${width}x${height}: ${await view(page,game)}, ${await state()}, canvas ${[box.x,box.y,box.width,box.height].map(Math.round)}`);
+     assert(points1>=score0&&time1>=time0,`${game}: turning keeps the run (${score0}, ${time0} -> ${points1}, ${time1})`);[score0,time0]=[points1,time1];assert(box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,`${game}: all of the game is on the turned screen`);await page.screenshot({path:`${out}/${game}-turned-${width}.png`});
+     if(await state()==='paused'){await page.keyboard.press('Escape');await page.waitForTimeout(300);}
+    }
+    assert.equal(await view(page,game),'cabinet',`${game}: upright again, in the machine again`);
+    if(await state()!=='playing'){await page.locator(`${dialog} [data-act="resume"]:visible`).first().click();await page.waitForTimeout(300);}
+    await page.evaluate(()=>history.back());await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',dialog,{timeout:5000});assert(await page.locator(dialog).evaluate(d=>d.open),`${game}: Back pauses first`);
+    await page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="close"]`).click();await page.waitForFunction(d=>!document.querySelector(d).open,dialog,{timeout:5000});await context.close();
    }
   },
   /* The same seed and the same keys give the same run in both views: the clock is held, and every picture is a hair over two whole steps of the game later, so the moment Start is pressed makes no difference. */

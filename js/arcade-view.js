@@ -54,7 +54,7 @@ window.ArcadeView = (() => {
         const {view} = game, find = s => dialog.querySelector(s), panel = find(view.panel), stage = find(view.stage), side = find(view.side), canvas = stage.querySelector('canvas');
         const booth = document.createElement('div'), parts = {}, url = file => `${folder}${game.id}/${file}?v=${VERSION}`;
         booth.className = 'arcade-booth'; booth.setAttribute('aria-hidden', 'true'); booth.innerHTML = '<img alt="" draggable="false"><i class="arcade-booth-light"></i>'; stage.after(booth);
-        const dark = document.createElement('i'), actor = act => act === 'view' ? toggle : side.querySelector(`[data-act="${act}"]`); dark.className = 'arcade-dark'; stage.before(dark);
+        const dark = document.createElement('i'), actor = act => act === 'view' ? toggle : side.querySelector(`[data-act="${act}"]`); dark.className = 'arcade-dark'; stage.parentElement.prepend(dark); // behind everything, the streets next door too
         dialog.style.setProperty('--arcade-room', `url("${new URL(`${folder}room.webp?v=${VERSION}`, document.baseURI)}")`);
         const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'glass-btn'; toggle.dataset.viewSwitch = ''; toggle.innerHTML = `${ICON}<span class="arcade-word" aria-hidden="true">Full</span>`;
         toggle.addEventListener('click', () => { choose(chosen() === 'cabinet' ? 'standard' : 'cabinet'); if (dialog.dataset.state === 'playing') stage.focus({preventScroll: true}); });
@@ -111,7 +111,7 @@ window.ArcadeView = (() => {
             }
             if (!now || !place) { if (on) { on = false; place = null; delete dialog.dataset.view; dialog.removeAttribute('data-tall'); side.removeAttribute('style'); for (const act in view.keys) actor(act)?.removeAttribute('style'); rest(); refit(); } return; }
             const {unit, size, left, top, gw, gh, cx, cy, extra = 0} = place, q = crown(unit), low = y => cy + y * unit + (y > 0 ? extra : 0), edge = cy + view.crown * unit, box = sheet.close.box, [wide, high] = sheet.screen, css = (el, x, y, w, h) => Object.assign(el.style, {left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`}), dots = v => Math.round(v * devicePixelRatio) / devicePixelRatio;
-            for (const [name, v] of Object.entries({'glass-left': left, 'glass-top': top, 'glass-wide': gw, 'glass-high': gh, 'glass-pixel': size})) dialog.style.setProperty(`--${name}`, `${v}px`);
+            for (const [name, v] of Object.entries({'glass-left': dots(left), 'glass-top': dots(top), 'glass-wide': gw, 'glass-high': gh, 'glass-pixel': size})) dialog.style.setProperty(`--${name}`, `${v}px`);
             dialog.toggleAttribute('data-tall', !!extra); css(dark, cx - wide * unit / 2, cy - high * unit / 2, wide * unit, high * unit + extra);
             // The score: at the top of the glass, or on a lit display of its own.
             const line = view.strip ? {x: cx - wide * unit / 2, y: top - view.strip * size, w: wide * unit, h: view.strip * size} : (([x, y, w, h]) => ({x: cx + x * unit, y: cy + y * unit, w: w * unit, h: h * unit}))(view.display);

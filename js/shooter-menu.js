@@ -267,7 +267,8 @@ window.ShooterMenu = (() => {
                 }
                 if (el.tagName === 'INPUT') return [52, 224, 74, tall];
                 if (el.type === 'submit') return [126, 224, Math.max(m.tap, 40), tall];
-                return act === 'title' ? backBox(m) : act === 'from' ? [hang ? 7 : 45, 247, hang ? 72 : 90, tall] : act === 'hang' ? [84, 247, 86, tall] : null;
+                const low = Math.min(tall, m.H - 247); // down to the foot of the glass, never below it
+                return act === 'title' ? backBox(m) : act === 'from' ? [hang ? 7 : 45, 247, hang ? 72 : 90, low] : act === 'hang' ? [84, 247, 86, low] : null;
             });
         },
         /* Left and right follow the road stage by stage, up and down lead to the high road and from sky to sky. */

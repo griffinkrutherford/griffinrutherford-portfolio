@@ -1,8 +1,8 @@
 /*
  * The first half of the last boss, beaten the normal way: Uncle Static, who presents the programme. Told apart by `kind`:
- *   body    a proper host in a proper set: a face on a screen, two gloves, a bow tie, a name under the bar.
- *   slip    the same, wrong. The face sits where a hand was and moves house; it shows the player's own shots again.
- *   apart   barely a shape. The set has come undone into the picture. Its eyes and its smile can still be shot, for the last time.
+ *   body    a proper host in a proper set: a face made of the lines of an old picture, two plugs on cords, a dial, a name under the bar.
+ *   slip    the same, wrong. The face sits where a plug was and moves house; it shows the player's own shots again.
+ *   apart   barely a shape. The set has come undone into the picture. Its eyes and its mustache can still be shot, for the last time.
  * Then shooter-last.js goes on, and none of this works any more. State is boss.last, shared with that file.
  * The tape: where the ship was and when it fired, 30 times a second for the last eight seconds.
  */
@@ -20,7 +20,7 @@
     };
     /* Where the face may sit once things are in the wrong places: a hand, the other hand, the feet, the hat. */
     const HOUSES = [{x: -50, y: 2}, {x: 50, y: -6}, {x: 4, y: 40}, {x: -48, y: -36}];
-    const PIECES = 7; // two eyes, a smile, two gloves, the tie, the hair
+    const PIECES = 7; // two eyes, a mustache, two plugs, the dial, the doily
     const adrift = (i, t, out) => { out.x = 66 * sin(t * (.27 + i * .023) + i * 2.4); out.y = -14 + 44 * sin(t * (.21 + i * .017) + i * 1.7); return out; };
 
     function host({paint, once, put, waver, eye, tone, clamp, telling, gather}) {
@@ -100,51 +100,68 @@
         }
 
         /* ---------- What it looks like: a set from a long time ago, and the piece of a person inside it ---------- */
-        const WOOD = ['#f0c890', '#c08850', '#8a5434', '#58301f', '#2a1614'], GLOW = ['#c8e4dc', '#86b4b4', '#4a7480', '#28465a', '#142438'], SKIN = ['#fffbe8', '#f8ead2', '#d0ac98', '#94707c', '#54405c'], WHITE = '#ffffff', CLOTH = ['#ffffff', '#e4e4f4', '#a8a8cc', '#5c5c88'], INK = '#14101c';
-        const set = once(() => paint(84, 62, (x, y) => {
-            const ax = abs(x), foot = y > 26; if (foot) return ax > 24 && ax < 32 - (y - 26) * .8 ? tone(WOOD, .5 + (y - 26) / 12, x + 90, y + 90) : null;
-            if (ax > 41 - max(0, abs(y + 2) - 24) * 1.4) return null;
-            const sx = (x + 6) / 31, sy = (y + 4) / 20, tube = max(abs(sx), abs(sy)) + .12 * (sx * sx * sy * sy); if (tube < 1) return GLOW[tube > .9 ? 4 : 3];
-            if (tube < 1.1) return '#e4d8b8'; if (tube < 1.16) return WOOD[4];
-            if (x > 29) { if (hypot(x - 35, y + 14) < 4.2) return hypot(x - 34, y + 15) < 1.6 ? WHITE : '#d0a850'; if (hypot(x - 35, y + 3) < 4.2) return hypot(x - 34, y + 2) < 1.6 ? WHITE : '#d0a850'; if (y > 5 && y < 19 && round(y) % 3 === 0) return WOOD[4]; }
-            return tone(WOOD, .22 + (y + 28) / 90 + .1 * sin(y * 1.1 + 2 * sin(x * .09)) + (ax > 38 ? .2 : 0), x + 90, y + 90);
+        const WOOD = ['#e8b070', '#b87840', '#824a28', '#54301c', '#2a1610'], GLOW = ['#c8e4dc', '#86b4b4', '#4a7480', '#28465a', '#142438'], WHITE = '#ffffff', INK = '#14101c', BRASS = ['#fff0b0', '#e0b050', '#a06c28', '#5c3a18'], CLAY = ['#d8b48c', '#8c5a3c', '#5a3226', '#341c1c'], LACE = ['#fffdf0', '#d8d4c4', '#a09c9c'];
+        const TUBE = ['#fbfff2', '#d6eadc', '#9cbcb8', '#5e8290', '#33495e', '#182234'], grain = (x, y) => ((x * 73 ^ y * 151 ^ x * y * 7) >>> 0) % 97 / 97;
+        /* The set: a cupboard with round shoulders on casters, a round tube, a cloth over the speaker, and somebody's doily on top. */
+        const CX = -9, CY = -5, RX = 27, RY = 20.5;
+        const lace = (x, y) => { const ax = abs(x), low = y + 4.5 - 2.4 * abs(cos(x * .39)); if (ax > 21 || y < -5 || low > 1.6) return null; return low > .2 ? LACE[1] : round(y) === -2 && (round(ax) & 3) < 2 || round(y) === -4 && (round(ax) & 3) === 0 ? '#6c5448' : LACE[y < -4 ? 0 : (round(ax) + round(y)) % 5 ? 0 : 1]; };
+        const set = once(() => paint(84, 68, (x, y) => {
+            y += 1; const ax = abs(x); if (y > 25) { const leg = abs(ax - 31); if (y < 28) return leg < 5 ? WOOD[3] : null; return hypot(leg, y - 30) < 3 ? hypot(leg, y - 30) < 1.2 ? BRASS[0] : BRASS[2] : null; }
+            const round_ = y < -20 ? Math.sqrt(max(0, 1 - ((y + 20) / 11) ** 2)) : 1; if (ax > 30 + 11 * round_ || y < -30) return null;
+            const doily = lace(x, y + 25); if (doily) return doily;
+            const q = hypot((x - CX) / RX, (y - CY) / RY); if (q < 1) return round(y + 90) & 1 ? GLOW[4] : q > .9 ? GLOW[4] : '#1c3448'; if (q < 1.1) return tone(BRASS, .1 + (x - CX + y - CY + 40) / 90, x + 90, y + 90); if (q < 1.16) return WOOD[4];
+            if (y > 17 && y < 24 && ax < 36) return y < 18 || y > 23 || ax > 35 ? WOOD[4] : (round(x) + round(y)) % 3 ? CLAY[1] : CLAY[0]; // the cloth
+            for (const [ky, turn] of [[-12, .6], [1, 2.2]]) { const d = hypot(x - 31, y - ky); if (d < 5.4) return d > 4.4 ? WOOD[4] : abs((x - 31) * sin(turn) - (y - ky) * cos(turn)) < .8 && (x - 31) * cos(turn) + (y - ky) * sin(turn) > -1 ? INK : tone(BRASS, .15 + (x - 31 + y - ky + 5) / 13, x + 90, y + 90); }
+            if (x > 26 && x < 37 && y > 9 && y < 13) return round(x) & 1 ? WOOD[4] : BRASS[1];
+            return tone(WOOD, .2 + (y + 28) / 84 + .13 * sin(x * .5 + 2.2 * sin(y * .13)) + (ax > 38 ? .22 : 0), x + 90, y + 90);
         }));
-        /* The face: a broadcast from a long time ago, one hard lamp on the left, hair that was combed for it, and every other line missing.
-           Heights again, nothing where there is none; the mouth is a picture of its own and always a little late. */
-        const TUBE = ['#fbfff2', '#d6eadc', '#9cbcb8', '#5e8290', '#33495e', '#182234'], bump = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2) - ((y - cy) / ry) ** 2);
-        const cheek = y => y < -2 ? 15.5 - ((y + 2) / 16) ** 2 * 2.5 : 15.5 - ((y + 2) / 20) ** 2.2 * 8;
+        /* The face: a tired old man, sent a line at a time. The lines bend over him as over a hill, and he is only there where they bend.
+           Heights, nothing where there is none; the mustache is a picture of its own, made of snow, and always a little late. */
+        const bump = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2) - ((y - cy) / ry) ** 2);
         const looks = (x, y) => {
-            const ax = abs(x), w = cheek(y); if (y > 18) return null; if (ax >= w) return hypot((ax - 16) / 2.4, (y - 1) / 4.4) < 1 ? 1 - abs(ax - 16) : null;
-            return 11 * (1 - (ax / w) ** 2.4) ** .55 + 1.8 * bump(ax, y, 7.5, -7, 5, 1.4) - 3 * bump(ax, y, 7.2, -3, 3.8, 2) + 2.6 * bump(ax, y, 10, 2.6, 3.4, 2) - 2.4 * bump(ax, y, 10.5, 9, 2.6, 3.6) + (y > -6 && y < 5 ? (1.4 + (y + 6) * .34) * Math.exp(-((x / 2) ** 2)) : 0) + 2.6 * bump(x, y, 0, 16, 4, 2) - (y > 3 && y < 11 ? 1.2 * Math.exp(-(((ax - 4.5 - (y - 3) * .6) / .9) ** 2)) : 0);
+            const ax = abs(x), w = y < -4 ? 15 * Math.sqrt(max(0, 1 - ((y + 4) / 15) ** 2)) : 15 + 1.6 * sin((y + 4) / 7) - max(0, y - 8) ** 1.6 * .5; if (y > 18 || w < 1) return null;
+            if (ax >= w) { const ear = hypot((ax - 17) / 3.6, (y - 1) / 6.4); return ear < 1 ? 5 * (1 - ear) + 1 : null; }
+            return 12 * (1 - (ax / w) ** 2.6) ** .6 + 3 * bump(ax, y, 7, -7.4, 5.4, 1.8) - 4 * bump(ax, y, 7, -2.6, 4, 2.4) + 2.6 * bump(ax, y, 10.6, 4, 3, 3) - 1.6 * bump(ax, y, 7.6, 1.4, 3, 1) + 5 * bump(x, y, 0, 2.6, 2.8, 4.2) - (y > 3 && y < 14 ? 1.6 * Math.exp(-(((ax - 6 - (y - 3) * .5) / 1.1) ** 2)) : 0);
         };
-        const lamplit = (x, y) => { const z = looks(x, y), g = (a, b) => { const v = looks(a, b); return v === null ? z - 3 : v; }, gx = (g(x + 1, y) - g(x - 1, y)) / 2, gy = (g(x, y + 1) - g(x, y - 1)) / 2, v = 1 - (.72 * gx + .4 * gy + .58) / hypot(gx, gy, 1); return clamp(v * .8 + (x > .8 && x < 4.6 - (y - 1) * .2 && y > -3 && y < 6 ? .22 : 0)); };
-        /* Combed back from a parting that could cut paper. */
-        const comb = (x, y) => { const line = -11.4 + (x / 15) ** 2 * 5 + (x < -7 ? (x + 7) * .3 : 0), top = -18 + (x / 17) ** 2 * 6; if (y > line || y < top || abs(x) > 16.5) return null; if (abs(x + 7 - (y + 12) * .5) < .6) return .5; const sheen = sin((x + 7) * .9 + (y + 12) * .5) * .16; return clamp(.86 + sheen - .5 * bump(x, y, -1, -15, 5, 1.6)); };
-        const brow = (x, y) => { const ax = abs(x); return ax > 2.8 && ax < 12.4 && abs(y + 7.6 - (x > 0 ? -1.4 : 0) + 2.2 * sin((ax - 2.8) / 9.6 * PI)) < 1.1 - (ax - 2.8) * .05; };
-        const shown = (x, y) => { const h = comb(x, y); if (h !== null) return h; return looks(x, y) === null || y < -11.4 + (x / 15) ** 2 * 5 - 3 ? null : brow(x, y) ? .95 : min(.68, lamplit(x, y)); };
-        const line = y => (round(y + 90) & 1 ? .07 : 0), head = once(() => paint(42, 38, (x, y) => { const v = shown(x, y); return v === null ? null : tone(TUBE, v + line(y), x + 90, y + 90); }));
-        const hair = once(() => paint(44, 18, (x, y) => { const v = comb(x * .78, y * .78 - 12.4); return v === null ? null : tone(TUBE, v + line(y), x + 90, y + 90); }));
-        /* More teeth than one needs. */
-        const grin = (x, y, wide) => { const u = x / 9.6; if (abs(u) > 1) return null; const mid = -1.4 * u * u + .4, up = mid - 2.6 * Math.sqrt(1 - u * u), low = mid + (wide ? 6 : 2.8) * Math.sqrt(1 - u * u); if (y < up - .7 || y > low + .7) return null; if (y < up || y > low) return y < up ? TUBE[5] : TUBE[4]; if (wide && y > mid + .8 && y < low - 2) return TUBE[5]; const gap = abs((x * 1.05 + 40) % 2.1 - 1.05) > .8 || abs(y - mid - .4) < .5 && !wide; return gap ? TUBE[2] : x > 5 ? TUBE[1] : TUBE[0]; };
-        const smile = once(() => [0, 1].map(wide => paint(26, 16, (x, y) => grin(x, y + 2, wide), null)));
+        const lit = (x, y) => { const z = looks(x, y); if (z === null) return null; const g = (a, b) => looks(a, b) ?? z - 3, gx = (g(x + 1, y) - g(x - 1, y)) / 2, gy = (g(x, y + 1) - g(x, y - 1)) / 2; return clamp((1 - (.7 * gx + .45 * gy + .55) / hypot(gx, gy, 1)) * .8); };
+        const brow = (x, y) => { const ax = abs(x); return ax > 2.6 && ax < 13.4 && abs(y + 7.4 - ax * .16) < 1.7 - abs(ax - 7) * .1; }, tuft = (x, y) => { const ax = abs(x); return ax > 12.6 && ax < 19 && y > -8 && y < -1.5 + (ax - 13) * .4; };
+        const shown = (x, y) => tuft(x, y) ? .12 + .3 * grain(round(x) + 40, round(y) + 40) : brow(x, y) ? .06 : lit(x, y);
+        /* Which line of the picture goes through x, y? Those in front hide those behind. */
+        const STEP = 2, lined = (x, y, size = 1) => { for (let k = 24; k > -24; k--) { const from = k * STEP / size, z = looks(x, from); if (z === null) continue; const at = (from - (z - 4) * .22) * size; if (abs(y - at) < .55) return shown(x, from); if (y > at) return null; } return undefined; };
+        const face_ = (x, y, size = 1) => { const v = lined(x / size, y, size), inside = shown(x / size, y / size); if (inside === null) return v === null || v === undefined ? null : tone(TUBE, v, 0, 0); return v === null || v === undefined ? tone(TUBE, min(1, inside * .8 + .42), round(x) + 90, round(y) + 90) : tone(TUBE, v * .8, round(x) + 90, round(y) + 90); };
+        const head = once(() => paint(46, 40, (x, y) => hypot(x / 23, y / 19.6) > 1 ? null : face_(x, y), null));
+        /* Two wings of snow. Puffed up when he speaks, with something dark under them. */
+        const whisker = (x, y, wide) => {
+            const u = abs(x) / 13; if (u > 1) return null; const top = -3.4 + u * u * 5 - (wide ? 1.4 : 0), low = 1.6 + u * 3.4 - (abs(x) < 1 ? 1.6 : 0) - (wide ? 1 : 0); if (wide && abs(x) < 6 && y >= low && y < low + 3.4 - abs(x) * .3) return TUBE[5];
+            if (y < top || y > low) return null; if (y > low - .9) return TUBE[3]; return TUBE[[0, 0, 1, 1, 2, 0, 3][floor(grain(round(x) + 60, round(y) + 60) * 7)]];
+        };
+        const smile = once(() => [0, 1].map(wide => paint(28, 14, (x, y) => whisker(x, y, wide), TUBE[4])));
         /* And what is left of it at the end: three strips torn out of the picture, larger than they were. */
         const torn = (x, y, half) => abs(x) > half - (round(y * 3.7 + 60) * 7 % 4) * .8, SCALE = 1.9;
         const strips = once(() => ({
-            eyes: [-1, 1].map(side => paint(30, 22, (x, y) => torn(x, y, 14) || abs(y) > 9.4 ? null : tone(TUBE, (shown(side * 7.4 + x / SCALE, -3.6 + y / SCALE) ?? .9) + line(y), x + 90, y + 90))),
-            smiles: [0, 1].map(wide => paint(48, 22, (x, y) => torn(x, y, 23) || abs(y) > 9.4 ? null : grin(x / 2.1, y / 1.9 + .4, wide) || tone(TUBE, (shown(x / 2.1, 10.4 + y / 1.9) ?? .9) + line(y), x + 90, y + 90)))
+            eyes: [-1, 1].map(side => paint(30, 22, (x, y) => torn(x, y, 14) || abs(y) > 9.4 ? null : round(y + 90) & 1 ? tone(TUBE, (shown(side * 7.4 + x / SCALE, -3.6 + y / SCALE) ?? .9) * .85, round(x) + 90, round(y) + 90) : tone(TUBE, .35 + .65 * (shown(side * 7.4 + x / SCALE, -3.6 + y / SCALE) ?? .9), round(x) + 90, round(y) + 90))),
+            smiles: [0, 1].map(wide => paint(48, 22, (x, y) => torn(x, y, 23) || abs(y) > 9.4 ? null : whisker(x / 1.7, y / 1.7, wide) || TUBE[round(y + 90) & 1 ? 4 : 5]))
         }));
+        /* His hands: old plugs of brown clay with two brass pins, held by a knob that was a cuff once. */
         const mitt = once(() => paint(24, 26, (x, y) => {
-            const palm = hypot(x / 9, (y - 2) / 8) < 1, finger = [-6.5, -1, 4.5].some((c, i) => abs(x - c) < 2.6 && y < 0 && y > -11 + abs(i - 1) * 1.5 + max(0, abs(x - c) - 1.4)), thumb = hypot((x - 10) / 3.4, (y - 1) / 5) < 1, cuff = y > 8 && y < 12.5 && abs(x) < 8;
-            if (!palm && !finger && !thumb && !cuff) return null; if (cuff) return y > 9.5 && abs(x) < 7 ? '#e06a8a' : CLOTH[1];
-            if (y > -1 && y < 6 && [-3.6, 1.6].some(c => abs(x - c) < .7)) return CLOTH[3]; return tone(CLOTH, .1 + (x + y + 14) / 46, x + 90, y + 90);
+            const ax = abs(x); if (y < -5) return abs(ax - 4.6) < 1.7 && y > -13 ? y > -12 && abs(ax - 4.6) < .8 && y < -8 ? BRASS[0] : BRASS[1] : null;
+            if (y < 5) return ax < 9.6 - max(0, -3 - y) * 1.2 - max(0, y - 2) * .8 ? hypot(x, y) < 1.7 ? BRASS[y < 0 ? 1 : 3] : tone(CLAY, .12 + (x + y + 14) / 30, x + 90, y + 90) : null;
+            if (y < 11) return ax < 11 ? round(x + 30) % 3 === 0 ? BRASS[3] : tone(BRASS, .1 + (x + 11) / 26, x + 90, y + 90) : null; return ax < 4 ? INK : null;
         }));
-        const tie = once(() => paint(26, 14, (x, y) => abs(x) < 3.2 && abs(y) < 3.6 ? '#ffb0c4' : abs(x) < 12.5 && abs(y) < 1.6 + abs(x) * .4 ? ((round(x) + round(y)) % 5 === 0 ? '#ffe0e8' : tone(['#f07898', '#c04470', '#7a2450'], .2 + (y + 6) / 14 + (abs(x) < 5 ? .3 : 0), x + 90, y + 90)) : null));
+        /* The dial that finds the station; its needle rests between two of them. */
+        const tie = once(() => paint(28, 15, (x, y) => { const q = hypot(x / 13.6, (y - 6.5) / 13.4); if (q > 1 || y > 6.8) return null; if (q > .86 || y > 5.6) return tone(BRASS, .2 + (x + 14) / 34, x + 90, y + 90); const a = Math.atan2(6.5 - y, x); if (abs(x - (6.5 - y) * .5) < .7) return '#c8503c'; return q > .62 && q < .8 && abs(sin(a * 7)) > .8 ? CLAY[2] : '#f4e6c0'; }));
+        const hair = once(() => paint(46, 14, (x, y) => lace(x, y)));
         /* Its rows are the ship's, from the other side. */
         const SHIP = ['......W', '......W', '.....LC', '.....LC', '....LLC', '....LSC', '...ALSS', '...ALSS', 'A..LLSV', 'L.ALSSV', 'LLALSDV', 'LLLSSDS', 'LLSSDDS', 'LSSDD.O', 'LSD...O', 'SD....Y'], TINT = {W: '#ffffff', L: '#c8dcd8', C: '#a0c4c4', S: '#7ca0a8', D: '#4a6c7c', A: '#c8a0b0', V: '#7c90a8', O: '#c8b0a0', Y: '#c8b0a0'};
         const ghost = once(() => paint(14, 16, (x, y, px, py) => TINT[SHIP[15 - py][px < 7 ? px : 13 - px]] || null, null));
 
+        /* Rabbit ears: one is bent, and both have a ball of kitchen foil on the end. */
+        const foil = once(() => paint(11, 10, (x, y) => hypot(x / 5.2, y / 4.7) + .22 * sin(x * 2.1 + y * 1.3) > 1.02 ? null : ['#ffffff', '#c4ccdc', '#8c94b0', '#5c6484'][floor(clamp(.18 + (x + y) / 16 + grain(round(x) + 20, round(y) + 20) * .5) * 3.99)]));
         function rods(ctx, x, y, t, calm, up = -1) {
-            for (const side of [-1, 1]) { const sway = calm ? 0 : 2 * sin(t * 2.1 + side); for (let pass = 0; pass < 2; pass++) { ctx.fillStyle = pass ? '#d8dcec' : INK; for (let k = 0; k < 18; k++) { const px = round(x + side * (3 + k * .95) + sway * k / 18), py = round(y + up * k * 1.05); pass ? ctx.fillRect(px, py, 1, 2) : ctx.fillRect(px - 1, py - 1, 3, 4); } } const ex = round(x + side * 20 + sway), ey = round(y + up * 19); ctx.fillStyle = INK; ctx.fillRect(ex - 3, ey - 3, 7, 7); ctx.fillStyle = '#ffe7a3'; ctx.fillRect(ex - 2, ey - 2, 5, 5); }
+            for (const side of [-1, 1]) {
+                const sway = calm ? 0 : 1.6 * sin(t * 2.1 + side), at = k => side < 0 ? [-2 - k * 1.15 + sway * k / 18, k * .9] : [2 + (k < 10 ? k * .7 : 7 + (k - 10) * 1.7) + sway * k / 18, k < 10 ? k * 1.25 : 12.5 + (k - 10) * .2];
+                for (let pass = 0; pass < 2; pass++) { ctx.fillStyle = pass ? '#b8bccc' : INK; for (let k = 0; k < 18; k++) { const [u, v] = at(k), px = round(x + u), py = round(y + up * v); pass ? ctx.fillRect(px, py, 1, 2) : ctx.fillRect(px - 1, py - 1, 3, 4); } } const [u, v] = at(18); put(ctx, foil(), x + u, y + up * v);
+            }
         }
         /* The face, put together from its pieces. flip: 1 as it should be, -1 the other way up. */
         function person(ctx, x, y, t, boss, flip, wide, calm) {

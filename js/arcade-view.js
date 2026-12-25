@@ -48,10 +48,22 @@ window.ArcadeView = (() => {
         return group;
     }
 
+    /* A machine's list and its picture, asked for together: once per visit, by whoever needs them first. A download that fails is tried twice more, and only
+       when that fails too is it given up; the next one who asks begins anew. Nobody waits for it: until it is here the game is played in the plain window. */
+    const PAUSES = [1000, 4000], machines = new Map(), at = (id, file) => `${folder}${id}/${file}?v=${VERSION}`;
+    const patient = (get, tries = 0) => get().catch(error => { if (tries >= PAUSES.length) throw error; return new Promise(done => setTimeout(done, PAUSES[tries])).then(() => patient(get, tries + 1)); });
+    function machine(id) {
+        if (machines.has(id)) return machines.get(id);
+        const list = patient(async () => { const response = await fetch(at(id, 'cabinet.json')); if (!response.ok) throw new Error(`Missing: ${id}`); return response.json(); });
+        const picture = patient(async () => { const image = new Image(); image.alt = ''; image.draggable = false; image.fetchPriority = 'low'; image.src = at(id, 'play.avif'); await image.decode(); return image; });
+        const both = Promise.all([list, picture]); machines.set(id, both); both.catch(() => machines.delete(id));
+        return both;
+    }
+
     function attach(game, dialog) {
         const quiet = () => calm.matches || !!window.ArcadeWarning?.motion(game.id).matches; // the calmer picture, chosen in front of the game
         const {view} = game, find = s => dialog.querySelector(s), panel = find(view.panel), stage = find(view.stage), side = find(view.side), canvas = stage.querySelector('canvas');
-        const booth = document.createElement('div'), parts = {}, url = file => `${folder}${game.id}/${file}?v=${VERSION}`;
+        const booth = document.createElement('div'), parts = {}, url = file => at(game.id, file);
         booth.className = 'arcade-booth'; booth.setAttribute('aria-hidden', 'true'); booth.innerHTML = '<img alt="" draggable="false"><i class="arcade-booth-light"></i>'; stage.after(booth);
         const dark = document.createElement('i'), actor = act => act === 'view' ? toggle : side.querySelector(`[data-act="${act}"]`); dark.className = 'arcade-dark'; stage.parentElement.prepend(dark); // behind everything, the streets next door too
         dialog.style.setProperty('--arcade-room', `url("${new URL(`${folder}room.webp?v=${VERSION}`, document.baseURI)}")`);
@@ -63,8 +75,7 @@ window.ArcadeView = (() => {
         async function load() {
             asked = true;
             try {
-                const response = await fetch(url('cabinet.json')); if (!response.ok) throw new Error(`Missing: ${game.id}`);
-                const found = await response.json(), image = booth.firstChild; image.src = url('play.avif'); await image.decode();
+                const [found, image] = await machine(game.id); booth.firstChild.replaceWith(image);
                 for (const [name, {box, ways}] of Object.entries(found.close.parts)) {
                     if (name === 'lamp' || name === 'eye' && quiet()) continue;
                     const el = document.createElement('i'); el.className = 'arcade-part'; el.style.backgroundImage = `url("${url(`play-${name}.avif`)}")`; el.style.backgroundSize = `${ways.length * 100}% 100%`; el.style.visibility = 'hidden';
@@ -246,6 +257,9 @@ window.ArcadeView = (() => {
         const look = () => { for (const game of games) if (game.view && !booths.has(game.id)) { const dialog = document.querySelector(game.view.dialog); if (dialog) try { booths.set(game.id, attach(game, dialog)); } catch (error) { booths.set(game.id, BARE); dialog.dataset.noCabinet = ''; delete dialog.dataset.view; console.warn('The cabinet view could not start; the game is played in the standard view.', error); } } };
         if (!window.MutationObserver || !HTMLImageElement.prototype.decode || !window.CSS?.supports('width', 'calc(var(--a, 1px) * 2)')) return; // too old a browser: only the plain window
         new MutationObserver(look).observe(document.body, {childList: true}); look();
+        // Who plays in the cabinet gets its picture while the card is on the screen or a game is opened, before the game's own files have built its dialog.
+        const card = document.querySelector('.maze-card'), warm = () => { const id = window.Arcade?.current || games[0].id; if (chosen() === 'cabinet' && games.some(g => g.id === id && g.view)) machine(id).catch(() => { /* asked for again by the game */ }); };
+        if (card) { card.addEventListener('click', event => { if (event.target.closest('button')) warm(); }, true); if (window.IntersectionObserver) new IntersectionObserver((seen, watcher) => { if (seen.some(entry => entry.isIntersecting)) { watcher.disconnect(); warm(); } }).observe(card); }
     }
     return {create, control, button, choose, get chosen() { return chosen(); }, /* The room for a game's picture in the cabinet, or null. */ room: id => booths.get(id)?.room() || null,
         /* The shape a new maze should have, or null when the window decides. */

@@ -19,17 +19,17 @@
     /* Eight steps each. Pink and mint are missing: they belong to the shots and to the orb. */
     const INKS = [
         ['#0b0714', '#1c1230', '#37254f', '#5a4170', '#7c6690', '#a490b4', '#c8bcd4', '#eae4ee'], // most of it: something that never saw light
-        ['#0a0a10', '#1d1c28', '#3a3844', '#5f5a62', '#89817f', '#b3a898', '#d8ccb2', '#f6eed2'],
+        ['#0a0a10', '#1a1e28', '#343c48', '#565f6c', '#7c8894', '#a4b0ba', '#c8d2d8', '#ecf2f4'],
         ['#04081a', '#0a1436', '#14265a', '#22407e', '#3c62a4', '#6488c4', '#9cb4de', '#dce6f6'],
         ['#040a14', '#0a1c2c', '#123448', '#1f5262', '#38757c', '#629a96', '#98beb0', '#d2e2cc'],
         ['#0a0618', '#1a1038', '#301f60', '#4c3888', '#6e58ac', '#957fc8', '#beace0', '#e6dcf4'],
         ['#010103', '#04030a', '#080612', '#0e0a1c', '#151028', '#1e1836', '#2a2246', '#3a3058'], // where there is no face
         ['#04070e', '#0c1626', '#1a2c46', '#2c4868', '#46688c', '#6a8eae', '#98b8cc', '#d4e6ee'], // mirror tiles
         ['#0c0812', '#1e1430', '#382650', '#563e74', '#785c98', '#9c80b8', '#c2a8d6', '#e8daf0'], // stretched
-        ['#0c0a0a', '#1c1614', '#0c0a0a', '#0c0a0a', '#b8a888', '#cbbb98', '#dccea8', '#ece0bc'], // ink and paper
+        ['#0a0a0e', '#14181e', '#0a0a0e', '#0a0a0e', '#98a8b4', '#aebcc6', '#c4d0d8', '#dce6ea'], // ink and paper
         ['#04100f', '#0a2a2c', '#145052', '#24787a', '#46a09a', '#7cc4b4', '#b4e0cc', '#e8fbee'], ['#0c0618', '#221240', '#40266c', '#643e98', '#8a62bc', '#b08cd6', '#d2b8ea', '#f2e6fb'], ['#0c0a02', '#2a220a', '#544610', '#80701c', '#ac9a2c', '#d0c04c', '#e8dc84', '#faf6cc'], // glass
         ['#08080c', '#121218', '#1c1c24', '#262730', '#31323c', '#3c3e49', '#474a56', '#525562'], // snow: no two steps of it are a flash apart
-        ['#0e0c10', '#2a2628', '#4c4644', '#746b60', '#9c907c', '#c2b596', '#dfd3b2', '#f6eed2'] // shell
+        ['#0a0c12', '#1e2630', '#384654', '#566a78', '#768e9c', '#9ab2bc', '#bed2d6', '#e4f0f0'] // shell, a cold stone
     ];
     const TILE = 6, HIDE = 7, PAPER = 8, GLASS = 9, SNOW = 12, SHELL = 13;
     /* Bands of fire. All are about equally bright, so that a band that passes does not flash. */

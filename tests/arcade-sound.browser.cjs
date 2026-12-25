@@ -30,7 +30,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await until(page,'void/theme');assert(asked.slice(0,2).includes('void/theme'),'the title theme first');
    await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1');
    // On the beat: where the tape is against where the game is, right after a frame.
-   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,d=((due-p.place)%own.seconds+own.seconds*1.5)%own.seconds-own.seconds/2;return d*1000;});
+   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,turn=own.long?240/own.bpm:own.seconds,d=((due-p.place)%turn+turn*1.5)%turn-turn/2; // a whole piece is held to the barreturn d*1000;});
    const off=[];
    // A page that stood still puts the music back at the first bar line after a smooth second. So measure once the page has run without a stop for a second and a bar, and say how long that took.
    const calm=await page.evaluate(()=>new Promise(done=>{const from=performance.now();let last=from,since=from;const go=now=>{now=performance.now();if(now-last>100)since=now;last=now;if(now-since>3600)done(now-from);else if(now-from>40000)done(-1);else requestAnimationFrame(go);};requestAnimationFrame(go);}));assert(calm>0,'this machine never lets the page run for 3.6 s without a stop: nothing can be measured');console.log(`  smooth after ${((calm-3600)/1000).toFixed(1)} s`);
@@ -44,7 +44,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    await page.keyboard.press('m');await page.waitForFunction(()=>!samples.music.playing);await page.evaluate(()=>{heard.buffers=[];});await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>heard.buffers.length),0,'nothing starts while the sound is off');await page.keyboard.press('m');await until(page,'void/w1');
    // Every world has its music; a boss changes it; left worlds are let go.
    const go=id=>page.evaluate(id=>{const g=ShooterGame.game;g.lives=9;g.begin(id);g.ship.safe=1e9;},id);
-   await go('2-1');await until(page,'void/w2');await go('2-B');await until(page,'void/boss');await go('5-1');await until(page,'void/w5');assert.equal(await page.evaluate(()=>samples.music.ready('void/w1')),false,'world 1 is let go');assert(Math.abs(span-17.142857)<.001);
+   await go('2-1');await until(page,'void/w2');await go('2-B');await until(page,'void/boss');await go('5-1');await until(page,'void/w5');assert.equal(await page.evaluate(()=>samples.music.ready('void/w1')),false,'world 1 is let go');assert(Math.abs(span-120)<.001);
    await page.waitForTimeout(700);const five=await playing(page);assert(five.rate>.98&&five.rate<1.02);
    // Time turns, and so does the tape: from the same place.
    await go('10-1');await until(page,'void/w10',20000);await page.waitForFunction(()=>samples.music.playing.back,null,{timeout:14000});const turn=await playing(page);await page.waitForTimeout(500);const later=await playing(page);assert(later.back&&((turn.place-later.place+12)%12)<1.5&&later.place!==turn.place,'it runs back');

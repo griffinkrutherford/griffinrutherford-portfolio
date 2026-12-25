@@ -110,3 +110,40 @@ test('the last fight: nothing rustles for want of a name, the gold has its chime
         if (id === 'xg') for (const [boss, [, attack]] of Object.entries(require('../js/shooter-x2-glitch.js').CAST)) assert.ok(Attacks.find(boss, attack).known && all.BOSSES[boss], boss);
     }
 });
+
+/* Everything a boss can do: its own attacks, those behind the last stage, what it borrows and what runs on top. Whoever adds one is told here.
+ * Bosses borrow only where the game has its balance table; as soon as that file is there, all of it is checked. */
+const BORROWS = require('node:fs').existsSync(require('node:path').join(__dirname, '../js/shooter-balance.js'));
+function everything() {
+    const Core = require('../js/shooter-core.js'), Balance = BORROWS && require('../js/shooter-balance.js'), Layers = BORROWS && require('../js/shooter-layers.js'), {BEHIND} = require('../js/shooter-bosses.js'), all = [];
+    for (const [id, boss] of [...bosses, ...Object.entries(BEHIND)]) {
+        assert.ok(boss.phases?.length, `${id} has not arrived`); const own = new Map(boss.phases.flatMap(p => p.attacks).map(a => [a.id, a])); for (const a of own.values()) all.push({boss: id, a, kind: 'own'}); if (!BORROWS) continue;
+        const tunes = Object.values(Core.DIFFICULTIES).map(d => Balance.pick(undefined, d.level)); if (!tunes.some(t => t.knows(id) && !t.alone.includes(id))) continue;
+        for (const name of new Set(tunes.flatMap(t => t.ownBy[id] || []))) all.push({boss: id, a: Layers.OWN[name], kind: 'borrowed'}); for (const a of Object.values(Layers.LAYERS)) all.push({boss: id, a: {...a, tell: Layers.WARN}, kind: 'layer'});
+    }
+    return all;
+}
+test('nothing in the whole game is without a sound: own, behind the last stage, borrowed and on top', () => {
+    const all = everything(), Layers = BORROWS ? require('../js/shooter-layers.js') : {OWN: {}, LAYERS: null}, count = kind => all.filter(o => o.kind === kind).length;
+    for (const {boss, a, kind} of all) { const spec = Attacks.find(boss, a.id, null, a.sound); assert.ok(spec.known, `${boss} ${a.id} (${kind}): add it to ATTACKS or SHARED in js/shooter-attack-sounds.js`); }
+    for (const id of [...Object.keys(Layers.OWN), ...Object.keys(Layers.LAYERS || {})]) assert.ok(Attacks.SHARED[id], `${id}: add it to SHARED`); if (BORROWS) assert.deepEqual([...Attacks.LAYERS].sort(), Object.keys(Layers.LAYERS).sort());
+    for (const id of ['x2', 'xl', 'xg', 'x3']) assert.ok(all.some(o => o.boss === id), id); assert.ok(count('own') >= 80 && (!BORROWS || count('borrowed') >= 3 && count('layer') >= 3), JSON.stringify([count('own'), count('borrowed'), count('layer')]));
+    /* and an unknown one is noticed */ assert.equal(Attacks.find('b1', 'something new').known, false);
+});
+
+test('no two things that one boss does are announced alike', () => {
+    const by = {}; for (const {boss, a} of everything()) (by[boss] ||= {})[a.id] = picture(made(Attacks.warn(Attacks.find(boss, a.id, null, a.sound), {home, length: Math.min(1.2, Math.max(0.8, a.tell))})), 0.07);
+    const near = Object.entries(by).filter(([, all]) => Object.keys(all).length > 1).map(([id, all]) => [id, ...closest(all)]).filter(([, d]) => d < 4); assert.deepEqual(near.map(([id, d, a, b]) => `${id}: ${a} and ${b}, ${d.toFixed(1)} dB`), []);
+});
+
+test('in the last fight a warning lasts as long as it is seen, and what is marked on the way is called too', () => {
+    const X2 = require('../js/shooter-x2-attacks.js'); let told = 0, called = 0, silentCalls = 0, heard = null, last = null, state = '', id = '';
+    /* The first three stretches, as if somebody had solved what comes before them. */
+    for (const solved of [0, 1, 2]) { let set = false; const {ears} = listen('x2', 'abyss', {limit: 130, wings: ['star+crab'], each(game, ears, context, events) {
+        const {boss} = game, a = boss.attack; if (boss.wake && !set) { boss.wake.solved = solved; set = true; } if (!boss.on || boss.entering > 0 || boss.dying) return; const now = context.started.filter(s => s.at === context.currentTime).map(s => s.buffer.duration * 1), near = seconds => now.some(d => Math.abs(d - seconds) < 0.12);
+        if (a.state === 'tell' && (state !== 'tell' || id !== a.id) && X2.ALL[a.id]) told++, heard = now;
+        if (heard && a.state === 'tell' && boss.wake.told) { assert.ok(heard.some(d => Math.abs(d - boss.wake.lasts) < 0.12), `${a.id}: seen for ${boss.wake.lasts} s, heard ${heard}`); heard = null; }
+        const call = X2.calls(game); if (call && call !== last) { called++; if (!near(X2.tells(a.id, game.level)[1])) silentCalls++; } last = call; state = a.state; id = a.id;
+    }}); assert.equal(ears.stats.missed, 0, [...ears.stats.late].join()); }
+    assert.ok(told >= 8, `${told} warnings`); assert.ok(called >= 5, `${called} marked`); assert.equal(silentCalls, 0, `${silentCalls} of ${called}`);
+});

@@ -136,6 +136,9 @@
     function begin(api, s) { const b = api.boss, id = b.attack.id; s.ran = id; s.now = {}; b.level = api.level; s.lasts = WARN[api.level] + ((s.seen ||= {})[id] ? 0 : FIRST); s.seen[id] = true; ALL[id]?.plan?.(s.now, api); }
     function hurry(api, s, dt) { if (!ALL[api.boss.attack.id]) return; const b = api.boss, own = ALL[b.attack.id].tell * (api.mode.warn || 1); b.attack.t += dt * (own / s.lasts - 1); }
     function marks(g) { const b = g.boss, def = ALL[b.attack.id], s = b.wake; return def?.marks && s.now ? def.marks(s.now, b, g).map(o => ({p: b.attack.state === 'tell' ? b.attack.p : 1, now: b.attack.state === 'tell' && (1 - b.attack.p) * s.lasts < .25, ...o})) : []; }
+    /* For the ears: how long this one is announced, the first time and after that; and what it has just marked while it runs (something else each time, or null). */
+    const tells = (id, level) => ALL[id] ? [WARN[level] + FIRST, WARN[level]] : null;
+    function calls(g) { const {attack, wake} = g.boss, s = wake?.now; if (!s || attack.state !== 'fire') return null; const o = (attack.id === 'fingers' ? s.lanes : attack.id === 'mirrors' ? s.lines : null)?.at(-1); return o ? o.t < o.wait ? o : null : attack.id === 'shards' && g.bullets.some(b => b.on && b.hue === SHARD && b.n === 2) ? 'turned' : null; }
     /* Where the pilot steers: to what a player sees coming. Under the light, and into the nearest stretch of the tube. */
     function goal(g) {
         const {ship} = g; let low = -99, x = 0, n = 0; const kind = b => b.on && b.y < ship.y - 6 && (b.hue === LIGHT || b.hue === BEAD && b.size === 2);
@@ -144,5 +147,5 @@
     }
     /* Outside the walls of the tube is no place to be, as thin as it looks there. */
     function dangers(g, danger) { for (const b of g.bullets) if (b.on && b.hue === BEAD && b.size === 2 && b.y > 110) danger(b.x + b.u * 60, b.y, b.vx, b.vy, 60, 3, 700); }
-    return {begin, hurry, marks, goal, dangers, LIST, ALL, PLAY, next, mind, line, LOOKS: {PETAL, ECHO, SHARD, NEEDLE, JOINT, NAIL, BEAD, PANE, LIGHT, DOT, BOLT, HUGE, BUBBLE, LINK}};
+    return {begin, hurry, marks, tells, calls, goal, dangers, LIST, ALL, PLAY, next, mind, line, LOOKS: {PETAL, ECHO, SHARD, NEEDLE, JOINT, NAIL, BEAD, PANE, LIGHT, DOT, BOLT, HUGE, BUBBLE, LINK}};
 });

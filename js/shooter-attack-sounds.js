@@ -40,7 +40,9 @@
         /* A thin whine that rises, a breath of silence, and then a deep buzz that fades. */
         laser: {
             warn: (n, m, T) => { const d = T - min(0.1, T * 0.14); return [{w: 'sine', f: [n(12), n(31), 1.5], d, a: d * 0.5, k: 0, r: 0.012, g: 0.7, vib: [8, 0.25]}, {w: 'pulse', duty: 0.1, f: [n(12) * 1.005, n(31) * 1.005, 1.5], d, a: d * 0.7, k: 0, r: 0.012, g: 0.25, am: [7, 0.8, 26]}, ...m.voice([n(0), n(19), 1.5], 0, d, 0.55, {a: d * 0.6, k: 0, r: 0.012})]; },
-            beam: (n, m, T) => { const d = T + 0.28, more = {k: 0, r: 0.3, a: 0.012}; return [{w: 'saw', f: n(-12), d, g: 1.3, bp: [1300, 760], q: 0.9, drive: 1, ...more}, {w: 'saw', f: n(-12) * 1.013, d, g: 0.6, lp: 1500, ...more}, {w: 'pulse', duty: 0.3, f: n(0) * 0.995, d, g: 0.4, bp: [1300, 800], q: 1.6, am: [31, 0.85], ...more}, ...m.voice(n(0), 0, d, 0.6, more), {w: 'noise', bp: [2200, 500], q: 0.8, d: 0.16, k: 4, g: 1}]; }
+            beam: (n, m, T) => { const d = T + 0.28, more = {k: 0, r: 0.3, a: 0.012}; return [{w: 'saw', f: n(-12), d, g: 1.3, bp: [1300, 760], q: 0.9, drive: 1, ...more}, {w: 'saw', f: n(-12) * 1.013, d, g: 0.6, lp: 1500, ...more}, {w: 'pulse', duty: 0.3, f: n(0) * 0.995, d, g: 0.4, bp: [1300, 800], q: 1.6, am: [31, 0.85], ...more}, ...m.voice(n(0), 0, d, 0.6, more), {w: 'noise', bp: [2200, 500], q: 0.8, d: 0.16, k: 4, g: 1}]; },
+            /* What such a boss throws besides its beams: a splinter of the same buzz. */
+            hit: (n, m, i) => [{w: 'saw', f: [n([12, 7, 14, 5][i]), n(-12), 0.35], d: 0.16, a: 0.003, k: 2.5, g: 1, bp: [2400, 700], q: 1.4, drive: 1}, {w: 'pulse', duty: 0.3, f: n(-12), t: 0.02, d: 0.16, k: 2, g: 0.6, bp: [1300, 700], q: 1.6, am: [31, 0.85]}, ...m.voice(n(0), 0, 0.14, 0.45)]
         },
         /* Beads on strings: more and more of them, then they fall. */
         curtain: {
@@ -49,7 +51,7 @@
         },
         /* A bell, first turned round, then struck: it opens outward. */
         ring: {
-            warn: (n, m, T) => [...swell([{f: n(0), d: T, k: 5, g: 0.6}, {f: n(12) * 1.19, d: T, k: 6, g: 0.4}, {f: n(24) * 1.06, d: T, k: 7, g: 0.25}]), ...swell(m.voice(n(0), 0, T, 0.35))],
+            warn: (n, m, T) => [...swell([{f: n(0), d: T, k: 5, g: 0.6}, {f: n(12) * 1.19, d: T, k: 6, g: 0.4}, {f: n(24) * 1.06, d: T, k: 7, g: 0.25}]), ...swell(m.voice(n(0), 0, T, 0.8))],
             hit: (n, m, i) => { const f = n([0, 5, -5, 7][i]); return [{f: [f, f * 1.03], d: 0.55, k: 5, g: 0.7}, {f: [f * 2.38, f * 2.9, 0.6], d: 0.42, k: 5, g: 0.4, am: [9, 0.4, 21]}, {f: [f * 4.1, f * 5.6, 0.6], d: 0.26, k: 5, g: 0.18}, ...m.voice(f, 0, 0.3, 0.45)]; }
         },
         /* Nervous ticking that speeds up; then two quick knocks at you. */
@@ -148,10 +150,15 @@
         spot: 'metal ring', bags: 'canvas bomb', puppet: 'canvas aimed', cuckoo: 'brass summon', umbrella: 'canvas ring', cloche: 'china bomb', dolls: 'china summon', teeth: 'china row', pill: 'throat aimed', gum: 'rubber bomb', tail: 'throat dash'
     })) ATTACKS[name] = [both.split(' ')[0], {none: both.split(' ')[1]}];
 
+    /* Attacks that any boss may borrow (shooter-layers.js), low, so that they stand apart from its own. The last three run together with another attack. */
+    const SHARED = {stairway: 'row -7', river: 'curtain -7', lattice: 'spiral -7', marks: 'aimed -5', rain: 'curtain 12', cross: 'summon -7'};
+
+    const LAYERS = ['marks', 'rain', 'cross'];
+
     /* {material, family, step} for an attack. `known` says whether somebody chose it. */
     function find(boss, id, world, own) {
-        const [material = WORLDS[world] || 'canvas', list = {}] = ATTACKS[boss] || [], [family, step = 0] = (own || list[id] || 'curtain').split(' ');
-        return {material, family: FAMILIES[family] ? family : 'curtain', step: +step, known: !!(own || list[id])};
+        const [material = WORLDS[world] || 'canvas', list = {}] = ATTACKS[boss] || [], [family, step = 0] = (own || list[id] || SHARED[id] || 'curtain').split(' ');
+        return {material, family: FAMILIES[family] ? family : 'curtain', step: +step, known: !!(own || list[id] || SHARED[id])};
     }
     /* They sit on the fifth of the key below the ship's home note: it fits, and it wants to go somewhere. A step also moves the noises. */
     const notes = (home, step = 0) => s => home / 2 * 2 ** (fit(s + step + 7) / 12);
@@ -164,5 +171,5 @@
     const beam = (material, {home, length}) => FAMILIES.laser.beam(notes(home), of(material), length), whine = (material, {home, length}) => FAMILIES.laser.warn(notes(home, 5), of(material), length);
     const common = (what, material, {home, v = 0, length = 0}) => { const n = notes(home), m = of(material), layers = COMMON[what](n, m, length || v % HITS); return what === 'small' ? [...layers, grit(n, m, 0.07)] : layers; };
 
-    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, find, warn, hit, beam, whine, common};
+    return {HITS, FAMILIES, MATERIALS, COMMON, WORLDS, ATTACKS, SHARED, LAYERS, find, warn, hit, beam, whine, common};
 });

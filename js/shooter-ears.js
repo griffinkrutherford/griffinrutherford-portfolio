@@ -27,7 +27,7 @@
     const LOUD = {playerHit: [-12, 0.7], over: [-12, 1.5], boss: [-7, 1.6], bossPhase: [-7, 0.9], bossDown: [-7, 1.6], bossPart: [-4, 0.5], murmur: [-7, 1.2], say: [-6, 0.6], note: [-6, 0.8], capture: [-7, 0.9], miniDown: [-6, 0.8]};
     /* The least time between two of the same kind. */
     const GAPS = {curtain: 0.11, spiral: 0.13, aimed: 0.12, row: 0.16, ring: 0.2, voice: 0.18, bomb: 0.22, dash: 0.25, summon: 0.2, laser: 0.2, collide: 0.15, small: 0.1, piece: 0.16, act: 0.2, dive: 0.9, rock: 0.8, shell: 0.06};
-    const OFF = 0, DIVE = 5, SNARE = 6, FALL = 7, CALL = 0.5, PULL = 2.6, SOFT = 0.012, WHINE = 1.2, BEAM = 2.4, GOLD = 1.6; // seconds: how long a captor calls and pulls, how a voice is ended without a click, and the one whine and the one beam that are cut to every length
+    const OFF = 0, DIVE = 5, SNARE = 6, FALL = 7, CALL = 0.5, PULL = 2.6, SOFT = 0.012, WHINE = 1.2, BEAM = 2.4, GOLD = 1.6, LAYER = 0.9; // seconds: how long a captor calls and pulls, how a voice is ended without a click, and the one whine and the one beam that are cut to every length
     const dB = v => 10 ** (v / 20), clock = () => typeof performance === 'undefined' ? Date.now() : performance.now();
     const tidy = seconds => Math.max(0.1, Math.round(seconds * 20) / 20);
 
@@ -110,7 +110,7 @@
 
         /* ---------- Watching the game ---------- */
 
-        let game = null, fired = -1, heat = 0, shotAt = -9, shots = 0, tune = 0, frame = 0, stage = '', asked = '', heardAt = -9, warning = null, attack = '', state = '';
+        let game = null, fired = -1, heat = 0, shotAt = -9, shots = 0, tune = 0, frame = 0, stage = '', asked = '', heardAt = -9, warning = null, attack = '', state = '', layer = null, called = null;
         const on = {bullets: [], shots: []}, ages = {bullets: [], shots: []}, foes = [], rays = [], acts = [];
         const cry = (boss, a, id) => Attacks.find(boss.def.id, id, game.stage?.world, a?.sound), worldOf = () => Attacks.WORLDS[game.stage?.world] || 'canvas';
         const materialOf = boss => cry(boss, null, '').material;
@@ -135,8 +135,9 @@
             for (const kind of side) { want(`wing:${kind}`); want(`act:${kind}`); }
             if (boss?.on) {
                 const material = materialOf(boss); want('shell');
-                for (const phase of boss.def.phases) for (const a of phase.attacks) { const spec = cry(boss, a, a.id); want(`warn:${boss.def.id}:${a.id}:${tidy(a.tell)}`, spec); want(`hit:${boss.def.id}:${a.id}`, spec); if (spec.family === 'laser') { want(`whine:${material}:${WHINE}`); want(`beam:${material}:${BEAM}`); } }
+                for (const list of [...boss.def.phases.map(p => p.attacks), boss.attacks || []]) for (const a of list) { const spec = cry(boss, a, a.id); if (spec.family !== 'collide') for (const seconds of boss.def.tells?.(a.id, game.level) || [a.tell]) want(`warn:${boss.def.id}:${a.id}:${tidy(seconds)}`, spec); want(`hit:${boss.def.id}:${a.id}`, spec); if (spec.family === 'laser') { want(`whine:${material}:${WHINE}`); want(`beam:${material}:${BEAM}`); } }
             }
+            if (boss?.on && boss.tuned && !boss.own) for (const id of Attacks.LAYERS) want(`warn:${boss.def.id}:${id}:${LAYER}`, Attacks.find(boss.def.id, id, game.stage?.world));
             if (boss?.on && boss.def.guest) for (const g of boss.def.guests) { const spec = Attacks.find(g.boss, g.attack); want(`warn:${g.boss}:${g.attack}:${tidy(boss.def.lead(game))}`, spec); want(`hit:${g.boss}:${g.attack}`, spec); }
             if (boss?.on && boss.def.gold) want(`warn:${boss.def.id}:gold:${GOLD}`, {material: materialOf(boss), family: 'collide', step: 0});
             const world = worldOf(); want(`small:${world}`); want(`warn:dive:${world}:0.7`, {material: world, family: 'dash', step: 0}); want(`hit:dive:${world}`, {material: world, family: 'dash', step: 0});
@@ -159,12 +160,15 @@
             game.acts?.forEach((t, i) => { const was = acts[i]; acts[i] = t; if (was === undefined || t === was || t < 0) return; const kind = kindsAtSide()[i]; if (kind && every('act', GAPS.act)) play(`act:${kind}`, 'mate', {x: game.ship.x + (i ? 34 : -34), gain: 1.5}); });
         }
         function bossAttacks(fresh) {
-            const {boss} = game; if (boss.def?.guest) return guests(fresh); const a = boss.attack, was = state, plan = boss.def?.phases[boss.phase]?.attacks.find(p => p.id === a.id), id = `${boss.phase} ${a.id}`, live = boss.on && !(boss.dying > 0) && !(boss.entering > 0) && !(boss.ease > 0) && plan;
+            const {boss} = game; if (boss.def?.guest) return guests(fresh); const a = boss.attack, was = state, plan = (boss.attacks || boss.def?.phases[boss.phase]?.attacks)?.find(p => p.id === a.id), id = `${boss.phase} ${a.id}`, live = boss.on && !(boss.dying > 0) && !(boss.entering > 0) && !(boss.ease > 0) && plan;
             state = live ? a.state : ''; const begins = live && state === 'tell' && (was !== 'tell' || attack !== id); attack = id;
             if (warning && state !== 'tell') { if (was === 'tell' && state !== 'fire') end(warning, 0.05); warning = null; }
-            if (!live) return; const spec = cry(boss, plan, a.id);
-            if (begins && a.t < 0.12) { const length = tidy(plan.tell); warning = play(`warn:${boss.def.id}:${a.id}:${length}`, 'warn', {x: boss.x, cents: 0}); duck(['own', 'mate', 'small'], -4, Math.min(length, 0.7)); }
-            if (fresh.boss && every(`hit ${a.id}`, GAPS[spec.family])) play(`hit:${boss.def.id}:${a.id}`, 'big', {x: fresh.bossX / fresh.boss, gain: Math.min(1, 0.55 + 0.12 * Math.sqrt(fresh.boss)) * (GAPS[spec.family] < 0.14 ? 0.7 : 1)});
+            if (!live) { layer = null; return; } if (boss.layer !== layer) { layer = boss.layer; if (layer) play(`warn:${boss.def.id}:${layer.id}:${LAYER}`, 'big', {x: boss.x, cents: 0}); }
+            const spec = cry(boss, plan, a.id);
+            const told = boss.def.tells?.(a.id, game.level), call = boss.def.calls?.(game) || null, marked = call && call !== called; called = call;
+            if (begins && a.t < 0.12 && spec.family !== 'collide') { const length = tidy(told ? boss.wake.told ? boss.wake.lasts : told[boss.wake.seen?.[a.id] ? 1 : 0] : plan.tell); warning = play(`warn:${boss.def.id}:${a.id}:${length}`, 'warn', {x: boss.x, cents: 0}); duck(['own', 'mate', 'small'], -4, Math.min(length, 0.7)); }
+            if (marked) play(`warn:${boss.def.id}:${a.id}:${tidy(told[1])}`, 'big', {x: boss.x, cents: 0, gain: 0.8}); // it has marked the next places
+            if (fresh.boss && !marked && every(`hit ${a.id}`, GAPS[spec.family])) play(`hit:${boss.def.id}:${a.id}`, 'big', {x: fresh.bossX / fresh.boss, gain: Math.min(1, 0.55 + 0.12 * Math.sqrt(fresh.boss)) * (GAPS[spec.family] < 0.14 ? 0.7 : 1)});
         }
         /* A boss that plays others: each is heard as itself, from the moment its first shots are drawn. */
         function guests(fresh) {

@@ -69,7 +69,7 @@
     const EVEN = {
         plain: 0.82, prism: 1.04, halo: 1.24, echo: 0.86, slow: 0.66, lantern: 0.88, comet: 1.22, bloom: 1.01, tide: 1.12,
         'prism+halo': 0.98, 'prism+echo': 1.5, 'prism+slow': 2.48, 'prism+lantern': 2.04, 'prism+comet': 0.88, 'prism+bloom': 1.82, 'prism+tide': 11.22, 'halo+echo': 3.24, 'halo+slow': 0.8, 'halo+lantern': 2.4, 'halo+comet': 7.33, 'halo+bloom': 1.86, 'halo+tide': 1.06, 'echo+slow': 1.64, 'echo+lantern': 1.23, 'echo+comet': 1.32, 'echo+bloom': 2.04, 'echo+tide': 2.16, 'slow+lantern': 3.35, 'slow+comet': 0.36, 'slow+bloom': 1.02, 'slow+tide': 1.41, 'lantern+comet': 1.68, 'lantern+bloom': 2.75, 'lantern+tide': 1.14, 'comet+bloom': 2.11, 'comet+tide': 0.97, 'bloom+tide': 2.99
-    }, EVEN_WINGS = {own: 0.87, star: 1.14, crab: 1.55, book: 4.47, moth: 1.4, bell: 0.58, ring: 0.72};
+    }, EVEN_WINGS = {own: 0.87, star: 1.14, crab: 1.55, book: 4.47, moth: 1.4, bell: 0.8, ring: 0.72};
 
     function gesture(id, spec) {
         if (POWERS[id]) return POWERS[id];
@@ -93,12 +93,13 @@
         crab: n => [{f: [n(12) * 1.5, n(12), 0.3], d: 0.028, k: 5}, {w: 'noise', bp: 2300, q: 3, d: 0.02, g: 0.9}, {f: [n(5) * 1.5, n(5), 0.3], t: 0.045, d: 0.03, k: 5, g: 0.8}],
         book: () => [{w: 'noise', bp: [1100, 3800], q: 1.1, d: 0.07, a: 0.03, k: 2.5}, {w: 'noise', lp: 700, t: 0.055, d: 0.03, g: 0.9}],
         moth: n => [{w: 'tri', f: [n(12), n(17)], d: 0.12, a: 0.015, k: 2, am: [42, 0.95]}],
-        bell: n => ping(n(24), 0, 0.2),
+        bell: n => ping(n(19), 0, 0.2),
         ring: n => [{f: n(5), d: 0.13, a: 0.012, k: 3, fm: [1.5, 0.9, 2]}, {f: [n(17), n(12)], d: 0.12, a: 0.03, k: 3, g: 0.4}]
     };
+    /* The second one comes a breath later; with a bell later still, or the bell would hide in the other's first moment. */
     function wing(id, {home, v = 0, act = false}) {
         const [a, b] = id.split('+'), n = notes(home, v), one = WINGS[a] || WINGS.own;
-        let layers = b ? [...move(one(n), 0, EVEN_WINGS[a]), ...move(WINGS[b](a === b ? s => n(s + 7) : n), a === b ? 0.05 : 0.03, EVEN_WINGS[b])] : one(n);
+        let layers = b ? [...move(one(n), 0, EVEN_WINGS[a]), ...move(WINGS[b](a === b ? s => n(s + 7) : n), a === b ? 0.05 : id.includes('bell') ? 0.06 : 0.03, EVEN_WINGS[b])] : one(n);
         if (act) layers = [...layers.map(l => ({...l, d: l.d * 1.7})), ...move(one(s => n(s + 7)), 0.08, 0.8), {f: [n(12), n(19), 1.5], t: 0.02, d: 0.16, a: 0.02, k: 2.5, g: 0.35}];
         return touch(layers, v, false);
     }

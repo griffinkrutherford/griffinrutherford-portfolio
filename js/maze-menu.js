@@ -562,7 +562,7 @@ window.MazeMenu = (() => {
         }
         card.prepend(host);
         new MutationObserver(draw).observe(card, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class']});
-        new ResizeObserver(draw).observe(maze); new ResizeObserver(draw).observe(card.parentElement); draw();
+        window.Arcade?.watchSize(draw, maze, card.parentElement); draw();
     }
 
     return {create, frame, plate, streetOf, COIN_STREET};

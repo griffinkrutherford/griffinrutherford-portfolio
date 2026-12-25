@@ -25,7 +25,7 @@ const fs=require('node:fs');
  const score=(page,game)=>page.evaluate(g=>{const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;return JSON.stringify([x.score,x.lives,x.time]);},game);
  const view=(page,game)=>page.locator(GAMES[game].dialog).evaluate(d=>d.dataset.view||'standard');
  const settled=async(page,game,want)=>{await page.waitForFunction(([d,w])=>(document.querySelector(d).dataset.view||'standard')===w,[GAMES[game].dialog,want],{timeout:15000});await page.waitForTimeout(550);
-  await page.waitForFunction(d=>!document.querySelector(d).getAnimations({subtree:true}).some(a=>a.animationName==='arcade-walk'&&a.playState==='running'),GAMES[game].dialog);}; // the step up to the machine is over
+  await page.waitForFunction(d=>!document.querySelector(d).getAnimations({subtree:true}).some(a=>['arcade-walk','glass-open'].includes(a.animationName)&&a.playState==='running'),GAMES[game].dialog);}; // the step up to the machine is over
  /* The game must be whole pixels, exactly behind the glass of the picture, and everything must be in reach. */
  const check=async(page,game,label)=>{
   const {dialog,canvas,size:[w,h]}=GAMES[game];

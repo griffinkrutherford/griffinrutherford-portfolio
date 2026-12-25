@@ -24,7 +24,8 @@ const fs=require('node:fs');
  const play=async(page,game)=>{await menu(page,game);await GAMES[game].start(page);await page.waitForFunction(d=>document.querySelector(d).dataset.state==='playing',GAMES[game].dialog);};
  const score=(page,game)=>page.evaluate(g=>{const x=(g==='maze'?window.MazeGame:window.ShooterGame).game;return JSON.stringify([x.score,x.lives,x.time]);},game);
  const view=(page,game)=>page.locator(GAMES[game].dialog).evaluate(d=>d.dataset.view||'standard');
- const settled=async(page,game,want)=>{await page.waitForFunction(([d,w])=>(document.querySelector(d).dataset.view||'standard')===w,[GAMES[game].dialog,want],{timeout:15000});await page.waitForTimeout(550);};
+ const settled=async(page,game,want)=>{await page.waitForFunction(([d,w])=>(document.querySelector(d).dataset.view||'standard')===w,[GAMES[game].dialog,want],{timeout:15000});await page.waitForTimeout(550);
+  await page.waitForFunction(d=>!document.querySelector(d).getAnimations({subtree:true}).some(a=>a.animationName==='arcade-walk'&&a.playState==='running'),GAMES[game].dialog);}; // the step up to the machine is over
  /* The game must be whole pixels, exactly behind the glass of the picture, and everything must be in reach. */
  const check=async(page,game,label)=>{
   const {dialog,canvas,size:[w,h]}=GAMES[game];
@@ -197,7 +198,7 @@ const fs=require('node:fs');
      let tap=taps.get(to.context);if(!tap){tap=to.context.createAnalyser();tap.fftSize=2048;connect.call(tap,to);taps.set(to.context,tap);}connect.call(this,tap,...rest);return to;};
     window.heard=async ms=>{let peak=0;const data=new Float32Array(2048),end=performance.now()+ms;while(performance.now()<end){for(const [context,tap] of taps)if(context.state==='running'){tap.getFloatTimeDomainData(data);for(const v of data)peak=Math.max(peak,Math.abs(v));}await new Promise(r=>setTimeout(r,30));}return {peak,states:[...taps.keys()].map(c=>c.state)};};};
    for(const game of ['maze','shooter']){
-    const {context,page}=await open(game,{view:'cabinet',viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:engine===chromium,setup:tapped}),{dialog}=GAMES[game],hear=ms=>page.evaluate(ms=>heard(ms),ms),state=want=>page.waitForFunction(([d,w])=>document.querySelector(d).dataset.state===w,[dialog,want]),panel=act=>page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="${act}"]`);
+    const {context,page}=await open(game,{view:'cabinet',viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:engine===chromium,setup:tapped}),{dialog}=GAMES[game],hear=ms=>page.evaluate(ms=>heard(ms),ms),state=want=>page.waitForFunction(([d,w])=>document.querySelector(d)?.dataset.state===w,[dialog,want]),panel=act=>page.locator(`${dialog} :is(.maze-tools, .kv-tools) [data-act="${act}"]`);
     assert.equal((await hear(100)).peak,0,`${game}: nothing sounds before the first tap`);
     await page.locator('#play-game').tap();await state(game==='maze'?'screen':'title');await settled(page,game,'cabinet');await page.locator(game==='maze'?'.maze-screens [data-act="play"]':'.kv-screen [data-act="play"]').tap();await state('playing');
     const on=await hear(5000);assert(on.peak>.001&&on.states.includes('running'),`${game}: sound after the tap (${JSON.stringify(on)})`);

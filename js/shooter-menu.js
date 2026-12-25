@@ -438,6 +438,8 @@ window.ShooterMenu = (() => {
     /* ---------- How to play: seven things, each shown by the thing itself ---------- */
 
     const NARROW = 11; // from one row of a longer text to the next
+    /* A row to be read on the night: no star shines through its letters. */
+    const say = (pen, row, y, ink, style = PLAIN) => { const size = style.size || 1; pen.box(MID - row.length * 4 * size - 1, y - 1, row.length * 8 * size + 2, 8 * size + 2, NIGHT); pen.text(row, MID, y, ink, style); };
     /* A switch at the foot of a screen: its name and a small box, filled when it is on. */
     function toggle(pen, m, item, text) {
         const [x, y, w, h] = item.box, on = item === m.items[m.at], wide = text.length * 8 + 13, left = Math.round(x + (w - wide) / 2), ty = y + (h >> 1) - 4, ink = on ? INK : item.el.disabled ? DIM : WHITE;
@@ -478,15 +480,16 @@ window.ShooterMenu = (() => {
             pen.center(m.info.ship, x, y); pen.center(guest(m, 'star'), bx + (x + 20 - bx) * k, by + (y - by) * k);
             if (!free) { ring(pen, bx, by, 13, ICE); const far = part * 2; pen.line(x, y - 8, x + (bx - x) * far, y - 8 + (by - y + 8) * far, ICE, 2, 5); } else if (k < 1) for (let i = 0; i < 9; i++) pen.box(bx + Math.cos(i * .7) * (12 + k * 9), by + Math.sin(i * .7) * (12 + k * 9), 2, 1, ICE);
         },
+        /* Two on the left, what they become on the right: the picture says so at any moment. */
         fuse(pen, m, w, h, t) {
-            const part = m.still ? 0 : t * .3 % 1, near = Math.min(1, part * 2), one = part > .5;
-            if (one) { wheel(pen, 0, 0, Math.min(18, (h >> 1) - 3), 'drift', t, {seed: 12}); pen.disc(0, 0, 8, INK); pen.text('?', 1, -4, SUN, PLAIN); return; }
-            pen.center(guest(m, 'star'), -14 - (1 - near) * 34, 0); pen.center(guest(m, 'crab'), 14 + (1 - near) * 34, 0); if (near < .8) pen.text('+', 0, -4, WHITE, CENTER);
+            const near = m.still ? .4 : Math.min(1, t * .4 % 1 * 1.6), r = Math.min(18, (h >> 1) - 3), gap = 20 - Math.round(near * 10);
+            pen.center(guest(m, 'star'), -46 - gap, 0); pen.center(guest(m, 'crab'), -46 + gap, 0); if (gap > 14) pen.text('+', -46, -4, WHITE, CENTER);
+            pen.box(-8, -1, 14, 3, SUN); pen.arrow(10, 0, 'right', SUN, 5); wheel(pen, 46, 0, r, 'drift', m.still ? 3 : t * .5, {seed: 12}); pen.disc(46, 0, 8, INK); pen.text('?', 47, -4, SUN, PLAIN);
         },
         power(pen, m, w, h, t) {
-            const part = m.still ? 0 : t * .3 % 1, near = Math.min(1, part * 2), r = Math.min(13, (h >> 1) - 5);
-            if (part > .5) { wheel(pen, 0, 0, r + 5, 'drift', t * 2, {seed: 5}); ring(pen, 0, 0, r + 5, SUN); return; }
-            for (const [side, id] of [[-1, 'calm'], [1, 'fever']]) { const x = side * (r - 3 + (1 - near) * 40); wheel(pen, x, 0, r, id, t, {seed: 9}); ring(pen, x, 0, r, WHITE); }
+            const near = m.still ? .4 : Math.min(1, t * .4 % 1 * 1.6), r = Math.min(13, (h >> 1) - 5), gap = 20 - Math.round(near * 10);
+            for (const [side, id] of [[-1, 'calm'], [1, 'fever']]) { wheel(pen, -46 + side * gap, 0, r, id, m.still ? 3 : t, {seed: 9}); ring(pen, -46 + side * gap, 0, r, WHITE); }
+            pen.box(-4, -1, 14, 3, SUN); pen.arrow(14, 0, 'right', SUN, 5); wheel(pen, 50, 0, r + 5, 'drift', m.still ? 3 : t, {seed: 5}); ring(pen, 50, 0, r + 5, SUN);
         },
         capsules(pen, m, w, h, t) {
             const have = m.still ? 2 : Math.floor(t * .8) % 4, open = have > 1, low = h / 2 - 9, high = -h / 2 + 9;
@@ -518,7 +521,7 @@ window.ShooterMenu = (() => {
             ctx.save(); ctx.beginPath(); ctx.rect(4, top, w, h); ctx.clip(); ctx.translate(MID, mid); LESSONS[m.topic](pen, m, w, h, m.still ? 1 : m.t); ctx.restore();
             for (const y of [top - 1, top + h]) pen.box(4, y, w, 1, RIM); for (const x of [3, 4 + w]) pen.box(x, top, 1, h, RIM);
             }
-            pen.text(item.text, MID, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => pen.text(row, MID, text + i * NARROW, WHITE, PLAIN));
+            say(pen, item.text, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => say(pen, row, text + i * NARROW, WHITE));
             for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire'); else if (it.act === 'tube') toggle(pen, m, it, 'CRT');
             back(pen, m);
         }
@@ -551,7 +554,7 @@ window.ShooterMenu = (() => {
         },
         draw(pen, m) {
             const {c, y, foot} = tray(m), here = m.leaves[m.leaf], on = m.items[m.at];
-            night(pen, m); pen.text(m.list, MID, y - 21, WHITE, CENTER); pen.text(m.count.replace('.', ''), MID, y - 11, ICE, CENTER);
+            night(pen, m); say(pen, m.list, y - 21, WHITE, CENTER); say(pen, m.count.replace('.', ''), y - 11, ICE, CENTER);
             for (const {el, box} of here) {
                 const [x, top] = box, mid = x + (c >> 1), at = top + (c >> 1), found = el.classList.contains('is-found'), half = el.classList.contains('is-hinted'), chosen = el.hasAttribute('data-chosen'), art = [...el.querySelectorAll('canvas')];
                 pen.box(x + 1, top + 1, c - 2, c - 2, chosen ? SUN : found ? '#6a3ac8' : RIM); pen.box(x + 2, top + 2, c - 4, c - 4, found ? '#2a1258' : INK);
@@ -567,7 +570,7 @@ window.ShooterMenu = (() => {
                 if (found) wheel(pen, x, at, r, 'drift', m.still ? 3 : m.t + 3, {hole: 14, seed: 17}); pen.disc(x, at, 14, INK); ring(pen, x, at, r, found ? SUN : RIM);
                 if (art.length) art.forEach((picture, i) => pen.center(picture, x + (art.length > 1 ? i * 10 - 5 : 0), at)); else pen.text('?', x + 1, at - 4, DIM, PLAIN); if (art.length && !found) pen.veil(x - 14, at - 14, 29, 29, INK, .5);
             }
-            rows.forEach((row, i) => pen.text(row, MID, top + i * NARROW, on?.act === 'mixture' && chosen.el.classList.contains('is-found') ? WHITE : PALE, PLAIN));
+            rows.forEach((row, i) => say(pen, row, top + i * NARROW, on?.act === 'mixture' && chosen.el.classList.contains('is-found') ? WHITE : PALE));
             for (const item of m.items) if (item.act === 'leaf') pressed(pen, m, item);
             back(pen, m);
         }
@@ -578,10 +581,10 @@ window.ShooterMenu = (() => {
     const LAST = {
         marble(pen, m, r) { lens(pen, m, 0, 0, r, m.info.worlds[0].id, 0, WHITE, m.still ? 5 : m.t * .6 + 5); pen.disc(-r * .45, -r * .45, Math.max(1, r >> 3), WHITE); },
         /* There is still a picture behind it. */
-        woke(pen, m, r) { wheel(pen, 0, 0, r + 9, 'drift', m.still ? 3 : m.t * .5 + 3, {hole: r, seed: 4}); LAST.marble(pen, m, r); },
+        woke(pen, m, r) { wheel(pen, 0, 0, r + 8, 'drift', m.still ? 3 : m.t * .5 + 3, {hole: r, seed: 4}); LAST.marble(pen, m, r); },
         /* Everybody falls out of the hole one looks in through. */
         free(pen, m, r) {
-            const t = m.still ? 1.2 : m.t; for (let i = 0; i < 46; i++) { const a = hash(i, 4) * 6.283, part = (hash(4, i) + t * .22) % 1, d = r * .5 + part * r * 1.9; pen.box(Math.cos(a) * d, Math.sin(a) * d * .8, part > .5 ? 3 : 2, part > .5 ? 3 : 2, GLASS.drift[i % 7]); }
+            const t = m.still ? 1.2 : m.t; for (let i = 0; i < 46; i++) { const a = hash(i, 4) * 6.283, part = (hash(4, i) + t * .22) % 1, d = r * .5 + part * (r * .5 + Math.max(8, r * .6)); pen.box(Math.cos(a) * d, Math.sin(a) * d * .8, part > .5 ? 3 : 2, part > .5 ? 3 : 2, GLASS.drift[i % 7]); }
             ring(pen, 0, 0, r, SUN); pen.disc(0, 0, r - 4, WHITE); ring(pen, 0, 0, r - 3, ICE);
         },
         /* A dark screen with the last dot of light, and a plug that lies beside it. */
@@ -606,9 +609,10 @@ window.ShooterMenu = (() => {
             const list = m.items.filter(item => item.box), said = [...list[0].el.closest('.kv-screen').querySelectorAll('p:not(.kv-note, .luna-card p)')].map(p => fold(p.textContent, W - 6)), note = fold(m.words('.kv-note'), W - 6), name = m.words('h3'), big = name.length < 12 ? 2 : 1;
             const foot = list[0].box[1] - 4, tallAt = gap => (said.flat().length + note.length) * gap + said.length * 4 + big * 9 + 4, corner = m.out.top > 30 && m.tap < 31 ? 0 : m.tap > 30 ? 32 : 20, gap = foot - tallAt(NARROW) < corner ? 10 : NARROW, top = foot - tallAt(gap);
             // Close and the sound keep the upper right corner, unless they stand above the picture.
-            const below = Math.min(34, ((top - corner) >> 1) - 6), aside = corner && below < 16, r = aside ? Math.min(20, (top >> 1) - 5) : below;
             backdrop(pen, m, m.info.home, m.info.ending === 'out' ? .9 : .55);
-            if (r > 9) { pen.ctx.save(); pen.ctx.translate(aside ? 46 : MID, aside ? (top >> 1) - 1 : corner + ((top - corner) >> 1) - 2); LAST[m.info.ending](pen, m, r); pen.ctx.restore(); }
+            // An upright window has open sky over the words, a wide one beside them.
+            const wide = m.out.left > 100, high = wide ? 0 : corner ? corner : 26 - m.out.top, r = wide ? Math.min(64, Math.floor(m.out.left * ({out: .2, kept: .18}[m.info.ending] || .3))) : Math.min(44, ((top - 4 - high) >> 1) - 9), at = wide ? [-m.out.left >> 1, H >> 1] : [MID, high + ((top - 4 - high) >> 1)];
+            if (r > 9) { pen.ctx.save(); pen.ctx.translate(...at); LAST[m.info.ending](pen, m, r); pen.ctx.restore(); }
             pen.veil(0, top - 4, W, H - top + 4, INK, .9);
             let y = top; pen.text(name, MID, y, SUN, {...CENTER, size: big}); y += big * 9 + 5;
             for (const rows of said) { for (const row of rows) { pen.text(row, MID, y, WHITE, PLAIN); y += gap; } y += 4; }

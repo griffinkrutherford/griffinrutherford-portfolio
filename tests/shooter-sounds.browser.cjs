@@ -5,8 +5,8 @@
  */
 const {chromium} = require('playwright'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const root = process.env.SITE_URL || 'http://127.0.0.1:8797/', stages = (process.env.STAGES || '6-B,7-F,10-F,5-2').split(','), difficulty = process.env.DIFFICULTY || 'abyss', seconds = +(process.env.SECONDS || 40), old = !!process.env.OLD, out = process.env.OUT;
-const list = fs.readFileSync(path.join(__dirname, '../js/arcade.js'), 'utf8'), names = list.match(/const shooter = \[([^\]]*)\]/)[1].match(/[a-z-]+/g).map(n => `js/shooter-${n}.js`);
-const files = ['js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-samples.js', 'js/arcade-synth.js', 'js/luna-sprites.js', ...names].filter(f => fs.existsSync(path.join(__dirname, '..', f)));
+const list = fs.readFileSync(path.join(__dirname, '../js/arcade.js'), 'utf8'), names = list.match(/const shooter = \[([^\]]*)\]/)[1].match(/[a-z0-9-]+/g).map(n => `js/shooter-${n}.js`);
+const files = ['js/arcade-sound-list.js', 'js/arcade-treatments.js', 'js/arcade-takes.js', 'js/arcade-samples.js', 'js/arcade-synth.js', 'js/luna-sprites.js', ...names].filter(f => fs.existsSync(path.join(__dirname, '..', f)));
 
 (async () => {
     const browser = await chromium.launch({args: ['--mute-audio']}), page = await browser.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

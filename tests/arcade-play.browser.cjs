@@ -1,6 +1,7 @@
 /*
  * One level of each game, really played inside its machine: the games' own pilots decide, and what they decide goes in as keys, as a finger or as a
  * gamepad (a stand-in, because a browser under test has none). Serve the site, then: node tests/arcade-play.browser.cjs
+ * The pilots play with real luck and may lose a level: each hand has three goes. That every single swipe arrives is tests/maze-swipes.browser.cjs.
  * GAME=maze|shooter, HAND=keys|finger|pad and VIEW=cabinet|standard narrow it down.
  */
 const {chromium,webkit}=require('playwright');
@@ -46,7 +47,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),throughWarning=
   assert(now.score>first.score,`${game} with ${hand}: it scores`);await context.close();return done;
  };
  try{
-  const lost=[];for(const game of Object.keys(GAMES))if(!process.env.GAME||process.env.GAME===game)for(const hand of ['keys','finger','pad']){if(process.env.HAND&&process.env.HAND!==hand)continue;if(hand==='finger'&&engine!==chromium){console.log('finger: needs Chromium');continue;}if(!await one(game,hand))lost.push(`${game} with ${hand}`);}
+  const lost=[];for(const game of Object.keys(GAMES))if(!process.env.GAME||process.env.GAME===game)for(const hand of ['keys','finger','pad']){if(process.env.HAND&&process.env.HAND!==hand)continue;if(hand==='finger'&&engine!==chromium){console.log('finger: needs Chromium');continue;}let won=false;for(let go=0;go<3&&!won;go++)won=await one(game,hand);if(!won)lost.push(`${game} with ${hand}`);}
   assert.deepEqual(errors,[]);assert.deepEqual(lost,[],'every hand clears the level');console.log('PASS: played');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

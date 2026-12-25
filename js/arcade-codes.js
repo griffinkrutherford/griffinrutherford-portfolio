@@ -1,6 +1,7 @@
 /*
  * Level codes for both arcade games. Level select opens with the first three worlds; every later level has a code that opens
  * everything up to and including itself. A counted run shows the code of each level it reaches.
+ * A place that no list names has a word of its own (x2), which opens nothing else.
  * The words are stored turned by 13 letters, only so that a glance at this file does not give them away.
  */
 (function (root, make) {
@@ -9,7 +10,8 @@
     'use strict';
     const WORDS = {
         maze: {'4-1': 'GVZRPNEQ', '4-2': 'YHAPUOBK', '4-3': 'UNEQUNG', '5-1': 'ZBBACVR', '5-2': 'BARUBC', '5-3': 'FHAOYBPX', '6-1': 'PBTJURRY', '6-2': 'ZNVAFCEVAT', '6-3': 'YNFGPNYY', '7-1': 'JNEZZVYX', '7-2': 'FABBMR', '7-3': 'AVTUGYVTUG', '8-1': 'JRYPBZRZNG', '8-2': 'PBYQFGBIR', '8-3': 'FCNERXRL', '9-1': 'QVNYGBAR', '9-2': 'CYRNFRUBYQ', '9-3': 'JUBVFGUVF'},
-        shooter: {'4-1': 'TERRAUBHFR', '4-2': 'GJBSYBJREF', '4-2+': 'ZNTABYVN', '4-B': 'VEVF', '5-1': 'FGNVEJRYY', '5-2': 'HCVFQBJA', '5-2+': 'JNYYSYBJRE', '5-3': 'ZBFNVP', '5-B': 'FGRRCYR', '6-1': 'ZVEEBERQ', '6-2': 'YRSGUNAQ', '6-2+': 'CVAUBYR', '6-B': 'FGVGPURF', '7-1': 'ARTNGVIR', '7-2': 'RZCGLSYBBE', '7-B': 'PHEGNVA', '7-F': 'JNXRHC', '8-1': 'QBBEORYY', '8-2': 'UNYYJNL', '8-3': 'RZCGLPUNVE', '8-B': 'UBHFRTHRFG', '9-1': 'NCCRGVMRE', '9-2': 'GUEBNG', '9-3': 'FRPBAQF', '9-B': 'NSGREJBEQ', '10-1': 'TENLFPNYR', '10-2': 'ERJVAQ', '10-3': 'GJBFGRC', '10-F': 'GRFGPNEQ'}
+        shooter: {'4-1': 'TERRAUBHFR', '4-2': 'GJBSYBJREF', '4-2+': 'ZNTABYVN', '4-B': 'VEVF', '5-1': 'FGNVEJRYY', '5-2': 'HCVFQBJA', '5-2+': 'JNYYSYBJRE', '5-3': 'ZBFNVP', '5-B': 'FGRRCYR', '6-1': 'ZVEEBERQ', '6-2': 'YRSGUNAQ', '6-2+': 'CVAUBYR', '6-B': 'FGVGPURF', '7-1': 'ARTNGVIR', '7-2': 'RZCGLSYBBE', '7-B': 'PHEGNVA', '7-F': 'JNXRHC', '8-1': 'QBBEORYY', '8-2': 'UNYYJNL', '8-3': 'RZCGLPUNVE', '8-B': 'UBHFRTHRFG', '9-1': 'NCCRGVMRE', '9-2': 'GUEBNG', '9-3': 'FRPBAQF', '9-B': 'NSGREJBEQ', '10-1': 'TENLFPNYR', '10-2': 'ERJVAQ', '10-3': 'GJBFGRC', '10-F': 'GRFGPNEQ'},
+        x2: {x2: 'CNCREGHOR'}
     };
     const turn = word => word.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 52) % 26 + 65));
     const plain = text => String(text).toUpperCase().replace(/[^A-Z0-9]/g, '');

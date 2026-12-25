@@ -131,10 +131,10 @@
                 for (const o of g.plates) if (o.on) { const id = g.wings[o.wing]; if (id && id !== OWN) ctx.drawImage(cover(id, o.rest <= 0), round(o.x) - 7, round(o.y) - 2); }
             },
             /* A fighter on its way to the ship, or waiting for a place. The ring closes as its time runs out. */
-            strays(ctx, g, time, calm) {
+            strays(ctx, g, time, calm, help) {
                 for (const s of g.strays) if (s.on) {
                     const c = s.kind === OWN ? own('', 1, 0, 0, 0, 0, '') : side(s.kind, calm ? 0 : floor(time * 8) & 3, 0, 0, 0, 3, 0, 3, 4, 0);
-                    ctx.drawImage(c, round(s.x - c.width / 2), round(s.y - c.height / 2));
+                    help(c, s.x, s.y, time, 11);
                     if (s.waits) dots(ctx, s.x, s.y, 13 + 9 * (1 - min(1, s.t / 9)), 16, calm ? 0 : time * 1.5, FUSED);
                 }
             },

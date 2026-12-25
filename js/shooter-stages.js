@@ -11,8 +11,8 @@
  * Grid letters: g grunt, w wing, h heavy, k captor, c courier, s splitter, . empty
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-stages.js')); else root.ShooterStages = make(root.ShooterDreamStages);
-})(typeof self !== 'undefined' ? self : this, function (after) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-stages.js'), require('./shooter-x2.js')); else root.ShooterStages = make(root.ShooterDreamStages, root.ShooterX2);
+})(typeof self !== 'undefined' ? self : this, function (after, x2) {
     'use strict';
 
     const curve = (from, to, steps, fn) => Array.from({length: steps + 1}, (_, i) => fn(from + (to - from) * i / steps));
@@ -129,5 +129,6 @@
         {id: '7-F', world: 'w7', kind: 'boss', boss: 'final', name: 'Boss', intensity: 1, final: true, rules: {beat: true}, next: null, onward: '8-1'}
     ];
 
-    return {STAGES: [...STAGES, ...after.STAGES], PATHS: {...PATHS, ...after.PATHS}, RULES: {...RULES, ...after.RULES}};
+    /* ASIDE: places beside the road. No number and no order; each says itself how it is reached (shooter-x2.js). */
+    return {ASIDE: [x2.STAGE, ...x2.LATER], STAGES: [...STAGES, ...after.STAGES], PATHS: {...PATHS, ...after.PATHS}, RULES: {...RULES, ...after.RULES}};
 });

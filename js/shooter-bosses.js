@@ -5,8 +5,8 @@
  * Each one is painted pixel by pixel on a small canvas the first time it is drawn; after that a frame only puts pieces together.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js'), require('./shooter-last.js')); else root.ShooterBosses = make(root.ShooterDreamBosses, root.ShooterLast);
-})(typeof self !== 'undefined' ? self : this, function (after, last) {
+    if (typeof module === 'object' && module.exports) module.exports = make(require('./shooter-dream-bosses.js'), require('./shooter-last.js'), require('./shooter-x2.js'), require('./shooter-x2-bosses.js')); else root.ShooterBosses = make(root.ShooterDreamBosses, root.ShooterLast, root.ShooterX2);
+})(typeof self !== 'undefined' ? self : this, function (after, last, x2, behind) {
     'use strict';
 
     const DOWN = Math.PI / 2, TAU = Math.PI * 2, {sin, cos, abs, floor, round, hypot, max, min, PI} = Math;
@@ -150,14 +150,16 @@
     /* ---------- 2. Ringmaster Pike: a clockwork fish in a top hat, who keeps strict time ---------- */
     {
         const BRASS = ['#fff6c8', '#ffd976', '#f0a63c', '#b8681c', '#74381a', '#43201a'], RED = ['#ff9a8a', '#f04a4f', '#a81f4a', '#5c1238'], NAVY = ['#8fd8ff', '#3f86d8', '#24408f', '#161c50'];
-        const fish = once(() => paint(72, 56, (x, y) => {
+        /* gentle: among everybody his scales are worn smooth, for bright ones that bob flash. */
+        const WORN = ['#e6b45c', '#dfa952', '#d59c49', '#c98e41', '#ba7e3a', '#a86c33'], PALE = ['#e8c096', '#e0b58a', '#d6a87e', '#ca9a72'];
+        const [fish, worn] = [false, true].map(gentle => once(() => paint(72, 56, (x, y) => {
             const wide = 34 - (y < -8 ? (y + 8) * (y + 8) * 0.045 : (y + 8) * (y + 8) * 0.012), r = hypot(x / wide, y / 27); if (r > 1) return null;
             const lips = hypot(x / 20, (y - 15) / 11);
             if (lips < 1) return lips > 0.8 ? tone(RED, 0.15 + (x + y) / 60, x + 90, y + 90) : lips > 0.62 ? RED[3] : '#1a0a20';
             /* Scales, in rows like roof tiles. */
             const row = floor((y + 40) / 6), sx = ((x + 60 + (row & 1) * 4.5) % 9) - 4.5, sy = (y + 40) % 6, edge = abs(hypot(sx, sy * 0.9) - 4.6) < 0.8, koi = sin(x * 0.11 + 1.3) + sin(y * 0.17 - x * 0.06) > 0.75;
-            return tone(koi ? ['#fffdf0', '#ffe9c8', '#f0b890', '#b87058'] : BRASS, 0.12 + (x * 0.35 + y * 0.8 + 24) / 74 + (edge ? 0.24 : 0) + r * r * 0.1, x + 90, y + 90);
-        }));
+            return tone(gentle ? koi ? PALE : WORN : koi ? ['#fffdf0', '#ffe9c8', '#f0b890', '#b87058'] : BRASS, 0.12 + (x * 0.35 + y * 0.8 + 24) / 74 + (edge ? 0.24 : 0) + r * r * 0.1, x + 90, y + 90);
+        })));
         const fan = side => paint(34, 40, (x, y) => {
             x *= side; const dx = x + 17, r = hypot(dx, y * 0.9), a = Math.atan2(y, dx), rib = abs((a * 4.2 + 20) % 1 - 0.5), edge = 31 + 2.5 * sin(a * 26); // the ribs run out from the body
             return dx < 0 || abs(a) > 1.02 || r > edge ? null : rib < 0.1 ? RED[3] : tone(RED, 0.05 + r / 44 + rib * 0.3, x + 90, y + 90);
@@ -212,7 +214,7 @@
                 for (let s = -1; s <= 1; s += 2) if (alive(boss, s < 0 ? 'left' : 'right') || dying > 0 && dying < 0.5) {
                     const fx = x + s * (44 + fly), fy = y + 2 + fly * fly * 0.02 + (calm ? 0 : 2 * sin(t * TAU + s)); put(ctx, fans()[s < 0 ? 0 : 1], fx + s * 5, fy); put(ctx, gears()[s < 0 ? turn % 6 : 5 - turn % 6], fx - s * 8, fy + 2);
                 }
-                if (dying < 0.85) (dying ? waver(ctx, fish(), x, y + 2, 0, t, dying) : put(ctx, fish(), x, y + 2));
+                if (dying < 0.85) (dying ? waver(ctx, fish(), x, y + 2, 0, t, dying) : put(ctx, (boss.gentle ? worn : fish)(), x, y + 2));
                 if (popped) { const hop = calm ? 0 : 3 * abs(sin(t * TAU)); put(ctx, spring(), x, y - 26 - hop / 2 - fly); put(ctx, spring(), x, y - 34 - hop - fly); put(ctx, hat(), x + sin(dying * 5) * 14, y - 48 - hop - fly * 1.4); }
                 else put(ctx, hat(), x, y - 32);
                 if (dying > 0.5) return;
@@ -231,20 +233,21 @@
 
     /* ---------- 3. The Index: a book that has started to read you ---------- */
     {
-        const PAPER = ['#fffdf2', '#f6e8cc', '#dcc49a', '#a8845c'], INKS = [['#bfe4ff', '#5fa8f0', '#2f5fc0', '#1c2f78'], ['#ffd0b0', '#ff7a4a', '#c04e48', '#6a1a34']];
-        const page = (side, hue) => paint(50, 58, (x, y, px, py) => {
+        const PAPER = ['#fffdf2', '#f6e8cc', '#dcc49a', '#a8845c'], OLD = ['#eedfc4', '#eadabd', '#e4d3b3', '#dccaa8'], FAINT = ['#cfccc6', '#e6c0a8'], INKS = [['#bfe4ff', '#5fa8f0', '#2f5fc0', '#1c2f78'], ['#ffd0b0', '#ff7a4a', '#c04e48', '#6a1a34']];
+        /* gentle: among everybody the page is old and its lines are faint, for clear print that sways flashes. */
+        const page = (side, hue, gentle) => paint(50, 58, (x, y, px, py) => {
             const u = side < 0 ? 49 - px : px, curl = 2.4 * sin(u / 50 * PI), top = 3 - curl, end = 57 - curl; // u counts from the fold
             if (py < top || py > end) return null;
             const v = py - top, ink = INKS[hue];
             if (u > 45 || v < 3 || v > 51) return tone(ink, 0.3 + v / 90, px, py);
             if (u > 42 || v < 5 || v > 48) return ink[3];
-            if (u < 5) return tone(PAPER, 0.85 - u * 0.12, px, py);
+            if (u < 5) return tone(gentle ? OLD : PAPER, 0.85 - u * 0.12, px, py);
             const row = floor(v / 5), at = v % 5, word = (u * 7 + row * 31) % 23;
-            if (v > 13 && v < 40 && hypot((u - 24) / 17, (v - 26) / 13) < 1) return hypot((u - 24) / 17, (v - 26) / 13) > 0.9 ? ink[2] : tone(PAPER, 0.4, px, py);
-            if (at < 1.2 && u > 7 && u < 40 && word > 4) return ink[2];
-            return tone(PAPER, 0.1 + u / 160, px, py);
+            if (v > 13 && v < 40 && hypot((u - 24) / 17, (v - 26) / 13) < 1) return hypot((u - 24) / 17, (v - 26) / 13) > 0.9 ? ink[2] : tone(gentle ? OLD : PAPER, 0.4, px, py);
+            if (at < 1.2 && u > 7 && u < 40 && word > 4) return gentle ? FAINT[hue] : ink[2];
+            return tone(gentle ? OLD : PAPER, 0.1 + u / 160, px, py);
         });
-        const pages = once(() => [-1, 1].map(side => [0, 1].map(hue => page(side, hue))));
+        const pages = once(() => [-1, 1].map(side => [0, 1].map(hue => page(side, hue)))), old = once(() => [-1, 1].map(side => [0, 1].map(hue => page(side, hue, true))));
         const cover = once(() => paint(112, 64, (x, y) => abs(x) > 55 && abs(y) > 30 ? null : abs(x) < 3 ? '#3a1428' : (abs(abs(x) - 52) < 1 || abs(abs(y) - 29) < 1) ? '#d9a04a' : tone(['#b8485a', '#8a2a3c', '#551a34', '#33102a'], 0.2 + (x + y + 80) / 190, x + 90, y + 90)));
         const RED = {hue: 1}, BLUE = {hue: 0}, LOOP = {wobble: 1.6, hue: 0}, LOOP2 = {wobble: -1.6, hue: 1}, BIG = {size: 2};
         const lines = {id: 'lines', tell: 0.8, length: 4.4, rest: 0.9, step(t, dt, api) {
@@ -274,7 +277,7 @@
                 {hp: 46, parts: [{id: 'reader', x: 0, y: 0, w: 38, h: 30, weak: true, hue: t => side(t)}], attacks: [chapter, flutter, lines]}
             ],
             draw(ctx, boss, t, calm) {
-                const {x, y, dying} = boss, art = pages(), now = boss.phase ? side(boss.t) : 0, k = boss.phase ? boss.t % TURN / 0.7 : 1, close = boss.entering > 0 ? smooth(boss.entering) : 0;
+                const {x, y, dying} = boss, art = (boss.gentle ? old : pages)(), now = boss.phase ? side(boss.t) : 0, k = boss.phase ? boss.t % TURN / 0.7 : 1, close = boss.entering > 0 ? smooth(boss.entering) : 0;
                 if (dying > 0) {
                     /* The pages come loose, line by line, and go up. */
                     if (dying < 0.7) waver(ctx, cover(), x, y + dying * 30, dying * 4, t, dying * 1.4);
@@ -399,8 +402,8 @@
                 {hp: 38, parts: [{id: 'void', x: 0, y: -3, w: 30, h: 26, weak: true}], attacks: [corners, tiles, stairs, pillars]}
             ],
             draw(ctx, boss, t, calm) {
-                const {x, y, dying, phase} = boss, art = (phase ? warm : cool)();
-                const cycle = phase === 2 && !calm ? t * 5 : phase === 0 && !calm ? smooth(clamp((t % 2.6 - 2) / 0.6)) * FRAMES : 0, frame = floor(cycle) % FRAMES;
+                const {x, y, dying, phase} = boss, art = (phase ? warm : cool)(), turning = boss.gentle ? 2 : 0.6; // seconds; gentle: among everybody it turns slower, for its white side flashes
+                const cycle = phase === 2 && !calm ? t * 5 : phase === 0 && !calm ? smooth(clamp((t % 2.6 - 2.6 + turning) / turning)) * FRAMES : 0, frame = floor(cycle) % FRAMES;
                 if (dying > 0 || boss.entering > 0.02) {
                     /* It folds: flat one way, then flat the other. */
                     const k = dying > 0 ? 1 - dying : 1 - boss.entering, w = round(102 * max(0.03, abs(cos((1 - k) * PI * 2.5)) * (dying ? k : 1))), h = round(98 * max(0.03, abs(cos((1 - k) * PI * 1.5)) * (dying ? k : 1)));
@@ -610,5 +613,8 @@
     }
 
     Object.assign(BOSSES, after.bosses({paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, DARK, WHITE, WARN}), {last: last.boss()});
-    return {BOSSES, prepare(makeCanvas) { newCanvas = makeCanvas; }};
+    /* Those behind the glass come later (shooter-packs.js): until then there is only the name, for the map. */
+    const BEHIND = Object.fromEntries(Object.entries(x2.BOSSES).map(([id, name]) => [id, {id, name}]));
+    const join = pack => Object.assign(BEHIND, pack.bosses({paint, once, put, waver, eye, gather, tone, clamp, smooth, telling, DARK, WHITE, WARN})); if (behind) join(behind);
+    return {BOSSES, BEHIND, join, prepare(makeCanvas) { newCanvas = makeCanvas; }};
 });

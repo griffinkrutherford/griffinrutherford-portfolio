@@ -62,6 +62,7 @@
                     case 'capture': ring(e.x, e.y, 34, '#b48cff'); burst(e.x, e.y, 8, 40, SHIP, true); break;
                     case 'rescue': case 'extraLife': burst(e.x, e.y, 18, 80, GIFT, true); break;
                     case 'capsule': case 'item': burst(e.x, e.y, 6, 52, GIFT, true); break;
+                    case 'shatter': burst(e.x, e.y, 24, 100, GIFT, true); break;
                     case 'perfect': for (let i = 0; i < 5; i++) burst(34 + i * 28, 100 + (i & 1) * 26, 12, 74, GIFT, true); break;
                     case 'mix': ring(e.x, e.y, 30, '#ffd93d'); ring(e.x, e.y, 20, '#ff6ad5'); burst(e.x, e.y, 12, 90, GIFT, true); break;
                     case 'luna': case 'lunaBye': ring(e.x, e.y, 26, '#ffbe70'); burst(e.x, e.y, 10, 70, GIFT, true); break;
@@ -72,6 +73,12 @@
                     case 'bossPart': burst(e.x, e.y, 24, 100, style, true); break;
                     case 'feed': ring(e.x, e.y, 14, style.inks[1]); break;
                     case 'squeeze': ring(e.x, e.y, 34, style.inks[0]); break;
+                    case 'collide': ring(e.x, e.y, 34, '#ffcf4a'); burst(e.x, e.y, 16, 60, GIFT, true); break;
+                    case 'wallUp': ring(e.x, e.y, 40, '#8c84a8'); break;
+                    case 'wallDown': ring(e.x, e.y, 60, '#ffe066'); burst(e.x, e.y, 18, 90, GIFT, true); break;
+                    case 'spared': ring(e.x, e.y, 16, '#5ff2ff'); break;
+                    case 'tear': burst(e.x, e.y, 16, 110, style, false); break;
+                    case 'channel': ring(e.x, e.y, 30, style.inks[2]); break;
                     case 'dotOut': ring(e.x, e.y, 50, style.inks[2]); break;
                     case 'swallow': burst(e.x, e.y, 4, 26, style, false); break;
                     case 'hatch': ring(e.x, e.y, 20, style.inks[1]); burst(e.x, e.y, 10, 60, style, false); break;

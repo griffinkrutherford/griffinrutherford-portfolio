@@ -15,7 +15,7 @@
     function create({every = 5, fuses = true} = {}) {
         const input = {move: 0, climb: 0, drag: 0, lift: 0, fire: true, tap: false, shift: false, fuse: false};
         const cost = new Float32Array(COURSES), level = new Float64Array(STEPS);
-        let hold = false, wait = 0, goal = 90, goalY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
+        let hold = false, errand = null, wait = 0, goal = 90, goalY = SHIP_Y, wishY = SHIP_Y, shiftWait = 0, sure = false; // sure: a shot from here will hit something
 
         const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; return d; };
 
@@ -40,10 +40,12 @@
             }
             if (g.boss.on && g.boss.def.targets) g.boss.def.targets(g, consider);
             else if (g.boss.on && !g.boss.entering) for (const p of g.boss.parts) if (p.alive && g.boss.def.lure) { const worth = g.boss.def.lure(g.boss, p); if (worth) consider(g.boss.x + p.x, g.boss.y + p.y, 0, worth, -1); } else if (p.alive && !p.solid) consider(g.boss.x + p.x, g.boss.y + p.y, 0, (p.weak ? 80 : 60) - (p.open ? 0 : 50), p.hue);
-            const at = target, sureOf = worth; let wish = SHIP_Y;
+            const at = target, sureOf = worth; let wish = g.boss.on && !g.boss.entering && g.boss.def.wish?.(g) || SHIP_Y;
             for (const item of g.items) if (item.on && item.y > 90) { const v = 85 - gap(g, item.x, ship.x) * .3; if (v > worth) { worth = v; target = item.x; wish = item.high ? Math.min(SHIP_Y, Math.max(g.roof, item.y)) : SHIP_Y; } }
+            errand = g.boss.on && g.boss.def.goal?.(g) || null; if (errand) { worth = errand.worth; target = errand.x; wish = Math.min(SHIP_Y, Math.max(g.roof, errand.y)); } // what this fight wants of a pilot
             if (hue >= 0 && hue !== ship.hue && shiftWait <= 0) { input.shift = true; shiftWait = .25; }
 
+            wishY = wish;
             const near = Math.abs(at - ship.x);
             sure = sureOf > -1e8 && (near < 7 || ship.ships > 1 && Math.abs(near - WING) < 6 && (ship.ships > 2 || at < ship.x));
             /* What each course costs on the way to height `to`. */
@@ -72,7 +74,7 @@
                     cost[c] = gap(g, x, target) * .5 + Math.abs(x - 90) * .04;
                 }
                 if (wants && ship.taken <= 0) for (const e of g.enemies) if (e.state === SNARE && !e.carry) { if (gap(g, e.x, ship.x) < 26) hold = true; if (e.y > 100) for (let c = 0; c < COURSES; c++) cost[c] += gap(g, low + span * c / (COURSES - 1), e.x) * 1.5 - 40; }
-                for (const b of g.bullets) if (b.on && b.y > 90) danger(b.x, b.y, b.vx * slow, b.vy * slow, b.size, b.size, 900, g.pullX, g.pullY);
+                for (const b of g.bullets) if (b.on && b.y > 90 && !b.safe) danger(b.x, b.y, b.vx * slow, b.vy * slow, b.size, b.size, 900, g.pullX, g.pullY);
                 for (const e of g.enemies) {
                     if (e.state === OFF || e.dancer) continue;
                     if (e.y > 120 && e.state !== SLOT) danger(e.x, e.y, e.vx, g.reversed ? e.vy : Math.max(e.vy, 20), ROLES[e.role].w, ROLES[e.role].h, 900);
@@ -81,6 +83,7 @@
                 /* A wave leaves one quiet place; the first to arrive counts most. */
                 if (g.boss.on && g.boss.last) for (const w of g.boss.last.waves) if (w.on && w.y < toY) { const t = (toY - w.y) / w.speed; for (let c = 0; c < COURSES; c++) { const off = Math.abs(low + span * c / (COURSES - 1) - w.gap) - w.wide / 2 + 6; if (off > 0) cost[c] += (600 + off * 9) / (.3 + t); } }
                 for (const b of g.beams) if (b.on) danger(b.x, toY, 0, 0, b.width / 2 + 3, 4, 1200);
+                if (g.boss.on && !g.boss.dying) g.boss.def.dangers?.(g, danger);
                 let best = 0;
                 for (let c = 1; c < COURSES; c++) if (cost[c] < cost[best]) best = c;
                 return best;
@@ -96,7 +99,7 @@
         }
 
         return {
-            input,
+            input, goal: () => goal, height: () => wishY, errand: () => errand,
             /* Fills and returns the input for the next step. */
             fly(g) {
                 input.shift = false; input.tap = false; input.fuse = !!g.fusable && fuses;

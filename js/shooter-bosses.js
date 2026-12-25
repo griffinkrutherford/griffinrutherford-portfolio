@@ -399,8 +399,8 @@
                 {hp: 38, parts: [{id: 'void', x: 0, y: -3, w: 30, h: 26, weak: true}], attacks: [corners, tiles, stairs, pillars]}
             ],
             draw(ctx, boss, t, calm) {
-                const {x, y, dying, phase} = boss, art = (phase ? warm : cool)();
-                const cycle = phase === 2 && !calm ? t * 5 : phase === 0 && !calm ? smooth(clamp((t % 2.6 - 2) / 0.6)) * FRAMES : 0, frame = floor(cycle) % FRAMES;
+                const {x, y, dying, phase} = boss, art = (phase ? warm : cool)(), turning = boss.gentle ? 2 : 0.6; // seconds; gentle: among everybody it turns slower, for its white side flashes
+                const cycle = phase === 2 && !calm ? t * 5 : phase === 0 && !calm ? smooth(clamp((t % 2.6 - 2.6 + turning) / turning)) * FRAMES : 0, frame = floor(cycle) % FRAMES;
                 if (dying > 0 || boss.entering > 0.02) {
                     /* It folds: flat one way, then flat the other. */
                     const k = dying > 0 ? 1 - dying : 1 - boss.entering, w = round(102 * max(0.03, abs(cos((1 - k) * PI * 2.5)) * (dying ? k : 1))), h = round(98 * max(0.03, abs(cos((1 - k) * PI * 1.5)) * (dying ? k : 1)));

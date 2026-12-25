@@ -18,7 +18,7 @@
 
     /* A boss of its own for its own rules. What it writes into the game stays in its copy. */
     function stand(api, id, phase) {
-        const def = api.bosses[id], b = {on: true, def, phase, t: 6 + api.random() * 10, x: 90, y: 60, w: def.w, lift: 0, entering: 0, dying: 0, ease: 0, hurt: 0, hp: 1, maxHp: 1, fresh: phase, last: null, wake: null, ship: 90, attack: {id: '', state: 'fire', t: 0, p: 0, index: 0},
+        const def = api.bosses[id], b = {on: true, gentle: true, def, phase, t: 6 + api.random() * 10, x: 90, y: 60, w: def.w, lift: 0, entering: 0, dying: 0, ease: 0, hurt: 0, hp: 1, maxHp: 1, fresh: phase, last: null, wake: null, ship: 90, attack: {id: '', state: 'fire', t: 0, p: 0, index: 0},
             parts: def.phases[phase].parts.map(p => ({id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, weak: !!p.weak, hp: p.hp || 0, solid: !p.weak && !p.hp, alive: true, open: true, hue: -1, hurt: 0, def: p}))}, at = {x: 90, y: 60};
         for (let t = 0; t < 30; t += .5) { def.move(t, phase, at); b.lift = max(b.lift, TOP + 6 - (at.y - def.h / 2)); }
         def.start?.(Object.create(api, {boss: {value: b}, g: {value: Object.create(api.g)}}), def.phases[phase]); return b;

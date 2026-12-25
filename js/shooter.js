@@ -24,6 +24,7 @@
     const plainText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toUpperCase(); // for the pixel letters
     const looks = new Map();
     const lunaLook = window.ShooterLunaLook.create(makeCanvas);
+    const glow = window.ArcadeGlow.create(makeCanvas);
     const squadLook = window.ShooterSquadLook.create(makeCanvas);
     /* One sprite in every version the game needs: plain, lit up when hit, and in both shot colours. */
     function look(name, hues) {
@@ -100,6 +101,8 @@
         }
 
         const stamp = (picture, x, y) => ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2));
+        /* Whatever helps the ship lies in the green light (arcade-glow.js), whichever kind it is. */
+        const help = (picture, x, y, time, r) => { glow.around(ctx, picture, x, y, time, sight.calm, r); stamp(picture, x, y); };
         /* On joined edges everything near one side also shows on the other. */
         function place(picture, x, y, wrap) {
             stamp(picture, x, y);
@@ -403,8 +406,8 @@
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
             effects.draw(ctx, g.ship, quiet);
-            for (const item of g.items) if (item.on) stamp(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)));
-            squadLook.strays(ctx, g, time, sight.calm);
+            for (const item of g.items) if (item.on) help(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)), time);
+            squadLook.strays(ctx, g, time, sight.calm, help);
             drawShip(g, time);
             powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);

@@ -446,25 +446,26 @@ window.MazeMenu = (() => {
         /* ---------- Awards: a pawnbroker's cabinet ---------- */
 
         const cabinet = m => {
-            const tall = upright(m), cols = tall ? 4 : 7, w = tall ? 43 : 39, rows = tall ? 4 : 2, y = tall ? Math.max(m.tap, 20) + 22 : 27, foot = m.H - (tall ? 78 : 66), h = Math.min(tall ? 58 : 44, Math.floor((foot - y) / rows)), left = (m.W - cols * w) >> 1;
+            const tall = upright(m), cols = tall ? 4 : 7, w = tall ? 43 : 39, rows = tall ? 4 : 2, y = tall ? Math.max(m.tap, 20) + 22 : 27, foot = m.H - (tall ? 78 : 66), h = Math.min(tall ? 72 : 44, Math.floor((foot - y) / rows)), left = (m.W - cols * w) >> 1;
             return {rows, w, h, left, y, under: y + rows * h, spot: i => { const row = Math.floor(i / cols), many = Math.min(cols, 14 - row * cols); return [left + (((cols - many) * w) >> 1) + i % cols * w, y + row * h, w, h]; }};
         };
-        /* What stands there for each of them: small things of this street, around (x, y). */
+        /* What stands there for each of them: small things of this street, twice as large as in it, around (x, y). */
+        const big = (pen, picture, x, y) => { pen.ctx.imageSmoothingEnabled = false; pen.ctx.drawImage(picture, Math.round(x) - picture.width, Math.round(y) - picture.height, picture.width * 2, picture.height * 2); };
         const PRIZES = {
-            first(pen, x, y) { pen.center(figures.treats.ticket, x, y); },
-            four(pen, x, y) { for (const [dx, dy] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) pen.center(figures.leaf[0], x + dx, y + dy); },
-            chain(pen, x, y) { for (let i = 0; i < 7; i++) coin(pen, x - 12 + i * 4, y + Math.round(Math.sin(i * 1.1) * 4), i); },
-            calm(pen, x, y) { pen.center(figures.of(0).walk[2][0], x, y); },
-            boss(pen, x, y) { pen.center(figures.treats.stamp, x, y); },
-            bosses(pen, x, y) { for (let i = 0; i < 6; i++) pen.center(figures.token[0], x - 8 + i % 3 * 8, y - 4 + (i > 2 ? 8 : 0)); },
-            fruit(pen, x, y) { pen.center(figures.treats.spoon, x - 5, y - 3); pen.center(figures.treats.button, x + 5, y + 3); },
-            eater(pen, x, y) { pen.center(clasp.win[0], x, y); },
-            end(pen, x, y) { pen.center(figures.treats.key, x, y); },
-            byte(pen, x, y) { pen.text('256', x, y - 4, LIT, SHADED); },
-            cork(pen, x, y) { pen.center(figures.treats.marble, x, y); },
-            past(pen, x, y) { pen.center(clasp.idle[0], x - 6, y); pen.veil(x - 14, y - 9, 15, 19, '#5a2140', .6); pen.center(clasp.idle[0], x + 5, y); },
-            help(pen, x, y) { [1, 3, 2].forEach((look, i) => pen.center(figures.of(look).walk[2][0], x + [-8, 8, 0][i], y + [-2, -2, 3][i])); },
-            home(pen, x, y) { pen.disc(x, y, 7, INK); pen.disc(x, y, 6, '#8b83a8'); pen.disc(x - 1, y - 1, 5, '#d9cfe6'); pen.disc(x - 1, y - 1, 3, '#fff3d8'); }
+            first(pen, x, y) { big(pen, figures.treats.ticket, x, y); },
+            four(pen, x, y) { for (const [dx, dy] of [[-7, -8], [7, -8], [-7, 6], [7, 6]]) big(pen, figures.leaf[0], x + dx, y + dy); },
+            chain(pen, x, y) { for (let i = 0; i < 5; i++) big(pen, figures.coins[i % 3], x - 14 + i * 7, y + Math.round(Math.sin(i * 1.4) * 6)); },
+            calm(pen, x, y) { big(pen, figures.of(0).walk[2][0], x, y); },
+            boss(pen, x, y) { big(pen, figures.treats.stamp, x, y); },
+            bosses(pen, x, y) { for (let i = 0; i < 6; i++) big(pen, figures.token[0], x - 7 + i % 3 * 7, y - 6 + (i > 2 ? 10 : 0)); },
+            fruit(pen, x, y) { big(pen, figures.treats.button, x + 5, y + 4); big(pen, figures.treats.spoon, x - 5, y - 3); },
+            eater(pen, x, y) { big(pen, clasp.win[0], x, y); },
+            end(pen, x, y) { big(pen, figures.treats.key, x, y); },
+            byte(pen, x, y) { pen.text('256', x, y - 4, LIT, SHADED); pen.box(x - 13, y + 7, 26, 2, LIT); },
+            cork(pen, x, y) { big(pen, figures.treats.marble, x, y); },
+            past(pen, x, y) { big(pen, clasp.idle[0], x - 6, y); pen.veil(x - 20, y - 14, 34, 30, '#5a2140', .6); big(pen, clasp.idle[0], x + 4, y); },
+            help(pen, x, y) { [1, 3, 2].forEach((look, i) => big(pen, figures.of(look).walk[2][0], x + [-10, 10, 0][i], y + [-6, -6, 4][i])); },
+            home(pen, x, y) { pen.disc(x, y, 12, INK); pen.disc(x, y, 11, '#8b83a8'); pen.disc(x - 1, y - 1, 10, '#d9cfe6'); pen.disc(x - 2, y - 2, 6, '#fff3d8'); }
         };
         const awards = {
             enter(m) { m.prize = ''; },
@@ -478,14 +479,14 @@ window.MazeMenu = (() => {
                     p.box(left - 5, y - 6, m.W - left * 2 + 10, under - y + 12, INK); p.box(left - 4, y - 5, m.W - left * 2 + 8, under - y + 10, '#7c4a32'); p.box(left - 4, y - 5, m.W - left * 2 + 8, 1, '#c98a58');
                     for (const item of all) {
                         const [x, top, w] = item.box, lit = done(item); p.box(x + 1, top + 1, w - 2, h - 5, INK); p.box(x + 2, top + 2, w - 4, h - 7, lit ? '#5a2140' : '#2a1220');
-                        if (lit) for (let j = 0; j < h - 11; j++) { const half = 4 + Math.round(j * .32); p.veil(x + (w >> 1) - half, top + 4 + j, half * 2, 1, LIT, .18); }
+                        if (lit) for (let j = 0; j < h - 11; j++) { const half = 4 + Math.round(j * .32); p.box(x + (w >> 1) - half, top + 4 + j, half * 2, 1, '#6b2c4c'); }
                         p.box(x + (w >> 1) - 3, top + 1, 6, 2, lit ? GLOW : WINE); p.box(x, top + h - 4, w, 3, '#c98a58'); p.box(x, top + h - 1, w, 1, '#4a2a24');
                         // An empty place: only where the dust did not settle.
                         const foot = top + h - 5; if (!lit) for (let i = 0; i < w - 6; i++) if (Math.abs(i - (w - 6) / 2) > 7 && hash(i, x + top) > .35) p.box(x + 3 + i, foot, 1, 1, RUST);
                     }
                 });
                 for (const item of all) {
-                    const [x, top, w] = item.box, on = item === m.items[m.at]; if (done(item)) PRIZES[item.value](pen, x + (w >> 1), top + h - 16);
+                    const [x, top, w] = item.box, on = item === m.items[m.at]; if (done(item)) { pen.ctx.save(); pen.ctx.beginPath(); pen.ctx.rect(x + 2, top + 2, w - 4, h - 6); pen.ctx.clip(); PRIZES[item.value](pen, x + (w >> 1), top + h - 20); pen.ctx.restore(); }
                     if (on) { pen.box(x, top, w, 2, LIT); pen.box(x, top + h - 4, w, 2, LIT); pen.box(x, top, 2, h - 2, LIT); pen.box(x + w - 2, top, 2, h - 2, LIT); }
                 }
                 pen.text(m.words('h3'), upright(m) ? mid : mid - 7, upright(m) ? y - 18 : 9, CREAM, SHADED);

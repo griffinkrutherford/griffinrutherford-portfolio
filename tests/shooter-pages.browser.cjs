@@ -1,6 +1,6 @@
 /*
- * Kaleidovoid's reading pages: How to play and the mixtures and fighters. Everything on them can be reached with keys, a mouse and a finger.
- *   SITE_URL=http://127.0.0.1:8000/ [PART=help|mixtures] [SHOTS=dir] node tests/shooter-pages.browser.cjs
+ * Kaleidovoid's reading pages: How to play, the mixtures and fighters, the endings. Everything on them can be reached with keys, a mouse and a finger.
+ *   SITE_URL=http://127.0.0.1:8000/ [PART=help|mixtures|ending] [SHOTS=dir] node tests/shooter-pages.browser.cjs
  */
 const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),throughWarning=require('./through-warning.cjs');
 const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:1440,height:900}},phone=(width,height,more)=>({viewport:{width,height},deviceScaleFactor:2,hasTouch:true,isMobile:true,...more});
@@ -59,6 +59,19 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:
    const {page,press,done}=await open(DESK);await to(page,press,'mixtures');const all=await page.locator('.kv-mix').evaluateAll(list=>list.map(b=>b.dataset.value));await page.locator('.kv-mix').first().focus();
    for(const id of all.slice(1)){await page.keyboard.press('ArrowRight');assert.equal(await focus(page),id,'the arrow goes on, over the edge of a tray too');}
    await page.keyboard.press('Escape');assert.equal(await state(page),'title');await done();
+  },
+  async ending(){
+   // [the ending, how a game gets there, its headline, its buttons]
+   const ENDINGS=[['woke',null,/You woke up/,['onward','finish','again']],['free','free',/./,['finish','again']],['out','out',/./,['finish','again']],['kept','kept',/./,['finish','again']],['side','',/The other side/,['again','finish']]];
+   for(const [name,options] of [['desktop',DESK],['phone',phone(390,844)],['small',phone(320,568,{reducedMotion:'reduce'})],['wide',phone(844,390)]])for(const [id,outcome,head,acts] of ENDINGS){
+    const {page,press,done}=await open(options);await press('.kv-screen [data-act="play"]');await page.waitForFunction(()=>ShooterGame.game?.state==='play');
+    await page.evaluate(outcome=>{const g=ShooterGame.game;g.score=123450;if(outcome===null)g.begin('7-F');else if(outcome)g.outcome=outcome;g.state='ending';},outcome);
+    if(outcome===null){await page.waitForTimeout(800);if(await state(page)!=='ending')await page.keyboard.press('Enter');}
+    await page.waitForSelector('.kv-dialog[data-state="ending"]');await page.waitForTimeout(700);await fits(page,`${id}, ${name}`);assert.match(await page.locator('.kv-screen h3').textContent(),head);
+    assert.deepEqual(await page.locator('.kv-screen button.is-laid').evaluateAll(list=>list.map(b=>b.dataset.act)),acts);await shot(page,`ending-${id}-${name}`);
+    if(name==='desktop'){const met=new Set([await focus(page)]);for(const key of ['ArrowDown','ArrowRight','ArrowLeft','ArrowDown']){await page.keyboard.press(key);met.add(await focus(page));}assert.deepEqual([...met].sort(),[...acts].sort(),'the arrows reach every button');}
+    await page.waitForTimeout(1500);/* an ending does not hear a press in its first moments */await press('.kv-screen [data-act="finish"]');assert.notEqual(await state(page),'ending');await done();
+   }
   }
  };
  try{for(const [name,run] of Object.entries(parts))if(!process.env.PART||process.env.PART.split(',').includes(name)){await run();console.log('ok',name);}console.log('PASS');}

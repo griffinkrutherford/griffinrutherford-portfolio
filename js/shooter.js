@@ -802,7 +802,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         get stage() { return game?.stage.id || home.id; }, get label() { return label(stageOf(this.stage)); }, get won() { return !!game && game.state === 'ending'; }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
         get hues() { const {palette} = worldOf(stageOf(state === 'over' ? this.stage : home.id)); return [palette.bullet, palette.hues[0], palette.hues[1], bright(palette.primary, 210), bright(palette.secondary, 210)]; },
         get worlds() { return WORLDS.filter(w => STAGES.some(s => s.world === w.id && codes.isOpen(s.id))).map(w => ({id: w.id, name: w.name, hue: bright(w.palette.primary, 210), stops: STAGES.filter(s => s.world === w.id).map(s => ({id: s.id, name: nameOf(s), kind: s.kind, high: s.id.endsWith('+'), open: codes.isOpen(s.id), cleared: cleared.has(s.id)}))})).concat(PLACES.map(place => ({id: place.id, name: place.name, hue: bright(place.palette.primary, 210), stops: ASIDE.filter(s => (s.place || s.world) === place.id && isOpen(s.id)).map(s => ({id: s.id, label: label(s), name: nameOf(s), kind: s.kind, high: false, open: true, cleared: cleared.has(s.id)}))})).filter(place => place.stops.length)); },
-        fighter: id => squadLook.picture(id), met: id => fighters.has(id),
+        ending: 'marble', fighter: id => squadLook.picture(id), met: id => fighters.has(id),
         choose: id => choose(id), sky: paintSky, scene(ctx, id, time) { paintSky(ctx, stageOf(id).world, time); }
     };
 
@@ -988,7 +988,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (credits.done || skipCredits) { credits = null; game.state = 'ending'; toFalseEnd(); }
     }
     function toFalseEnd() {
-        letGo(); sound.cue('ending');
+        letGo(); sound.cue('ending'); shown.ending = 'woke';
         showScreen('ending', `<h3>You woke up</h3>
             <p>The last eye closes. The skies fold back into one, small enough to hold.</p>
             <p>It is a marble. It was always a marble. Then why is there still a picture behind the credits?</p>
@@ -1001,7 +1001,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         kept: ['It is small now', 'It followed you out. It weighs about as much as a marble, and it is warm.', 'It only wanted someone to watch with. You leave a lamp on for it.']
     };
     function toEnding() {
-        const last = TRUE_ENDINGS[game.outcome];
+        const last = TRUE_ENDINGS[game.outcome]; shown.ending = last ? game.outcome : 'marble';
         if (last) {
             letGo(); sound.cue('ending'); if (game.outcome === 'free') early = performance.now() + 1000; // there somebody is still flying and firing when it comes
             showScreen('ending', `<h3>${last[0]}</h3><p>${last[1]}</p><p>${last[2]}</p>

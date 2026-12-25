@@ -6,7 +6,7 @@
  *   ArcadeMenu.create({look: ShooterMenu.create(), info: () => ({...})})
  *     info: {scene(ctx, id, time) paints the sky of a stage, sky(ctx, worldId, time) that of a world, frame: the game's canvas, ship, best, home: a stage id,
  *            hues: five colors, difficulty, difficulties: [{id, name, lives}], worlds: [{id, name, stops: [{id, name, kind, high, open, cleared, clean}]}],
- *            fighter(id): its picture, met(id): was it ever won, more: is anything still locked, chosen, stage, place, rows, score, chain, touch, first, run: the game itself}
+ *            fighter(id): its picture, met(id): was it ever won, ending: which one, more: is anything still locked, chosen, stage, place, rows, score, chain, touch, first, run: the game itself}
  */
 window.ShooterMenu = (() => {
     'use strict';
@@ -573,11 +573,58 @@ window.ShooterMenu = (() => {
         }
     };
 
+    /* ---------- The endings: one thing to look at, and what is said about it ---------- */
+
+    const LAST = {
+        marble(pen, m, r) { lens(pen, m, 0, 0, r, m.info.worlds[0].id, 0, WHITE, m.still ? 5 : m.t * .6 + 5); pen.disc(-r * .45, -r * .45, Math.max(1, r >> 3), WHITE); },
+        /* There is still a picture behind it. */
+        woke(pen, m, r) { wheel(pen, 0, 0, r + 9, 'drift', m.still ? 3 : m.t * .5 + 3, {hole: r, seed: 4}); LAST.marble(pen, m, r); },
+        /* Everybody falls out of the hole one looks in through. */
+        free(pen, m, r) {
+            const t = m.still ? 1.2 : m.t; for (let i = 0; i < 46; i++) { const a = hash(i, 4) * 6.283, part = (hash(4, i) + t * .22) % 1, d = r * .5 + part * r * 1.9; pen.box(Math.cos(a) * d, Math.sin(a) * d * .8, part > .5 ? 3 : 2, part > .5 ? 3 : 2, GLASS.drift[i % 7]); }
+            ring(pen, 0, 0, r, SUN); pen.disc(0, 0, r - 4, WHITE); ring(pen, 0, 0, r - 3, ICE);
+        },
+        /* A dark screen with the last dot of light, and a plug that lies beside it. */
+        out(pen, m, r) {
+            const w = Math.round(r * 1.5), h = Math.round(r * .95), k = m.still ? 0 : Math.max(0, 1 - m.t / 1.6); pen.box(-w - 3, -h - 3, w * 2 + 6, h * 2 + 6, RIM); pen.box(-w, -h, w * 2, h * 2, INK); pen.box(-Math.round(w * .8 * k), 0, Math.round(w * 1.6 * k) + 2, 2, k ? WHITE : DIM);
+            pen.line(w + 3, h, w + 14, h + 4, DIM); pen.box(w + 14, h - 1, 9, 9, PALE); pen.box(w + 23, h, 4, 2, DIM); pen.box(w + 23, h + 5, 4, 2, DIM);
+        },
+        /* Warm, small, and a lamp left on for it. */
+        kept(pen, m, r) {
+            const x = Math.round(r * .9), foot = r; for (let k = 3; k > 0; k--) for (let j = 0; j < r * k * .5; j++) { const w = Math.round(Math.sqrt(1 - (j / (r * k * .5)) ** 2) * r * k * .5); pen.veil(x + 8 - w, foot - 14 - j, w * 2, 1, '#ff8a4d', .16); if (j < 14) pen.veil(x + 8 - w, foot - 14 + j, w * 2, 1, '#ff8a4d', .16); } pen.box(-r * 2, foot, r * 4, 2, '#8a5a3c');
+            pen.box(x + 7, foot - 20, 2, 20, PALE); pen.box(x + 3, foot - 2, 10, 2, PALE); for (let j = 0; j < 11; j++) pen.box(x + 4 - (j >> 1), foot - 31 + j, 8 + (j >> 1) * 2, 1, j > 8 ? '#fff27a' : SUN);
+            const small = Math.max(7, r >> 1); wheel(pen, -x, foot - small - 1, small, 'fever', m.still ? 3 : m.t * .4 + 3, {seed: 8}); ring(pen, -x, foot - small - 1, small, SUN);
+        }
+    };
+    const FINAL = ['onward', 'finish', 'again'], page = item => fold(item.el.textContent, item.box[2] - 4);
+    const ending = {
+        place(m) {
+            const list = m.items.filter(item => FINAL.includes(item.act)), tall = Math.max(m.tap, 24), one = m.tap > 30, top = H - 3 - tall * (one || list.length < 2 ? 1 : 2), third = Math.floor((W - 4) / list.length); // where a finger needs a lot of the picture, all stand in one row
+            return m.items.map(item => { const i = list.indexOf(item); return i < 0 ? null : one ? [2 + i * third, top, third, tall] : i ? list.length === 2 ? [6, top + tall, W - 12, tall] : [i === 1 ? 4 : 90, top + tall, 86, tall] : [6, top, W - 12, tall]; });
+        },
+        draw(pen, m) {
+            const list = m.items.filter(item => item.box), said = [...list[0].el.closest('.kv-screen').querySelectorAll('p:not(.kv-note, .luna-card p)')].map(p => fold(p.textContent, W - 6)), note = fold(m.words('.kv-note'), W - 6), name = m.words('h3'), big = name.length < 12 ? 2 : 1;
+            const foot = list[0].box[1] - 4, tallAt = gap => (said.flat().length + note.length) * gap + said.length * 4 + big * 9 + 4, corner = m.out.top > 30 && m.tap < 31 ? 0 : m.tap > 30 ? 32 : 20, gap = foot - tallAt(NARROW) < corner ? 10 : NARROW, top = foot - tallAt(gap);
+            // Close and the sound keep the upper right corner, unless they stand above the picture.
+            const below = Math.min(34, ((top - corner) >> 1) - 6), aside = corner && below < 16, r = aside ? Math.min(20, (top >> 1) - 5) : below;
+            backdrop(pen, m, m.info.home, m.info.ending === 'out' ? .9 : .55);
+            if (r > 9) { pen.ctx.save(); pen.ctx.translate(aside ? 46 : MID, aside ? (top >> 1) - 1 : corner + ((top - corner) >> 1) - 2); LAST[m.info.ending](pen, m, r); pen.ctx.restore(); }
+            pen.veil(0, top - 4, W, H - top + 4, INK, .9);
+            let y = top; pen.text(name, MID, y, SUN, {...CENTER, size: big}); y += big * 9 + 5;
+            for (const rows of said) { for (const row of rows) { pen.text(row, MID, y, WHITE, PLAIN); y += gap; } y += 4; }
+            for (const row of note) { pen.text(row, MID, y, ICE, PLAIN); y += gap; }
+            for (const item of list) {
+                const [x, by, w, h] = item.box, rows = page(item), on = item === m.items[m.at], wide = Math.max(...rows.map(row => row.length)) * 8 + 10, high = rows.length * 10 + 8, at = by + ((h - high) >> 1);
+                if (on) pen.box(x + (w - wide) / 2, at, wide, high, SUN); rows.forEach((row, i) => pen.text(row, x + w / 2, at + 5 + i * 10, on ? INK : WHITE, PLAIN));
+            }
+        }
+    };
+
     /* From one screen to the next: the old picture closes like the end of a tube. */
     function pass(pen, before, share) {
         const {ctx} = pen, {width, height} = before, reach = Math.hypot(width, height) / 2 * (1 - share);
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
     }
 
-    return {create: () => ({title, modes, map, paused, scores, over, more, help, mixtures, pass})};
+    return {create: () => ({title, modes, map, paused, scores, over, more, help, mixtures, ending, pass})};
 })();

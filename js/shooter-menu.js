@@ -524,11 +524,60 @@ window.ShooterMenu = (() => {
         }
     };
 
+    /* ---------- Mixtures and fighters: a tray of small windows ---------- */
+
+    /* The tray holds as many windows as fit a finger; the rest are on further trays. m.leaves: the buttons of every tray. */
+    const tray = m => { const c = Math.max(m.tap, 24), cols = Math.floor((W - 4) / c), y = Math.max(m.tap, 24) + 24, foot = H - Math.max(m.tap, 22) - 2, rows = Math.max(1, Math.floor((foot - 74 - y) / c)); return {c, cols, rows, y, foot}; };
+    const leafOf = (m, item) => m.leaves.findIndex(leaf => leaf.includes(item));
+    const mixtures = {
+        enter(m) { m.leaf = -1; },
+        follow(m) { const leaf = leafOf(m, m.items[m.at]), turned = leaf >= 0 && leaf !== m.leaf; if (turned) m.leaf = leaf; return turned; },
+        place(m) {
+            const {c, cols, rows, y, foot} = tray(m), all = m.items.filter(item => item.act === 'mixture'), lists = [...new Set(all.map(item => item.el.parentElement))];
+            m.leaves = lists.flatMap(list => { const own = all.filter(item => item.el.parentElement === list); return Array.from({length: Math.ceil(own.length / (cols * rows))}, (_, i) => own.slice(i * cols * rows, (i + 1) * cols * rows)); });
+            if (m.leaf < 0 || m.leaf >= m.leaves.length) m.leaf = Math.max(0, m.leaves.findIndex(leaf => leaf.some(item => item.el.hasAttribute('data-chosen'))));
+            const here = m.leaves[m.leaf], left = Math.floor((W - cols * c) / 2), note = here[0].el.parentElement.previousElementSibling;
+            [m.about, m.count] = note.textContent.trim().split(/(?=Found: )/); m.list = note.previousElementSibling.textContent;
+            return m.items.map(item => {
+                const i = here.indexOf(item); if (i >= 0) return [left + i % cols * c, y + Math.floor(i / cols) * c, c, c];
+                return item.act === 'title' ? backBox(m) : item.act === 'leaf' ? [item.value === '-1' ? 4 : 96, foot, 80, H - foot - 2] : null;
+            });
+        },
+        step(m, from, way) {
+            const all = m.leaves.flat(), at = all.indexOf(m.items[from]), {cols} = tray(m), here = m.leaves[m.leaf], i = here.indexOf(m.items[from]); if (at < 0) return -1;
+            if (way === 'left' || way === 'right') return m.items.indexOf(all[at + (way === 'left' ? -1 : 1)]);
+            const to = here[i + (way === 'up' ? -cols : cols)]; if (to) return m.items.indexOf(to);
+            return way === 'up' ? index(m, 'title') : m.items.findIndex(item => item.act === 'leaf' && item.value === (i % cols < cols / 2 ? '-1' : '1'));
+        },
+        draw(pen, m) {
+            const {c, y, foot} = tray(m), here = m.leaves[m.leaf], on = m.items[m.at];
+            night(pen, m); pen.text(m.list, MID, y - 21, WHITE, CENTER); pen.text(m.count.replace('.', ''), MID, y - 11, ICE, CENTER);
+            for (const {el, box} of here) {
+                const [x, top] = box, mid = x + (c >> 1), at = top + (c >> 1), found = el.classList.contains('is-found'), half = el.classList.contains('is-hinted'), chosen = el.hasAttribute('data-chosen'), art = [...el.querySelectorAll('canvas')];
+                pen.box(x + 1, top + 1, c - 2, c - 2, chosen ? SUN : found ? '#6a3ac8' : RIM); pen.box(x + 2, top + 2, c - 4, c - 4, found ? '#2a1258' : INK);
+                pen.ctx.save(); pen.ctx.beginPath(); pen.ctx.rect(x + 2, top + 2, c - 4, c - 4); pen.ctx.clip();
+                art.forEach((picture, i) => pen.center(picture, mid + (art.length > 1 ? i * 8 - 4 : 0), at + (art.length > 1 ? i * 8 - 4 : 0))); if (half) pen.veil(x + 2, top + 2, c - 4, c - 4, INK, .5); pen.ctx.restore();
+                if (!art.length) pen.text('?', mid + 1, at - 4, DIM, PLAIN);
+            }
+            const said = on?.act === 'mixture' ? m.words('.kv-pick') : m.about.trim(), rows = fold(said, W - 8), top = foot - 5 - rows.length * NARROW, under = y + Math.ceil(m.leaves[m.leaf].length / tray(m).cols) * c, room = top - under;
+            // Where there is room, the chosen one stands in a window of its own.
+            const chosen = m.items.find(item => item.el.hasAttribute('data-chosen')), r = Math.min(24, (room >> 1) - 5);
+            if (r > 13 && chosen) {
+                const x = MID, at = under + (room >> 1), found = chosen.el.classList.contains('is-found'), art = [...chosen.el.querySelectorAll('canvas')];
+                if (found) wheel(pen, x, at, r, 'drift', m.still ? 3 : m.t + 3, {hole: 14, seed: 17}); pen.disc(x, at, 14, INK); ring(pen, x, at, r, found ? SUN : RIM);
+                if (art.length) art.forEach((picture, i) => pen.center(picture, x + (art.length > 1 ? i * 10 - 5 : 0), at)); else pen.text('?', x + 1, at - 4, DIM, PLAIN); if (art.length && !found) pen.veil(x - 14, at - 14, 29, 29, INK, .5);
+            }
+            rows.forEach((row, i) => pen.text(row, MID, top + i * NARROW, on?.act === 'mixture' && chosen.el.classList.contains('is-found') ? WHITE : PALE, PLAIN));
+            for (const item of m.items) if (item.act === 'leaf') pressed(pen, m, item);
+            back(pen, m);
+        }
+    };
+
     /* From one screen to the next: the old picture closes like the end of a tube. */
     function pass(pen, before, share) {
         const {ctx} = pen, {width, height} = before, reach = Math.hypot(width, height) / 2 * (1 - share);
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
     }
 
-    return {create: () => ({title, modes, map, paused, scores, over, more, help, pass})};
+    return {create: () => ({title, modes, map, paused, scores, over, more, help, mixtures, pass})};
 })();

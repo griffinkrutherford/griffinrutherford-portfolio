@@ -144,13 +144,16 @@
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
         function lay() {
             for (const item of m.items) item.far = false;
-            const boxes = drawn().place(m), {pixel} = size, corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            const boxes = drawn().place(m), {pixel} = size;
+            // First all of them leave or join the page, then each is measured: one that goes moves those after it.
             m.items.forEach((item, i) => {
                 const {style} = item.el, box = item.box = boxes[i] || null;
                 item.el.classList.toggle('is-laid', !!box); if (!box) return;
                 style.left = style.top = '0'; style.width = `${box[2] * pixel}px`; style.height = `${box[3] * pixel}px`;
-                const at = item.el.getBoundingClientRect(); style.left = `${home.left + box[0] * pixel - at.left}px`; style.top = `${home.top + box[1] * pixel - at.top}px`;
             });
+            const laid = m.items.filter(item => item.box).map(item => ({...item, at: item.el.getBoundingClientRect()}));
+            const corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
+            for (const {el, box, at} of laid) { el.style.left = `${home.left + box[0] * pixel - at.left}px`; el.style.top = `${home.top + box[1] * pixel - at.top}px`; }
         }
         function find() {
             const at = m.items.findIndex(item => item.el === document.activeElement);
@@ -220,7 +223,7 @@
             refresh() { if (!m.name) return; m.info = info(); collect(); m.at = -1; menu.fit(); find(); },
             hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); sheet.remove(); },
             fit() {
-                if (!m.name) return;
+                if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
                 m.W = size.W; m.H = size.H; m.tap = Math.ceil(44 / pixel - .01);
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});

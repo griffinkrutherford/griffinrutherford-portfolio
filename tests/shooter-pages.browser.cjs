@@ -1,6 +1,6 @@
 /*
- * Kaleidovoid's reading page: How to play. Everything on them can be reached with keys, a mouse and a finger.
- *   SITE_URL=http://127.0.0.1:8000/ [SHOTS=dir] node tests/shooter-pages.browser.cjs
+ * Kaleidovoid's reading pages: How to play and the mixtures and fighters. Everything on them can be reached with keys, a mouse and a finger.
+ *   SITE_URL=http://127.0.0.1:8000/ [PART=help|mixtures] [SHOTS=dir] node tests/shooter-pages.browser.cjs
  */
 const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),throughWarning=require('./through-warning.cjs');
 const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:1440,height:900}},phone=(width,height,more)=>({viewport:{width,height},deviceScaleFactor:2,hasTouch:true,isMobile:true,...more});
@@ -41,6 +41,24 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:
    const {page,press,done}=await open(DESK);await to(page,press,'help');await page.locator('.kv-screen [data-value="fly"]').focus();
    for(const id of TOPICS.slice(1)){await page.keyboard.press('ArrowRight');assert.equal(await focus(page),id);}
    await page.keyboard.press('ArrowDown');assert.match(await focus(page),/auto|tube/);await page.keyboard.press('Escape');assert.equal(await state(page),'title');await done();
+  },
+  async mixtures(){
+   for(const [name,options] of [['desktop',DESK],['phone',phone(390,844)],['small',phone(320,568,{reducedMotion:'reduce'})],['wide',phone(844,390)]]){
+    const {page,press,done}=await open(options);await to(page,press,'mixtures');const all=await page.locator('.kv-mix').evaluateAll(list=>list.map(b=>b.dataset.value)),seen=new Set();
+    for(let tray=0;tray<30&&seen.size<all.length;tray++){
+     await fits(page,`mixtures, ${name}, tray ${tray+1}`);const here=await page.locator('.kv-mix.is-laid').evaluateAll(list=>list.map(b=>b.dataset.value));
+     for(const id of [here[0],here.at(-1)]){await press(`.kv-mix[data-value="${id}"]`);assert.equal(await page.locator('.kv-mix[data-chosen]').getAttribute('data-value'),id);}
+     here.forEach(id=>seen.add(id));await press('.kv-screen [data-act="leaf"][data-value="1"]');await page.waitForTimeout(150);
+    }
+    assert.deepEqual([...seen].sort(),[...all].sort(),`every one has been on a tray, ${name}`);
+    // What nobody has found gives neither its name nor its picture away.
+    const secrets=await page.locator('.kv-mix:not(.is-found):not(.is-hinted)').evaluateAll(list=>list.filter(b=>b.querySelector('canvas')||!/^\?*\s*(Not found yet)?\.?$/i.test(b.textContent.trim())).map(b=>b.textContent));assert.deepEqual(secrets,[]);
+    await page.locator('[data-value="prism+echo"]').focus();await page.waitForTimeout(200);assert(await page.locator('[data-value="prism+echo"]').evaluate(b=>b.matches('.is-laid')),'the tray follows the focus');assert.match(await page.locator('.kv-pick').textContent(),/^Kaleidoscope/);
+    await shot(page,`mixtures-${name}`);await press('.kv-screen [data-act="title"]');assert.equal(await state(page),'title');await done();
+   }
+   const {page,press,done}=await open(DESK);await to(page,press,'mixtures');const all=await page.locator('.kv-mix').evaluateAll(list=>list.map(b=>b.dataset.value));await page.locator('.kv-mix').first().focus();
+   for(const id of all.slice(1)){await page.keyboard.press('ArrowRight');assert.equal(await focus(page),id,'the arrow goes on, over the edge of a tray too');}
+   await page.keyboard.press('Escape');assert.equal(await state(page),'title');await done();
   }
  };
  try{for(const [name,run] of Object.entries(parts))if(!process.env.PART||process.env.PART.split(',').includes(name)){await run();console.log('ok',name);}console.log('PASS');}

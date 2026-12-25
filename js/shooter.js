@@ -901,7 +901,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <h3>Fighters</h3>
             <p class="kv-note">Shoot down a captor to win the fighter it holds. Two of them can be fused. Found: ${fighters.size} of ${PARTS.fighter.all.length}.</p>
             ${list(PARTS.fighter, 'Captured and fused fighters')}
-            <div class="kv-foot"><p class="kv-pick" role="status"></p><div class="kv-actions">${button('title', 'Back', '', true)}</div></div>`, '[data-act="title"]');
+            <div class="kv-foot"><p class="kv-pick" role="status"></p><div class="kv-actions">${button('leaf', 'Previous', 'data-value="-1"')}${button('leaf', 'Next', 'data-value="1"')}${button('title', 'Back', '', true)}</div></div>`, '[data-act="title"]');
         for (const b of ui.screen.querySelectorAll('.kv-mix')) {
             const id = b.dataset.value, part = partOf(id), found = part.found.has(id), at = b.firstElementChild;
             if (found && part === PARTS.fighter) at.append(face(id)); else if (found || hinted(id)) at.append(...id.split('+').map(part.art)); else at.textContent = '?';
@@ -1036,7 +1036,8 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'topic') target.focus({preventScroll: true}); // Safari does not do it on a click
         if (name === 'warning') warning.read('shooter');
         if (name === 'mixtures') toMixtures();
-        if (name === 'mixture') showMixture(value);
+        if (name === 'mixture') { showMixture(value); target.focus({preventScroll: true}); }
+        if (name === 'leaf') { const {leaves = [ui.screen.querySelectorAll('.kv-mix')].map(all => [...all].map(el => ({el}))), leaf = 0} = menu.m; leaves[(leaf + Number(value) + leaves.length) % leaves.length][0].el.focus({preventScroll: true}); }
         if (name === 'stop') { if (value === (aimed ?? chosen) && menu.m.name) begin(value); else { choose(value); target.focus({preventScroll: true}); } aimed = null; }
         if (name === 'locked') { fetching = ''; ready(); tell(`Stage ${target.dataset.stage.replace('+', ' high road')} is locked. Type its code.`, true); }
         if (name === 'from') begin(chosen);

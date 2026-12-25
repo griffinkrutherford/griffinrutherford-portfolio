@@ -303,6 +303,8 @@
 .kv-screen[data-drawn] :is(button, input).is-laid { position: absolute; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; transform: none; pointer-events: auto; font-size: 16px; } /* 16: a phone zooms into smaller fields */
 /* The unseen words keep to the picture's pixels and to their buttons, so that a screen reader's frame and a search in the page land on them. */
 .kv-screen[data-drawn] button.is-laid { font-size: calc(var(--pixel, 2px) * 8); white-space: normal; overflow-wrap: anywhere; }
+.kv-screen[data-drawn] .kv-foot { position: static; } /* the buttons are placed from the screen's own corner */
+.kv-screen[data-drawn] .kv-mix.is-laid > span { display: none; }
 .kv-screen[data-drawn] .kv-logo { position: absolute; left: 0; top: 0; margin: 0; }
 .kv-screen[data-drawn] .kv-cabinet .arcade-name { position: absolute; left: calc(var(--play-x) + var(--pixel, 2px) * 24 + 44px); top: var(--play-y); }
 .kv-screen[data-drawn] > .luna-card { position: absolute; z-index: 2; left: calc(var(--play-x) + var(--play-w) + 16px); right: 16px; bottom: 16px; width: auto; }

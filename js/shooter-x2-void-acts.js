@@ -24,9 +24,10 @@
         if (o.kind === 'disc') return hypot(px - o.x, py - o.y) - o.r;
         if (o.kind === 'box') return max(o.x - px, px - o.x1, o.y - py, py - o.y1);
         if (o.kind === 'half') return o.side > 0 ? o.x - px : px - o.x;
-        if (o.kind === 'out') return o.r - hypot(px - o.x, py - o.y);
+        if (o.kind === 'out') { let d = 0; for (const [x, y] of o.pts || [[o.x, o.y]]) d = max(d, hypot(px - x, py - y)); return o.r - d; }
         if (o.kind === 'gate' || o.kind === 'arc') { const d = hypot(px - o.x, py - o.y), lane = laneWide(o, d) - abs(turnOf(laneAt(o, d), atan2(py - o.y, px - o.x))) * d; return o.kind === 'arc' ? max(abs(d - o.r) - ARC, lane) : max(o.r - ARC - d, lane); }
-        if (o.kind === 'way' || o.kind === 'ink') { let d = 999; for (let i = 0; i < o.pts.length; i++) d = min(d, hypot(px - o.pts[i][0], py - o.pts[i][1])); return d - o.r; }
+        if (o.kind === 'ink') { let d = 999; for (let i = 0; i < o.pts.length; i++) { const [x, y] = o.pts[i], [u, v] = o.pts[max(0, i - 1)], q = u - x, w = v - y, l = q * q + w * w, k = l && l < 400 ? clamp(((px - x) * q + (py - y) * w) / l) : 0; d = min(d, hypot(px - x - q * k, py - y - w * k)); } return d - o.r; } // the line between its points, too
+        if (o.kind === 'way') { let d = 999; for (let i = 0; i < o.pts.length; i++) d = min(d, hypot(px - o.pts[i][0], py - o.pts[i][1])); return d - o.r; }
         const at = atan2(py - o.y, px - o.x), span = turnOf(o.a, o.b), into = turnOf(o.a, at); if (span && into * span > 0 && abs(into) < abs(span)) return -1; return min(far(px, py, o.x, o.y, o.a), far(px, py, o.x, o.y, o.b)) - o.w;
     }
 
@@ -121,14 +122,15 @@
             }
             const where = t => { const n = max(0, t) / STEP, i = min(o.pts.length - 2, floor(n)), f = min(1, n - i), [p, q] = [o.pts[i], o.pts[i + 1]]; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; }, [x, y] = where(o.t), ahead = WARN[api.level] + .15;
             s.night = ease(o.t / o.warn) * (1 - ease((o.t - away) / .8)); s.lamp = {x, y, r, on: o.t > o.warn, next: o.t < away - .3 ? Array.from({length: 9}, (_, i) => where(o.t + (i + 1) * .22)) : []}; const [u, w] = where(o.t + 1); s.eyeAt = atan2(w - s.y, u - s.x);
-            if (o.t < away) { s.areas.push({kind: 'out', x, y, r, at: max(0, o.warn - o.t), end: away - o.t, of: o.warn, hot: 'dark'}); for (let i = 1; i <= 5; i++) { const at = ahead * i / 5; if (o.t + at > away) break; const [x, y] = where(o.t + at); s.areas.push({kind: 'out', x, y, r, at: max(at, o.warn - o.t), end: 1, of: o.warn, rest: true, order: 1}); } }
+            if (o.t < away) { s.areas.push({kind: 'out', x, y, r, at: max(0, o.warn - o.t), end: away - o.t, of: o.warn, hot: 'dark'}); for (let i = 1; i <= 5; i++) { const at = ahead * i / 5; if (o.t + at > away) break; const [x, y] = where(o.t + at); s.areas.push({kind: 'out', x, y, r, at: max(at, o.warn - o.t), end: 1, of: o.warn, rest: true, order: 1}); }
+                const pts = [[x, y]], till = min(away, o.t + ahead); for (let t = (floor(o.t / STEP) + 1) * STEP; t < till; t += STEP) pts.push(where(t)); pts.push(where(till)); s.areas.push({kind: 'out', pts, x, y, r, at: max(ahead, o.warn - o.t), end: 1, of: o.warn, rest: true, order: 1, whole: true}); } // all that it leaves until then
         }},
         /* It crosses out where one has been, the same way and as fast. */
         scrawl: {skin: 'page', length: 9.6, step(api, s, o, dt) {
-            const {ship} = api.g, late = o.warn + .45, many = by(api, 1, 2, 2, 3), next = by(api, .8, .8, .7, .45), r = by(api, 8, 8, 9, 9), EACH = .05, far = late + (many - 1) * next; o.log ||= []; if (ship.dead <= 0 && (!o.log.length || o.t - o.log.at(-1).t >= EACH - 1e-6)) o.log.push({x: ship.x, y: ship.y, t: o.t}); while (o.log.length && o.t - o.log[0].t > far + .5) o.log.shift();
-            const left = o.length - o.t, heads = []; for (let i = 0; i < many; i++) { const t = o.t - late - i * next; if (t < 0) continue; let k = o.log.findIndex(p => p.t >= t); if (k < 0) k = o.log.length - 1; const q = o.log[k], p = o.log[max(0, k - 1)], f = q.t > p.t ? clamp((t - p.t) / (q.t - p.t)) : 0, jump = hypot(q.x - p.x, q.y - p.y) > 20; heads.push({x: jump ? p.x : p.x + (q.x - p.x) * f, y: jump ? p.y : p.y + (q.y - p.y) * f}); }
+            const {ship} = api.g, late = o.warn + .45, many = by(api, 1, 2, 2, 3) - (s.acts.length > 1 && api.level > 1 ? 1 : 0), next = by(api, .8, .8, .7, .45), r = by(api, 8, 8, 9, 9), EACH = .05, far = late + (many - 1) * next; o.log ||= []; if (ship.dead <= 0 && (!o.log.length || o.t - o.log.at(-1).t >= EACH - 1e-6)) o.log.push({x: ship.x, y: ship.y, t: o.t}); while (o.log.length && o.t - o.log[0].t > far + .5) o.log.shift();
+            const left = o.length - o.t, heads = []; for (let i = 0; i < many; i++) { const t = o.t - late - i * next; if (t < 0) continue; let k = o.log.findIndex(p => p.t >= t); if (k < 0) k = o.log.length - 1; if (!o.log[k] || !k && o.log[0].t > t + EACH) continue; const q = o.log[k], p = o.log[max(0, k - 1)], f = q.t > p.t ? clamp((t - p.t) / (q.t - p.t)) : 0, jump = hypot(q.x - p.x, q.y - p.y) > 20; heads.push({x: jump ? p.x : p.x + (q.x - p.x) * f, y: jump ? p.y : p.y + (q.y - p.y) * f}); }
             for (const h of heads) s.areas.push({kind: 'disc', x: h.x, y: h.y, r, at: 0, end: left, hot: 'scrawl'}); s.scrawl = {log: o.log, now: o.t, late, next, heads};
-            let part = null, at = 0; for (const p of o.log) { const age = o.t - p.t; let due = 9; for (let i = 0; i < many; i++) if (late + i * next >= age) { due = late + i * next - age; break; } if (due > left) { part = null; continue; } if (!part || abs(due - at) > .25) { if (part) part.pts.push([p.x, p.y]); part = {kind: 'ink', pts: [], r, at: max(.01, due), end: left, of: late, order: 1}; at = due; s.areas.push(part); } part.pts.push([p.x, p.y]); part.at = min(part.at, max(.01, due)); }
+            let part = null, at = 0; for (const [n, p] of o.log.entries()) { const age = o.t - p.t; let due = 9; for (let i = 0; i < many; i++) if (late + i * next >= age) { due = late + i * next - age; break; } if (due > left + EACH * 2) { part = null; continue; } if (!part || abs(due - at) > .25) { if (part) part.pts.push([p.x, p.y]); part = {kind: 'ink', pts: n ? [[o.log[n - 1].x, o.log[n - 1].y]] : [], r, at: max(.01, due), end: left, of: late, order: 1}; at = due; s.areas.push(part); } part.pts.push([p.x, p.y]); part.at = min(part.at, max(.01, due)); }
             const look = heads[0] || o.log[0]; if (look) { const a = atan2(look.y - s.y, look.x - s.x); o.a = (o.a ?? a) + turnOf(o.a ?? a, a) * min(1, dt * 5); s.eyeAt = o.a; }
         }}
     };
@@ -191,11 +193,12 @@
     /* ---------- The boss ---------- */
     /* Where nothing is announced: this is all the pilot knows of what comes, and it is all that a player is told. */
     function shelter(g) {
-        const s = g.boss.wake, {ship} = g; let best = 1e9, bx = ship.x, by_ = ship.y; const ink = s.scrawl ? s.areas.filter(o => o.kind === 'ink' && o.at < 1.1 || o.hot === 'scrawl').flatMap(o => o.pts ? o.pts.filter((_, i) => !(i & 1)).map(([x, y]) => [x, y, o.at]) : [[o.x, o.y, 0]]) : null;
+        const s = g.boss.wake, {ship} = g; if (s.scrawl && s.acts.length === 1) { const a = atan2((ship.y - 202) / 40, (ship.x - 90) / 70) + .4; return {worth: 420, x: 90 + 70 * cos(a), y: 202 + 40 * sin(a)}; } // in a wide round nothing is crossed twice too soon
+        let best = 1e9, bx = ship.x, by_ = ship.y; const ink = s.scrawl ? s.areas.filter(o => o.kind === 'ink' && o.at < 1.1 || o.hot === 'scrawl').flatMap(o => o.pts ? o.pts.filter((_, i) => !(i & 1)).map(([x, y]) => [x, y, o.at]) : [[o.x, o.y, 0]]) : null;
         for (let y = LOW + 4; y <= 244; y += 10) for (let x = 11; x <= 169; x += 7) {
             let cost = hypot(x - ship.x, y - ship.y) * .16 + abs(x - 90) * .03 + max(0, 34 + s.r - hypot(x - s.x, y - s.y)) * 1.2;
-            for (const o of s.areas) { if (o.at > 1.9) continue; const d = gap(o, x, y); if (d < 5) cost += 90 / (.35 + o.at); else if (d < 14) cost += (14 - d) * 2.6; }
-            if (ink) { cost += max(0, abs(x - 90) - 48) * .35 + max(0, abs(y - 202) - 26) * .35; const l = hypot(x - ship.x, y - ship.y); for (let q = 8; q < min(l, 70); q += 8) { const u = ship.x + (x - ship.x) * q / l, v = ship.y + (y - ship.y) * q / l; for (const [a, b, at] of ink) if (abs(a - u) < 12 && abs(b - v) < 12 && abs(at - q / 120) < .5) { cost += 26; break; } } } // what is crossed out lies in the way, too
+            for (const o of s.areas) { if (o.at > 1.9 || o.whole) continue; const d = gap(o, x, y); if (d < 5) cost += 90 / (.35 + o.at); else if (d < 14) cost += (14 - d) * 2.6; }
+            if (ink) { cost += max(0, abs(x - 90) - 48) * .6 + max(0, abs(y - 202) - 26) * .6; const l = hypot(x - ship.x, y - ship.y); for (let q = 8; q < min(l, 70); q += 6) { const u = ship.x + (x - ship.x) * q / l, v = ship.y + (y - ship.y) * q / l; for (const [a, b, at] of ink) if (abs(a - u) < 13 && abs(b - v) < 13 && abs(at - q / 120) < .6) { cost += 90; break; } } } // what is crossed out lies in the way, too
             for (const l of s.lines) if (l.at < 1.1) { const d = far(x, y, l.x, l.y, l.a) - (l.w || 2); if (d < 4) cost += 16; else if (d < 9) cost += 3; }
             for (const o of s.acts) if (o.mouths) for (const m of o.mouths) { const d = far(x, y, s.x, s.y, m.a); if (d < 6) cost += 9; }
             if (cost < best) { best = cost; bx = x; by_ = y; }
@@ -203,7 +206,7 @@
         return {worth: 420, x: bx, y: by_};
     }
     function boss(look) {
-        const heart = {id: 'heart', x: 0, y: 0, w: 70, h: 70, weak: true}, WEAR = [.83, 1, 1.28, 1.75];
+        const heart = {id: 'heart', x: 0, y: 0, w: 70, h: 70, weak: true}, WEAR = [.74, .985, 1.235, 1.82];
         return {
             id: 'x3', name: 'Void', line: 'There was somebody in there.', w: 60, h: 60, enter: 4, trick: true, slow: true, whole: true, fills: () => true, cue: b => { const now = b.wake?.end?.step; return now === 'off' || now === 'nothing' ? 'off' : now === 'home' ? 'w1' : 'x3'; },
             move(t, phase, out) { out.x = HOME.x; out.y = HOME.y; }, phases: [{hp: 690, parts: [heart], attacks: [{id: 'void', tell: 1, length: 1e6, rest: 1, step() {}}]}],

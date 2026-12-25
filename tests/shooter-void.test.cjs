@@ -23,7 +23,7 @@ for (const [level, difficulty] of LEVELS.entries()) test(`${difficulty}: every p
 /* One act again and again, in the bare ship; hand(input, act) may change what the pilot presses. */
 function again(difficulty, seed, only, secs, hand = () => {}) {
     const g = core.createGame({data, difficulty, seed, start: 'x3', practice: true, captives: false}), pilot = pilots.create(); let hits = 0;
-    while (g.time < secs) { for (const q of g.items) q.on = false; g.lives = 9; g.boss.hp = g.boss.maxHp; const s = g.boss.wake; if (s && !s.acts.length) s.bag = [only]; const input = pilot.fly(g); hand(input, s?.acts[0]); g.step(input); for (let i = 0; i < g.eventCount; i++) if (g.events[i].type === 'playerHit') hits++; g.drain(); } return hits;
+    while (g.time < secs) { for (const q of g.items) q.on = false; g.lives = 9; g.boss.hp = g.boss.maxHp; const s = g.boss.wake; if (s && !s.acts.length) s.bag = [only]; if (g.boss.entering > 0) g.ship.x = 20 + seed * 37 % 141; const input = pilot.fly(g); hand(input, s?.acts[0]); g.step(input); for (let i = 0; i < g.eventCount; i++) if (g.events[i].type === 'playerHit') hits++; g.drain(); } return hits;
 }
 for (const only of ['drain', 'gates', 'lamp', 'scrawl']) test(`${only}: whoever reads the marks is never hit, whoever stays where they are is`, () => {
     for (const difficulty of LEVELS) { for (const seed of [1, 2, 3, 4, 5, 6]) assert.equal(again(difficulty, seed, only, 60), 0, `${difficulty}, seed ${seed}`); let hits = 0; for (const seed of [1, 2, 3]) hits += again(difficulty, seed, only, 45, input => { input.move = input.climb = 0; }); assert(hits > 0, `${difficulty}: it asks for nothing`); }

@@ -33,7 +33,7 @@
     ];
     const TILE = 6, HIDE = 7, PAPER = 8, GLASS = 9, SNOW = 12, SHELL = 13;
     /* Bands of fire. All are about equally bright, so that a band that passes does not flash. */
-    const FLAMES = ['#c9502e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
+    const FLAMES = ['#b8603e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
     const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), word = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, dark = (c, k) => c.map(v => round(v * k));
     /* The colors of the eye: once round in 24 steps, all of them equally bright, so that they can travel without a flash. What would be pure red is coral. */
     const HUES = 24, glow_ = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };

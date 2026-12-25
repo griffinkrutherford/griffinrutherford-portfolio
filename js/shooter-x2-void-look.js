@@ -7,7 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
     const {sin, cos, abs, min, max, floor, round, hypot, atan2, sqrt, PI} = Math, TAU = PI * 2, W = 180, H = 270, K = '#05030a', PINK = '#ff5c8c', SOFT = '#e08cb0', PALE = '#ffc4d8', BONE = '#ece0bc', STRIP = 27;
-    const FLAMES = ['#c9502e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
+    const FLAMES = ['#b8603e', '#c0701c', '#a08a18', '#5c9a34', '#2c9484', '#3c84c4', '#7a6cd0', '#a85cb8'];
 
     /* ---------- Outlines ---------- p: how near it is, 0 to 1. The gaps close; at the end there are none. */
     function trace(ctx, points, p, now, t, soft) {

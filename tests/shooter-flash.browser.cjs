@@ -1,6 +1,6 @@
 /*
  * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
- *   PART=high|low|finale|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there. REPORT=1 also lists the worst moments.
+ *   PART=high|low|finale|tube|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there. REPORT=1 also lists the worst moments.
  *
  * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
  * A transition is a change of .1 in relative luminance with the darker side under .8, or, for saturated red
@@ -16,7 +16,7 @@
  */
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict'),throughWarning=require('./through-warning.cjs');
-const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,LIMIT=3;
+const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART,LIMIT=3,FINE=2; // WCAG allows three; what lies behind the last boss stays at two
 
 /* Runs in the page. cellsX x cellsY cells; a field is fw x fh cells. */
 function meterSource(){
@@ -131,7 +131,7 @@ async function film({high,difficulty,seed,from,before,plant,seconds=3600}){
   if(process.env.REPORT)console.log(JSON.stringify(r.events));
   if(plan.plant)return r;
   assert.equal(r.state,'ending',name);
-  for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red])assert(n<=LIMIT,`${id}: ${n} flashes a second`);
+  for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red])assert(n<=(/^x/.test(id)?FINE:LIMIT),`${id}: ${n} flashes a second`);
   return {...r,worlds};
  };
  const seen=new Set(),events=new Set(),keep=r=>{Object.keys(r.stages).forEach(s=>seen.add(s));Object.keys(r.events).forEach(e=>events.add(e));};
@@ -149,6 +149,28 @@ async function film({high,difficulty,seed,from,before,plant,seconds=3600}){
    const planted=await journey('planted flicker, 5 a second',options,{...plan,from:'x3',plant:5,seconds:6});assert(planted.stages.x3.flashes>3,'the meter sees a flicker over this very picture');
    const r=await journey(`behind the glass, ${difficulty}, seed ${plan.seed}`,options,plan);for(const id of ['x2','xl','xg','x3'])assert(r.stages[id]||from==='xl'||from==='xg'||from==='x3',id);
    for(const [id,s] of Object.entries(r.stages)){console.log(`FINALE ${difficulty} ${plan.seed} ${id}: ${s.flashes} (${Math.round(s.area*100)}%) red ${s.red}`,s.at?.toFixed(1),s.state,s.attack,s.near);if(/^x/.test(id))assert.equal(s.red,0,`${id}: no red`);}
+  }
+  // The tube of the kaleidoscope by itself, again and again: its walls sink fast, and one flight in five showed a flicker the others did not. LEVEL=, SEED=
+  if(!only||only==='tube'){
+   const {context,page}=await ready({});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));
+   for(const difficulty of process.env.LEVEL?[process.env.LEVEL]:['calm','drift','fever','abyss']){
+    const seen=[];for(const seed of process.env.SEED?[+process.env.SEED]:only?[1,2,3,4,5,6,7,8,9,10]:[7,8]){
+     const [flashes,red]=await page.evaluate(async({difficulty,seed})=>{
+      const {PLAY}=ShooterX2Attacks,home=PLAY.findIndex(l=>l.includes('tube')),before=PLAY[home],canvas=Object.assign(document.createElement('canvas'),{width:180,height:270}),ctx=canvas.getContext('2d',{willReadFrequently:true});PLAY[home]=['tube'];
+      const g=ShooterCore.createGame({data:{...ShooterStages,...ShooterWorlds,...ShooterBosses},difficulty,seed,start:'x2',practice:true,half:home}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(180,270,10,15,4,3,60);let hit=false,top=0,reds=0;
+      for(let f=1;f<=75*60;f++){
+       g.lives=9;if(g.boss.wake&&g.boss.entering<=0)g.boss.hp=g.boss.maxHp*.3; // it stays in the stretch the tube belongs to
+       if(!hit&&g.state==='play'&&g.stageTime>8&&g.ship.dead<=0){hit=true;g.ship.ships=1;g.ship.halo=false;g.ship.safe=0;Object.assign(g.bullets[0],{on:true,kind:'',safe:false,x:g.ship.x,y:g.ship.y,vx:0,vy:1,size:2,t:0,near:false});}
+       g.step(pilot.fly(g));g.step(pilot.fly(g));for(let i=0;i<g.eventCount;i++)view.show(g.events[i],g);g.drain();view.step(1/60,g);view.draw(g,f/60);
+       const [general,r]=meter.add(ctx.getImageData(0,0,180,270).data);top=Math.max(top,general.flashes);reds=Math.max(reds,r.flashes);if(f%240===0)await new Promise(r=>setTimeout(r));
+      }
+      PLAY[home]=before;return [top,reds];
+     },{difficulty,seed});
+     seen.push(flashes);assert(flashes<=FINE&&red===0,`the tube, ${difficulty}, seed ${seed}: ${flashes} flashes a second, red ${red}`);
+    }
+    console.log(`TUBE ${difficulty}: ${seen.join(' ')}`);
+   }
+   await context.close();
   }
   if(!only||only==='calm'){
    const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);

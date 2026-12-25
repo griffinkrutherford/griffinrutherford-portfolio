@@ -809,7 +809,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     const bright = (hex, least) => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), k = Math.max(1, least / Math.max(...v)); return `#${v.map(n => Math.min(255, Math.round(n * k)).toString(16).padStart(2, '0')).join('')}`; };
     const calmSight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: W / 2, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0}, prepared = new Set();
     function paintSky(ctx, id, time) {
-        const own = [...WORLDS, ...PLACES].find(w => w.id === id), world = own.draw ? own : WORLDS.find(w => w.id === ASIDE.find(s => s.world === id).home); // a place that is not here yet has the sky before it
+        const own = [...WORLDS, ...PLACES].find(w => w.id === id), world = packs.ready(id) ? own : WORLDS.find(w => w.id === ASIDE.find(s => s.world === id).home); // a place that is not here yet has the sky before it
         if (!prepared.has(world.id)) { prepared.add(world.id); world.prepare?.(makeCanvas); }
         calmSight.scroll = time * 16; calmSight.beat = time * world.bpm / 60; calmSight.calm = stillMotion.matches; sky(ctx, world, time, .4, calmSight);
     }

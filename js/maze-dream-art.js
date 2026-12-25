@@ -1,5 +1,5 @@
 /*
- * Pixel art for worlds 7 to 9, drawn by hand for this site. One character is one pixel, like in maze-art.js.
+ * Pixel art for worlds 7 to 9, made for this site. One character is one pixel, like in maze-art.js.
  * What these worlds are built of is made in maze-dream-skin.js, because it moves.
  */
 (function (root, make) {

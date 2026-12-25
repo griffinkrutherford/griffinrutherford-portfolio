@@ -1,5 +1,5 @@
 /*
- * The creatures of the worlds after the end, drawn by hand for this site. Same notation as shooter-enemies.js, which joins
+ * The creatures of the worlds after the end, made for this site. Same notation as shooter-enemies.js, which joins
  * them to the others: one character is one pixel, rows are the left half, later frames list only the rows that change.
  */
 (function (root, make) {

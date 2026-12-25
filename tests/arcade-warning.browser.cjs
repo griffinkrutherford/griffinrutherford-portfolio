@@ -38,7 +38,7 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
     await page.keyboard.press('Enter');await playing(page,game);assert.equal(await up(page),false);
     await leave(page,game);await page.locator('#play-game').click();await playing(page,game);assert.equal(await up(page),false,'once per visit');await leave(page,game);
     // Always there to read again.
-    if(game==='maze')await page.locator('#maze-levels').click();else{await page.locator('#play-game').click();await page.locator('.kv-dialog [data-act="help"]').click();}
+    await page.locator('#play-game').click();await page.locator(BOX[game]+' [data-act="more"]').click();
     await page.getByRole('button',{name:'Seizure warning'}).click();assert.equal(await up(page),true);await back(page);assert(await page.locator(BOX[game]).evaluate(d=>d.open),'the game is still open behind it');await context.close();
     // Every other way in: codes, the level map, the game's own functions, and the arrows from one game to the other.
     const code=await open(game,{},'index.html',()=>{localStorage.setItem('arcadeCodes.maze','9-3');localStorage.setItem('arcadeCodes.shooter','10-F');}),q=code.page;
@@ -74,9 +74,9 @@ const source=fs.readFileSync(path.join(__dirname,'shooter-flash.browser.cjs'),'u
    for(const game of ['maze','shooter']){
     const {context,page}=await open(game),toggle=page.locator(BOX[game]+' [data-act="calm"]');
     await page.locator('#play-game').click();await settle(page);await page.locator('[data-warning="calm"]').click();await playing(page,game);assert.equal(await calmer(page,game),true);assert.equal(await calmer(page,OTHER[game]),false,'for this game only');
-    const run=async p=>{if(game==='shooter')await p.locator('.kv-dialog [data-act="play"]').click();await p.waitForSelector(BOX[game]+'[data-state="playing"]');await p.keyboard.press('p');await p.waitForSelector(BOX[game]+'[data-state="paused"]');};
+    const run=async p=>{await p.locator(game==='shooter'?'.kv-dialog [data-act="play"]':'.maze-screens [data-act="play"]').click();await p.waitForSelector(BOX[game]+'[data-state="playing"]');await p.keyboard.press('p');await p.waitForSelector(BOX[game]+'[data-state="paused"]');};
     await run(page);await page.waitForTimeout(300);await page.screenshot({path:`${out}/pause-${game}.png`});assert.equal(await toggle.textContent(),'Calmer picture on');assert.equal(await toggle.getAttribute('aria-pressed'),'true');
-    const lines=()=>page.evaluate(g=>g==='maze'?getComputedStyle(document.querySelector('.maze-stage'),'::after').display:getComputedStyle(document.querySelector('.kv-stage')).getPropertyValue('--tube-lines').trim(),game),off=await lines();
+    const lines=()=>page.evaluate(g=>g==='maze'?getComputedStyle(document.querySelector('.maze-stage'),'::after').display:getComputedStyle(document.querySelector('.kv-stage'),'::after').display,game),off=await lines();assert.equal(off,'none');
     await toggle.click();assert.equal(await toggle.textContent(),'Calmer picture off');assert.equal(await calmer(page,game),false);assert.notEqual(await lines(),off,'the CRT lines are back');await toggle.click();assert.equal(await lines(),off);
     await leave(page,game);await page.waitForTimeout(400);assert.equal(await page.locator(game==='maze'?'#pacman-maze':'.arcade-screen canvas').getAttribute('data-running'),'false','the preview rests too');
     // The next visit asks again and suggests what was chosen; Continue takes it back.

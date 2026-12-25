@@ -13,6 +13,7 @@
  *        The promise is kept as soon as the first of them is there, or cannot be had
  *   ArcadeSamples.music(name)                   tempo, length and key of a loop, or null if there is none
  *        A name is a recording from the list or a treatment of one from js/arcade-treatments.js: both are used the same way.
+ *   ArcadeSamples.hope()                       a stage begins: what could not be had for a whole minute is asked for once more
  *   samples.music.stop(seconds, {sag}), .gap(seconds)          fades out, or runs down like a tape; drops out for a moment
  */
 (function (root, make) {
@@ -59,6 +60,22 @@
 
     /* A line that was down may be back soon: the next tries are further and further apart. */
     const AGAIN = [2, 4, 8, 15, 30].map(s => s * 1000);
+    /* After the last of them it rests until there is hope: the browser is online again, somebody looks at the page again, a stage begins. Then one file
+       of each kind goes ahead, at most every 20 seconds, and as soon as anything arrives the rest follows. */
+    const HOPE = 20000, players = new Set(), lost = []; let hoped = -HOPE, hoping = 0;
+    const listening = () => [...players].some(player => player.wants());
+    function hope() {
+        if (hoping || !listening() || !lost.length && ![...players].some(player => player.lost())) return;
+        const wait = hoped + HOPE - performance.now(); if (wait > 0) { hoping = setTimeout(() => { hoping = 0; hope(); }, wait); return; }
+        hoped = performance.now(); players.forEach(player => player.revive(true)); if (lost.length) fetchEffect(lost.shift());
+    }
+    function arrived() {
+        players.forEach(player => player.revive(false));
+        if (!lost.length) return;
+        for (const name of lost.splice(0)) { kept.get(name).tries = 0; queue.push(name); }
+        next();
+    }
+    if (typeof document !== 'undefined') { addEventListener('online', hope); document.addEventListener('visibilitychange', () => { if (!document.hidden) hope(); }); }
 
     /* Effects stay for both games: they are small. One queue for both, the ones with several takes first. */
     const kept = new Map(), queue = []; let busy = 0, held = false;
@@ -67,8 +84,8 @@
     }
     function fetchEffect(name) {
         const sound = kept.get(name); busy++;
-        fetchSound(`fx/${name}`, sound.rate).then(buffer => { sound.buffer = buffer; const {hits} = list.effects[name]; if (delay === null && hits.length > 1) listen(buffer, hits[0]); },
-            () => { const wait = AGAIN[sound.tries++]; if (wait) setTimeout(() => { queue.push(name); next(); }, wait); }).then(() => { busy--; sound.told(); next(); });
+        fetchSound(`fx/${name}`, sound.rate).then(buffer => { sound.buffer = buffer; arrived(); const {hits} = list.effects[name]; if (delay === null && hits.length > 1) listen(buffer, hits[0]); },
+            () => { const wait = AGAIN[sound.tries++]; if (wait) setTimeout(() => { queue.push(name); next(); }, wait); else lost.push(name); }).then(() => { busy--; sound.told(); next(); });
     }
 
     function createEffects(context, output) {
@@ -113,15 +130,19 @@
         function fetchNext() {
             const file = wanted.map(base).find(f => !tracks.has(f)); if (!file || loading() && file !== base(wanted[0])) return;
             const one = {buffer: null, back: null, failed: false, stop: new AbortController()}; tracks.set(file, one);
-            Promise.all([fetchSound(file, context.sampleRate, one.stop), tuned]).then(([buffer]) => { one.buffer = buffer; tries[file] = 0; }, () => {
+            Promise.all([fetchSound(file, context.sampleRate, one.stop), tuned]).then(([buffer]) => { one.buffer = buffer; tries[file] = 0; arrived(); }, () => {
                 one.failed = true; const wait = AGAIN[(tries[file] = (tries[file] || 0) + 1) - 1];
-                if (wait) setTimeout(() => { if (tracks.get(file) === one) { tracks.delete(file); fetchNext(); } }, wait);
+                one.over = !wait; if (wait) setTimeout(() => { if (tracks.get(file) === one) { tracks.delete(file); fetchNext(); } }, wait);
             })
                 .then(() => { one.stop = null; told(); release(); fetchNext(); });
         }
         /* Tells those who wait that the first one is there, or cannot be had. */
         function told() { const first = track(wanted[0]); if (first?.buffer || first?.failed) { waiting.forEach(done => done()); waiting = []; effects.hold(false); } }
         function release() { const keep = wanted.map(base); for (const [file, one] of tracks) if (!keep.includes(file) && base(voice?.name) !== file) { tracks.delete(file); one.stop?.abort(); } }
+        /* What was given up comes back to be fetched: the most urgent one alone, or all of them. */
+        const over = () => wanted.map(base).filter(file => tracks.get(file)?.over);
+        const self = {wants: () => wanted.length > 0, lost: () => over().length > 0, revive(one) { const files = over().slice(0, one ? 1 : undefined); if (!files.length) return; files.forEach(file => tracks.delete(file)); fetchNext(); }};
+        players.add(self);
         const normal = name => music(name).treat.speed || 1;
         /* Another loop that is there, the most fitting first. */
         const other = () => wanted.find(name => track(name)?.buffer);
@@ -161,7 +182,7 @@
                 wanted = names.filter(music); release();
                 for (const [file, one] of tracks) if (one.failed) { tracks.delete(file); tries[file] = 0; } // a new scene is a new chance
                 if (!wanted.length) { effects.hold(true); return Promise.resolve(); } // the game is closed: the line is free for the other one
-                tuned = tuned || (delay === null && CLUE ? effects.load([CLUE], true) : Promise.resolve());
+                hope(); tuned = tuned || (delay === null && CLUE ? effects.load([CLUE], true) : Promise.resolve());
                 fetchNext(); return new Promise(done => { waiting.push(done); if (!track(wanted[0]).buffer) effects.hold(true); told(); });
             },
             ready: name => !!track(name)?.buffer,
@@ -200,12 +221,12 @@
                 return name;
             },
             /* Gives what is loaded to the one that takes its place. */
-            leave() { const there = new Map([...tracks].filter(([, one]) => one.buffer)); for (const one of tracks.values()) one.stop?.abort(); tracks.clear(); wanted = []; voice = null; return there; },
+            leave() { const there = new Map([...tracks].filter(([, one]) => one.buffer)); for (const one of tracks.values()) one.stop?.abort(); tracks.clear(); wanted = []; voice = null; players.delete(self); return there; },
             stop(seconds = FADE, {sag = false} = {}) { end(seconds, sag); },
             gap(seconds) { const now = context.currentTime; level.gain.cancelScheduledValues(now); level.gain.setValueAtTime(0, now); level.gain.setValueAtTime(loudness, now + seconds); }
         };
     }
 
     const create = (context, {effects, music, from = null}) => { const small = createEffects(context, effects); return {effects: small, music: createMusic(context, music, small, from?.music), list}; };
-    return {create, list, music, get delay() { return delay; }};
+    return {create, list, music, hope, get delay() { return delay; }};
 });

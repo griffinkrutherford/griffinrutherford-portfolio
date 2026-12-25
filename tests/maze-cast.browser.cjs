@@ -15,7 +15,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/';
    const levels=await page.evaluate(()=>MazeLevels.STAGES.map(s=>s.id));assert(levels.length>=27);
    for(const id of levels){
     await page.evaluate(()=>document.querySelector('#maze-levels').click());await page.waitForSelector(`[data-level="${id}"]`,{state:'attached'}).catch(async()=>assert.fail(id+': '+JSON.stringify([errors,await page.evaluate(()=>[document.querySelector('.maze-dialog').open,document.querySelector('.maze-dialog').dataset.state,document.querySelectorAll('.maze-level').length])])));
-    await page.evaluate(id=>{document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click();},id);
+    await page.evaluate(id=>{document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Start').click();},id);
     const drawn=await page.evaluate(async()=>{
      const g=window.run,frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),step=g.step;g.step=()=>{};g.state='play';let n=0;
      const spots=[...g.maze.floor.keys()].filter(t=>g.maze.floor[t]&&!g.maze.house[t]);

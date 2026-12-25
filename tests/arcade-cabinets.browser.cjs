@@ -51,7 +51,7 @@ const fs=require('node:fs'),path=require('node:path');
    await inView(1440,900);await page.locator('.maze-card').screenshot({path:`${out}/maze.png`});
    // Clicking the glass starts the game; the pictures over it must not be in the way.
    const glass=await box(page,'#pacman-maze');await page.mouse.click(glass.left+6,glass.top+6);assert(await page.locator('.maze-dialog').isVisible(),'the screen starts the game');
-   await page.keyboard.press('Escape');await page.locator('[data-act="quit"], [data-act="close"]').first().click();
+   await page.locator('.maze-screens [data-act="play"]').click();await page.waitForSelector('.maze-dialog[data-state="playing"]');await page.keyboard.press('Escape');await page.locator('.maze-dialog [data-act="close"]').first().click();
    assert.equal(await page.locator('.arcade-stage img:not([alt=""])').count(),0,'the pictures are silent for screen readers');
    const folder=path.join(__dirname,'../images/arcade'),size=f=>fs.statSync(path.join(folder,f)).size;
    let first=size('room.webp');for(const id of ['maze','shooter']){const sheet=JSON.parse(fs.readFileSync(path.join(folder,id,'cabinet.json')));first+=size(`${id}/rest.avif`)+size(`${id}/still.webp`);const turn=sheet.turn.reduce((n,s)=>n+(s.yaw?size(`${id}/${s.file}`):0),size(`${id}/machine.bin`));assert(turn<=1.2*1048576,`${id} turns in ${turn} bytes`);}
@@ -169,7 +169,7 @@ const fs=require('node:fs'),path=require('node:path');
   },
   async inside(){
    const {context,page}=await open();await near(page);await settled(page,'maze');await page.waitForFunction(()=>window.createMazeScreens);
-   await page.locator('#maze-levels').click();const mini=page.locator('.maze-games .arcade-mini');await mini.waitFor();await page.waitForFunction(()=>document.querySelector('.maze-games .arcade-mini').naturalWidth>0);
+   await page.locator('#play-game').click();const mini=page.locator('.maze-games .arcade-mini');await mini.waitFor();await page.waitForFunction(()=>document.querySelector('.maze-games .arcade-mini').naturalWidth>0);
    assert.equal(await mini.getAttribute('alt'),'');await page.screenshot({path:`${out}/inside-maze.png`});
    await page.locator('.maze-games .is-next').click();await page.waitForSelector('.kv-dialog[open] .kv-cabinet .arcade-mini');await page.waitForTimeout(500);await page.screenshot({path:`${out}/inside-kaleidovoid.png`});
    for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,640]]){

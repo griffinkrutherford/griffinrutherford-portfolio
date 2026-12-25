@@ -85,10 +85,10 @@
     const after = stage => stage === KILL ? null : STAGES[STAGES.indexOf(stage) + 1] || KILL;
 
     const DIFFICULTIES = [
-        {key: 'easy', name: 'Easy', speed: 0.86, cunning: 0.72, fright: 1.35, lives: 5, factor: 0.5, note: 'Slower neighbors, five lives, half the points.'},
+        {key: 'easy', name: 'Easy', speed: 0.86, cunning: 0.72, fright: 1.35, lives: 5, factor: 0.5, note: 'Slower neighbors. 5 lives, half points.'},
         {key: 'normal', name: 'Normal', speed: 1, cunning: 0.88, fright: 1, lives: 3, factor: 1, note: 'As it was meant to be.'},
-        {key: 'hard', name: 'Hard', speed: 1.07, cunning: 1, fright: 0.72, lives: 3, factor: 1.5, note: 'Quick, sharp neighbors. Points times 1.5.'},
-        {key: 'eater', name: 'Pickpocket', speed: 1.15, cunning: 1, fright: 0.5, lives: 1, factor: 2.5, note: 'One life. This is how arcades paid the rent. Points times 2.5.'}
+        {key: 'hard', name: 'Hard', speed: 1.07, cunning: 1, fright: 0.72, lives: 3, factor: 1.5, note: 'Faster neighbors. Points times 1.5.'},
+        {key: 'eater', name: 'Pickpocket', speed: 1.15, cunning: 1, fright: 0.5, lives: 1, factor: 2.5, note: 'One life, rent is due. Points times 2.5.'}
     ];
     const POINTS = [100, 300, 500, 700, 1000, 2000, 3000, 4000, 5000];
 

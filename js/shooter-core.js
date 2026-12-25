@@ -68,7 +68,7 @@
     const FEW = 120, MANY = 600; // shots of the other side at once: anywhere, and where the stage is `fine`
     const turnTo = (from, to, most) => { let d = (to - from) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return from + clamp(d, -most, most); };
 
-    function createGame({data, difficulty = 'drift', seed = 1, start = null, practice = false, half = false, wings = [], captives = true, balance = 'new'}) {
+    function createGame({data, difficulty = 'drift', seed = 1, start = null, practice = false, half = false, wings = [], capsules = 0, halo = false, loop = 0, captives = true, balance = 'new'}) {
         const {STAGES, WORLDS, BOSSES, ASIDE = [], PLACES = [], BEHIND = {}} = data, paths = data.compiled || (data.compiled = compilePaths(data.PATHS));
         const mode = DIFFICULTIES[difficulty], tune = Balance.pick(balance, mode.level), byId = data.byId || (data.byId = Object.fromEntries([...STAGES, ...ASIDE].map(s => [s.id, s])));
         let state = seed >>> 0;
@@ -78,8 +78,8 @@
         const g = {
             W, H, mode, tune, might: 0, difficulty, practice, paths, random,
             time: 0, beat: 0, bpm: 120, scroll: 0, scrollSpeed: 14,
-            state: 'ready', timer: 0, stage: null, world: null, stageTime: 0, stagesCleared: 0, loop: 0, highRoad: false,
-            score: 0, lives: mode.lives, nextLife: 60000, capsules: 0,
+            state: 'ready', timer: 0, stage: null, world: null, stageTime: 0, stagesCleared: 0, loop, highRoad: false,
+            score: 0, lives: mode.lives, nextLife: 60000, capsules, entry: null, // entry: what the ship had when this stage began, for whoever continues
             chain: 0, chainTime: 0, bestChain: 0, multiplier: 1,
             kills: 0, danced: 0, dancers: 0, bonus: 0, mirrored: false, mirrorWarn: false, mirrorLeft: 0, left: 0, hint: 0,
             checkpoint: null, tuned: -9, waiting: false, closed: false, level: mode.level, // tuned: when somebody came through the glass; waiting: the next place is still being fetched; closed: it could not be
@@ -150,6 +150,7 @@
             launched.fill(0);
             if (stage.kind === 'dance') for (const w of stage.waves) g.dancers += w.n;
             if (stage.kind === 'boss') arrive(BOSSES[stage.boss] || BEHIND[stage.boss], half);
+            g.entry = {start: id, loop: g.loop, capsules: g.capsules, halo: ship.halo, wings: g.wings.slice(0, ship.ships - 1).map(kind => kind || Squad.OWN)};
             emit('stage', 90, 120, 0, stage.id);
         }
         const hueFor = (rule, col, row, cols) => rule === 'rows' ? row % 2 : rule === 'columns' ? (col >> 1) % 2 : rule === 'halves' ? (col < cols / 2 ? 0 : 1) : rule === 'rings' ? (Math.abs(col - (cols - 1) / 2) + row >> 1) % 2 : -1;
@@ -835,7 +836,7 @@
         g.onward = () => { const {onward} = g.stage; if ((g.state === 'ending' || g.state === 'credits') && onward) { ship.safe = 0; begin(onward); } };
         g.drain = () => { g.eventCount = 0; };
         g.begin = begin; g.take = powers.take; g.resting = powers.resting; g.walls = dream.throat;
-        wings.forEach(kind => flank.join(kind));
+        wings.forEach(kind => flank.join(kind)); ship.halo = halo;
         begin(start || STAGES[0].id, half);
         return g;
     }

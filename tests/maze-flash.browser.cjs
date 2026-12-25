@@ -12,7 +12,7 @@ const films=(process.env.ONLY||'1-3,2-3,3-3,4-3,5-3,6-3,7-1,7-2,7-3,8-1,8-2,8-3,
 /* Plays one level through the game's own loop and measures every picture. */
 async function film({name,seconds,speed,luna}){
  const [id,way]=name.split(' ');
- localStorage.setItem('arcadeCodes.maze','9-3');document.querySelector('#maze-levels').click();document.querySelector('.arcade-warning[open] [data-warning="go"]')?.click();document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Practice level').click();
+ localStorage.setItem('arcadeCodes.maze','9-3');document.querySelector('#maze-levels').click();document.querySelector('.arcade-warning[open] [data-warning="go"]')?.click();document.querySelector(`[data-level="${id}"]`).focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Start').click();
  const canvas=document.querySelector('.maze-stage canvas'),game=window.run,brain=PacmanCore.createPilot(game.maze,{goals:!!game.stage.boss});
  if(way!=='swallowed')game.pilot=game.stage.autoplay?game.stage.autoplay(brain):brain;
  const W=canvas.width,H=canvas.height,c=canvas.getContext('2d'),m=speed?null:createMeter(W,H,19,15,4,4,60),worst={general:0,red:0,at:0,redAt:0,times:[]};

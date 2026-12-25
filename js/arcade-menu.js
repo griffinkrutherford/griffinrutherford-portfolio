@@ -137,9 +137,10 @@
         const drawn = () => look[m.name];
         m.words = selector => screen.querySelector(selector)?.textContent.trim() || '';
 
+        /* A locked button hears no press, but what lies round it does: `body` is what is laid where the drawing has it. */
         function collect() {
             m.items = [...screen.querySelectorAll('button, input')].filter(el => !el.closest('[hidden], .luna-card'))
-                .map(el => ({el, act: el.dataset.act || '', value: el.dataset.value || '', text: el.textContent.trim(), box: null}));
+                .map(el => ({el, body: el.disabled && el.parentElement.matches('[data-act]') ? el.parentElement : el, act: el.dataset.act || '', value: el.dataset.value || '', text: el.textContent.trim(), box: null}));
         }
         /* The real controls go where the drawing has them. Their parents may be moved or padded, so the way there is measured. */
         function lay() {
@@ -147,13 +148,13 @@
             const boxes = drawn().place(m), {pixel} = size;
             // First all of them leave or join the page, then each is measured: one that goes moves those after it.
             m.items.forEach((item, i) => {
-                const {style} = item.el, box = item.box = boxes[i] || null;
-                item.el.classList.toggle('is-laid', !!box); if (!box) return;
+                const {style} = item.body, box = item.box = boxes[i] || null;
+                item.body.classList.toggle('is-laid', !!box); if (!box) return;
                 style.left = style.top = '0'; style.width = `${box[2] * pixel}px`; style.height = `${box[3] * pixel}px`;
             });
-            const laid = m.items.filter(item => item.box).map(item => ({...item, at: item.el.getBoundingClientRect()}));
+            const laid = m.items.filter(item => item.box).map(item => ({...item, at: item.body.getBoundingClientRect()}));
             const corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
-            for (const {el, box, at} of laid) { el.style.left = `${home.left + box[0] * pixel - at.left}px`; el.style.top = `${home.top + box[1] * pixel - at.top}px`; }
+            for (const {body: {style}, box, at} of laid) { style.left = `${home.left + box[0] * pixel - at.left}px`; style.top = `${home.top + box[1] * pixel - at.top}px`; }
         }
         function find() {
             const at = m.items.findIndex(item => item.el === document.activeElement);

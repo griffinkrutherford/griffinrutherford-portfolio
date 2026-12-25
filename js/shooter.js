@@ -845,6 +845,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         fetching = ''; choose(chosen);
     }
     function unlock(text) {
+        choose(chosen); // what was said about a locked stage is over: now the code has the word
         if (asideCodes.enter(text)) { chosen = ASIDE[0].id; sound.play('perfect'); toMap(`${worldOf(ASIDE[0]).name} is open.`); return ''; }
         const id = codes.enter(text);
         if (!id) return text.trim() ? 'That code opens nothing.' : 'Type a code first.';

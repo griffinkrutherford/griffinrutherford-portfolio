@@ -305,7 +305,9 @@ window.ShooterMenu = (() => {
                 else if (el.type === 'submit') pressed(pen, m, item, 'Open');
                 else if (el.tagName === 'INPUT') { pen.text('Code', 18, ty, ICE, EDGE); const typed = el.value.toUpperCase().slice(-8); for (let k = 0; k < 8; k++) pen.box(54 + k * 9, ty + 10, 7, 1, on && k === Math.min(7, typed.length) && blink(m) ? SUN : DIM); [...typed].forEach((l, k) => pen.text(l, 54 + k * 9, ty, WHITE)); }
             }
-            const news = m.words('.arcade-code [role="status"]'); if (news) { pen.box(0, 174, W, 48, INK); pen.lines(news, MID, 180, W - 12, ICE, PLAIN); }
+            // A locked stage, one that is loading or cannot be: that is more urgent than what a code has opened.
+            const waits = m.items.some(item => item.act === 'from' && item.el.getAttribute('aria-busy') === 'true'), news = m.words(waits ? '.kv-pick' : '.kv-pick.is-wrong') || m.words('.arcade-code [role="status"]');
+            if (news) { const rows = fold(news, W - 12), gap = Math.min(12, Math.floor(46 / rows.length)); pen.box(0, 174, W, 48, INK); pen.lines(news, MID, rows.length > 3 ? 175 : 180, W - 12, ICE, {...PLAIN, gap}); }
             back(pen, m);
         }
     };

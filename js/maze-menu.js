@@ -446,25 +446,27 @@ window.MazeMenu = (() => {
         /* ---------- Awards: a pawnbroker's cabinet ---------- */
 
         const cabinet = m => {
-            const tall = upright(m), cols = tall ? 4 : 7, w = tall ? 43 : 39, rows = tall ? 4 : 2, y = tall ? Math.max(m.tap, 20) + 22 : 27, foot = m.H - (tall ? 78 : 66), h = Math.min(tall ? 72 : 44, Math.floor((foot - y) / rows)), left = (m.W - cols * w) >> 1;
+            const tall = upright(m), cols = tall ? 4 : 7, w = tall ? 43 : 39, rows = tall ? 4 : 2, y = tall ? Math.max(m.tap, 20) + 22 : 27, foot = m.H - (tall ? 78 : 55), h = Math.min(tall ? 72 : 49, Math.floor((foot - y) / rows)), left = (m.W - cols * w) >> 1;
             return {rows, w, h, left, y, under: y + rows * h, spot: i => { const row = Math.floor(i / cols), many = Math.min(cols, 14 - row * cols); return [left + (((cols - many) * w) >> 1) + i % cols * w, y + row * h, w, h]; }};
         };
         /* What stands there for each of them: small things of this street, twice as large as in it, around (x, y). */
         const big = (pen, picture, x, y) => { pen.ctx.imageSmoothingEnabled = false; pen.ctx.drawImage(picture, Math.round(x) - picture.width, Math.round(y) - picture.height, picture.width * 2, picture.height * 2); };
+        /* Somebody with their feet on the shelf; their pictures are padded below (js/maze-figures.js). */
+        const onShelf = (pen, picture, x, foot, size = 2) => { const tall = Math.min(picture.height, (picture.height + 10) >> 1); pen.ctx.imageSmoothingEnabled = false; pen.ctx.drawImage(picture, Math.round(x - picture.width * size / 2), Math.round(foot) - tall * size, picture.width * size, picture.height * size); };
         const PRIZES = {
             first(pen, x, y) { big(pen, figures.treats.ticket, x, y); },
             four(pen, x, y) { for (const [dx, dy] of [[-7, -8], [7, -8], [-7, 6], [7, 6]]) big(pen, figures.leaf[0], x + dx, y + dy); },
             chain(pen, x, y) { for (let i = 0; i < 5; i++) big(pen, figures.coins[i % 3], x - 14 + i * 7, y + Math.round(Math.sin(i * 1.4) * 6)); },
-            calm(pen, x, y) { big(pen, figures.of(0).walk[2][0], x, y); },
+            calm(pen, x, y, foot) { onShelf(pen, figures.of(0).walk[2][0], x, foot); },
             boss(pen, x, y) { big(pen, figures.treats.stamp, x, y); },
             bosses(pen, x, y) { for (let i = 0; i < 6; i++) big(pen, figures.token[0], x - 7 + i % 3 * 7, y - 6 + (i > 2 ? 10 : 0)); },
             fruit(pen, x, y) { big(pen, figures.treats.button, x + 5, y + 4); big(pen, figures.treats.spoon, x - 5, y - 3); },
-            eater(pen, x, y) { big(pen, clasp.win[0], x, y); },
+            eater(pen, x, y, foot) { onShelf(pen, clasp.win[0], x, foot); },
             end(pen, x, y) { big(pen, figures.treats.key, x, y); },
             byte(pen, x, y) { pen.text('256', x, y - 4, LIT, SHADED); pen.box(x - 13, y + 7, 26, 2, LIT); },
             cork(pen, x, y) { big(pen, figures.treats.marble, x, y); },
-            past(pen, x, y) { big(pen, clasp.idle[0], x - 6, y); pen.veil(x - 20, y - 14, 34, 30, '#5a2140', .6); big(pen, clasp.idle[0], x + 4, y); },
-            help(pen, x, y) { [1, 3, 2].forEach((look, i) => big(pen, figures.of(look).walk[2][0], x + [-10, 10, 0][i], y + [-6, -6, 4][i])); },
+            past(pen, x, y, foot) { onShelf(pen, clasp.idle[0], x, foot - 3); pen.veil(x - 17, foot - 35, 34, 35, '#5a2140', .6); onShelf(pen, clasp.idle[0], x, foot, 1); },
+            help(pen, x, y, foot) { [1, 3, 2].forEach((look, i) => onShelf(pen, figures.of(look).walk[2][0], x + [-8, 8, 0][i], foot - [13, 13, 0][i], 1)); },
             home(pen, x, y) { pen.disc(x, y, 12, INK); pen.disc(x, y, 11, '#8b83a8'); pen.disc(x - 1, y - 1, 10, '#d9cfe6'); pen.disc(x - 2, y - 2, 6, '#fff3d8'); }
         };
         const awards = {
@@ -486,14 +488,14 @@ window.MazeMenu = (() => {
                     }
                 });
                 for (const item of all) {
-                    const [x, top, w] = item.box, on = item === m.items[m.at]; if (done(item)) { pen.ctx.save(); pen.ctx.beginPath(); pen.ctx.rect(x + 2, top + 2, w - 4, h - 6); pen.ctx.clip(); PRIZES[item.value](pen, x + (w >> 1), top + h - 20); pen.ctx.restore(); }
+                    const [x, top, w] = item.box, on = item === m.items[m.at]; if (done(item)) { pen.ctx.save(); pen.ctx.beginPath(); pen.ctx.rect(x + 2, top + 2, w - 4, h - 6); pen.ctx.clip(); PRIZES[item.value](pen, x + (w >> 1), top + h - 22, top + h - 4); pen.ctx.restore(); }
                     if (on) { pen.box(x, top, w, 2, LIT); pen.box(x, top + h - 4, w, 2, LIT); pen.box(x, top, 2, h - 2, LIT); pen.box(x + w - 2, top, 2, h - 2, LIT); }
                 }
                 pen.text(m.words('h3'), upright(m) ? mid : mid - 7, upright(m) ? y - 18 : 9, CREAM, SHADED);
                 const chosen = all.find(item => item.value === m.prize), at = under + 9;
                 if (chosen) {
-                    const li = chosen.el.closest('li'), size = chosen.text.length * 16 <= m.W - 8 ? 2 : 1, rows = fold(li.querySelector('p').textContent, m.W - 8);
-                    pen.text(chosen.text, mid, at, LIT, {...SHADED, size}); rows.forEach((row, i) => pen.text(row, mid, at + size * 8 + 5 + i * 11, CREAM, SHADED)); pen.text(li.querySelector('.visually-hidden').textContent, mid, at + size * 8 + 7 + rows.length * 11, done(chosen) ? '#8ff0a2' : STONE, SHADED);
+                    const li = chosen.el.closest('li'), rows = fold(li.querySelector('p').textContent, m.W - 8), size = chosen.text.length * 16 <= m.W - 8 && (upright(m) || rows.length < 2) ? 2 : 1;
+                    pen.text(chosen.text, mid, at, LIT, {...SHADED, size}); rows.forEach((row, i) => pen.text(row, mid, at + size * 8 + 5 + i * 11, CREAM, {...SHADED, mixed: true})); pen.text(li.querySelector('.visually-hidden').textContent, mid, at + size * 8 + 7 + rows.length * 11, done(chosen) ? '#8ff0a2' : STONE, SHADED);
                 }
                 back(pen, m);
             }
@@ -541,7 +543,7 @@ window.MazeMenu = (() => {
                 pen.box(5, top + 4, w - 10, 1, '#3a2f5c'); for (const x of [6, w - 8]) for (const y of [top + 6, h - 8]) { pen.box(x, y, 2, 2, STONE); pen.box(x, y, 1, 1, CREAM); }
             }
             let y = top + 8; for (const row of heads) { pen.text(row, mid, y, LIT, {...SHADED, size}); y += 9 * size; }
-            y += 4; for (const row of texts) { pen.text(row, mid, y, CREAM, SHADED); y += 11; } if (codes.length) y += 3; for (const row of codes) { pen.text(row, mid, y, '#8ff0a2', SHADED); y += 11; }
+            y += 4; for (const row of texts) { pen.text(row, mid, y, CREAM, {...SHADED, mixed: true}); y += 11; } if (codes.length) y += 3; for (const row of codes) { pen.text(row, mid, y, '#8ff0a2', SHADED); y += 11; }
             // It hangs on the maze's own pixels.
             const at = card.getBoundingClientRect(), whole = (v, from) => Math.round((from + Math.round((v - from) / pixel) * pixel) * ratio) / ratio - v; sheet.style.left = `${whole(at.left, box.left)}px`; sheet.style.top = `${whole(at.top, box.top) - Math.ceil(Math.max(0, at.bottom - foot) / pixel) * pixel}px`;
             if (!scene && hung !== name && !motion.matches) sheet.animate([{transform: `translateY(${-16 * pixel}px)`}, {transform: 'none'}], {duration: 260, easing: 'steps(16, end)'});

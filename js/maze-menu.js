@@ -516,5 +516,40 @@ window.MazeMenu = (() => {
         return {bricks: first ? COIN_STREET : tones, roofs: first ? ROOFS : [palette.dark, palette.light, mix(palette.dark, wall, .5)].map(c => [mix(c, '#2a1a30', .3), mix(c, '#1b0a10', .6), mix(c, '#fff0dc', .15)]), sky, far: [mix(sky[1], '#1b1030', .55), mix(sky[2], '#ffc94d', .4)], ground: FLOORS[own.ground] || FLOORS[stage.art] || FLOORS.street, weather: own.weather || null, cast: residents(stage)};
     }
 
-    return {create, frame, streetOf, COIN_STREET};
+    /* The card between levels: an enamel street sign on two chains, in the pixels of the maze it hangs in front of. Its words stay on the page
+       under the picture, and the picture follows them. Before a new world (is-scene) there is a scene behind the words, so they have no plate. */
+    function plate(card, maze) {
+        const host = document.createElement('div'), sheet = canvas(1, 1), ctx = sheet.getContext('2d'), pen = createPen(ctx), motion = matchMedia('(prefers-reduced-motion: reduce)'), CHAIN = 9;
+        host.className = 'maze-plate'; host.setAttribute('aria-hidden', 'true'); sheet.style.cssText = 'position: absolute; left: 0; top: 0; image-rendering: pixelated;'; host.attachShadow({mode: 'closed'}).append(sheet);
+        let hung = ''; // the level whose sign already hangs
+        function draw() {
+            if (card.hidden) { hung = ''; return; }
+            const box = maze.getBoundingClientRect(), around = card.parentElement.getBoundingClientRect(), one = box.width / maze.width; if (!one || !around.width) return;
+            const ratio = window.devicePixelRatio || 1, pixel = one * Math.max(1, Math.ceil(9 / (one * 8))), scene = card.classList.contains('is-scene'); // letters at least 9 pixels high
+            const [name, hint, code] = [...card.querySelectorAll('p')].map(p => p.hidden ? '' : p.textContent.trim()), most = Math.min(272, Math.floor((around.width - 20) / pixel) - 24);
+            const heads = fold(name, most), texts = fold(hint, most), codes = code ? fold(code, most) : [], top = scene ? 0 : CHAIN, tall = size => top + 8 + heads.length * 9 * size + 4 + texts.length * 11 + (codes.length ? 3 + codes.length * 11 : 0) + 6;
+            // It ends above the sign that says when to go: it hangs higher, and where that is not enough, its name is smaller.
+            const ready = card.parentElement.querySelector('.maze-ready')?.getBoundingClientRect(), foot = !scene && ready?.height ? ready.top - 4 : Infinity, size = name.length * 16 <= most && around.top + tall(2) * pixel <= foot ? 2 : 1, widest = Math.max(...heads.map(row => row.length * 8 * size), ...[...texts, ...codes].map(row => row.length * 8));
+            const w = widest + 24, h = tall(size), mid = w >> 1;
+            sheet.width = w; sheet.height = h; card.toggleAttribute('data-plate', true);
+            Object.assign(card.style, {width: `${w * pixel}px`, height: `${h * pixel}px`}); Object.assign(sheet.style, {width: `${w * pixel}px`, height: `${h * pixel}px`});
+            if (!scene) {
+                const rim = getComputedStyle(card).getPropertyValue('--ink-primary').trim() || GOLD;
+                for (const x of [14, w - 17]) for (let y = 0; y < top; y += 3) { pen.box(x, y, 3, 3, INK); pen.box(x + 1, y, 1, 2, BRASS); }
+                for (const [d, colour] of [[0, INK], [1, rim], [2, INK], [3, '#1d1636']]) { pen.box(d + 1, top + d, w - d * 2 - 2, h - top - d * 2, colour); pen.box(d, top + d + 1, w - d * 2, h - top - d * 2 - 2, colour); }
+                pen.box(5, top + 4, w - 10, 1, '#3a2f5c'); for (const x of [6, w - 8]) for (const y of [top + 6, h - 8]) { pen.box(x, y, 2, 2, STONE); pen.box(x, y, 1, 1, CREAM); }
+            }
+            let y = top + 8; for (const row of heads) { pen.text(row, mid, y, LIT, {...SHADED, size}); y += 9 * size; }
+            y += 4; for (const row of texts) { pen.text(row, mid, y, CREAM, SHADED); y += 11; } if (codes.length) y += 3; for (const row of codes) { pen.text(row, mid, y, '#8ff0a2', SHADED); y += 11; }
+            // It hangs on the maze's own pixels.
+            const at = card.getBoundingClientRect(), whole = (v, from) => Math.round((from + Math.round((v - from) / pixel) * pixel) * ratio) / ratio - v; sheet.style.left = `${whole(at.left, box.left)}px`; sheet.style.top = `${whole(at.top, box.top) - Math.ceil(Math.max(0, at.bottom - foot) / pixel) * pixel}px`;
+            if (!scene && hung !== name && !motion.matches) sheet.animate([{transform: `translateY(${-16 * pixel}px)`}, {transform: 'none'}], {duration: 260, easing: 'steps(16, end)'});
+            hung = scene ? '' : name;
+        }
+        card.prepend(host);
+        new MutationObserver(draw).observe(card, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class']});
+        new ResizeObserver(draw).observe(maze); new ResizeObserver(draw).observe(card.parentElement); draw();
+    }
+
+    return {create, frame, plate, streetOf, COIN_STREET};
 })();

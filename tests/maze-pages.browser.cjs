@@ -1,6 +1,6 @@
 /*
- * aMAZEment's awards. Every one can be reached with keys, a mouse and a finger.
- *   SITE_URL=http://127.0.0.1:8000/ [SHOTS=dir] node tests/maze-pages.browser.cjs
+ * aMAZEment's awards and the card before a level. Every award can be reached with keys, a mouse and a finger; the card says on the page what it shows.
+ *   SITE_URL=http://127.0.0.1:8000/ [PART=awards|card] [SHOTS=dir] node tests/maze-pages.browser.cjs
  */
 const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright'),throughWarning=require('./through-warning.cjs');
 const site=process.env.SITE_URL||'http://127.0.0.1:8000/',phone=(width,height,more)=>({viewport:{width,height},deviceScaleFactor:2,hasTouch:true,isMobile:true,...more});
@@ -36,6 +36,20 @@ const WINDOWS=[['desktop',{viewport:{width:1440,height:900}}],['phone',phone(390
      await page.keyboard.press('ArrowDown');assert.equal(await focus(page),all[13]);await page.keyboard.press('ArrowUp');await page.keyboard.press('ArrowUp');assert.equal(await focus(page),'title');
     }
     await press('.maze-screens [data-act="title"]');assert.equal(await screen(page),'more','back to where it was opened');await done();
+   }
+  },
+  async card(){
+   for(const [name,options] of WINDOWS){
+    const {page,press,done}=await open(options);await press('.maze-screens [data-act="play"]');await page.waitForSelector('.maze-title-card:visible');await page.waitForTimeout(350);
+    const card=page.locator('.maze-title-card'),told=await card.innerText();assert.match(told,/1-1/);assert(told.trim().split('\n').length>1,'its name and what is new');
+    const sees=await card.evaluate(el=>{const r=el.getBoundingClientRect();return {plate:el.hasAttribute('data-plate')&&!!el.querySelector('.maze-plate[aria-hidden]'),inside:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,touch:getComputedStyle(el).pointerEvents};});
+    assert.deepEqual(sees,{plate:true,inside:true,touch:'none'},name);await shot(page,`card-${name}`);
+    await page.waitForSelector('.maze-title-card',{state:'hidden',timeout:15000});await done();
+    // The longest card, with a code: what is painted stays inside the window and clear of the sign that says when to go.
+    const coded=await open({...options},()=>{const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){const root=attach.call(this,o);if(this.className==='maze-plate')window.plate=root;return root;};localStorage.setItem('arcadeCodes.maze','4-1');});
+    await coded.press('.maze-screens [data-act="map"]');await coded.page.waitForTimeout(400);await coded.page.evaluate(()=>{document.querySelector('[data-level="4-1"]').focus();[...document.querySelectorAll('.maze-screens button')].find(b=>b.textContent==='Start').click();});await coded.page.waitForSelector('.maze-title-card:visible');await coded.page.waitForTimeout(500);
+    const at=await coded.page.evaluate(()=>{const r=window.plate.querySelector('canvas').getBoundingClientRect(),ready=document.querySelector('.maze-ready').getBoundingClientRect();return {bottom:r.bottom,top:r.top,left:r.left,right:r.right,wide:innerWidth,ready:ready.top,said:ready.height};});
+    assert(at.said>0&&at.top>=-1&&at.left>=0&&at.right<=at.wide&&at.bottom<=at.ready+1,`${name}: ${JSON.stringify(at)}`);await shot(coded.page,`card-code-${name}`);await coded.done();
    }
   }
  };

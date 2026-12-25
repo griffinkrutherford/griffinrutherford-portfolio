@@ -103,3 +103,7 @@
 }
 @media (prefers-reduced-motion: no-preference) { .maze-toast { animation: maze-note .2s steps(4); } @keyframes maze-note { from { transform: translate(-50%, 16px); } } }
 .maze-title-card [data-hud="card-code"] { color: #8ff0a2; }
+/* Once it is painted (js/maze-menu.js), its words lie under the picture for whoever listens to the page. */
+.maze-title-card[data-plate], .maze-title-card.is-scene[data-plate] { max-width: none; padding: 0; background: none; box-shadow: none; }
+.maze-title-card[data-plate] > p { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+.maze-plate { position: absolute; inset: 0; }

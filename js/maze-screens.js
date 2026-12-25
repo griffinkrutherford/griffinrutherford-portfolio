@@ -136,6 +136,8 @@ window.createMazeScreens = function (game) {
     const drawn = (screen, change) => window.ArcadeMenu.create({screen, look: window.MazeMenu.create({figures: kit.figures}), info, frame: () => window.MazeMenu.frame(ui.stage), cue: () => sound.play('menu'), change});
     const menu = drawn(ui.screens, (by, name) => { if (name === 'title') window.Arcade?.change('maze', window.Arcade.neighbour('maze', by), by); }), pane = drawn(ui.overlay);
 
+    window.MazeMenu.plate(ui.card, ui.canvas);
+
     function unlock(text) {
         if (text.trim() === '256') { picked = KILL; if (isOpen(KILL)) open('map'); else [...'256'].forEach(type); return ''; }
         const id = codes.enter(text);

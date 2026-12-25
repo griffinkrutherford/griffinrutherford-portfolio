@@ -55,9 +55,14 @@ function pose(window, id, at, {seed = 5, difficulty = 'fever'} = {}) {
     while (time < 200 && g.state !== 'done' && !(g.state === 'play' && until(g))) { g.lives = 9; g.step(pilot.fly(g)); g.step(pilot.fly(g)); time += 1 / 60; for (let i = 0; i < g.eventCount; i++) view.show(g.events[i], g); g.drain(); view.step(1 / 60, g); }
     for (let i = 0; i < 120; i++) view.draw(g, time); return {canvas, g};
 }
+/* Brings the meter of tests/shooter-flash.browser.cjs into the window. */
+function meters(window) {
+    if (!window.createMeter) { const text = fs.readFileSync(path.join(__dirname, 'shooter-flash.browser.cjs'), 'utf8'), from = text.indexOf('function meterSource(){'); new Function('window', `(${text.slice(from, text.indexOf('\n}\n', from) + 2).replace(/window\.checkMeter=[\s\S]*$/, '}')})()`)(window); }
+    return window.createMeter;
+}
 /* The meter of tests/shooter-flash.browser.cjs over one whole stage, 60 pictures a second; as there, a ship is lost on the way and the banner is painted. */
 function film(window, id, {seed = 9, difficulty = 'fever'} = {}) {
-    if (!window.createMeter) { const text = fs.readFileSync(path.join(__dirname, 'shooter-flash.browser.cjs'), 'utf8'), from = text.indexOf('function meterSource(){'); new Function('window', `(${text.slice(from, text.indexOf('\n}\n', from) + 2).replace(/window\.checkMeter=[\s\S]*$/, '}')})()`)(window); }
+    meters(window);
     const g = window.ShooterCore.createGame({data: window.ShooterGame.data, difficulty, seed, start: id, practice: true}), pilot = window.ShooterPilot.create(), canvas = new Canvas(), view = window.ShooterGame.createView(canvas), meter = window.createMeter(180, 270, 10, 15, 4, 3, 60), most = {id, flashes: 0, area: 0, red: 0, at: 0}; let time = 0, hit = false;
     while (time < 900 && g.state !== 'done') {
         g.lives = Math.max(g.lives, 4); if (!hit && g.state === 'play' && g.stageTime > 8 && !g.boss.dying && g.ship.dead <= 0) { hit = true; g.ship.ships = 1; g.ship.halo = false; g.ship.safe = 0; Object.assign(g.bullets[0], {on: true, kind: '', safe: false, x: g.ship.x, y: g.ship.y, vx: 0, vy: 1, size: 2, t: 0, near: false}); }
@@ -67,7 +72,7 @@ function film(window, id, {seed = 9, difficulty = 'fever'} = {}) {
     }
     return {...most, state: g.state, time};
 }
-module.exports = {load, pose, film, png, Canvas};
+module.exports = {load, pose, film, meters, png, Canvas};
 if (require.main === module) {
     if (process.argv[2] === 'film') { const window = load(!!process.env.CALM); let bad = 0; for (const s of [...window.ShooterGame.data.STAGES, ...window.ShooterGame.data.ASIDE]) if (new RegExp(process.argv[3] || '.').test(s.id)) { const r = film(window, s.id); if (r.flashes > 3 || r.red > 3 || r.state !== 'done') bad++; console.log(`${r.id}: ${r.flashes} flashes a second (${Math.round(r.area * 100)}% at ${r.at.toFixed(1)} s ${r.when || ''}), red ${r.red}, ${r.state} after ${Math.round(r.time)} s`); } process.exit(bad ? 1 : 0); }
     const [out, ...shots] = process.argv.slice(2), scale = +process.env.SCALE || 2, window = load(!!process.env.CALM), across = Math.min(4, shots.length), sheet = new Canvas(across * (180 * scale + 8) - 8, Math.ceil(shots.length / across) * (270 * scale + 8) - 8);

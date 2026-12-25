@@ -443,7 +443,7 @@
             if (g.rules.time && g.state === 'play') drawTime(g);
             if (g.boss.on && !g.boss.dying && !(whole && g.boss.last?.off)) drawBossBar(g);
             if (g.ship.dead > 0 || g.state === 'over' || g.state === 'clear' && g.outcome || g.boss.on && g.boss.off) return;
-            shine('orb', g, time); // over everything: the one place that can be hit
+            if (!g.boss.on || !g.boss.def.orb?.(ctx, g.boss, g.ship.x, g.ship.y)) shine('orb', g, time); // over everything: the one place that can be hit
         }
 
         return {

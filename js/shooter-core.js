@@ -816,7 +816,7 @@
         g.credits = () => { if (g.state === 'ending' && g.stage.onward) { g.state = 'credits'; ship.safe = 1e9; for (const s of g.shots) s.on = false; } };
         g.onward = () => { const {onward} = g.stage; if ((g.state === 'ending' || g.state === 'credits') && onward) { ship.safe = 0; begin(onward); } };
         g.drain = () => { g.eventCount = 0; };
-        g.begin = begin; g.take = powers.take;
+        g.begin = begin; g.take = powers.take; g.walls = dream.throat;
         wings.forEach(kind => flank.join(kind));
         begin(start || STAGES[0].id, half);
         return g;

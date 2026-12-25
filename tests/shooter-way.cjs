@@ -1,12 +1,16 @@
 /*
  * Looks for a flight through a stage without a single hit, at the speed the ship really has. It sees where everything is now and how it
  * moves, never what comes next; what is younger than a fifth of a second it has not noticed yet. A flight it finds is one that exists.
- * Usage: node tests/shooter-way.cjs [stages, as an expression] [difficulties] [how many seeds, or a list: 1,5,9] [bare|usual|best]
+ * Usage: node tests/shooter-way.cjs [stages, as an expression] [difficulties] [how many seeds, or a list: 1,5,9] [bare|usual|best]   TRIES=300 looks longer for a way round each hit
  */
 const {core, data} = require('./shooter-sim.cjs'), pilots = require('../js/shooter-pilot.js');
 const {W, SHIP_Y, HIGH, SHIP_SPEED, STATES, ROLES} = core, {OFF, SLOT} = STATES;
-const CELL = 4, COLS = 42, X0 = 8, TOP = 60, LINES = Math.floor((SHIP_Y - TOP) / CELL) + 1, TICK = .1, DEEP = 36, SEES = .2, ORB = 2, LAYER = COLS * LINES;
+const CELL = 4, COLS = 42, X0 = 8, TOP = 60, LINES = Math.floor((SHIP_Y - TOP) / CELL) + 1, TICK = .1, DEEP = 36, SEES = .2, ORB = 2, SHUT = 3, LAYER = COLS * LINES;
 
+/* The free way between the soft walls at height y, `ahead` seconds from now. */
+function walls(g, ahead, y) {
+    const {time, scroll, wallL, wallR} = g; g.time += ahead; g.scroll += g.scrollSpeed * ahead; g.walls(y); const free = [g.wallL + 8, g.wallR - 8]; Object.assign(g, {time, scroll, wallL, wallR}); return free;
+}
 /* lean, rise: how far from the usual place it likes to be. */
 function finder({margin = 2.4, every = 8, lean = 0, rise = 0} = {}) {
     const usual = pilots.create({fuses: true}), hot = new Uint8Array(LAYER * DEEP), cost = new Float32Array(LAYER * DEEP), from = new Int16Array(LAYER * DEEP);
@@ -25,11 +29,13 @@ function finder({margin = 2.4, every = 8, lean = 0, rise = 0} = {}) {
         for (const e of g.enemies) if (e.state !== OFF && !e.dancer && e.state !== SLOT && e.y > 70) for (let r = 0; r < DEEP; r++) heat(r, e.x + e.vx * r * TICK, e.y + e.vy * r * TICK, ROLES[e.role].w + ORB + margin + 2 + r * .25, ROLES[e.role].h + ORB + margin + 2 + r * .25);
         for (const b of g.beams) if (b.on) for (let r = 0; r < DEEP; r++) if (b.t + r * TICK > b.tell - .1 && b.t + r * TICK < b.tell + b.hold + .1) heat(r, b.x, 200, b.width / 2 + ORB + margin + 2, 200);
         if (boss.on && !boss.dying) boss.def.dangers?.(g, (x, y, vx, vy, rx, ry) => { for (let r = 0; r < DEEP; r++) heat(r, x + vx * r * TICK, y + vy * r * TICK, rx + ORB + margin, ry + ORB + margin); });
+        /* Soft walls push the ship; nobody can plan to be behind one. Where they will be follows from their own rule, asked ahead of time. */
+        if (g.rules.throat) for (let r = 1; r < DEEP; r++) for (let l = 0; l < upper; l++) { const [low, high] = walls(g, r * TICK, SHIP_Y - l * CELL); for (let c = 0; c < COLS; c++) { const x = X0 + c * CELL; if (x < low || x > high) hot[r * LAYER + l * COLS + c] = SHUT; } }
         const c0 = Math.max(0, Math.min(COLS - 1, Math.round((ship.x - X0) / CELL))), l0 = Math.max(0, Math.min(LINES - 1, Math.round((SHIP_Y - ship.y) / CELL)));
         cost.fill(1e9); cost[l0 * COLS + c0] = 0;
         for (let r = 1; r < DEEP; r++) for (let l = Math.max(0, l0 - 2 * r), l1 = Math.min(upper - 1, l0 + 2 * r); l <= l1; l++) for (let c = Math.max(0, c0 - 3 * r), c1 = Math.min(COLS - 1, c0 + 3 * r); c <= c1; c++) {
             const i = r * LAYER + l * COLS + c; let best = 1e9, at = 0;
-            for (let dl = -2; dl <= 2; dl++) for (let dc = -3; dc <= 3; dc++) { if (Math.abs(dc) + Math.abs(dl) > 3) continue; const ll = l + dl, cc = c + dc; if (ll < 0 || cc < 0 || ll >= upper || cc >= COLS) continue; const v = cost[(r - 1) * LAYER + ll * COLS + cc] + (dc || dl ? .05 : 0); if (v < best) { best = v; at = ll * COLS + cc; } }
+            for (let dl = -2; dl <= 2; dl++) for (let dc = -3; dc <= 3; dc++) { if (Math.abs(dc) + Math.abs(dl) > 3) continue; const ll = l + dl, cc = c + dc; if (ll < 0 || cc < 0 || ll >= upper || cc >= COLS || hot[i] === SHUT) continue; const v = cost[(r - 1) * LAYER + ll * COLS + cc] + (dc || dl ? .05 : 0); if (v < best) { best = v; at = ll * COLS + cc; } }
             if (best >= 1e9) continue; cost[i] = best + (hot[i] === 2 ? 900 * (1.2 - r / DEEP) : hot[i] * 5) + Math.abs(c * CELL + X0 - wish.x) * wish.pull + Math.abs(SHIP_Y - l * CELL - wish.y) * .02 * (wish.must ? 3 : 1); from[i] = at;
         }
         let best = 0; for (let i = 1; i < LAYER; i++) if (cost[(DEEP - 1) * LAYER + i] < cost[(DEEP - 1) * LAYER + best]) best = i;
@@ -54,7 +60,7 @@ const BUILDS = {bare: {captives: false}, usual: {}, best: {wings: ['star', 'crab
  * then from further back. Five seconds past that place the usual pilot takes over again. `first` is how often it was hit at the first try, `hits` what no try could avoid.
  */
 const BACK = [4, 4, 7, 4, 7, 11, 5, 9, 14, 6, 11, 18], WAYS = [{}, {lean: -46}, {lean: 46}, {margin: 1.2}, {lean: -20, margin: 1.6}, {lean: 20, rise: 40}, {margin: 3.4}, {lean: 60, rise: 30}, {lean: -60, rise: 30}, {margin: .8, every: 4}, {lean: 30, margin: 3}, {lean: -30, rise: 50}];
-function flight(id, difficulty, seed, build = 'bare', {tries = 48, one = false, limit = 700} = {}) {
+function flight(id, difficulty, seed, build = 'bare', {tries = +process.env.TRIES || 48, one = false, limit = 700} = {}) {
     const open = () => { const g = core.createGame({data, difficulty, seed, start: id, practice: true, ...BUILDS[build]}); return g; };
     const log = [], at = [], given = []; let g = open(), pilot = finder(), first = 0, hits = 0, most = 0, tried = 0, worst = 0, spans = [], from = 0;
     const fly = input => {

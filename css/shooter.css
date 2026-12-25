@@ -345,3 +345,7 @@
     .kv-dialog[data-full]:not([data-state="playing"]) .kv-side { left: 0; right: 0; padding: 0; }
     .kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { position: absolute; margin: 0; top: calc(var(--play-y) + var(--pixel, 2px) * 2); right: calc(100% - var(--play-x) - var(--play-w)); }
 }
+/* A phone held sideways: beside the picture there is room for the sound and Close, over it there is none. */
+@media (orientation: landscape) and (max-height: 560px) {
+    .kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { top: max(calc(var(--pixel, 2px) * 8), env(safe-area-inset-top, 0px)); right: max(calc(var(--pixel, 2px) * 14), env(safe-area-inset-right, 0px)); }
+}

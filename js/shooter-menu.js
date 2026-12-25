@@ -110,7 +110,7 @@ window.ShooterMenu = (() => {
     function back(pen, m) { const on = ['title', 'end'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
     /* A column of choices with the ship in front of the chosen one. */
     function column(m, acts, x, y, step) {
-        const list = m.items.filter(item => acts.includes(item.act)), wide = Math.min(m.W + Math.max(0, m.out.right - 1) - x + 10, Math.max(0, ...list.map(item => item.text.length)) * 8 + 20), tall = Math.max(m.tap, step);
+        const list = m.items.filter(item => acts.includes(item.act)), wide = Math.min(m.W + Math.max(0, m.out.right - 1) - x + 10, Math.max(0, ...list.map(item => item.text.length)) * 8 + 20), tall = Math.max(m.tap, step); y = Math.min(y, Math.floor(m.H + Math.max(0, m.out.bottom - 10) - 4 - list.length * tall)); // on a phone held sideways they begin higher, so that the last one is not cut off
         return Object.fromEntries(list.map((item, i) => [item.act, [x - 10, y + i * tall, wide, tall]]));
     }
     function choices(pen, m, acts) {
@@ -327,8 +327,9 @@ window.ShooterMenu = (() => {
             const step = m.still ? 0 : Math.floor(m.t * 8);
             for (const [at,, tall] of bands) for (let j = 0; j < tall >> 1; j++) for (let x = 0; x < c.width;) { const w = 1 + Math.floor(hash(x, at + j + step) * 14); if (hash(at + j, x + step) > .6) { ctx.fillStyle = DIM; ctx.fillRect(x, at + j, w, 1); } x += w + 1; }
             ctx.restore(); everything(pen, m, (...box) => pen.veil(...box, NIGHT, .35));
-            for (const x of [30, 41]) { pen.box(x - 1, 55, 8, 24, INK); pen.box(x, 56, 6, 22, WHITE); }
-            pen.text('Pause', 58, 60, WHITE, {size: 2, edge: INK}); pen.text(m.info.label, W - 8, 32, SUN, {align: 'right', edge: INK});
+            const up = 88 - (m.items.find(item => item.box && PAUSED.includes(item.act))?.box[1] ?? 88); // the heading goes along with the list
+            for (const x of [30, 41]) { pen.box(x - 1, 55 - up, 8, 24, INK); pen.box(x, 56 - up, 6, 22, WHITE); }
+            pen.text('Pause', 58, 60 - up, WHITE, {size: 2, edge: INK}); pen.text(m.info.label, W - 8, 32 - up, SUN, {align: 'right', edge: INK});
             choices(pen, m, PAUSED);
             const code = m.words('.kv-new'); if (code) pen.lines(code, MID, 238, W - 8, ICE, CENTER);
         }

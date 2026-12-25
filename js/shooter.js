@@ -717,6 +717,18 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         return x;
     }
 
+    /* A screen that is still a plain page has no drawn menu to read the pad: here the cross goes from button to button, the first button presses, the second goes back. */
+    function padOnPage(name) {
+        let was = null; requestAnimationFrame(function look() {
+            if (state !== name || menu.m.name || !ui.dialog.open) return;
+            requestAnimationFrame(look); const pad = navigator.getGamepads?.().find?.(Boolean); if (!pad) return;
+            const on = i => !!pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes, now = [on(14) || x < -.5 || on(12) || y < -.5, on(15) || x > .5 || on(13) || y > .5, on(0) || on(9), on(1)], old = was, hit = i => now[i] && !old[i]; was = now; if (!old) return;
+            const list = [...ui.screen.querySelectorAll('button:not(:disabled), a[href]')].filter(el => el.offsetParent), at = list.indexOf(document.activeElement), way = hit(1) ? 1 : hit(0) ? -1 : 0;
+            if (way && list.length > 1) list[at < 0 ? 0 : (at + way + list.length) % list.length].focus(); else if (way) ui.screen.scrollBy({top: way * ui.screen.clientHeight * .6});
+            if (hit(2)) (at < 0 ? list[0] : list[at])?.click(); else if (hit(3)) back();
+        });
+    }
+
     const LEFTS = new Set(['arrowleft', 'a']), RIGHTS = new Set(['arrowright', 'd']), UPS = new Set(['arrowup', 'w']), DOWNS = new Set(['arrowdown', 's']), FIRES = new Set([' ', 'z', 'j']), SHIFTS = new Set(['shift', 'x', 'k']), STILLS = new Set(['c']), FUSES = new Set(['f']);
     function onKey(event) {
         const key = event.key.toLowerCase();
@@ -765,7 +777,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
-        fit(); queueMicrotask(() => { if (state === name) { menu.show(name); snug(); } }); // some screens add their table or list right after this
+        fit(); queueMicrotask(() => { if (state === name) { if (!menu.show(name)) padOnPage(name); snug(); } }); // some screens add their table or list right after this
     }
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
@@ -926,7 +938,8 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     const lost = () => state !== 'playing' && game?.state === 'over';
     function stageAgain() {
         const {entry, checkpoint: mark} = game, stage = stageOf(entry.start);
-        fell = false; difficulty = game.difficulty; launch({...entry, ...(mark?.part > 0 && {start: mark}), half: mark?.wall || !!mark?.half, wings: entry.loop ? entry.wings : stronger(entry.wings, stage.home || stage.world)});
+        fell = false; difficulty = game.difficulty; const on = launch({...entry, ...(mark?.part > 0 && {start: mark}), half: mark?.wall || !!mark?.half, wings: entry.loop ? entry.wings : stronger(entry.wings, stage.home || stage.world)});
+        if (on && mark) game.checkpoint ||= {...mark, score: 0, danced: 0}; // whoever is lost again before the next mark goes on from the same one
     }
     /* Returns whether it could be started. */
     function launch(more) {

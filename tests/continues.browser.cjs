@@ -74,7 +74,15 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
    const {context,page}=await open({},{...noRoom('shooter'),...noRoom('maze')});await page.evaluate(()=>{window.pad={buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0],connected:true,mapping:'standard',index:0,id:'test'};navigator.getGamepads=()=>[window.pad];});
    const press=async()=>{await page.waitForTimeout(250);await page.evaluate(()=>{pad.buttons[0]={pressed:true,value:1};});await page.waitForTimeout(250);await page.evaluate(()=>{pad.buttons[0]={pressed:false,value:0};});};
    await page.locator('#play-game').click();await page.locator('.maze-screens [data-act="play"]').click();await mzLose(page,50);await press();assert.deepEqual((await mzLive(page,'1-1')).score,0);await page.keyboard.press('p');await page.locator('.maze-dialog').evaluate(d=>d.close());
-   await toKv(page);await page.locator('.kv-screen [data-act="play"]').click();await kvLive(page,'1-1');await kvLose(page,50);await press();assert.equal((await kvLive(page,'1-1')).score,0);await context.close();
+   await toKv(page);await page.locator('.kv-screen [data-act="play"]').click();await kvLive(page,'1-1');await kvLose(page,50);await press();assert.equal((await kvLive(page,'1-1')).score,0);
+   // A mark is kept however often the run is lost before the next one, and the score still starts again at zero.
+   await page.evaluate(()=>{ShooterGame.game.checkpoint={id:'1-1',part:0,wall:2,score:900,danced:0};});for(let i=0;i<3;i++){await kvLose(page,0);await press();const run=await kvLive(page,'1-1');assert.equal(run.score,0);assert.deepEqual(await page.evaluate(()=>{const {wall,score}=ShooterGame.game.checkpoint||{};return {wall,score};}),{wall:2,score:0},`the mark after loss ${i+1}`);}
+   // The screens that are still a plain page: the cross goes from button to button, and the second button leads back.
+   const hold=async i=>{await page.waitForTimeout(250);await page.evaluate(i=>{pad.buttons[i]={pressed:true,value:1};},i);await page.waitForTimeout(250);await page.evaluate(i=>{pad.buttons[i]={pressed:false,value:0};},i);await page.waitForTimeout(150);},where=()=>page.locator('.kv-dialog').getAttribute('data-state');
+   await page.keyboard.press('Escape');await page.locator('.kv-screen [data-act="leave"]').click();for(const name of ['help','mixtures']){await page.locator('.kv-screen [data-act="more"]').click();await page.locator(`.kv-screen [data-act="${name}"]`).click();assert.equal(await where(),name);
+    if(name==='mixtures'){const at=()=>page.evaluate(()=>document.activeElement.dataset.value||document.activeElement.dataset.act),was=await at();await hold(15);assert.notEqual(await at(),was,'the cross moves on');}
+    await hold(1);assert.equal(await where(),'title',`out of ${name} by gamepad`);}
+   await context.close();
   });
   await part('touch',async()=>{
    for(const [width,height] of [[390,844],[320,568],[844,390]]){

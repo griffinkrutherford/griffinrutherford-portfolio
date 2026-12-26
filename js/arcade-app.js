@@ -37,6 +37,13 @@
         }
     });
 
+    /* One dot of the letters and drawings on this page: at least 1.6 CSS pixels, and a whole number of the screen's own. The icon, too, is shown dot for dot. */
+    function measure() {
+        const ratio = devicePixelRatio || 1, icon = find('.app-icon'), large = 512 / ratio <= 260; root.style.setProperty('--dot', `${Math.ceil(1.6 * ratio - .01) / ratio}px`);
+        if (icon) { icon.src = `icons/icon-${large ? 512 : 192}.png`; icon.width = icon.height = 512; icon.style.width = icon.style.height = `${(large ? 512 : 192) / ratio}px`; }
+    }
+    addEventListener('resize', measure);
+
     /* ---------- Into the game ---------- */
 
     const front = () => find('[data-app-act="play"]');
@@ -138,7 +145,7 @@
     addEventListener('online', () => { tries = 0; if (kept !== 'ready') { clearTimeout(filling); filling = 0; fill(); } });
 
     addEventListener('DOMContentLoaded', async () => {
-        const sign = find('.app-sign'); if (window.Arcade?.letter) window.Arcade.letter(sign.querySelector('strong'), game, 2);
+        measure(); const sign = find('.app-sign'); if (window.Arcade?.letter) window.Arcade.letter(sign.querySelector('strong'), game, 2);
         document.addEventListener('click', event => { const act = event.target.closest('.app-front [data-app-act]')?.dataset.appAct; if (act === 'play') play(); if (act === 'page') openPage(); });
         await newest(); show(); play();
         if (document.readyState === 'complete') setTimeout(keep, 1500); else addEventListener('load', () => setTimeout(keep, 1500), {once: true});

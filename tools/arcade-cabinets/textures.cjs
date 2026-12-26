@@ -9,8 +9,12 @@ if (!out) throw new Error('Say which folder the pictures go in.');
 
 /* Runs in the page. Returns {name: data URL}. */
 async function paint() {
-    await document.fonts.load("40px 'Portfolio Pixel Display'");
-    const FONT = "'Portfolio Pixel Display'", TAU = Math.PI * 2, made = {};
+    /* Each machine is lettered in its game's own face (tools/arcade-fonts). */
+    let face = 'Arcade Signpost';
+    for (const name of ['Arcade Signpost', 'Arcade Facet']) if (!(await document.fonts.load(`40px '${name}'`)).length) throw new Error(`${name} is not on the page`);
+    /* Grain and speckle fall the same way every time, so that a new picture differs only where the drawing does. */
+    let seed = 24; Math.random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
+    const TAU = Math.PI * 2, made = {};
     const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return g; };
     const save = (name, g) => { made[name] = g.canvas.toDataURL('image/png'); };
     const pixels = (g, rows, colours, x, y, size) => rows.forEach((row, j) => [...row].forEach((key, i) => { if (key !== '.') { g.fillStyle = typeof colours === 'string' ? colours : colours[key] || '#fff'; g.fillRect(x + i * size, y + j * size, size + .6, size + .6); } }));
@@ -21,13 +25,19 @@ async function paint() {
         for (let a = 0; a < 16; a++) pixels(g, rows, edge, x + Math.cos(a / 16 * TAU) * n, y + Math.sin(a / 16 * TAU) * n, size);
         pixels(g, rows, colours, x, y, size);
     }
-    const text = (g, words, x, y, size, colour, align = 'center') => { g.font = `${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = colour; g.fillText(words, x, y); };
+    const text = (g, words, x, y, size, colour, align = 'center') => { g.font = `${size}px '${face}'`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = colour; g.fillText(words, x, y); };
     const line = (g, points, width, colour, join = 'round') => { g.lineWidth = width; g.strokeStyle = colour; g.lineJoin = join; g.miterLimit = 3; g.lineCap = join === 'round' ? 'round' : 'square'; g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
 
     /* ---------- aMAZEment: a street house that is also a purse ---------- */
 
     const speckle = (g, amount, alpha) => { for (let i = 0; i < amount; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},${alpha})`; g.fillRect(Math.random() * g.canvas.width, Math.random() * g.canvas.height, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
-    const {CLASP, LEATHER, NEIGHBOURS, METAL, COINS, FOUND, TREATS} = window.MazeCast, {home, wordmark, WORD, hash} = window.MazeStreet;
+    /* The change on the panels stays as it was first printed, whatever the game's own looks like now. */
+    const METAL = {
+    k: '#2a1420', S: '#e6d3c0', s: '#fff8ea', x: '#96765f', z: '#bfa48f', Y: '#c26e42', U: '#ef9a62', u: '#ffd0a6', y: '#9a4d2c', B: '#7fc4c0', b: '#d3f7f0', n: '#2e6d70',
+    G: '#f5bd3f', g: '#fff3b0', o: '#a8641c'
+    };
+    const COINS = [['.sss.', 'sSzSs', 'xSSSx', '.xxx.'], ['.uuu.', 'uUYUu', 'yUUUy', '.yyy.'], ['.bbb.', 'bnBBb', 'BBBnn', '.nnn.']]; // silver, copper, and now and then a button
+    const {CLASP, LEATHER, NEIGHBOURS} = window.MazeCast, {home, wordmark, WORD, hash} = window.MazeStreet;
     const PLUM = '#3a1d4a', DEEP = '#22102e', CREAM = '#fbe9cf', TERRA = '#c2573a', BRASS = '#f2b63c', INK = '#1f1128';
     const putter = (g, x, y, size) => (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a * size, y + b * size, w * size, h * size); };
     const wide = rows => rows[0].length, turnedRound = rows => rows.map(row => [...row].reverse().join(''));
@@ -132,6 +142,7 @@ async function paint() {
     { const g = make(900, 420); g.fillStyle = '#d9a94a'; g.fillRect(0, 0, 900, 420); g.lineWidth = 8; g.strokeStyle = '#4a260c'; g.strokeRect(40, 40, 820, 340); text(g, 'aMAZEment', 450, 112, 62, '#4a260c'); text(g, 'HOUSE NUMBER ONE', 450, 192, 34, '#4a260c'); text(g, 'WARM IN WINTER', 450, 254, 34, '#4a260c'); text(g, 'THE ATTIC IS EMPTY', 450, 316, 34, '#4a260c'); save('maze-serial', g); }
 
     /* ---------- Kaleidovoid ---------- */
+    face = 'Arcade Facet';
 
     const {WORLDS, W, H} = window.ShooterWorlds, {SPRITES} = window.ShooterArt, SHIP = SPRITES.ship;
     const sight = {W, H, scroll: 40, beat: 3, calm: true, final: false, stageKind: '', bossPhase: 0, ship: 90, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0};
@@ -239,13 +250,11 @@ async function paint() {
     try {
         const page = await browser.newPage();
         page.on('pageerror', error => { throw error; });
-        await page.goto(root, {waitUntil: 'domcontentloaded'});
-        await page.addScriptTag({url: `${root}js/arcade-lettering.js`});
-        for (const name of ['maze-cast', 'maze-street']) await page.addScriptTag({path: path.join(process.env.MAZE_ART || path.join(__dirname, '../../js'), `${name}.js`)});
-        for (const name of ['enemies', 'art', 'dream-skies', 'worlds']) {
-            if (name === 'enemies') await page.addScriptTag({url: `${root}js/shooter-dream-enemies.js`});
-            await page.addScriptTag({url: `${root}js/shooter-${name}.js`});
-        }
+        /* The page brings every file of both games in their order; the shooter's come when its card is up. */
+        await page.addInitScript(() => { localStorage.arcadeGame = 'shooter'; localStorage.shooterMuted = localStorage.mazeMuted = 'true'; });
+        await page.goto(new URL('index.html', root).href, {waitUntil: 'domcontentloaded'});
+        await page.locator('.maze-card').scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => window.ShooterGame && window.ShooterWorlds && window.ShooterArt && window.MazeCast && window.MazeStreet && window.ArcadeLettering, null, {timeout: 60000});
         fs.mkdirSync(out, {recursive: true});
         for (const [name, url] of Object.entries(await page.evaluate(paint))) fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
         console.log(`Saved to ${out}`);

@@ -387,7 +387,7 @@ window.MazeMenu = (() => {
                 if (upright(m)) { const {left, right, top} = m.out, strap = Math.ceil(m.tap * 1.25); pen.box(-left, -top, left + m.W + right, strap, INK); pen.box(-left, strap - top, left + m.W + right, 2, BRASS); } // the strap: Sound and Close lie on it, not on the maze
                 for (const item of m.items) if (item.box) tag(pen, m, item, item.act === 'resume');
                 if (m.tap > 26) return; // on a small glass the display above it says the same
-                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean).join('  '), y = m.H - 22; pen.box(-m.out.left, y - 3, m.out.left + m.W + m.out.right, m.info.code ? 25 : 14, INK); pen.text(facts, m.W / 2, y, CREAM, CENTER); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
+                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean), rows = facts.join('  ').length * 8 > m.W ? facts : [facts.join('  ')], y = m.H - 22, top = y - (rows.length - 1) * 11; pen.box(-m.out.left, top - 3, m.out.left + m.W + m.out.right, y - top + (m.info.code ? 25 : 14), INK); rows.forEach((row, i) => pen.text(row, m.W / 2, top + i * 11, CREAM, CENTER)); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
             }
         };
 
@@ -517,7 +517,7 @@ window.MazeMenu = (() => {
             const {width, height} = before, {ctx} = pen, half = Math.round(width / 2 * (1 - share)); if (half <= 0) return;
             ctx.drawImage(before, 0, 0, half, height, 0, 0, half, height); ctx.drawImage(before, width - half, 0, half, height, width - half, 0, half, height); pen.box(half, 0, 2, height, INK); pen.box(width - half - 2, 0, 2, height, INK);
         }
-        return {title, modes, map, scores, paused, over, initials, more, awards, pass};
+        return {face: window.ArcadeMenu.FACES.maze, title, modes, map, scores, paused, over, initials, more, awards, pass};
     }
 
     /* Who looks out of the windows: the neighbors of the level, never a boss. */

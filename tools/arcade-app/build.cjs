@@ -45,8 +45,8 @@ function plan(app, root = ROOT) {
     }
     /* A file that a tag has brought is not loaded again under another number. */
     const seen = new Set(), once = code.filter(url => { const file = url.split('?')[0]; return !seen.has(file) && seen.add(file); });
-    /* Letters. The style sheets of the page name some that only the homepage uses. */
-    const face = [...read('css/styles.css').matchAll(/url\('\.\.\/(fonts\/pixel-ui\/[^']+)'\)/g)].map(m => m[1]); need([0, face[0]], 'the letters in css/styles.css'); once.push(...face);
+    /* The games' letters lie inside css/arcade-fonts.css, so there are no font files to list. */
+    if (!/src: url\('data:font/.test(read('css/arcade-fonts.css')) || /url\((?!'data:)/.test(read('css/arcade-fonts.css'))) throw new Error('css/arcade-fonts.css loads files now: list them here');
 
     const list = require(path.join(root, 'js/arcade-sound-list.js')), treatments = require(path.join(root, 'js/arcade-treatments.js')), sound = file => `audio/arcade/${file}.mp3?v=${list.version}`;
     for (const name of new Set([...Object.keys(list.music), ...Object.values(treatments).map(one => one.file)])) if (name.startsWith(`${own.sounds}/`)) later.push(sound(name));

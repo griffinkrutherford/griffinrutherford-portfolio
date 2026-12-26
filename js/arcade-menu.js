@@ -125,6 +125,12 @@
         return best;
     }
 
+    /* Up and down between the sliders of the Sound panel and the way back; left and right belong to the slider itself. */
+    function among(m, from, way) {
+        const stops = m.items.map((item, i) => item.box && item.act !== 'switch' ? i : -1).filter(i => i >= 0).sort((a, b) => m.items[a].box[1] - m.items[b].box[1]);
+        const at = stops.findIndex(i => i === from || m.items[from].act === 'switch' && m.items[i].value === m.items[from].value); return stops[Math.max(0, Math.min(stops.length - 1, at + (way === 'up' ? -1 : 1)))];
+    }
+
     const WAYS = {arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down'};
 
     function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}, motion = matchMedia('(prefers-reduced-motion: reduce)')}) {
@@ -132,7 +138,7 @@
         // The drawing stands in a shadow root of its own: whoever looks for the game's canvas finds only the game.
         const sheet = document.createElement('div'); sheet.className = 'arcade-menu'; sheet.setAttribute('aria-hidden', 'true');
         sheet.style.overflow = 'hidden'; picture.style.cssText = 'position: absolute; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);
-        const m = {name: '', W: 0, H: 0, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
+        const m = {name: '', W: 0, H: 0, line: null, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
         let frame = 0, last = 0, began = 0, size = null, pads = [];
         const drawn = () => look[m.name];
         m.words = selector => screen.querySelector(selector)?.textContent.trim() || '';
@@ -235,7 +241,8 @@
                 if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
                 if (controls().length !== m.items.length) { collect(); m.at = -1; } // a phone was turned
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
-                m.W = size.W; m.H = size.H; m.tap = Math.ceil((m.H * pixel < 200 ? 32 : 44) / pixel - .01); // on a phone the glass of a machine is a hand's breadth: there 32 is what fits
+                m.W = size.W; m.H = size.H; m.line = size.line ?? null; m.tap = Math.ceil((m.H * pixel < 200 ? 32 : 44) / pixel - .01); // on a phone the glass of a machine is a hand's breadth: there 32 is what fits
+                m.finger = Math.ceil(44 / pixel - .01);
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
                 const wide = out.left + m.W + out.right, tall = out.top + m.H + out.bottom;
                 if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
@@ -282,5 +289,5 @@
         viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink));
     }
 
-    return {create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
+    return {create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, among, canvas, dither, hash};
 });

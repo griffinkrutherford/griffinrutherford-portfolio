@@ -72,7 +72,7 @@ dialog[data-view="cabinet"]:has(:is(.maze-stage, .kv-stage):focus-visible) .arca
 [data-view="cabinet"][data-view] .kv-squad:has(.glass-btn:not([hidden]))::after { content: 'F'; margin-left: calc(var(--dot) * 2); color: #ffd93d; }
 [data-view="cabinet"][data-view] :is(.kv-keys, .kv-hold) { display: none; }
 /* In a menu there is nothing to count: the line is dark, the display shows the best score. */
-[data-view="cabinet"][data-view]:is([data-state="title"], [data-state="screen"], [data-state="map"], [data-state="modes"], [data-state="more"], [data-state="scores"], [data-state="help"], [data-state="mixtures"]) :is(.maze-stats, .kv-stats) > div:not(:nth-child(2)) { visibility: hidden; }
+[data-view="cabinet"][data-view]:is([data-state="title"], [data-state="screen"], [data-state="map"], [data-state="modes"], [data-state="more"], [data-state="volume"], [data-state="scores"], [data-state="help"], [data-state="mixtures"]) :is(.maze-stats, .kv-stats) > div:not(:nth-child(2)) { visibility: hidden; }
 
 /* The buttons on the panel: a printed plate that goes down, on a touch area that is never smaller than a finger. */
 [data-view="cabinet"][data-view] :is(.maze-tools, .kv-tools) { position: static; display: block; padding: 0; margin: 0; }

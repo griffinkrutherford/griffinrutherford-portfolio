@@ -12,7 +12,7 @@
  */
 window.MazeMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash, ranks, viewOf, drawView, fold} = window.ArcadeMenu, street = window.MazeStreet;
+    const {canvas, createPen, dither, hash, ranks, viewOf, drawView, fold, among} = window.ArcadeMenu, street = window.MazeStreet;
     const INK = '#1b0a10', LIT = '#ffc94d', GLOW = '#ffe9a8', CREAM = '#f3e2c8', GOLD = '#f2b63c', BRASS = '#a8701c', WINE = '#5a2a30', RUST = '#a8604c', STONE = '#c9a08c';
     const DOWN = 2, CENTER = {align: 'center'}, SHADED = {align: 'center', edge: INK};
     const COIN_STREET = [['#a8503f', '#7c3436', '#c46a50'], ['#7d4a78', '#5a3260', '#96608e'], ['#b56a44', '#874a36', '#cf8658'], ['#5f4a86', '#44345f', '#7a62a4']];
@@ -27,7 +27,8 @@ window.MazeMenu = (() => {
         for (const [name, v] of [['--pixel', pixel], ['--menu-x', x], ['--menu-y', y], ['--menu-w', W * pixel], ['--menu-h', H * pixel]]) el.parentElement.style.setProperty(name, `${v}px`); // for what the page itself lays over the picture
         // The tube's lines lie on the menu's pixels.
         el.style.setProperty('--pixel', `${pixel}px`); window.Arcade?.tube.lay(el, pixel); for (const [name, far] of [['--line-left', x], ['--line-top', y]]) el.style.setProperty(name, `${far % pixel}px`);
-        return {el, pixel, W, H, x, y};
+        const close = el.closest('dialog')?.querySelector('[data-act="close"]')?.getBoundingClientRect(), from = el.getBoundingClientRect().top + y, middle = close?.height ? Math.round((close.top + close.height / 2 - from) / pixel) : -1;
+        return {el, pixel, W, H, x, y, line: middle > 0 && middle < 40 && close.bottom > from ? middle : null};
     }
 
     /* A still picture as large as the window, painted once: paint(pen, area) with the area {x, y, w, h} in the picture's own pixels. */
@@ -128,15 +129,15 @@ window.MazeMenu = (() => {
         /* ---------- Pieces every screen uses ---------- */
 
         const place = (m, spots) => m.items.map(item => spots[item.act] || null);
-        const backBox = m => [2, 2, Math.max(m.tap, 52), Math.max(m.tap, 18)];
-        function back(pen, m) { const [x, y,, h] = backBox(m), ink = ['title', 'end'].includes(m.items[m.at]?.act) ? LIT : CREAM; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, {edge: INK}); }
+        const backBox = m => { const h = Math.max(m.tap, 18); return [2, m.line === null ? 2 : Math.max(-m.out.top, m.line - (h >> 1)), Math.max(m.tap, 52), h]; }; // on one line with Close, where that lies over the picture
+        function back(pen, m) { const [x, y,, h] = backBox(m), ink = ['title', 'end', 'back'].includes(m.items[m.at]?.act) ? LIT : CREAM; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, {edge: INK}); }
         /* Leather tags: a few large ones, one below the other, then small ones in rows of `cols`. A last row that is not full stands in the middle. */
         function tags(m, large, small, {x, y, w, foot, cols: most}) {
             const has = act => m.items.find(item => item.act === act && item.el.offsetParent), first = large.map(has).filter(Boolean), rest = small.map(has).filter(Boolean), cols = most === 4 && rest.length === 9 ? 3 : most, low = Math.max(m.tap, 20), rows = Math.ceil(rest.length / cols);
             const tall = first.length && Math.max(m.tap, 22, Math.min(34, Math.floor((foot - y - rows * low) / first.length))), cell = Math.floor((w + 4) / cols), under = y + first.length * tall;
             return Object.fromEntries([...first.map((item, i) => [item.act, [x, y + i * tall, w, tall]]), ...rest.map((item, i) => [item.act, [x + (i % cols) * cell + (i >= rest.length - rest.length % cols ? (cols - rest.length % cols) * cell >> 1 : 0), under + Math.floor(i / cols) * low, cell - 4, low]])]);
         }
-        const SHORT = {'Calmer picture on': 'Calm on', 'Calmer picture off': 'Calm off', 'Main menu': 'Menu', 'Restart level': 'Restart', 'Page colors': 'Colors', 'Colors kept': 'Kept', 'Sound on': 'Sound', 'Sound off': 'Muted', 'In the cabinet': 'Cabinet', 'From next level': 'Next lvl', 'Full screen': 'Full'};
+        const SHORT = {'Calmer picture on': 'Calm on', 'Calmer picture off': 'Calm off', 'Main menu': 'Menu', 'Restart level': 'Restart', 'Page colors': 'Colors', 'Colors kept': 'Kept', 'In the cabinet': 'Cabinet', 'From next level': 'Next lvl', 'Full screen': 'Full'};
         function tag(pen, m, item, large = false, most = 2) {
             const [x, top, w, h] = item.box, tall = large ? Math.min(28, h - 2) : 16, y = top + ((h - tall) >> 1), on = item === m.items[m.at], full = item.el.textContent.trim(), text = large || full.length * 8 <= w - 6 ? full : SHORT[full] || full, size = large && text.length * 16 <= w - 4 ? most : 1;
             pen.box(x - 1, y - 1, w + 2, tall + 2, INK); pen.box(x, y, w, tall, on ? GOLD : '#c9583c'); pen.box(x, y, w, 1, on ? GLOW : '#f08a72'); pen.box(x, y + tall - 1, w, 1, on ? BRASS : '#7c2b28');
@@ -369,7 +370,7 @@ window.MazeMenu = (() => {
 
         /* ---------- Pause: the street seen from inside the purse ---------- */
 
-        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'view', 'sound', 'calm', 'pad'];
+        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'view', 'volume', 'sound', 'calm', 'pad'];
         const arch = m => upright(m) ? {wide: 150, tall: Math.min(72, Math.round(m.H * .17))} : {wide: 116, tall: m.tap > 26 ? 18 : 40}; // a small glass keeps its height for the buttons
         function purseMouth(pen, m, picture) {
             const {wide, tall} = arch(m), mid = m.W / 2, half = (j, r, w) => w / 2 * Math.sqrt(Math.max(0, 1 - (j / r) ** 2)), {ctx} = pen, {top} = m.out;
@@ -454,6 +455,46 @@ window.MazeMenu = (() => {
             }
         };
 
+        /* ---------- Sound: two alleys with ten coins in each, and a lamp at the corner ---------- */
+
+        const ALLEYS = ['music', 'effects'], ROOM = 15; // from the end of a slider's box to the end of its alley
+        const alleys = m => {
+            const tall = upright(m), [, up, , deep] = backBox(m), low = up + deep, most = Math.floor((m.H - low - 4) / 2), corner = tall ? Math.max(m.finger, 24) : 0, road = Math.min(most - corner, Math.max(m.finger, tall ? 40 : 46)), h = corner + road, head = low < 30 ? 24 : 0;
+            const gap = Math.max(2, Math.min(tall ? 22 : 12, Math.floor((m.H - low - head - 14 - h * 2) / 2))), x = tall ? 6 : Math.max(90, m.finger + 6);
+            return {tall, corner, road, h, x, low, w: m.W - x - 6, head: low + head - 18, top: i => low + head + (tall ? 8 + Math.max(0, Math.min(48, (m.H - low - head - 30 - h * 2 - gap) >> 1)) : 4) + i * (h + gap)};
+        };
+        const volume = {
+            enter(m) { m.feet = {}; },
+            place(m) {
+                const {tall, corner, road, x, w, top} = alleys(m);
+                return m.items.map(({act, value, el}) => { const y = top(ALLEYS.indexOf(value)); if (act === 'slider') { el.dataset.room = ROOM / w; return [x, y + corner, w, road]; } return act === 'switch' ? tall ? [6, y, 96, corner] : [4, y, x - 6, road] : ['back', 'title'].includes(act) ? backBox(m) : null; });
+            },
+            step: (m, from, way) => way === 'up' || way === 'down' ? among(m, from, way) : from,
+            draw(pen, m) {
+                const {ArcadeVolume: set} = window, {tall, corner, road, h, x, w, low, head, top} = alleys(m), chosen = m.items[m.at];
+                stitched(pen, m); if (tall ? top(0) - 34 >= low - 2 : backBox(m)[3] < 30) pen.text('Sound', m.W / 2, tall ? Math.max(head, top(0) - 34) : head, CREAM, {...SHADED, size: 2});
+                ALLEYS.forEach((kind, i) => {
+                    const y = top(i), on = set.on(kind), at = set.at(kind), here = chosen?.value === kind, heard = on && !m.info.muted(), pressed = here && chosen.act === 'switch';
+                    // The corner: a lamp that burns while this one is on, and what is to be heard here.
+                    const lx = 10, mid = y + (tall ? corner : road) / 2, foot = Math.round(mid + 11), name = set.KINDS[kind];
+                    pen.box(lx + 3, foot - 12, 2, 12, INK); pen.box(lx, foot - 1, 8, 2, INK); if (on) for (let j = -9; j <= 9; j++) { const k = Math.floor(Math.sqrt(90 - j * j)); pen.veil(lx + 4 - k, foot - 17 + j, k * 2, 1, LIT, j * j > 40 ? .12 : .25); }
+                    pen.box(lx, foot - 22, 8, 10, INK); pen.box(lx + 1, foot - 21, 6, 8, on ? LIT : '#3b2a4c'); if (on) pen.box(lx + 2, foot - 19, 3, 5, GLOW); pen.box(lx + 1, foot - 24, 6, 2, INK);
+                    const tx = lx + 13, tw = name.length * 8 + 5, ty = Math.round(mid) - 7; pen.box(tx - 1, ty - 1, tw + 2, 17, INK); pen.box(tx, ty, tw, 15, pressed ? GOLD : '#c9583c'); pen.box(tx, ty, tw, 1, pressed ? GLOW : '#f08a72'); pen.box(tx, ty + 14, tw, 1, pressed ? BRASS : '#7c2b28'); pen.text(name, tx + 3, ty + 4, pressed ? INK : CREAM);
+                    // The alley between two walls.
+                    const road_y = y + corner + (tall ? 6 : 16), deep = 24, left = x + ROOM, wide = w - ROOM * 2, walk = road_y + 12;
+                    const edge = here && chosen.act === 'slider' ? GOLD : INK; pen.box(x - 1, road_y - 6, w + 2, deep + 12, edge); brick(pen, x, road_y - 5, w, 5, ['#8a4a5c', '#5f2c40', '#b06a78']); brick(pen, x, road_y + deep, w, 5, ['#8a4a5c', '#5f2c40', '#b06a78']);
+                    pen.box(x, road_y, w, deep, '#1c1430'); for (let k = 0; k < w; k += 6) pen.box(x + k + (k / 6 % 2) * 2, road_y + 3 + (hash(k, i) * (deep - 6) | 0), 2, 1, '#2f2348');
+                    // What has been walked past shines; what is still to come lies in the dark.
+                    for (let n = 1; n <= set.STEPS; n++) { const cx = Math.round(left + wide * n / set.STEPS); if (heard && n < at) coin(pen, cx, walk + (m.still ? 0 : Math.round(Math.sin(m.t * 5 - n * .7) * 1.2)), n); else if (n > at || !heard && n !== at) { pen.box(cx - 1, walk - 1, 3, 3, '#4a3a68'); pen.box(cx, walk, 1, 1, '#6d5a90'); } }
+                    const goal = left + wide * at / set.STEPS, last = m.feet[kind], now = m.still || last === undefined ? goal : last + (goal - last) * .3, far = goal - now; m.feet[kind] = Math.abs(far) < .3 ? goal : now;
+                    stand(pen, clasp.walk[Math.abs(far) < 1 ? 2 : far > 0 ? window.PacmanCore.RIGHT : window.PacmanCore.LEFT][Math.abs(far) < 1 ? 0 : Math.floor(m.t * 10) % 2], Math.round(m.feet[kind]), walk + 9);
+                    pen.text(on ? `On ${at}` : at ? `Off ${at}` : 'Off', x + w - 2, tall ? y + (corner >> 1) - 4 : road_y - 16, on ? LIT : CREAM, {align: 'right', edge: INK});
+                });
+                const y = top(1) + h + 4; if (m.info.muted()) pen.text('All sound is muted', m.W / 2, Math.min(y, m.H - 10), LIT, SHADED);
+                back(pen, m);
+            }
+        };
+
         /* ---------- Awards: a pawnbroker's cabinet ---------- */
 
         const cabinet = m => {
@@ -517,7 +558,7 @@ window.MazeMenu = (() => {
             const {width, height} = before, {ctx} = pen, half = Math.round(width / 2 * (1 - share)); if (half <= 0) return;
             ctx.drawImage(before, 0, 0, half, height, 0, 0, half, height); ctx.drawImage(before, width - half, 0, half, height, width - half, 0, half, height); pen.box(half, 0, 2, height, INK); pen.box(width - half - 2, 0, 2, height, INK);
         }
-        return {title, modes, map, scores, paused, over, initials, more, awards, pass};
+        return {title, modes, map, scores, paused, over, initials, more, volume, awards, pass};
     }
 
     /* Who looks out of the windows: the neighbors of the level, never a boss. */

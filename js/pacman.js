@@ -390,7 +390,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 25 : 18; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 26 : 19; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -419,12 +419,12 @@
         return null;
     };
     const sound = {
-        context: null, out: null, muted: setting('mazeMuted') === 'true',
+        context: null, out: null, low: null, LEVEL: 0.16, muted: setting('mazeMuted') === 'true', // out: effects, low: the tones under the last boss, which are music
         /* Called only from the Play button, so nothing can sound before a gesture. */
         wake() {
             this.keeper = this.keeper || window.ArcadeAudio?.keep({
-                needed: () => gameOpen ? !paused || calling : null, muted: () => this.muted, playing: () => !!this.heard?.(),
-                build: (context, exit) => { this.context = context; this.exit = exit; this.out = context.createGain(); this.out.gain.value = 0.16; this.out.connect(exit); this.renewed?.(); }
+                needed: () => gameOpen ? !paused || calling || tuning : null, muted: () => this.muted, playing: () => !!this.heard?.(),
+                build: (context, exit) => { this.context = context; this.exit = exit; for (const [part, kind] of [['out', 'effects'], ['low', 'music']]) { this[part] = context.createGain(); this[part].gain.value = this.LEVEL * (window.ArcadeVolume?.gain(kind) ?? 1); this[part].connect(exit); } this.renewed?.(); }
             });
             this.keeper?.wake();
         },
@@ -522,6 +522,19 @@
     const best = core.createStore(() => window.localStorage, 'mazeHighScore');
     const blocks = pixels.ARROW.flatMap((row, y) => [...row].map((on, x) => on === '#' ? `M${x} ${y}h1v1h-1z` : '')).join('');
     const arrow = turn => `<svg viewBox="0 0 8 8" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges" style="transform:rotate(${turn}deg)"><path d="${blocks}" fill="currentColor"/></svg>`;
+    /* How loud the player wants the music and the effects (js/arcade-volume.js). A paused game sleeps; once one of the two is moved it is
+       heard again, the music softly, until the panel is left. */
+    let tuning = false; const WAITING = 0.7, volumes = window.ArcadeVolume;
+    volumes?.watch(() => { if (gameOpen) sound.volume?.(tuning ? WAITING : 1); });
+    const example = volumes?.paced(() => setTimeout(() => { if (gameOpen) sound.play('pellet'); }, 60));
+    function volumeMoved(kind) {
+        if (paused && !tuning && !sound.muted) { tuning = true; sound.wake(); sound.volume?.(WAITING); }
+        if (kind === 'effects' && volumes.on(kind)) example();
+    }
+    function endTuning() {
+        ui.volume.hidden = true; ui.volume.replaceChildren();
+        if (tuning) { tuning = false; sound.volume?.(1); if (paused) sound.rest(); }
+    }
     let ui = null, view, game, maze, loop, paused = false, calling = false, shownBest = 0, hud = '';
     /* The run: one try, from level 1 or from any other open level. */
     let again = null, owed = null, run = null, stage = null, board = null, progress = null, codes = null, screens = null, entry = null, waiting = 0, finale = null;
@@ -557,10 +570,12 @@
                         <p class="maze-overlay-title"></p>
                         <p class="maze-overlay-text"></p>
                         <div class="maze-entry" hidden></div>
+                        <div class="maze-volume" hidden></div>
                         <button type="button" class="glass-btn" data-act="skip" hidden>Skip</button>
                         <div class="maze-overlay-actions">
                             <button type="button" class="glass-btn" data-act="sign" hidden>Add name</button>
                             <button type="button" class="glass-btn glass-btn-primary" data-act="resume">Resume</button>
+                            <button type="button" class="glass-btn" data-act="volume">Sound</button>
                             <button type="button" class="glass-btn glass-btn-primary" data-act="continue" hidden>Continue</button>
                             <button type="button" class="glass-btn glass-btn-primary" data-act="next">Next level</button>
                             <button type="button" class="glass-btn glass-btn-primary maze-call" data-act="call" hidden>Call someone</button>
@@ -592,7 +607,7 @@
         const find = s => dialog.querySelector(s), part = n => find(`[data-hud="${n}"]`), act = n => find(`[data-act="${n}"]`);
         ui = {
             dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('.maze-stage canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
-            entry: find('.maze-entry'), actions: find('.maze-overlay-actions'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
+            entry: find('.maze-entry'), volume: find('.maze-volume'), sounds: act('volume'), actions: find('.maze-overlay-actions'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
             pause: act('pause'), mute: act('mute'), resume: act('resume'), continue: act('continue'), skip: act('skip'), next: act('next'), call: act('call'), restart: act('restart'), new: act('new'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), view: act('view'), hush: act('sound'), calm: act('calm'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
@@ -611,6 +626,7 @@
             pause: () => paused ? resume() : pause(),
             sound() { ui.mute.click(); }, // the same switch, on the glass of the machine
             mute() { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); showMute(); sound.mood?.(1); if (game && !paused && game.state !== 'over') ui.stage.focus(); }, // the start street has no game
+            volume: openVolume, back: closeVolume,
             close: () => leave(), resume, next: () => advance(), call: () => callSomeone(),
             restart() { levelAgain(); }, new() { if (saveEntry()) begin({difficulty: run.difficulty}); },
             // Continue plays at once: a score for the board goes there under the last initials, as on every way out of this screen.
@@ -740,12 +756,13 @@
     function escape() {
         const state = ui.dialog.dataset.state;
         if (state === 'screen') { if (!screens.back()) leave(); }
+        else if (!ui.volume.hidden) closeVolume();
         else if (state === 'scene') screens.skipScene();
         else if (paused || !game || state === 'over' || state === 'loading') leave();
         else pause();
     }
     const steer = dir => { if (game && !paused && game.state !== 'over') game.turn(dir); };
-    const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); for (const b of ui.dialog.querySelectorAll('[data-act="sound"]')) b.textContent = label; };
+    const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); for (const b of ui.dialog.querySelectorAll('[data-act="sound"]')) b.textContent = sound.muted ? 'Unmute' : 'Mute'; };
     const say = text => { ui.status.textContent = text; };
 
     let full = false; // a phone or a tablet: the maze has the whole screen, under one line (unless it is played inside its machine)
@@ -833,15 +850,25 @@
     const lunaPlace = title => ui.dialog.dataset.state !== 'over' ? '' : title === 'The end' ? 'ending' : title === 'Game over' && !run.boss ? 'lost' : 'boss'; // she has something to say when a boss fell in this run
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'continue', 'next', 'call', 'restart', 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'view', 'hush', 'calm']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (name === 'keep' && !window.Arcade) || (name === 'view' && !window.ArcadeView);
+        for (const name of ['resume', 'continue', 'next', 'call', 'restart', 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'view', 'hush', 'sounds', 'calm']) ui[name].hidden = !buttons.includes(name) || (name === 'sounds' && !(volumes && screens)) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (name === 'keep' && !window.Arcade) || (name === 'view' && !window.ArcadeView);
         ui.new.classList.toggle('glass-btn-primary', first === 'new');
-        ui.entry.hidden = ui.skip.hidden = true; ui.actions.hidden = false;
+        endTuning(); ui.entry.hidden = ui.skip.hidden = true; ui.actions.hidden = false;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
         ui[first].focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.overlay, 'amazement', lunaPlace(title));
         // Where the last boss can be called about, and the calls themselves, the plain box stays: that is its trick.
+        cover();
+    }
+    function cover() {
         if (screens) showMenu(game.finale && (!paused || calling || finale?.caller() || finale?.waiting()) ? '' : paused ? 'paused' : 'over');
     }
+    /* Music and effects, on a page of their own inside the pause. */
+    function openVolume() {
+        const back = document.createElement('button'); Object.assign(back, {type: 'button', className: 'glass-btn', textContent: 'Back'}); back.dataset.act = 'back';
+        ui.volume.replaceChildren(back, volumes.panel(volumeMoved)); ui.volume.hidden = false; ui.actions.hidden = true; ui.overlay.querySelector('.luna-card')?.remove();
+        ui.volume.querySelector('[role="slider"]').focus({preventScroll: true}); showMenu('volume');
+    }
+    function closeVolume() { endTuning(); ui.actions.hidden = false; ui.sounds.focus({preventScroll: true}); cover(); }
     /* The three letters, on a page of their own. */
     function sign() {
         if (!entry) return;
@@ -862,7 +889,7 @@
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : how;
         const kept = full && !ui.dialog.dataset.view ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
-        showOverlay('Paused', [!someone && codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), someone || finale?.waiting() ? ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', ...(someone ? [] : ['hush'])] : ['resume', 'restart', 'quit', 'map', 'scoresButton', 'keep', ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'calm'], 'resume'); // the plain box has room for few
+        showOverlay('Paused', [!someone && codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), someone || finale?.waiting() ? ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', ...(someone ? [] : ['hush']), 'sounds'] : ['resume', 'restart', 'quit', 'map', 'scoresButton', 'keep', ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'sounds', 'calm'], 'resume'); // the plain box has room for few
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */
@@ -878,7 +905,7 @@
 
     function resume() {
         if (!paused) return;
-        sound.hush?.(); paused = calling = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; hideMenu(); window.Arcade?.full?.ask();
+        endTuning(); sound.hush?.(); paused = calling = false; ui.overlay.hidden = true; ui.pause.textContent = 'Pause'; ui.dialog.dataset.state = 'playing'; hideMenu(); window.Arcade?.full?.ask();
         sound.wake(); (finale?.naming ? ui.stage.querySelector('[data-erase]') : ui.stage).focus({preventScroll: true}); loop.start();
     }
 
@@ -1021,7 +1048,7 @@
 
     /* The level map, the high scores and the awards fill the whole panel. */
     function openScreen(name, details) {
-        settle(); loop.stop(); paused = calling = false; sound.wake(); entry = null; again = null; if (name !== 'scores') ended = null; finale?.stop(); screens.theme();
+        settle(); loop.stop(); endTuning(); paused = calling = false; sound.wake(); entry = null; again = null; if (name !== 'scores') ended = null; finale?.stop(); screens.theme();
         ui.overlay.hidden = true; ui.dialog.dataset.state = 'screen';
         screens.open(name, details);
         ui.dialog.toggleAttribute('data-menu', true); sizeStage(); screens.fit();
@@ -1053,7 +1080,7 @@
             board = window.ArcadeScores.create({game: 'maze', legacyKey: 'mazeHighScore'});
             progress = window.MazeProgress.create();
             codes = window.ArcadeCodes.create({game: 'maze', levels: window.MazeLevels.STAGES.map(s => s.id)});
-            screens = window.createMazeScreens({kit, skin, ui, board, progress, codes, sound, still: stillMotion, say, wear, fitGame, close: () => leave(), play: begin, end: backToEnd,
+            screens = window.createMazeScreens({kit, skin, ui, board, progress, codes, sound, volumeMoved, still: stillMotion, say, wear, fitGame, close: () => leave(), play: begin, end: backToEnd,
                 /* The run behind a menu, for its drawing. */
                 now: () => ({stage, score: game?.score || 0, best: Math.max(shownBest || 0, board.best()), lost: lost(), won: ui.title.textContent !== 'Game over', code: codeLine().split(': ')[1] || '', frame: ui.dialog.dataset.state === 'screen' ? demoCanvas : ui.canvas}),
                 /* The start street lets the machine play by itself: where the purse is, in pixels of the picture, or null. */
@@ -1065,7 +1092,7 @@
     function onClosed() {
         loop.stop(); finale?.stop(); sound.ambient?.(null); sound.leave?.(); sound.rest(); clearInterval(padTimer); screens?.stop(); screens?.hide(); showing = false; ui.dialog.removeAttribute('data-menu');
         if (game && run) best.set(game.score);
-        settle(); gameOpen = false; paused = calling = false; game = null; maze = null; entry = null; again = null;
+        settle(); endTuning(); gameOpen = false; paused = calling = false; game = null; maze = null; entry = null; again = null;
         document.documentElement.classList.remove('maze-open'); window.Arcade?.full?.leave();
         wear(null);
         updateDemo();

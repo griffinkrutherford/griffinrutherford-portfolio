@@ -23,7 +23,7 @@ for (const file of fs.readdirSync(path.join(root, 'js')).filter(name => /^(arcad
 for (const name of ['facet', 'signpost']) {
     const letters = face(name);
     for (const letter of shown) assert(letters.has(letter) || MADE.has(letter) || /[áéíóúàèìòùâêîôûäëïöüãñõ]/.test(letter), `${name} has no ${letter} (U+${letter.codePointAt(0).toString(16)}), which a game shows`);
-    for (const pair of ['0O', '0Q', '0D', '1I', '1l', 'Il', '5S', '8B', '2Z', '6G', '8S', 'UV', 'CG', 'DO', 'MN', 'HN', '08', '38', '69', 'vu', 'ao', 'ce', '3B', "'`", '.,', ':;'])
+    for (const pair of ['0O', '0Q', '0D', '1I', '1l', 'Il', '5S', '8B', '2Z', '6G', '8S', 'UV', 'CG', 'DO', 'MN', 'HN', 'HW', 'MW', '08', '38', '69', 'vu', 'ao', 'ce', '3B', "'`", '.,', ':;'])
         assert(apart(letters.get(pair[0]), letters.get(pair[1])) >= (/[A-Za-z0-9]/.test(pair[0]) ? 4 : 1), `${name}: ${pair[0]} and ${pair[1]} look alike`);
     const seen = new Map();
     for (const [letter, rows] of letters) { const key = rows.join('|'); assert(!seen.has(key) || letter === '·' , `${name}: ${letter} is drawn exactly like ${seen.get(key)}`); seen.set(key, letter); }

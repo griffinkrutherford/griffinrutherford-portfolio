@@ -10,7 +10,7 @@
  */
 window.ShooterMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash, ranks, viewOf, drawView, fold} = window.ArcadeMenu;
+    const {canvas, dither, hash, ranks, viewOf, drawView, fold, FACES} = window.ArcadeMenu, face = FACES.shooter, createPen = ctx => window.ArcadeMenu.createPen(ctx, face);
     const W = 180, H = 270, MID = W / 2;
     const INK = '#07040f', NIGHT = '#0a0820', SUN = '#ffd93d', ICE = '#7ffcff', WHITE = '#ffffff', PALE = '#cfc8e6', DIM = '#8a86c8', RIM = '#4a4680', RED = '#ff5c5c';
     const GLASS = {
@@ -672,5 +672,5 @@ window.ShooterMenu = (() => {
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
     }
 
-    return {create: () => ({title, modes, map, paused, scores, over, more, help, mixtures, ending, pass})};
+    return {create: () => ({face, title, modes, map, paused, scores, over, more, help, mixtures, ending, pass})};
 })();

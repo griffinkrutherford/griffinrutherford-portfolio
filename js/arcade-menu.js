@@ -9,7 +9,7 @@
  *     frame()     {el, pixel, x, y, W, H}: the picture's corner inside el in CSS pixels, the size of one game pixel, and the picture in game pixels.
  *                 The drawing covers all of el; (0, 0) is the picture's own corner, and nothing that matters may lie outside it
  *     look        {name: {place(m), draw(pen, m), enter?(m), follow?(m), aim?(m), step?(m, from, way)}, pass(pen, before, share)}; a screen without a drawing
- *                 keeps its page look, and pass() is the change from one screen to the next
+ *                 keeps its page look, and pass() is the change from one screen to the next. look.face names the letters, one of ArcadeMenu.FACES
  *     info()      what the drawings need to know about the game
  *     cue(name)   plays a sound: 'move'
  *     change(by)  the cursor flew off the left (-1) or right (1) edge
@@ -39,17 +39,18 @@
     const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], dither = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16;
     const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-    const FACE = "8px 'Portfolio Pixel Display'";
+    const FACES = {maze: 'Arcade Signpost', shooter: 'Arcade Facet'}; // each game's own letters, drawn in tools/arcade-fonts
+    for (const face of typeof document === 'object' && document.fonts ? Object.values(FACES) : []) document.fonts.load(`8px '${face}'`).catch(() => {});
     const glyphs = new Map();
-    /* The font's own pixels, on or off, and two rows below the line for a g or a y: the browser would smooth their edges. */
-    function glyph(letter) {
-        const found = glyphs.get(letter);
+    /* The font's own pixels, on or off, and two rows below the line: the browser would smooth their edges. */
+    function glyph(letter, face) {
+        const key = `${face} ${letter}`, found = glyphs.get(key), FACE = `8px '${face}'`;
         if (found) return found;
         const c = canvas(8, 10), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
         ctx.font = FACE; ctx.fillStyle = '#fff'; ctx.fillText(letter, 0, 8);
         const {data} = ctx.getImageData(0, 0, 8, 10), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
         for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
-        if (document.fonts.check(FACE)) glyphs.set(letter, runs);
+        if (document.fonts.check(FACE)) glyphs.set(key, runs);
         return runs;
     }
 
@@ -61,7 +62,7 @@
     }
 
     /* Draws only whole pixels. */
-    function createPen(ctx) {
+    function createPen(ctx, face = FACES.maze) {
         const veils = new Map();
         return {
             ctx,
@@ -72,13 +73,13 @@
             text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false} = {}) {
                 const letters = [...(mixed ? String(text) : String(text).toUpperCase())], wide = letters.length * 8 * size - size;
                 x = Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x); y = Math.round(y);
-                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
+                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l, face)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
                 if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) run(dx * size, dy * size, edge);
                 run(0, 0, colour);
                 return wide;
             },
             /* Calls each(x, y) for every pixel of one letter. */
-            dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase())) for (let i = 0; i < w; i++) each(x + i, y); },
+            dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase(), face)) for (let i = 0; i < w; i++) each(x + i, y); },
             /* Whole words in lines of at most `wide` pixels; returns the height used. */
             lines(text, x, y, wide, colour, more = {}) {
                 const gap = more.gap || 12; let used = 0;
@@ -128,7 +129,7 @@
     const WAYS = {arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down'};
 
     function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}, motion = matchMedia('(prefers-reduced-motion: reduce)')}) {
-        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1);
+        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx, look.face), before = canvas(1, 1);
         // The drawing stands in a shadow root of its own: whoever looks for the game's canvas finds only the game.
         const sheet = document.createElement('div'); sheet.className = 'arcade-menu'; sheet.setAttribute('aria-hidden', 'true');
         sheet.style.overflow = 'hidden'; picture.style.cssText = 'position: absolute; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);
@@ -282,5 +283,5 @@
         viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink));
     }
 
-    return {create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
+    return {FACES, create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
 });

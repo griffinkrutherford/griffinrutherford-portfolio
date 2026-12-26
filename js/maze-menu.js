@@ -517,7 +517,7 @@ window.MazeMenu = (() => {
             const {width, height} = before, {ctx} = pen, half = Math.round(width / 2 * (1 - share)); if (half <= 0) return;
             ctx.drawImage(before, 0, 0, half, height, 0, 0, half, height); ctx.drawImage(before, width - half, 0, half, height, width - half, 0, half, height); pen.box(half, 0, 2, height, INK); pen.box(width - half - 2, 0, 2, height, INK);
         }
-        return {title, modes, map, scores, paused, over, initials, more, awards, pass};
+        return {face: window.ArcadeMenu.FACES.maze, title, modes, map, scores, paused, over, initials, more, awards, pass};
     }
 
     /* Who looks out of the windows: the neighbors of the level, never a boss. */

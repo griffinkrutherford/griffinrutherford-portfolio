@@ -15,7 +15,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
    const read=where=>page.evaluate(where=>{
     const out=[],shown=el=>{const b=el.getBoundingClientRect();return b.width&&b.height&&getComputedStyle(el).visibility!=='hidden';};
     for(const c of document.querySelectorAll(where+' canvas')){if(!shown(c)||c.closest('.liquid-glass, .glass-lens, .arcade-plate.is-between'))continue;const b=c.getBoundingClientRect(),d=c.getContext('2d')?.getImageData(0,0,c.width,c.height).data;if(!d)continue;let half=0;for(let i=3;i<d.length;i+=4)if(d[i]&&d[i]<255)half++;out.push({name:c.id||c.className||c.parentElement.className,w:c.width,h:c.height,cw:b.width,ch:b.height,x:b.left,y:b.top,half});}
-    const fonts=new Set();const walk=document.createTreeWalker(document.querySelector(where),NodeFilter.SHOW_TEXT);while(walk.nextNode()){const el=walk.currentNode.parentElement;if(!walk.currentNode.data.trim()||!shown(el)||el.closest('.arcade-name strong'))continue;const s=getComputedStyle(el);if(/Portfolio Pixel/.test(s.fontFamily))fonts.add(parseFloat(s.fontSize));}
+    const fonts=new Set();const walk=document.createTreeWalker(document.querySelector(where),NodeFilter.SHOW_TEXT);while(walk.nextNode()){const el=walk.currentNode.parentElement;if(!walk.currentNode.data.trim()||!shown(el)||el.closest('.arcade-name strong'))continue;const s=getComputedStyle(el);if(/Arcade (Signpost|Facet)/.test(s.fontFamily))fonts.add(parseFloat(s.fontSize));}
     return {out,fonts:[...fonts]};
    },where);
    const check=async(name,where)=>{const {out,fonts}=await read(where),at=`${width}x${height}@${ratio} ${name}`;

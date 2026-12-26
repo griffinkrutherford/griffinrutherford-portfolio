@@ -26,15 +26,15 @@
             'ff9a8a f04a4f a81f4a 5c1238', 'fff0a4 ffc23c d67a22 6c2c22',
             '8fd8ff 3f86d8 24408f 161c50', 'f0bcff ac66da 5e3098 2a164e',
             'dfe9ff', 'ffe9c4'),
-        /* The night edition: black paper, printed in light, bound in ivory. Blue stays blue and red stays red, for they are the rule of its world. */
+        /* The account book: pale green ledger paper, bound in midnight violet with silver corners. Blue stays blue and red stays red, for they are the rule of its world. */
         b3: from(
-            'fffdf2 f6e8cc dcc49a a8845c', '443c6c 383060 2c2650 201a3c',
-            'eedfc4 eadabd e4d3b3 dccaa8', '403868 3c3464 383060 342c5a',
-            'cfccc6 e6c0a8', '4c4c84 5c4468',
-            'bfe4ff 5fa8f0 2f5fc0 1c2f78', 'e0f8ff 7cd4ff 3c94e0 2458a8',
-            'ffd0b0 ff7a4a c04e48 6a1a34', 'ffecc4 ffac64 dc7c4c 985040',
-            'b8485a 8a2a3c 551a34 33102a', 'f6ecd2 dcc89e a88e68 5e4a40',
-            'd9a04a 3a1428', '9c4058 6c5444'),
+            'fffdf2 f6e8cc dcc49a a8845c', 'f0fff2 c8f4d4 90d4b0 508c7c',
+            'eedfc4 eadabd e4d3b3 dccaa8', 'c8ecd0 c0e6ca b6debf a8d4b4',
+            'cfccc6 e6c0a8', 'a8d4d0 ccd0a8',
+            '2f5fc0 1c2f78', '2858b8 18286c',
+            'c04e48 6a1a34', 'b85244 5c1c28',
+            'b8485a 8a2a3c 551a34 33102a', '7864c8 503c9c 30245c 1c1438',
+            'd9a04a 3a1428', 'dce4f4 2c2454'),
         /* Moonflowers. They open blue and close violet, on leaves of silver sage, and the eye is amber. */
         b4: from(
             'ffe6fa ff9fe0 e84fb8 a8288f 5c1660', 'f6fcff c4e8ff 7cb8f4 466ccc 26367c',

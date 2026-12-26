@@ -32,7 +32,7 @@
     class Scope {
         constructor() {
             this.canvas = canvas(SKY_W, SKY_H); this.ctx = this.canvas.getContext('2d', {willReadFrequently: true});
-            this.world = 0; this.turn = .2; this.spin = 0; this.mirrors = 6; this.bits = []; this.time = 6; this.reach = 1e9; this.old = null; this.x = 0; this.y = 0; this.aimX = 0; this.aimY = 0; this.stamp = 0;
+            this.world = 0; this.turn = this.want = .2; this.spin = 0; this.mirrors = 6; this.bits = []; this.time = 6; this.reach = 1e9; this.old = null; this.x = 0; this.y = 0; this.aimX = 0; this.aimY = 0; this.stamp = 0;
             WORLDS[0].prepare(canvas);
         }
         open(world) {
@@ -43,7 +43,9 @@
             this.bits.push({s: sprite(name), a, r, v: (random() < .5 ? -1 : 1) * (.12 + random() * .2), big, born: this.time}); if (this.bits.length > 14) this.bits.shift();
         }
         step(dt) {
-            if (!G.calm) this.time += dt; this.turn += this.spin * dt + (G.calm ? 0 : .045 * dt); this.spin *= Math.exp(-2.2 * dt); this.reach += dt * 420;
+            if (!G.calm) this.time += dt; this.want += this.spin * dt + (G.calm ? 0 : .045 * dt);
+            /* The tube is heavy: it follows the hand, but never so fast that the splinters would flicker. */
+            const most = 2.2 / this.mirrors * dt; this.want = clamp(this.want, this.turn - 1.2, this.turn + 1.2); this.turn += G.calm ? this.want - this.turn : clamp(this.want - this.turn, -most, most); this.spin *= Math.exp(-2.2 * dt); this.reach += dt * 420;
             this.x += (this.aimX - this.x) * min(1, dt * 2.5); this.y += (this.aimY - this.y) * min(1, dt * 2.5);
             const {ctx, time} = this; ctx.imageSmoothingEnabled = false;
             WORLDS[this.world].draw(ctx, time, .5, {W: SKY_W, H: SKY_H, scroll: time * 9, beat: time * 2 % 8, calm: G.calm, final: false, ship: 90});
@@ -189,7 +191,7 @@
         const actions = el('div', {class: 'kv-actions'}, el('a', {class: 'g-button kv-main', href: PLAY}, 'Play Kaleidovoid'), el('a', {class: 'g-button kv-side', href: '#nineties-resume'}, 'Read my resume'), G.soundSwitch('g-button kv-side'));
         plate.append(name, line, actions); hero.append(el('div', {class: 'kv-hero-words'}, logo, plate));
         const first = new Field([0, 1, 2], {label: 'Fifteen creatures circle above your ship.', count: 15, ring: true}); fields.push(first); hero.append(first.el);
-        const help = el('p', {class: 'kv-help'}, 'Move to steer, tap to shoot. What you hit falls into the sky.'); hero.append(help);
+        const help = el('p', {class: 'kv-help'}, 'Tap to shoot. Whatever you hit falls into the sky.'); hero.append(help);
         tell = () => { help.textContent = `${caught.n} ${caught.n === 1 ? 'creature has' : 'creatures have'} fallen into the sky.`; };
 
         /* A strip of the game above every part of the page */
@@ -198,11 +200,11 @@
 
         /* The eyepiece */
         const eye = el('canvas', {class: 'kv-eye', tabindex: '0', role: 'slider', 'aria-label': 'Turn the kaleidoscope', 'aria-valuemin': '0', 'aria-valuemax': '359', 'aria-valuenow': '0'}), peek = new Lens(eye), count = el('output', {'aria-live': 'polite'});
-        const degrees = () => eye.setAttribute('aria-valuenow', String(round(((scope.turn / TAU * 360) % 360 + 360) % 360)));
+        const degrees = () => eye.setAttribute('aria-valuenow', String(round(((scope.want / TAU * 360) % 360 + 360) % 360)));
         const wake = () => { G.scopeItem?.wake(2); eyeItem.wake(2); };
         const mirrors = by => { scope.mirrors = clamp(scope.mirrors + by, 3, 12); count.textContent = `${scope.mirrors} mirrors`; wake(); sound.recipe(`m${scope.mirrors}`, () => [{w: 'tri', f: HOME * 2 ** (scope.mirrors / 6) * 2, d: .16, k: 4}], {volume: .7}); };
         const tray = el('div', {class: 'kv-tray', role: 'group', 'aria-label': 'Creatures to drop into the glass'});
-        for (let w = 0; w < 6; w++) ROLES.forEach((role, r) => { const s = WORLDS[w].looks[role]; tray.append(el('button', {type: 'button', 'aria-label': `Drop in creature ${w * ROLES.length + r + 1}`, onclick: () => { scope.drop(s, 3); popSound(w, r); wake(); }}, icon(s))); });
+        for (let w = 0; w < 6; w++) ROLES.forEach((role, r) => { const s = WORLDS[w].looks[role]; tray.append(el('button', {type: 'button', 'aria-label': `Drop in creature ${w * ROLES.length + r + 1}`, onclick: () => { scope.drop(s, 2); popSound(w, r); wake(); }}, icon(s))); });
         const skies = el('div', {class: 'kv-knobs', role: 'group', 'aria-label': 'Sky', style: 'margin-top:8px'}, ...WORLDS.slice(0, 3).map((w, i) => el('button', {type: 'button', class: 'g-button kv-side', 'aria-pressed': 'false', onclick: e => { pinned = true; scope.open(i); skies.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); wake(); }}, w.name)));
         const glass = el('section', {class: 'kv-panel g-panel', 'aria-labelledby': 'kv-glass-title', id: 'kv-glass'}, el('h2', {id: 'kv-glass-title', class: 'g-head'}, 'Look into the glass'), el('p', {}, 'Turn it with a finger, the mouse, or the arrow keys. Drop somebody in and watch the whole sky change.'),
             el('div', {class: 'kv-glass'}, el('div', {}, eye), el('div', {}, tray, el('div', {class: 'kv-knobs'}, el('button', {type: 'button', class: 'g-button kv-side', 'aria-label': 'Fewer mirrors', onclick: () => mirrors(-1)}, '−'), count, el('button', {type: 'button', class: 'g-button kv-side', 'aria-label': 'More mirrors', onclick: () => mirrors(1)}, '+'), el('button', {type: 'button', class: 'g-button kv-side', onclick: () => { scope.bits = []; wake(); }}, 'Empty it')), skies)));
@@ -211,9 +213,9 @@
         const eyeItem = watch(eye, () => { if (G.calm) scope.step(.01); const side = round(min(200, eye.clientWidth / 2)) || 170; peek.shape(side, side, scope.mirrors); peek.paint(scope, .8); degrees(); }, 30);
         let hold = null; const angle = e => { const b = eye.getBoundingClientRect(); return atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2); };
         eye.addEventListener('pointerdown', e => { eye.setPointerCapture(e.pointerId); hold = angle(e); });
-        eye.addEventListener('pointermove', e => { if (hold === null) return; const a = angle(e); let d = a - hold; if (d > PI) d -= TAU; if (d < -PI) d += TAU; hold = a; scope.turn += d; if (!G.calm) scope.spin = clamp(d * 12, -5, 5); wake(); if (abs(d) > .04) sound.recipe('grain', () => [{w: 'grain', f: [1800, 5200], grain: [60, 30], tick: .006, d: .16, g: .7}], {volume: .5, gap: .16}); });
+        eye.addEventListener('pointermove', e => { if (hold === null) return; const a = angle(e); let d = a - hold; if (d > PI) d -= TAU; if (d < -PI) d += TAU; hold = a; scope.want += d; wake(); if (abs(d) > .04) sound.recipe('grain', () => [{w: 'grain', f: [1800, 5200], grain: [60, 30], tick: .006, d: .16, g: .7}], {volume: .5, gap: .16}); });
         ['pointerup', 'pointercancel'].forEach(type => eye.addEventListener(type, () => { hold = null; }));
-        eye.addEventListener('keydown', e => { const by = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key]; if (!by) return; e.preventDefault(); scope.turn += by * .12; wake(); });
+        eye.addEventListener('keydown', e => { const by = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key]; if (!by) return; e.preventDefault(); scope.want += by * .12; wake(); });
 
         /* The bosses */
         const quiet = ['Likes to be watered. Do not stare back.', 'Built from its own plans.', 'Five voices, one note.'];

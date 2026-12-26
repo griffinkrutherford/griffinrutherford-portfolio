@@ -73,6 +73,6 @@ const fs=require('node:fs');
    for(const other of ['matrix','hypercube','xp','win98','win2100',theme]){await select(other);assert.equal(await page.locator('#mac-desktop-menu').isVisible(),false);}
   }
   assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);assert.deepEqual(generatedRequests,[],'Mac themes never request generated artwork');
-  console.log('PASS: both Mac themes, authentic Apple Finder icons/wallpapers and sourced local assets, nine-theme selection, menu keyboard/focus/Escape, current headshot, real Dock links, minimize/expand/close/reopen, show-all, project search, reduced-motion magnification, clean theme switching, unique IDs, 320–1440px and landscape layouts.');
+  console.log('PASS: both Mac themes, authentic Apple Finder icons/wallpapers and sourced local assets, ten-theme selection, menu keyboard/focus/Escape, current headshot, real Dock links, minimize/expand/close/reopen, show-all, project search, reduced-motion magnification, clean theme switching, unique IDs, 320–1440px and landscape layouts.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

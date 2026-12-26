@@ -152,6 +152,6 @@ const fs = require('node:fs');
         assert.equal(await page.locator('body.vista-theme').count(), 1);
         assert.equal(await toggle.locator('.theme-toggle-text').textContent(), 'Windows Vista Aero');
         assert.deepEqual(errors, []);
-        console.log('PASS: eight-theme picker and favicons, authentic XP assets and Start states, desktop controls/search, transparent Matrix layers and rain motion, cleanup, keyboard navigation, and 320–1440px layouts.');
+        console.log('PASS: ten-theme picker and favicons, authentic XP assets and Start states, desktop controls/search, transparent Matrix layers and rain motion, cleanup, keyboard navigation, and 320–1440px layouts.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

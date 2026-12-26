@@ -83,5 +83,5 @@ body.kaleidovoid-theme .badges-section { background: #080418e0; padding: 24px; }
 }
 @media (min-width: 701px) and (max-width: 1180px) { .kv-hero { padding-top: 146px; } }
 @media (max-width: 760px) { .kv-glass { grid-template-columns: minmax(0, 1fr); } .kv-eye { max-width: 340px; margin: 0 auto; } }
-@media (max-width: 700px) { .kv-panel { padding: 28px 18px; } .kv-hero { min-height: calc(100svh - 200px); padding-top: 20px; } body.kaleidovoid-theme .nineties-wrapper .nineties-name { font-size: 16px !important; } body.kaleidovoid-theme { --g-title-size: 16px; } .kv-plate { padding: 14px 16px 16px; } .kv-hero .kv-field { min-height: 260px; } .kv-stage .kv-field { height: 160px; } }
+@media (max-width: 700px) { .kv-panel { padding: 28px 18px; } .kv-hero { min-height: 0; padding-top: 0; } body.kaleidovoid-theme .nineties-wrapper .nineties-name { font-size: 16px !important; } body.kaleidovoid-theme { --g-title-size: 16px; } .kv-plate { padding: 14px 16px 16px; } .kv-hero .kv-field { flex: 0 0 264px; min-height: 0; } .kv-logo { margin-bottom: 12px; } .kv-stage .kv-field { height: 160px; } }
 @media (max-width: 460px) { .kv-route a span { padding: 1px 0; } .kv-cases { grid-template-columns: minmax(0, 1fr); } .kv-route canvas:not(.kv-pilot) { width: 28px; height: 28px; } }

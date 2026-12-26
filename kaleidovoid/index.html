@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Made by tools/arcade-app/build.cjs from tools/arcade-app/page.html. Change that one. -->
+<html lang="en" data-app="shooter" data-release="feed5c141c5a7bf2">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Kaleidovoid</title>
+    <meta name="description" content="Strange skies, one small ship.">
+    <meta name="theme-color" content="#07040f">
+    <meta name="color-scheme" content="dark">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Kaleidovoid">
+    <link rel="manifest" href="app.webmanifest">
+    <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="icons/apple-180.png" sizes="180x180">
+    <link rel="stylesheet" href="../css/styles.css?v=9">
+    <link rel="stylesheet" href="../css/home-glass.css?v=4">
+    <link rel="stylesheet" href="../css/pacman.css?v=12">
+    <link rel="stylesheet" href="../css/arcade.css?v=8">
+    <link rel="stylesheet" href="../css/arcade-view.css?v=1">
+    <link rel="stylesheet" href="../css/arcade-warning.css?v=2">
+    <link rel="stylesheet" href="../css/arcade-tube.css?v=2">
+    <link rel="stylesheet" href="../css/arcade-app.css?v=9a249690">
+</head>
+<body class="arcade-app">
+    <noscript><p class="app-noscript">Kaleidovoid needs JavaScript.</p></noscript>
+    <main class="app-front" id="app-front">
+        <h1 class="app-sign"><strong>Kaleidovoid</strong></h1>
+        <img class="app-icon" src="icons/icon-512.png" width="192" height="192" alt="">
+        <div class="app-buttons">
+            <button type="button" data-app-act="play">Play</button>
+            <button type="button" data-app-act="page" hidden></button>
+        </div>
+        <p class="app-state" role="status"></p>
+        <p><a href="/">griffinrutherford.com</a></p>
+    </main>
+    <!-- What the files of the game look for. It is never seen here: the game opens by itself. -->
+    <section class="maze-card" aria-label="Arcade" hidden>
+        <div class="maze-screen"></div>
+        <div class="maze-actions"><button type="button" id="play-game">Play game</button></div>
+    </section>
+    <script src="../js/arcade-app.js?v=dde76e8b"></script>
+    <script src="../js/arcade-warning.js?v=4"></script>
+    <script src="../js/arcade-lettering.js?v=1"></script>
+    <script src="../js/arcade-view.js?v=2"></script>
+    <script src="../js/arcade-audio.js?v=1"></script>
+    <script src="../js/arcade.js?v=50.6"></script>
+    <script src="../js/arcade-glow.js?v=1"></script>
+</body>
+</html>

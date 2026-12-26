@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Made by tools/arcade-app/build.cjs from tools/arcade-app/page.html. Change that one. -->
+<html lang="en" data-app="{{game}}" data-release="{{mark}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{{name}}</title>
+    <meta name="description" content="{{description}}">
+    <meta name="theme-color" content="#07040f">
+    <meta name="color-scheme" content="dark">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{name}}">
+    <link rel="manifest" href="app.webmanifest">
+    <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="icons/apple-180.png" sizes="180x180">
+{{styles}}
+</head>
+<body class="arcade-app">
+    <noscript><p class="app-noscript">{{name}} needs JavaScript.</p></noscript>
+    <main class="app-front" id="app-front">
+        <h1 class="app-sign"><strong>{{name}}</strong></h1>
+        <img class="app-icon" src="icons/icon-512.png" width="192" height="192" alt="">
+        <div class="app-buttons">
+            <button type="button" data-app-act="play">Play</button>
+            <button type="button" data-app-act="page" hidden></button>
+        </div>
+        <p class="app-state" role="status"></p>
+        <p><a href="/">griffinrutherford.com</a></p>
+    </main>
+    <!-- What the files of the game look for. It is never seen here: the game opens by itself. -->
+    <section class="maze-card" aria-label="Arcade" hidden>
+        <div class="maze-screen">{{canvas}}</div>
+        <div class="maze-actions"><button type="button" id="play-game">Play game</button></div>
+    </section>
+{{scripts}}
+</body>
+</html>

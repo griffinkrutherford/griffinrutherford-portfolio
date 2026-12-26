@@ -804,7 +804,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     /* What is not needed for the first game. */
     function toMore() {
-        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
+        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${window.ArcadeApp?.offer ? button('app', window.ArcadeApp.offer) : ''}${button('title', 'Back')}</div>`);
         showAuto();
     }
     /* What the drawings of the menus ask about (js/shooter-menu.js). */
@@ -1064,6 +1064,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'help') toHelp();
         if (name === 'topic') target.focus({preventScroll: true}); // Safari does not do it on a click
         if (name === 'warning') warning.read('shooter');
+        if (name === 'app') window.ArcadeApp.page();
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') { showMixture(value); target.focus({preventScroll: true}); }
         if (name === 'leaf') { const {leaves = [ui.screen.querySelectorAll('.kv-mix')].map(all => [...all].map(el => ({el}))), leaf = 0} = menu.m; leaves[(leaf + Number(value) + leaves.length) % leaves.length][0].el.focus({preventScroll: true}); }

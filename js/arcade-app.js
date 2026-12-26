@@ -14,7 +14,7 @@
     const root = document.documentElement, game = root.dataset.app, name = document.title, find = s => document.querySelector(s);
     const installed = navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(mode => matchMedia(`(display-mode: ${mode})`).matches);
     const apple = !installed && 'standalone' in navigator && navigator.maxTouchPoints > 0; // only Safari and its relatives on an iPhone or iPad
-    let prompt = null, kept = '', done = 0, began = false; // kept: '', saving, ready, full, waiting
+    let prompt = null, kept = '', done = 0, began = false; // kept: '', saving, ready, full, waiting, none
 
     const App = window.ArcadeApp = {
         game, installed,
@@ -92,7 +92,7 @@
     }
     function closePage() { if (!sheet?.open) return; sheet.close(); giveBack?.(); giveBack = null; }
     async function install() { const ask = prompt; if (!ask) return; prompt = null; try { await ask.prompt(); await ask.userChoice; } catch (error) { /* the browser changed its mind */ } show(); closePage(); }
-    const words = () => ({ready: 'Ready to play offline.', saving: `Saving for offline play: ${done} percent.`, full: 'There is no room on this device to save the game. It still plays online.', waiting: 'Saving for offline play goes on when you are online.'}[kept] || '');
+    const words = () => ({ready: 'Ready to play offline.', saving: `Saving for offline play: ${done} percent.`, full: 'There is no room on this device to save the game. It still plays online.', none: 'It could not be saved for offline play. It still plays online.', waiting: 'Saving for offline play goes on when you are online.'}[kept] || '');
     function show() {
         const button = find('.app-buttons [data-app-act="page"]'), state = find('.app-state'); if (!button) return;
         button.hidden = !App.offer || installed; button.textContent = 'Install'; if (state.textContent !== words()) state.textContent = words();
@@ -122,7 +122,7 @@
         try { shelf = await workers.register('sw.js', {scope: './', updateViaCache: 'none'}); } catch (error) { return; } // it plays online then
         if (installed) navigator.storage?.persist?.().catch(() => {});
         let looked = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - looked > 36e5) { looked = Date.now(); shelf.update().catch(() => {}); } });
-        const first = shelf.installing; if (shelf.active) fill(); else first?.addEventListener('statechange', () => { if (first.state === 'activated') fill(); });
+        const first = shelf.installing; if (shelf.active) fill(); else first?.addEventListener('statechange', () => { if (first.state === 'activated') fill(); if (first.state === 'redundant' && !shelf.active) { kept = 'none'; show(); } });
     }
     /* The worker saves for a while and answers; it is asked again until all is there. */
     function fill() {

@@ -96,7 +96,7 @@ function next(app,edit){
   async room(app){
    const w=await world(app),page=await w.context.newPage(),cdp=await w.context.newCDPSession(page);await cdp.send('Storage.overrideQuotaForOrigin',{origin:w.server.url.slice(0,-1),quotaSize:300000});
    page.on('pageerror',e=>w.errors.push(e.stack));await page.goto(`${w.server.url}${app}/`);await page.waitForSelector('.arcade-warning[open]');await page.waitForTimeout(6000);await w.enter(page);await w.start(page);
-   assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),false);assert.notEqual(await page.locator('.app-state').textContent(),'Ready to play offline.');assert.deepEqual(w.errors,[]);await w.end();
+   assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),false);assert.match(await page.locator('.app-state').textContent(),/still plays online/);assert.deepEqual(w.errors,[]);await w.end();
    // No worker at all, as in some private windows.
    const bare=await world(app,{serviceWorkers:'block'}),plain=await bare.open();await bare.enter(plain);await bare.start(plain);await bare.end();
   },

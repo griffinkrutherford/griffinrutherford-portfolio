@@ -780,7 +780,6 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
-        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
         const place = ui.screen.querySelector('[data-act="view"]'); if (place) if (window.ArcadeView) window.ArcadeView.button(place); else place.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
@@ -805,7 +804,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     /* What is not needed for the first game. */
     function toMore() {
-        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
+        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
         showAuto();
     }
     /* What the drawings of the menus ask about (js/shooter-menu.js). */
@@ -895,7 +894,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
                 <li>${topic('power', 'Power-ups')} Catch a second one while the first still works, and they mix.</li>
                 <li>${topic('capsules', 'Capsules')} Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`);
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`);
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -970,7 +969,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }
@@ -1259,8 +1258,9 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         game.waiting = !!place && !packs.ready(place); if (!game.waiting) return;
         packs.fetch(place).catch(() => {}); if (game.state === 'clear' && game.timer < -PATIENCE) { game.closed = true; game.waiting = false; }
     }
+    const timed = {game: null, world: null};
     function tick(steps, time) {
-        if (state !== 'playing') { sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
+        if (state !== 'playing') { timed.game = null; sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -1269,7 +1269,10 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         input.exact = held.exact || held.two || padNow[1]; // slow and exact, where the stage allows it
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id; ahead();
+        // The beat that is heard at the end of this frame, if the music has been told about this very game and world.
+        const pulse = sound.muted || timed.game !== game || timed.world !== game.world ? null : sound.music?.pulse ?? null;
         for (let i = 0; i < steps; i++) {
+            input.pulse = pulse === null || timed.world !== game.world ? null : pulse - (steps - 1 - i) * STEP * game.bpm / 60;
             const share = Math.min(1 / (steps - i), input.reach / (Math.hypot(drag, lift) || 1)), part = drag * share; // all of it within this frame
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
@@ -1298,7 +1301,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         game.drain();
         if (game.state === 'credits') { rollCredits(steps, time); return; }
         dress(); if (game.boss.last || game.boss.wake || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
-        sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
+        sound.music?.sync(game.beat, game.bpm, !sound.muted); timed.game = game; timed.world = game.world; sound.hear(game);
         view.step(steps * STEP, game); view.draw(game, time);
         if (game.state === 'over' || game.state === 'done') finish(); // done: only a trial fight stops after its stage
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }

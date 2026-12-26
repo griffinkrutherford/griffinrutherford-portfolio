@@ -9,13 +9,13 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
   for(const [width,height,ratio] of [[1440,900,1],[1536,864,1.25],[1280,720,1.5],[1097,617,1.75],[1440,900,2],[320,640,1],[390,844,2],[412,915,2.625],[393,852,3]]){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:ratio}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
-   await page.addInitScript(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
+   await page.addInitScript(()=>{localStorage.arcadeGame='maze';localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
    await page.goto(new URL('index.html',root).href);await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin&&window.MazeLevels&&window.createMazeFinaleView);await page.waitForTimeout(400);
    // On a phone the card's cabinet may show the game at a size in between (js/arcade-cabinets.js marks it); tests/arcade-cabinets.browser.cjs checks those.
    const read=where=>page.evaluate(where=>{
     const out=[],shown=el=>{const b=el.getBoundingClientRect();return b.width&&b.height&&getComputedStyle(el).visibility!=='hidden';};
     for(const c of document.querySelectorAll(where+' canvas')){if(!shown(c)||c.closest('.liquid-glass, .glass-lens, .arcade-plate.is-between'))continue;const b=c.getBoundingClientRect(),d=c.getContext('2d')?.getImageData(0,0,c.width,c.height).data;if(!d)continue;let half=0;for(let i=3;i<d.length;i+=4)if(d[i]&&d[i]<255)half++;out.push({name:c.id||c.className||c.parentElement.className,w:c.width,h:c.height,cw:b.width,ch:b.height,x:b.left,y:b.top,half});}
-    const fonts=new Set();const walk=document.createTreeWalker(document.querySelector(where),NodeFilter.SHOW_TEXT);while(walk.nextNode()){const el=walk.currentNode.parentElement;if(!walk.currentNode.data.trim()||!shown(el)||el.closest('.arcade-name strong'))continue;const s=getComputedStyle(el);if(/Portfolio Pixel/.test(s.fontFamily))fonts.add(parseFloat(s.fontSize));}
+    const fonts=new Set();const walk=document.createTreeWalker(document.querySelector(where),NodeFilter.SHOW_TEXT);while(walk.nextNode()){const el=walk.currentNode.parentElement;if(!walk.currentNode.data.trim()||!shown(el)||el.closest('.arcade-name strong'))continue;const s=getComputedStyle(el);if(/Arcade (Signpost|Facet)/.test(s.fontFamily))fonts.add(parseFloat(s.fontSize));}
     return {out,fonts:[...fonts]};
    },where);
    const check=async(name,where)=>{const {out,fonts}=await read(where),at=`${width}x${height}@${ratio} ${name}`;

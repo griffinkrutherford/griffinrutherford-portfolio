@@ -172,19 +172,21 @@
             bossDown() { sweep(220, 26, now(), 2, 0.4, 'sawtooth'); for (let i = 0; i < 8; i++) noise(now() + i * 0.22, 0.24, 300 + i * 160, 0.2, 'bandpass', fx); run([0, 2, 4, 7, 9, 11, 14, 16], 0.2, 'glass', 0.14); },
             start() { run([0, 4, 7, 9], 0.07); }, over() { run([7, 6, 4, 2, 0], 0.2, 'glass', 0.2); }, menu() { if (free('menu', 0.04)) tone('drop', pitch(4), now(), 0.05, 0.14, fx, 0); }
         };
-        /* The last one plays with the tape: it sags, it sinks as it is fed, and now and then it nearly stops. */
-        let weight = 0, hollow = 0, sagged = -99, tapeOn = false, cut = 0;
-        const bend = () => { const t = now(), dip = Math.max(0, Math.sin(t * 0.53) * Math.sin(t * 0.31) - 0.7) / 0.3, sag = Math.max(0, 1 - (t - sagged) / 3.5); return Math.max(0.4, 0.97 + 0.018 * Math.sin(t * 0.7) + 0.01 * Math.sin(t * 1.9) - 0.3 * dip - 0.14 * weight - 0.45 * sag); };
+        /* The last one plays with the tape, and it can be seen why: when it changes, starves or goes quiet, the tape is dragged down and comes back up to
+           speed. In between it runs as steadily as every other piece. What it is fed muffles it, and leaves its pitch alone. */
+        let weight = 0, hollow = 0, dragged = -99, depth = 0, length = 1, tapeOn = false, cut = 0;
+        const drag = (much, seconds) => { dragged = now(); depth = much; length = seconds; };
+        const warp = () => { const p = (now() - dragged) / length; return p >= 1 ? 1 : 1 - depth * Math.min(1, p / 0.12) * (1 - Math.max(0, p - 0.12) / 0.88) ** 2; };
         const tape = {
-            feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, lull(v) { hollow = v || 0; }, starve() { sagged = now(); weight = hollow = 0; }, hush() { sagged = now() - 1; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
+            feed(v) { weight = Math.max(0, Math.min(1, v || 0)); }, lull(v) { hollow = v || 0; }, starve() { drag(0.55, 3.5); weight = hollow = 0; }, hush(v) { if (v) drag(0.4, 2.2); }, bossPhase() { drag(0.45, 1.8); weight = hollow = 0; }, power() { samples.music.gap(0.9); }, exit() { samples.music.gap(0.25); }, scoreHit() { if (name === 'last') samples.music.gap(0.07); }
         };
         /* Follows the game with the recording of this cue, or with the one that fills in for it. */
         function roll(beat, bpm) {
             const loop = loopOf(name), bar = Math.floor(beat / 4); if (started < 0 || started > bar) started = bar;
             const open = cue?.whole ? 1 : Math.min(1, level + 0.25 + (bar - started) * 0.05);
-            const heard = samples.music.follow(loop?.file, loop?.free ? {bend: name === 'last' ? bend() : 1} : {beat, bpm, back: !!loop?.back});
+            const heard = samples.music.follow(loop?.file, loop?.free ? {warp: name === 'last' ? warp() : null} : {beat, bpm, back: !!loop?.back});
             tapeOn = !!heard; taped = heard ? keys[heard + bpm] || (keys[heard + bpm] = keyOf(heard, loop?.file === heard && !loop.free ? bpm : 0)) : null;
-            const clear = 1800 * 2 ** (3.4 * open - (name === 'last' ? 3 * hollow : 0)); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
+            const clear = 1800 * 2 ** (3.4 * open - (name === 'last' ? Math.max(3 * hollow, 1.2 * weight) : 0)); if (Math.abs(clear - cut) > 60) { cut = clear; veil.frequency.setTargetAtTime(cut, now(), 0.4); }
         }
         function plain(value, kind, type) {
             const [, loud = 1, , , gap = 0, {kinds, by, tone: made} = {}] = RECORDED[type] || []; if (!made || !free(type, gap || 0.05)) return;
@@ -220,7 +222,7 @@
                 if (!samples) return;
                 want(soon(next)); if (next === 'last') voices()?.load('void', context.sampleRate);
                 if (next === 'off') samples.music.stop(1.8, {sag: true});
-                weight = 0; sagged = -99;
+                weight = 0; dragged = -99;
             },
             intensity(v) { level = v; },
             /* A line of the last boss is appearing: its chatter instead of the one recorded murmur. False: there is none, play the murmur. */
@@ -234,6 +236,8 @@
                 if (!samples) return;
                 if (name && name !== 'off' && playing) roll(beat, bpm); else { tapeOn = false; if (name !== 'off') samples.music.stop(0.15); }
             },
+            /* The beat that is heard now, for the game to keep time with, or null. */
+            get pulse() { return tapeOn ? samples.music.pulse : null; },
             sound(type, value, kind) { if (ears?.takes(type)) return; if (tapeOn && name === 'last') tape[type]?.(value); if (!record(type, value, kind)) (SOUNDS[type] || plain)(value, kind, type); },
             stop() { voices()?.hush(); ears?.hear(null); cue = null; name = ''; tapeOn = false; taped = null; samples?.music.stop(0.05); samples?.music.want([]); }
         };

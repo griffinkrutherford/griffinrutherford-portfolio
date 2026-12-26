@@ -130,13 +130,13 @@ window.MazeMenu = (() => {
         const place = (m, spots) => m.items.map(item => spots[item.act] || null);
         const backBox = m => [2, 2, Math.max(m.tap, 52), Math.max(m.tap, 18)];
         function back(pen, m) { const [x, y,, h] = backBox(m), ink = ['title', 'end'].includes(m.items[m.at]?.act) ? LIT : CREAM; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, {edge: INK}); }
-        /* Leather tags: a few large ones, one below the other, then small ones in rows of `cols`. */
+        /* Leather tags: a few large ones, one below the other, then small ones in rows of `cols`. A last row that is not full stands in the middle. */
         function tags(m, large, small, {x, y, w, foot, cols: most}) {
             const has = act => m.items.find(item => item.act === act && item.el.offsetParent), first = large.map(has).filter(Boolean), rest = small.map(has).filter(Boolean), cols = most === 4 && rest.length === 9 ? 3 : most, low = Math.max(m.tap, 20), rows = Math.ceil(rest.length / cols);
             const tall = first.length && Math.max(m.tap, 22, Math.min(34, Math.floor((foot - y - rows * low) / first.length))), cell = Math.floor((w + 4) / cols), under = y + first.length * tall;
-            return Object.fromEntries([...first.map((item, i) => [item.act, [x, y + i * tall, w, tall]]), ...rest.map((item, i) => [item.act, [x + (i % cols) * cell, under + Math.floor(i / cols) * low, cell - 4, low]])]);
+            return Object.fromEntries([...first.map((item, i) => [item.act, [x, y + i * tall, w, tall]]), ...rest.map((item, i) => [item.act, [x + (i % cols) * cell + (i >= rest.length - rest.length % cols ? (cols - rest.length % cols) * cell >> 1 : 0), under + Math.floor(i / cols) * low, cell - 4, low]])]);
         }
-        const SHORT = {'Calmer picture on': 'Calm on', 'Calmer picture off': 'Calm off', 'Main menu': 'Menu', 'Restart level': 'Restart', 'Page colors': 'Colors', 'Colors kept': 'Kept', 'Sound on': 'Sound', 'Sound off': 'Muted', 'In the cabinet': 'Cabinet', 'From next level': 'Next lvl', 'Full screen': 'Full',  'CRT off by device': 'CRT off', 'CRT off: calmer': 'CRT off'};
+        const SHORT = {'Calmer picture on': 'Calm on', 'Calmer picture off': 'Calm off', 'Main menu': 'Menu', 'Restart level': 'Restart', 'Page colors': 'Colors', 'Colors kept': 'Kept', 'Sound on': 'Sound', 'Sound off': 'Muted', 'In the cabinet': 'Cabinet', 'From next level': 'Next lvl', 'Full screen': 'Full'};
         function tag(pen, m, item, large = false, most = 2) {
             const [x, top, w, h] = item.box, tall = large ? Math.min(28, h - 2) : 16, y = top + ((h - tall) >> 1), on = item === m.items[m.at], full = item.el.textContent.trim(), text = large || full.length * 8 <= w - 6 ? full : SHORT[full] || full, size = large && text.length * 16 <= w - 4 ? most : 1;
             pen.box(x - 1, y - 1, w + 2, tall + 2, INK); pen.box(x, y, w, tall, on ? GOLD : '#c9583c'); pen.box(x, y, w, 1, on ? GLOW : '#f08a72'); pen.box(x, y + tall - 1, w, 1, on ? BRASS : '#7c2b28');
@@ -369,7 +369,7 @@ window.MazeMenu = (() => {
 
         /* ---------- Pause: the street seen from inside the purse ---------- */
 
-        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'view', 'sound', 'tube', 'calm', 'pad'];
+        const PAUSED = ['restart', 'map', 'title', 'scores', 'keep', 'view', 'sound', 'calm', 'pad'];
         const arch = m => upright(m) ? {wide: 150, tall: Math.min(72, Math.round(m.H * .17))} : {wide: 116, tall: m.tap > 26 ? 18 : 40}; // a small glass keeps its height for the buttons
         function purseMouth(pen, m, picture) {
             const {wide, tall} = arch(m), mid = m.W / 2, half = (j, r, w) => w / 2 * Math.sqrt(Math.max(0, 1 - (j / r) ** 2)), {ctx} = pen, {top} = m.out;
@@ -387,7 +387,7 @@ window.MazeMenu = (() => {
                 if (upright(m)) { const {left, right, top} = m.out, strap = Math.ceil(m.tap * 1.25); pen.box(-left, -top, left + m.W + right, strap, INK); pen.box(-left, strap - top, left + m.W + right, 2, BRASS); } // the strap: Sound and Close lie on it, not on the maze
                 for (const item of m.items) if (item.box) tag(pen, m, item, item.act === 'resume');
                 if (m.tap > 26) return; // on a small glass the display above it says the same
-                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean).join('  '), y = m.H - 22; pen.box(-m.out.left, y - 3, m.out.left + m.W + m.out.right, m.info.code ? 25 : 14, INK); pen.text(facts, m.W / 2, y, CREAM, CENTER); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
+                const facts = [m.info.stage ? `Level ${m.info.stage.id}` : '', m.info.best ? `Best ${count(m.info.best)}` : ''].filter(Boolean), rows = facts.join('  ').length * 8 > m.W ? facts : [facts.join('  ')], y = m.H - 22, top = y - (rows.length - 1) * 11; pen.box(-m.out.left, top - 3, m.out.left + m.W + m.out.right, y - top + (m.info.code ? 25 : 14), INK); rows.forEach((row, i) => pen.text(row, m.W / 2, top + i * 11, CREAM, CENTER)); if (m.info.code) pen.text(m.info.code, m.W / 2, y + 11, LIT, CENTER);
             }
         };
 
@@ -517,7 +517,7 @@ window.MazeMenu = (() => {
             const {width, height} = before, {ctx} = pen, half = Math.round(width / 2 * (1 - share)); if (half <= 0) return;
             ctx.drawImage(before, 0, 0, half, height, 0, 0, half, height); ctx.drawImage(before, width - half, 0, half, height, width - half, 0, half, height); pen.box(half, 0, 2, height, INK); pen.box(width - half - 2, 0, 2, height, INK);
         }
-        return {title, modes, map, scores, paused, over, initials, more, awards, pass};
+        return {face: window.ArcadeMenu.FACES.maze, title, modes, map, scores, paused, over, initials, more, awards, pass};
     }
 
     /* Who looks out of the windows: the neighbors of the level, never a boss. */

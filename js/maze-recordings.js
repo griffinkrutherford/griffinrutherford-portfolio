@@ -46,18 +46,18 @@ window.addMazeRecordings = function (sound) {
         first.then(() => samples.effects.load([...coins, ...(window.ArcadeTakes?.files('maze', RECORDED, near) || Object.values(RECORDED).map(([file]) => file))]));
     }
     const now = () => sound.context.currentTime;
-    /* The last one sags like a tape, level 256 skips, and everybody else keeps time. */
-    function bend() {
+    /* The last one's tape is dragged down when it doubts or is swallowed, level 256 skips, and nobody else's speed ever changes. */
+    function warp() {
         const t = now();
         if (scene.broken) return [1, 1, 1, 0.5, 1, 1, 1.5, 1, 0.75, 1, 1, 2][Math.floor(t * 1.7) * 7 % 12];
-        if (!scene.last) return scene.pace;
-        return Math.max(0.35, 0.96 + 0.02 * Math.sin(t * 0.6) + 0.012 * Math.sin(t * 1.7) - 0.28 * Math.max(0, Math.sin(t * 0.47) * Math.sin(t * 0.29) - 0.7) / 0.3 - 0.5 * Math.max(0, 1 - (t - sagged) / 3));
+        if (!scene.last) return null;
+        const p = (t - sagged) / 3; return p >= 1 ? 1 : 1 - 0.5 * Math.min(1, p / 0.12) * (1 - Math.max(0, p - 0.12) / 0.88) ** 2;
     }
     const under = () => made.mood(loud * (scene?.heard ? UNDER : 1));
     function roll() {
         if (!scene || !samples) return;
         if (sound.muted) { samples.music.stop(0.1); return; }
-        const heard = !!samples.music.follow(scene.file, {bend: bend(), loud});
+        const heard = !!samples.music.follow(scene.file, {bend: scene.pace, warp: warp(), loud});
         if (scene.last && heard !== scene.heard) { scene.heard = heard; under(); }
     }
     Object.assign(sound, {

@@ -12,6 +12,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
   await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   if(route)await page.route('**/audio/arcade/**',route);
   await page.addInitScript(()=>{
+   if(!localStorage.getItem('arcadeGame'))localStorage.setItem('arcadeGame','maze'); // the first arrow leads to Kaleidovoid
    localStorage.setItem('arcadeCodes.maze','9-3');localStorage.setItem('arcadeCodes.shooter','10-F');
    window.heard={buffers:[],tones:0,gains:[]};const wrap=(proto,name,fn)=>{const was=proto[name];proto[name]=function(...a){fn.call(this,...a);return was.apply(this,a);};};
    wrap(AudioBufferSourceNode.prototype,'start',function(when=0,offset=0,length){heard.buffers.push({at:this.context.currentTime,late:Math.max(0,when-this.context.currentTime),loop:this.loop,span:this.loopEnd-this.loopStart,offset,length,seconds:this.buffer.duration});heard.context=this.context;});
@@ -29,10 +30,10 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    const {context,page,asked}=await open();await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');await page.waitForTimeout(600);assert.deepEqual(asked,[],'nobody pressed Play: nothing is fetched');
    await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');await until(page,'void/theme');assert(asked.slice(0,2).includes('void/theme'),'the title theme first');
    await page.locator('.kv-dialog [data-act="play"]').click();await until(page,'void/w1');
-   // On the beat: where the tape is against where the game is, right after a frame.
-   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,lap=own.long?240/own.bpm:own.seconds,d=((due-p.place)%lap+lap*1.5)%lap-lap/2;return d*1000;});
+   // On the beat: where the tape is against where the game is, right after a frame. The game keeps to what is heard, which is later than what is sent out by the latency the browser names.
+   const drift=()=>page.evaluate(async()=>{await new Promise(requestAnimationFrame);const p=samples.music.playing,own=samples.list.music[p.file],due=ShooterGame.game.beat*60/own.bpm,lap=own.long?240/own.bpm:own.seconds,d=((due-p.place)%lap+lap*1.5)%lap-lap/2;return (d+(heard.context.baseLatency||0)+(heard.context.outputLatency||0))*1000;});
    const off=[];
-   // A page that stood still puts the music back at the first bar line after a smooth second. So measure once the page has run without a stop for a second and a bar, and say how long that took.
+   // After a stop of the page the game finds the music's beat again within a bar or two. So measure once the page has run without a stop for a second and a bar, and say how long that took.
    const calm=await page.evaluate(()=>new Promise(done=>{const from=performance.now();let last=from,since=from;const go=now=>{now=performance.now();if(now-last>100)since=now;last=now;if(now-since>3600)done(now-from);else if(now-from>40000)done(-1);else requestAnimationFrame(go);};requestAnimationFrame(go);}));assert(calm>0,'this machine never lets the page run for 3.6 s without a stop: nothing can be measured');console.log(`  smooth after ${((calm-3600)/1000).toFixed(1)} s`);
    for(let i=0;i<16;i++){off.push(await drift());await page.waitForTimeout(120);}off.sort((a,b)=>a-b);console.log('  off the beat, ms: median',off[8].toFixed(1),'worst',Math.max(...off.map(Math.abs)).toFixed(1));assert(Math.abs(off[8])<25,`median ${off[8]}`);
    // An idle ship gets hit: keep it alive, for a lost one does not shoot. From the event to the sound, by the sound card's own clock.
@@ -49,7 +50,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',only=process.env.PART;
    // Time turns, and so does the tape: from the same place.
    await go('10-1');await until(page,'void/w10',20000);await page.waitForFunction(()=>samples.music.playing.back,null,{timeout:14000});const turn=await playing(page);await page.waitForTimeout(500);const later=await playing(page);assert(later.back&&((turn.place-later.place+12)%12)<1.5&&later.place!==turn.place,'it runs back');
    // The last one has its own piece, and then nothing.
-   await go('10-F');await until(page,'void/last',20000);const rates=[];for(let i=0;i<12;i++){rates.push((await playing(page)).rate);await page.waitForTimeout(150);}assert(new Set(rates.map(r=>r.toFixed(3))).size>3,'its tape is not steady');
+   await go('10-F');await until(page,'void/last',20000);const speeds=async()=>{const rates=[];for(let i=0;i<12;i++){rates.push((await playing(page)).rate);await page.waitForTimeout(150);}return rates;};assert.equal(new Set(await speeds()).size,1,'its tape is steady while nothing happens');await page.evaluate(()=>{const g=ShooterGame.game;Object.assign(g.events[g.eventCount++],{type:'starve',x:90,y:60,value:0,role:''});});assert(Math.min(...await speeds())<.8,'and dragged down when it starves');
    await page.waitForFunction(()=>ShooterGame.game.boss.last);await page.evaluate(()=>{ShooterGame.game.boss.last.off=true;});await page.waitForFunction(()=>!samples.music.playing,null,{timeout:5000});
    await page.evaluate(()=>ShooterGame.close());await page.waitForFunction(()=>heard.context.state==='suspended');assert.equal(await page.evaluate(()=>['void/last','void/theme','void/w10'].some(f=>samples.music.ready(f))),false,'closing lets the music go');
    await context.close();

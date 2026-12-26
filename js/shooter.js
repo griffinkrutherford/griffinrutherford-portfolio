@@ -1247,10 +1247,17 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* A boss with a trick gives itself away, a little more each time. */
     let hintKey = '';
     function showHint() {
-        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = hints && game.hint ? hintText(hints) : lesson();
+        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = trail() || (hints && game.hint ? hintText(hints) : lesson());
         if (text === hintKey) return;
         hintKey = text; ui.hint.hidden = !text; ui.hint.textContent = text;
         if (text) ui.status.textContent = text;
+    }
+    /* What runs after the ship behind the glass: said while it does so for the first time on this device. */
+    let trailed = null;
+    function trail() {
+        const act = game.state === 'play' && game.boss.on && game.boss.wake?.scrawl && game.boss.wake.acts.find(o => o.id === 'scrawl'); if (!act) return '';
+        if (act !== trailed && !setting('shooterTrail')) { trailed = act; setting('shooterTrail', '1'); }
+        return act === trailed && act.t < 7 ? 'Fly away. It follows you.' : '';
     }
     /* Said until it has been done once on this device. */
     function lesson() {

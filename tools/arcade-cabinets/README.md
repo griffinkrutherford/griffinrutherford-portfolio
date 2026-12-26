@@ -26,7 +26,7 @@ cwebp -q 70 $WORK/room/room.png -o images/arcade/room.webp
 
 `only=0 samples=24 pixels=800` gives a quick look, `only=play` the close view, `grey=1` the bare shapes. Raise `VERSION` in `js/arcade-cabinets.js` after new pictures.
 
-`textures.cjs` draws the maze's machine from `js/maze-cast.js` and `js/maze-street.js`; set `MAZE_ART` to their folder when they are not in `js/`.
+`textures.cjs` letters each machine in its game's own face, from `tools/arcade-fonts/`.
 
 ## How the pictures become a machine
 

@@ -1,5 +1,5 @@
 /* Kaleidovoid: the page is the tube of a kaleidoscope. The sky is drawn in js/theme-kaleidovoid.js; here are the slabs of dark glass the resume is written on. */
-@font-face { font-family: "Game Facet"; src: url("../fonts/arcade/facet.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Game Facet"; src: url("../fonts/arcade/facet.woff2?v=2") format("woff2"); font-display: swap; }
 body.kaleidovoid-theme {
     --g-control: #0e0826; --g-control-ink: #f3efff; --g-control-edge: #7a5cff;
     --g-text: "Avenir Next", "Segoe UI", system-ui, sans-serif; --g-head: "Game Facet", monospace; --g-title-size: 24px;

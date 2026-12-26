@@ -33,6 +33,10 @@
 .maze-stage .arcade-glow { position: absolute; inset: 0; margin: auto; }
 .maze-dialog[data-full] .maze-stage .arcade-glow { inset: auto; margin: 0; }
 .maze-dialog[data-state="screen"] .maze-stage .arcade-glow { visibility: hidden; }
+/* Over the menus, cards and Luna's words too: what lies on the picture is part of it. */
+:is(.maze-stage, .kv-stage)::before, :is(.maze-stage, .kv-stage)::after { z-index: 4; }
+/* On a phone aMAZEment's street has signs down to the lower corners: there the bowed edge stays behind them. */
+@media (max-width: 700px) and (orientation: portrait) { .maze-stage::before { z-index: 0; } }
 /* A game that fills a phone has the phone's own corners. */
 :is(.maze-dialog, .kv-dialog)[data-full] :is(.maze-stage, .kv-stage) { border-radius: 0; }
 /* In a cabinet the machine has a glass of its own, with its own edge. */

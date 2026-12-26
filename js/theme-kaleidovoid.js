@@ -39,7 +39,7 @@
             if (world === this.world) return; this.old = this.pixels ? this.pixels.slice() : null; this.world = world; WORLDS[world].prepare(canvas); this.reach = G.calm ? 1e9 : 0; if (G.calm) this.old = null;
         }
         drop(name, big = 2) {
-            const a = random() * TAU, r = 18 + random() * 62;
+            const a = random() * TAU, r = 14 + random() * 34;
             this.bits.push({s: sprite(name), a, r, v: (random() < .5 ? -1 : 1) * (.12 + random() * .2), big, born: this.time}); if (this.bits.length > 14) this.bits.shift();
         }
         step(dt) {
@@ -204,7 +204,7 @@
         const tray = el('div', {class: 'kv-tray', role: 'group', 'aria-label': 'Creatures to drop into the glass'});
         for (let w = 0; w < 6; w++) ROLES.forEach((role, r) => { const s = WORLDS[w].looks[role]; tray.append(el('button', {type: 'button', 'aria-label': `Drop in creature ${w * ROLES.length + r + 1}`, onclick: () => { scope.drop(s, 3); popSound(w, r); wake(); }}, icon(s))); });
         const skies = el('div', {class: 'kv-knobs', role: 'group', 'aria-label': 'Sky', style: 'margin-top:8px'}, ...WORLDS.slice(0, 3).map((w, i) => el('button', {type: 'button', class: 'g-button kv-side', 'aria-pressed': 'false', onclick: e => { pinned = true; scope.open(i); skies.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); wake(); }}, w.name)));
-        const glass = el('section', {class: 'kv-panel', 'aria-labelledby': 'kv-glass-title', id: 'kv-glass'}, el('h2', {id: 'kv-glass-title', class: 'g-head'}, 'Look into the glass'), el('p', {}, 'Turn it with a finger, the mouse, or the arrow keys. Drop somebody in and watch the whole sky change.'),
+        const glass = el('section', {class: 'kv-panel g-panel', 'aria-labelledby': 'kv-glass-title', id: 'kv-glass'}, el('h2', {id: 'kv-glass-title', class: 'g-head'}, 'Look into the glass'), el('p', {}, 'Turn it with a finger, the mouse, or the arrow keys. Drop somebody in and watch the whole sky change.'),
             el('div', {class: 'kv-glass'}, el('div', {}, eye), el('div', {}, tray, el('div', {class: 'kv-knobs'}, el('button', {type: 'button', class: 'g-button kv-side', 'aria-label': 'Fewer mirrors', onclick: () => mirrors(-1)}, '−'), count, el('button', {type: 'button', class: 'g-button kv-side', 'aria-label': 'More mirrors', onclick: () => mirrors(1)}, '+'), el('button', {type: 'button', class: 'g-button kv-side', onclick: () => { scope.bits = []; wake(); }}, 'Empty it')), skies)));
         put(byId('nineties-about'), 'after', el('div', {class: 'kv-between'}, el('div', {class: 'kv-stage'}, (() => { const f = new Field([5, 0], {label: 'A row of creatures and your ship.', count: innerWidth < 700 ? 5 : 8}); fields.push(f); return f.el; })()), glass));
         count.textContent = `${scope.mirrors} mirrors`;
@@ -218,7 +218,7 @@
         /* The bosses */
         const quiet = ['Likes to be watered. Do not stare back.', 'Built from its own plans.', 'Five voices, one note.'];
         const cases = [1, 2, 3, 4, 5, 6].map(n => { const b = BOSSES[`b${n}`]; return new Case(n, n < 4 ? b.name : '', n < 4 ? b.line : quiet[n - 4]); });
-        put(byId('nineties-projects'), 'after', el('div', {class: 'kv-between'}, el('div', {class: 'kv-stage'}), el('section', {class: 'kv-panel', 'aria-labelledby': 'kv-bosses-title', id: 'kv-bosses'}, el('h2', {id: 'kv-bosses-title', class: 'g-head'}, 'Please poke the bosses'), el('p', {}, 'They are behind glass and cannot reach you. In the game, they can.'), el('div', {class: 'kv-cases'}, ...cases.map(c => c.box)))));
+        put(byId('nineties-projects'), 'after', el('div', {class: 'kv-between'}, el('div', {class: 'kv-stage'}), el('section', {class: 'kv-panel g-panel', 'aria-labelledby': 'kv-bosses-title', id: 'kv-bosses'}, el('h2', {id: 'kv-bosses-title', class: 'g-head'}, 'Please poke the bosses'), el('p', {}, 'They are behind glass and cannot reach you. In the game, they can.'), el('div', {class: 'kv-cases'}, ...cases.map(c => c.box)))));
 
         /* The end */
         const end = document.querySelector('.badges-section'); put(end, 'prepend', el('div', {class: 'kv-end'}, el('a', {class: 'g-button kv-main', href: PLAY}, 'Play Kaleidovoid'), el('a', {class: 'g-button kv-side', href: 'index.html#lets-talk'}, 'Talk to me on the main site')));

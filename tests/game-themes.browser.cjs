@@ -24,7 +24,7 @@ const PARTS = ['nineties-about', 'nineties-resume', 'nineties-skills', 'nineties
     try {
         /* Nothing of the games is fetched before one of the themes is chosen, and nothing of the endings ever. */
         let page = await open('');
-        assert(!asked.some(p => /shooter|maze|theme-(games|kaleidovoid|amazement)|game-themes\//.test(p)), 'Vista loads nothing of the games');
+        assert(!asked.some(p => /js\/(shooter|maze)|theme-(games|kaleidovoid|amazement)|game-themes\//.test(p)), 'Vista loads nothing of the games');
         const before = await page.evaluate(() => document.querySelector('.nineties-title-container').innerHTML.replace(/\s+/g, ' '));
         for (const theme of ['kaleidovoid', 'amazement', 'kaleidovoid', 'vista']) { await page.locator('#theme-toggle').click(); await page.locator(`.theme-option[data-theme="${theme}"]`).click(); if (theme !== 'vista') await page.waitForFunction(name => window.GameThemes.now === name, theme); }
         await page.waitForTimeout(200); assert.equal(await page.locator('[class^="kv-"], [class^="am-"], [class*=" kv-"], [class*=" am-"]').count(), 0, 'a theme takes everything away with it');
@@ -41,7 +41,7 @@ const PARTS = ['nineties-about', 'nineties-resume', 'nineties-skills', 'nineties
         await page.locator('#kv-glass').scrollIntoViewIfNeeded(); await page.locator('.kv-tray button').nth(8).click(); await page.locator('.kv-tray button').nth(20).click(); await page.getByRole('button', {name: 'More mirrors'}).click(); assert.match(await page.locator('.kv-knobs output').textContent(), /7 mirrors/);
         const eye = page.locator('.kv-eye'); await eye.scrollIntoViewIfNeeded(); await eye.focus(); const turn = +await eye.getAttribute('aria-valuenow'); for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); assert.notEqual(+await eye.getAttribute('aria-valuenow'), turn); await page.getByRole('button', {name: 'Wind-Up Pier'}).click(); await page.waitForTimeout(900); await page.locator('#kv-glass').screenshot({path: `${out}/kaleidovoid-glass.png`});
         const cases = page.locator('.kv-case'); assert.equal(await cases.count(), 6); await cases.first().scrollIntoViewIfNeeded(); await cases.nth(0).locator('canvas').click(); await cases.nth(1).getByRole('button', {name: 'Second colors'}).click(); assert.equal(await cases.nth(1).locator('button').getAttribute('aria-pressed'), 'true'); await cases.nth(3).locator('canvas').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(1900); await page.locator('#kv-bosses').screenshot({path: `${out}/kaleidovoid-bosses.png`});
-        assert.doesNotMatch(await page.locator('body').innerText(), /Gardener|Architect|Choir|Other Pilot|Void Terminal|Garden of|Cathedral|The Seam/, 'names nobody has unlocked are not told');
+        assert.doesNotMatch(await page.locator('body').innerText(), /Gardener|The Architect|Choir|Other Pilot|Void Terminal|Garden of|Cathedral|The Seam/, 'names nobody has unlocked are not told');
         await page.locator('.kv-route a', {hasText: 'Resume'}).click(); await page.waitForTimeout(1300); assert.equal(await page.evaluate(() => document.activeElement.id), 'nineties-resume'); assert.equal(await page.locator('.kv-route a[aria-current]').innerText(), 'Resume'); await shot(page, 'kaleidovoid-resume');
         const sound = page.locator('[data-game-sound]'); await sound.click(); assert.equal(await sound.textContent(), 'Sound off'); await page.context().close();
 

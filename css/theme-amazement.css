@@ -1,6 +1,7 @@
 /* aMAZEment: a street at dusk seen from above, and paper on it. The street itself is drawn in js/theme-amazement.js with the game's own houses, walls and people. */
 @font-face { font-family: "Game Fraunces"; src: url("../fonts/fraunces/Fraunces-800-latin.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 body.amazement-theme {
+    --g-control: #fbe9cf; --g-control-ink: #35142a; --g-control-edge: #170c20;
     --g-text: "Avenir Next", "Segoe UI", system-ui, sans-serif; --g-head: "Game Fraunces", Georgia, serif; --g-title-size: clamp(28px, 4.4vw, 44px);
     --g-ink: #35142a; --g-soft: #6b4552; --g-panel: #fbe9cf; --g-card: #fff6e6; --g-line: #d9ab8c; --g-chip: #f6d9b4; --g-field: #fffaf0;
     --g-title: #35142a; --g-accent: #a02638; --g-link: #17605c; --g-focus: #17605c;
@@ -14,7 +15,7 @@ body.amazement-theme .nineties-wrapper :is(.experience-card, .experience-date) {
 body.amazement-theme .experience-date { background: var(--g-chip); }
 
 .am-hero { max-width: 1068px; margin: 0 auto; padding: 24px 24px 0; box-sizing: border-box; }
-.am-words { display: grid; justify-items: start; text-align: left; gap: 4px; margin-bottom: 20px; padding-right: 270px; }
+.am-words { display: grid; justify-items: start; text-align: left; gap: 4px; margin-bottom: 20px; position: relative; }
 .am-logo { image-rendering: pixelated; display: block; width: min(332px, 100%); height: auto; }
 body.amazement-theme .nineties-wrapper .nineties-name { font-family: var(--g-head) !important; font-weight: 800; color: #fbe9cf; font-size: clamp(30px, 5.2vw, 54px) !important; line-height: 1.1; letter-spacing: -.01em; margin: 8px 0 4px; text-align: left; }
 body.amazement-theme .nineties-wrapper .nineties-subtitle { color: #f0d2b6; font-size: 18px; line-height: 1.5; margin: 0; text-align: left; }
@@ -32,7 +33,7 @@ body.amazement-theme .nineties-wrapper .nineties-subtitle { color: #f0d2b6; font
 .am-finds { display: flex; gap: 6px; }
 .am-finds canvas { width: 24px; height: 24px; image-rendering: pixelated; }
 .am-finds canvas.am-missing { filter: brightness(0) invert(1); opacity: .22; }
-.am-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 0; }
+.am-actions { display: flex; flex-wrap: wrap; gap: 12px; position: absolute; right: 0; bottom: 0; }
 body.amazement-theme .nineties-wrapper .am-main { background: #ffd977; color: #35142a; font-weight: 700; } body.amazement-theme .nineties-wrapper .am-main:hover { background: #fff2bd; }
 body.amazement-theme .nineties-wrapper .am-plain { background: #4c3767; color: #fbe9cf; } body.amazement-theme .nineties-wrapper .am-plain:hover { background: #614982; }
 .am-street { position: relative; margin: 28px 0 0; }
@@ -64,11 +65,12 @@ body.amazement-theme .badges-section { padding: 28px 0 0; } body.amazement-theme
 .am-row a[aria-current] { color: #ffd977; } .am-row a:focus-visible { outline: 3px solid #ffd977; outline-offset: -3px; }
 .am-row .am-walker { position: absolute; left: 0; bottom: 27px; width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
 
-@media (min-width: 701px) and (max-width: 860px) { .am-words { padding-right: 260px; } .am-door span { padding: 1px 5px; } }
+@media (min-width: 701px) and (max-width: 860px) { .am-door span { padding: 1px 5px; } }
+@media (max-width: 1100px) { .am-actions { position: static; margin-top: 12px; } }
 @media (max-width: 860px) { .am-cabinet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
-    .am-hero { padding: 16px 12px 0; } .am-words { padding-right: 0; } .am-logo { width: min(249px, 100%); } .am-panel { padding: 28px 18px; }
-    .am-street canvas { height: 80px; } .am-row a { font-size: 12px; height: 66px; padding-bottom: 6px; } .am-row a canvas { width: 25px; height: 33px; margin-bottom: 2px; }
+    .am-hero { padding: 16px 12px 0; } .am-say { font-size: 14px; max-width: 150px; padding: 3px 8px; } .am-logo { width: min(249px, 100%); } .am-panel { padding: 28px 18px; }
+    .am-street canvas { height: 80px; } .am-row a { flex: 1 1 auto; font-size: 12px; height: 66px; padding-bottom: 6px; } .am-row a canvas { width: 25px; height: 33px; margin-bottom: 2px; }
     .am-row .am-walker { width: 24px; height: 24px; bottom: 21px; } body.amazement-theme .nineties-wrapper { padding-bottom: 84px; }
     .am-cabinet { gap: 8px; border-width: 8px; } .am-cell button { font-size: 15px; } .am-cell p { font-size: 14px; padding: 8px 10px; }
 }

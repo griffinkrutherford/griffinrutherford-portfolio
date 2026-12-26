@@ -70,9 +70,11 @@
 
         return {
             shape,
+            /* With ships at its side the fleet throws so much moving light that large parts of the picture flashed (WCAG 2.3.1), so its shots go to dusk. */
             shots(ctx, g, hues) {
-                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues, g.boss.on && s.weight < 1);
-                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues, g.boss.on && s.weight < 1);
+                const full = g.ship.ships > 1;
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) tail(ctx, s, hues, full || g.boss.on && s.weight < 1);
+                for (const s of g.shots) if (s.on && s.p.look && !crumb(s)) head(ctx, s, hues, full || g.boss.on && s.weight < 1);
             },
             /* Under the boss: sixty petals at once in front of a bright one flicker. */
             crumbs(ctx, g, hues) {

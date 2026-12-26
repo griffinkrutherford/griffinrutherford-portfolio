@@ -109,7 +109,8 @@
             },
             /* Near the ship everything is as faint as `quiet` says. */
             draw(ctx, ship, quiet = 1) {
-                const faint = (px, py, room) => { ctx.globalAlpha = quiet < 1 && Math.abs(px - ship.x) < room && Math.abs(py - ship.y) < room ? quiet : 1; };
+                const most = ship.ships > 1 ? .35 : 1; // the sparks of a whole fleet's kills flashed too
+                const faint = (px, py, room) => { ctx.globalAlpha = Math.min(most, quiet < 1 && Math.abs(px - ship.x) < room && Math.abs(py - ship.y) < room ? quiet : 1); };
                 for (let i = 0; i < RINGS; i++) {
                     if (rage[i] >= 1) continue;
                     const r = rmax[i] * (1 - (1 - rage[i]) * (1 - rage[i])), skip = rage[i] > 0.6 ? 2 : 1; ctx.fillStyle = rink[i]; faint(rx[i], ry[i], 40);

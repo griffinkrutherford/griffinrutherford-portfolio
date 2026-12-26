@@ -32,4 +32,4 @@ Source: [Tiago Costa’s WindowsXP archive](https://github.com/tdcosta100/Window
 | `taskbar.png` | `images/Themes/Blue/TaskbarBackground.png` |
 | `taskbar-tray.png` | `images/Themes/Blue/TaskbarTray.png` |
 
-The original XP flag is used in the theme picker, selected-theme button, Start button, and browser favicon. All desktop shell icons, including breadcrumbs and folder status, switch to XP resources and restore their Vista originals when leaving XP. Window borders, controls, menus, and content remain HTML/CSS so the page remains usable at different widths. `../theme-icons/matrix.svg` is an original vector digital-rain badge; Kirby retains its existing Warp Star sprite and Vista its Start orb.
+The original XP flag is used in the theme picker, selected-theme button, Start button, and browser favicon. All desktop shell icons, including breadcrumbs and folder status, switch to XP resources and restore their Vista originals when leaving XP. Window borders, controls, menus, and content remain HTML/CSS so the page remains usable at different widths. `../theme-icons/matrix.svg` is an original vector digital-rain badge; Vista retains its Start orb.

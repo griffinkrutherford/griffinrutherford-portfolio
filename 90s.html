@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@300;400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=4">
+    <link rel="stylesheet" href="css/styles.css?v=5">
     <link rel="icon" href="images/favicon.png" type="image/png">
     <style>
         body {
@@ -337,940 +337,6 @@
             display: none;
         }
         
-        /* Nintendo Theme Styles */
-        body.nintendo-theme {
-            background: linear-gradient(135deg, #5C94FC, #87CEEB);
-            color: #4D4D4D;
-            font-family: 'Comic Neue', 'Arial Rounded MT Bold', 'Helvetica Rounded', sans-serif;
-        }
-        
-        body.nintendo-theme .theme-toggle-btn {
-            background: linear-gradient(45deg, #E60012, #FF4444);
-            border: 3px solid #FFD700;
-            color: #FFFFFF;
-            box-shadow: 0 0 15px rgba(230, 0, 18, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.2);
-            text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
-            position: relative;
-            overflow: hidden;
-        }
-        
-        body.nintendo-theme .theme-toggle-btn::before {
-            content: '';
-            position: absolute;
-            top: -2px;
-            left: -2px;
-            right: -2px;
-            bottom: -2px;
-            background: linear-gradient(45deg, #FFD700, #FFA500, #FFD700);
-            z-index: -1;
-            border-radius: inherit;
-            animation: nintendo-coin-spin 2s linear infinite;
-        }
-        
-        body.nintendo-theme .theme-toggle-btn:hover {
-            background: linear-gradient(45deg, #FF0000, #FF6666);
-            box-shadow: 0 0 25px rgba(230, 0, 18, 0.8), inset 0 0 15px rgba(255, 255, 255, 0.3);
-            transform: scale(1.05) translateY(-2px);
-            animation: nintendo-bounce 0.6s ease-in-out infinite alternate;
-        }
-        
-        @keyframes nintendo-coin-spin {
-            0% { transform: rotate(0deg); opacity: 0.7; }
-            50% { opacity: 1; }
-            100% { transform: rotate(360deg); opacity: 0.7; }
-        }
-        
-        @keyframes nintendo-bounce {
-            0% { transform: scale(1.05) translateY(-2px); }
-            100% { transform: scale(1.1) translateY(-4px); }
-        }
-        
-        @keyframes nintendo-power-up {
-            0%, 100% { transform: scale(1) rotate(0deg); }
-            25% { transform: scale(1.1) rotate(5deg); }
-            75% { transform: scale(1.1) rotate(-5deg); }
-        }
-        
-        @keyframes nintendo-star-twinkle {
-            0%, 100% { opacity: 0.7; transform: scale(1); }
-            50% { opacity: 1; transform: scale(1.2); }
-        }
-        
-        /* Nintendo Theme Overrides */
-        body.nintendo-theme .nineties-wrapper {
-            background: linear-gradient(135deg, #5C94FC, #87CEEB);
-            font-family: 'Comic Neue', 'Arial Rounded MT Bold', sans-serif;
-        }
-        
-        body.nintendo-theme .nineties-header {
-            background: linear-gradient(135deg, #E60012, #FF4444, #E60012);
-            border: 5px solid #FFD700;
-            box-shadow: 0 0 30px rgba(230, 0, 18, 0.4), inset 0 0 20px rgba(255, 255, 255, 0.1);
-            position: relative;
-        }
-        
-        body.nintendo-theme .nineties-header::before {
-            content: '★';
-            position: absolute;
-            top: 10px;
-            left: 20px;
-            font-size: 24px;
-            color: #FFD700;
-            animation: nintendo-star-twinkle 2s ease-in-out infinite;
-        }
-        
-        body.nintendo-theme .nineties-header::after {
-            content: '★';
-            position: absolute;
-            top: 10px;
-            right: 20px;
-            font-size: 24px;
-            color: #FFD700;
-            animation: nintendo-star-twinkle 2s ease-in-out infinite 1s;
-        }
-        
-        body.nintendo-theme .nineties-title-container {
-            background: linear-gradient(45deg, #FFFFFF, #F0F0F0);
-            border: 3px solid #E60012;
-            border-radius: 15px;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        body.nintendo-theme .nineties-title-container::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
-            animation: nintendo-shine 3s ease-in-out infinite;
-        }
-        
-        @keyframes nintendo-shine {
-            0% { left: -100%; }
-            100% { left: 100%; }
-        }
-        
-        body.nintendo-theme .nineties-blink {
-            color: #E60012;
-            text-shadow: 2px 2px 0px #FFD700, -2px -2px 0px #FFD700, 2px -2px 0px #FFD700, -2px 2px 0px #FFD700;
-            animation: nintendo-power-up 1.5s infinite;
-        }
-        
-        body.nintendo-theme .rainbow-text {
-            background: linear-gradient(to right, #E60012, #FF4444, #FFD700, #00A652, #5C94FC, #E60012);
-            background-size: 300% 100%;
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: nintendo-rainbow-scroll 4s linear infinite;
-            text-shadow: none;
-        }
-        
-        @keyframes nintendo-rainbow-scroll {
-            0% { background-position: 0% 50%; }
-            100% { background-position: 300% 50%; }
-        }
-        
-        body.nintendo-theme .nineties-subtitle {
-            color: #4D4D4D;
-            text-shadow: 1px 1px 0px #FFFFFF;
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme .nineties-nav-table td {
-            background: linear-gradient(135deg, #FFFFFF, #F0F0F0);
-            border: 3px solid #E60012;
-            color: #4D4D4D;
-            font-weight: bold;
-            border-radius: 8px;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        body.nintendo-theme .nineties-nav-table td::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(45deg, transparent 30%, rgba(255, 215, 0, 0.2) 50%, transparent 70%);
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-        
-        body.nintendo-theme .nineties-nav-table td:hover {
-            background: linear-gradient(135deg, #FFD700, #FFA500);
-            box-shadow: 0 0 15px rgba(230, 0, 18, 0.5);
-            transform: scale(1.05) translateY(-2px);
-            color: #FFFFFF;
-            text-shadow: 1px 1px 0px #E60012;
-        }
-        
-        body.nintendo-theme .nineties-nav-table td:hover::before {
-            opacity: 1;
-        }
-        
-        body.nintendo-theme .nineties-section {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(240, 240, 240, 0.9));
-            border: 5px solid #E60012;
-            border-radius: 20px;
-            box-shadow: 0 0 20px rgba(230, 0, 18, 0.3);
-            position: relative;
-        }
-        
-        /* Different sprites for each section */
-        body.nintendo-theme #nineties-about::before {
-            content: '';
-            position: absolute;
-            top: -15px;
-            left: 20px;
-            width: 30px;
-            height: 30px;
-            background-image: url('/images/sprites/nintendo/mario/mario-walking.gif');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        body.nintendo-theme #nineties-resume::before {
-            content: '';
-            position: absolute;
-            top: -15px;
-            left: 20px;
-            width: 30px;
-            height: 30px;
-            background-image: url('/images/sprites/nintendo/mario/yoshi-standing.png');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        body.nintendo-theme #nineties-skills::before {
-            content: '';
-            position: absolute;
-            top: -15px;
-            left: 20px;
-            width: 30px;
-            height: 30px;
-            background-image: url('/images/sprites/nintendo/kirby/kirby-dance.gif');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        body.nintendo-theme #nineties-projects::before {
-            content: '';
-            position: absolute;
-            top: -15px;
-            left: 20px;
-            width: 30px;
-            height: 30px;
-            background-image: url('/images/sprites/nintendo/mario/floating-qblock.png');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        /* Default for any other sections */
-        body.nintendo-theme .nineties-section::before {
-            content: '';
-            position: absolute;
-            top: -15px;
-            left: 20px;
-            width: 30px;
-            height: 30px;
-            background-image: url('/images/sprites/nintendo/mario/floating-qblock.png');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        body.nintendo-theme .nineties-section h2 {
-            background: linear-gradient(90deg, #E60012, #FF4444, #FFD700, #00A652, #5C94FC, #E60012);
-            background-size: 300% 100%;
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: nintendo-rainbow-scroll 4s linear infinite;
-            text-shadow: none;
-        }
-        
-        body.nintendo-theme .visitor-counter {
-            background: linear-gradient(45deg, #FFD700, #FFA500);
-            color: #E60012;
-            border: 3px solid #E60012;
-            border-radius: 15px;
-            box-shadow: 0 0 15px rgba(230, 0, 18, 0.4);
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme .counter-digit {
-            background: linear-gradient(45deg, #FFFFFF, #F0F0F0);
-            color: #E60012;
-            border: 2px solid #FFD700;
-            border-radius: 8px;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.5);
-        }
-        
-        body.nintendo-theme .nineties-marquee {
-            background: linear-gradient(45deg, #00A652, #4CBB17);
-            color: #FFFFFF;
-            border: 3px solid #FFD700;
-            border-radius: 10px;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.5);
-        }
-        
-        body.nintendo-theme .guestbook {
-            background: linear-gradient(135deg, #FFFFFF, #F8F8F8);
-            border: 5px solid #E60012;
-            border-radius: 20px;
-            position: relative;
-        }
-        
-        body.nintendo-theme .guestbook::before {
-            content: '';
-            position: absolute;
-            top: -15px;
-            left: 20px;
-            width: 30px;
-            height: 30px;
-            background-image: url('/images/sprites/nintendo/mario/yoshi-standing.png');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        body.nintendo-theme .guestbook-form {
-            background: linear-gradient(45deg, #FFD700, #FFA500);
-            border: 3px solid #E60012;
-            border-radius: 15px;
-        }
-        
-        body.nintendo-theme .guestbook-form input,
-        body.nintendo-theme .guestbook-form textarea {
-            background: #FFFFFF;
-            color: #4D4D4D;
-            border: 2px solid #E60012;
-            border-radius: 8px;
-            font-family: 'Comic Neue', sans-serif;
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme .guestbook-form input:focus,
-        body.nintendo-theme .guestbook-form textarea:focus {
-            border-color: #FFD700;
-            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
-            outline: none;
-        }
-        
-        body.nintendo-theme .guestbook-submit {
-            background: linear-gradient(180deg, #E60012, #B50000);
-            border: 3px solid #FFD700;
-            color: #FFFFFF;
-            border-radius: 10px;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.5);
-            transition: all 0.3s ease;
-        }
-        
-        body.nintendo-theme .guestbook-submit:hover {
-            background: linear-gradient(180deg, #FF0000, #CC0000);
-            transform: scale(1.05);
-            animation: nintendo-bounce 0.6s ease-in-out infinite alternate;
-        }
-        
-        body.nintendo-theme .webring {
-            background: linear-gradient(45deg, #5C94FC, #87CEEB);
-            color: #FFFFFF;
-            border: 3px solid #FFD700;
-            border-radius: 15px;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.5);
-        }
-        
-        body.nintendo-theme .webring-nav a {
-            color: #E60012;
-            border: 2px solid #E60012;
-            background: linear-gradient(45deg, #FFFFFF, #F0F0F0);
-            border-radius: 8px;
-            font-weight: bold;
-            transition: all 0.3s ease;
-        }
-        
-        body.nintendo-theme .webring-nav a:hover {
-            background: linear-gradient(45deg, #FFD700, #FFA500);
-            color: #FFFFFF;
-            box-shadow: 0 0 15px rgba(230, 0, 18, 0.5);
-            transform: scale(1.1);
-            text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.5);
-        }
-        
-        body.nintendo-theme .badges-section {
-            background: repeating-linear-gradient(
-                45deg,
-                #FFFFFF,
-                #FFFFFF 15px,
-                #F0F0F0 15px,
-                #F0F0F0 30px
-            );
-            border-radius: 15px;
-            border: 3px solid #E60012;
-        }
-        
-        body.nintendo-theme .badge {
-            filter: none;
-            animation: nintendo-power-up 3s ease-in-out infinite;
-        }
-        
-        body.nintendo-theme .midi-player {
-            background: linear-gradient(45deg, #FFD700, #FFA500);
-            border: 3px solid #E60012;
-            border-radius: 15px;
-        }
-        
-        body.nintendo-theme .midi-display {
-            background: linear-gradient(45deg, #FFFFFF, #F0F0F0);
-            color: #E60012;
-            border: 2px solid #FFD700;
-            border-radius: 10px;
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme .midi-controls {
-            color: #E60012;
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme .ascii-art,
-        body.nintendo-theme .ascii-border {
-            background: linear-gradient(45deg, #FFFFFF, #F8F8F8);
-            color: #4D4D4D;
-            border: 3px solid #E60012;
-            border-radius: 15px;
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme .skill-name {
-            color: #E60012;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.5);
-        }
-        
-        body.nintendo-theme .skill-progress {
-            background: linear-gradient(45deg, #FFFFFF, #F0F0F0);
-            border: 2px solid #E60012;
-            border-radius: 10px;
-        }
-        
-        body.nintendo-theme .skill-fill {
-            background: linear-gradient(90deg, #00A652, #4CBB17, #FFD700);
-            color: #FFFFFF;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(0, 0, 0, 0.5);
-        }
-        
-        body.nintendo-theme .flame-text {
-            background: linear-gradient(to bottom, #E60012, #FF4444, #FFD700);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: nintendo-power-up 2s ease-in-out infinite;
-        }
-        
-        body.nintendo-theme .rotating-3d {
-            color: #E60012;
-            text-shadow: 2px 2px 0px #FFD700, -2px -2px 0px #FFD700;
-            animation: nintendo-power-up 3s ease-in-out infinite;
-        }
-        
-        body.nintendo-theme .counter-label,
-        body.nintendo-theme .counter-since {
-            color: #E60012;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.5);
-        }
-        
-        body.nintendo-theme .spinning-email {
-            color: #FFD700;
-            animation: nintendo-coin-spin 2s linear infinite;
-            font-size: 24px;
-        }
-        
-        body.nintendo-theme a {
-            color: #E60012;
-            transition: color 0.3s ease;
-            font-weight: bold;
-        }
-        
-        body.nintendo-theme a:hover {
-            color: #FFD700;
-            text-shadow: 1px 1px 0px #E60012;
-        }
-        
-        /* Nintendo Background Pattern with Mario & Kirby Elements */
-        body.nintendo-theme::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-image: 
-                radial-gradient(circle at 20% 20%, rgba(255, 215, 0, 0.1) 2px, transparent 2px),
-                radial-gradient(circle at 80% 80%, rgba(230, 0, 18, 0.1) 2px, transparent 2px),
-                radial-gradient(circle at 40% 60%, rgba(0, 166, 82, 0.1) 2px, transparent 2px),
-                radial-gradient(circle at 60% 30%, rgba(255, 179, 217, 0.1) 2px, transparent 2px);
-            background-size: 50px 50px, 70px 70px, 90px 90px, 60px 60px;
-            animation: nintendo-float 20s ease-in-out infinite;
-            pointer-events: none;
-            z-index: -1;
-        }
-        
-        @keyframes nintendo-float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-10px); }
-        }
-        
-        /* Mario Pipe Decorative Elements */
-        body.nintendo-theme .nineties-section::after {
-            content: '';
-            position: absolute;
-            bottom: -20px;
-            right: 20px;
-            width: 40px;
-            height: 60px;
-            background: linear-gradient(to right, #00A652, #4CBB17);
-            border: 2px solid #006400;
-            border-radius: 0 0 10px 10px;
-            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3);
-        }
-        
-        /* Mario Question Block Styling for Interactive Elements */
-        body.nintendo-theme .nineties-nav-table td::after {
-            content: '?';
-            position: absolute;
-            top: 50%;
-            right: 10px;
-            transform: translateY(-50%);
-            color: #FFD700;
-            font-weight: bold;
-            font-size: 16px;
-            text-shadow: 1px 1px 0 #E60012;
-            animation: question-block-bounce 2s ease-in-out infinite;
-        }
-        
-        @keyframes question-block-bounce {
-            0%, 100% { transform: translateY(-50%); }
-            50% { transform: translateY(-60%); }
-        }
-        
-        /* Kirby Star Elements */
-        body.nintendo-theme .skill-fill::before {
-            content: '*';
-            position: absolute;
-            left: 5px;
-            top: 50%;
-            transform: translateY(-50%);
-            animation: kirby-star-twinkle 1.5s ease-in-out infinite;
-        }
-        
-        @keyframes kirby-star-twinkle {
-            0%, 100% { opacity: 0.7; transform: translateY(-50%) scale(1); }
-            50% { opacity: 1; transform: translateY(-50%) scale(1.2); }
-        }
-        
-        /* Mario Coin Animation for Counter */
-        body.nintendo-theme .counter-digit::before {
-            content: '(o)';
-            position: absolute;
-            top: -25px;
-            left: 50%;
-            transform: translateX(-50%);
-            animation: coin-spin 3s linear infinite;
-        }
-        
-        @keyframes coin-spin {
-            0% { transform: translateX(-50%) rotateY(0deg); }
-            50% { transform: translateX(-50%) rotateY(180deg) scale(0.8); }
-            100% { transform: translateX(-50%) rotateY(360deg); }
-        }
-        
-        /* 1-UP Style for Achievements */
-        body.nintendo-theme .skill-name::after {
-            content: '1UP';
-            position: absolute;
-            right: 10px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: #00A652;
-            color: #FFFFFF;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 10px;
-            font-weight: bold;
-            animation: oneup-glow 2s ease-in-out infinite;
-        }
-        
-        @keyframes oneup-glow {
-            0%, 100% { box-shadow: 0 0 5px rgba(0, 166, 82, 0.5); }
-            50% { box-shadow: 0 0 15px rgba(0, 166, 82, 0.8); }
-        }
-        
-        /* Kirby Pink Accent Colors */
-        body.nintendo-theme .nineties-section:nth-child(even) {
-            border-color: #FFB3D9;
-            box-shadow: 0 0 20px rgba(255, 179, 217, 0.3);
-        }
-        
-        body.nintendo-theme .nineties-section:nth-child(even)::before {
-            content: '*';
-            background: #FFB3D9;
-            border-color: #FF69B4;
-        }
-        
-        /* Mario Brick Pattern for Some Sections */
-        body.nintendo-theme .guestbook {
-            background: 
-                linear-gradient(90deg, #8B4513 0%, #A0522D 50%, #8B4513 100%),
-                repeating-linear-gradient(0deg, 
-                    transparent 0px, transparent 18px,
-                    rgba(0, 0, 0, 0.1) 18px, rgba(0, 0, 0, 0.1) 20px);
-            background-blend-mode: multiply;
-        }
-        
-        /* Fire Flower Effect for Flame Text */
-        body.nintendo-theme .flame-text::before {
-            content: '🔥';
-            position: absolute;
-            left: -30px;
-            top: 50%;
-            transform: translateY(-50%);
-            animation: fire-flicker 0.8s ease-in-out infinite alternate;
-        }
-        
-        @keyframes fire-flicker {
-            0% { opacity: 0.8; transform: translateY(-50%) scale(1); }
-            100% { opacity: 1; transform: translateY(-50%) scale(1.1); }
-        }
-        
-        /* Warp Star for Kirby Elements */
-        body.nintendo-theme .rainbow-text::after {
-            content: '***';
-            display: block;
-            text-align: center;
-            font-size: 24px;
-            margin-top: 10px;
-            animation: warp-star-glow 2s ease-in-out infinite;
-        }
-        
-        @keyframes warp-star-glow {
-            0%, 100% { opacity: 0.7; filter: brightness(1); }
-            50% { opacity: 1; filter: brightness(1.3) hue-rotate(45deg); }
-        }
-        
-        /* Nintendo World Title Styling */
-        body.nintendo-theme .nintendo-world-title {
-            position: relative;
-            text-shadow: 2px 2px 0px #000, -2px -2px 0px #FFD700, 2px -2px 0px #FFD700, -2px 2px 0px #FFD700;
-        }
-        
-        body.nintendo-theme .nintendo-world-title::before {
-            content: '';
-            position: absolute;
-            left: -40px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 32px;
-            height: 32px;
-            background-image: url('/images/sprites/nintendo/mario/floating-qblock.png');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-            animation: question-block-bounce 2s ease-in-out infinite;
-        }
-        
-        /* Nintendo Skill Styling */
-        body.nintendo-theme .nintendo-skill {
-            position: relative;
-        }
-        
-        body.nintendo-theme .nintendo-skill::after {
-            content: '⬆';
-            position: absolute;
-            right: -25px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #00A652;
-            font-weight: bold;
-            animation: level-up-bounce 1.5s ease-in-out infinite;
-        }
-        
-        @keyframes level-up-bounce {
-            0%, 100% { transform: translateY(-50%); }
-            50% { transform: translateY(-70%); }
-        }
-        
-        /* Nintendo Press Start Animation */
-        body.nintendo-theme .nintendo-press-start {
-            animation: press-start-blink 1s infinite;
-            color: #FFD700;
-            text-shadow: 2px 2px 0px #E60012;
-        }
-        
-        @keyframes press-start-blink {
-            0%, 50% { opacity: 1; }
-            51%, 100% { opacity: 0.3; }
-        }
-        
-        /* Nintendo Coin Counter */
-        body.nintendo-theme .nintendo-coin-counter {
-            position: relative;
-        }
-        
-        body.nintendo-theme .nintendo-coin-counter::before {
-            content: '(o)';
-            position: absolute;
-            left: -30px;
-            top: 50%;
-            transform: translateY(-50%);
-            animation: coin-collect 2s ease-in-out infinite;
-        }
-        
-        @keyframes coin-collect {
-            0%, 100% { transform: translateY(-50%) scale(1); }
-            50% { transform: translateY(-60%) scale(1.2); }
-        }
-        
-        /* Nintendo People Skills */
-        body.nintendo-theme .nintendo-people-skills::before {
-            content: '[+] ';
-            animation: kirby-float 3s ease-in-out infinite;
-        }
-        
-        body.nintendo-theme .nintendo-people-skills::after {
-            content: ' [+]';
-            animation: kirby-float 3s ease-in-out infinite 1.5s;
-        }
-        
-        @keyframes kirby-float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-5px); }
-        }
-        
-        /* Nintendo Achievement Styling */
-        body.nintendo-theme .nintendo-achievement {
-            background: linear-gradient(45deg, #FFD700, #FFA500, #FFD700);
-            border: 3px solid #E60012;
-            border-radius: 15px;
-            padding: 15px;
-            margin: 10px;
-            box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
-            animation: achievement-glow 2s ease-in-out infinite;
-        }
-        
-        @keyframes achievement-glow {
-            0%, 100% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.6); }
-            50% { box-shadow: 0 0 30px rgba(255, 215, 0, 0.9), 0 0 40px rgba(230, 0, 18, 0.3); }
-        }
-        
-        /* Mario Bros Pipe Styling for Navigation */
-        body.nintendo-theme .nineties-nav-table td {
-            position: relative;
-            overflow: visible;
-        }
-        
-        body.nintendo-theme .nineties-nav-table td::before {
-            content: '🟢';
-            position: absolute;
-            left: -15px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 12px;
-            animation: pipe-glow 3s ease-in-out infinite;
-        }
-        
-        @keyframes pipe-glow {
-            0%, 100% { opacity: 0.7; }
-            50% { opacity: 1; filter: brightness(1.3); }
-        }
-        
-        /* Kirby Star Power for Skill Bars */
-        body.nintendo-theme .skill-fill {
-            position: relative;
-            overflow: visible;
-        }
-        
-        body.nintendo-theme .skill-fill::after {
-            content: '*';
-            position: absolute;
-            right: -25px;
-            top: 50%;
-            transform: translateY(-50%);
-            animation: star-power 2s ease-in-out infinite;
-        }
-        
-        @keyframes star-power {
-            0%, 100% { opacity: 0.8; transform: translateY(-50%) rotate(0deg); }
-            50% { opacity: 1; transform: translateY(-50%) rotate(180deg) scale(1.2); }
-        }
-        
-        /* Nintendo Theme Mario Bros Background Elements */
-        body.nintendo-theme .nineties-section {
-            position: relative;
-        }
-        
-        body.nintendo-theme .nineties-section:nth-child(odd)::after {
-            content: '';
-            position: absolute;
-            bottom: -15px;
-            right: 15px;
-            width: 30px;
-            height: 40px;
-            background: linear-gradient(to right, #00A652 0%, #4CBB17 50%, #00A652 100%);
-            border: 2px solid #006400;
-            border-radius: 0 0 8px 8px;
-            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3);
-        }
-        
-        body.nintendo-theme .nineties-section:nth-child(even)::after {
-            content: '';
-            position: absolute;
-            bottom: -15px;
-            left: 15px;
-            width: 30px;
-            height: 40px;
-            background: linear-gradient(to left, #FF69B4 0%, #FFB3D9 50%, #FF69B4 100%);
-            border: 2px solid #FF1493;
-            border-radius: 0 0 8px 8px;
-            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
-        }
-        
-        /* Nintendo Theme Question Blocks */
-        body.nintendo-theme .ascii-border {
-            position: relative;
-        }
-        
-        body.nintendo-theme .ascii-border::before {
-            content: '';
-            position: absolute;
-            top: -20px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 28px;
-            height: 28px;
-            background-image: url('/images/sprites/nintendo/mario/floating-qblock.png');
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-            border: 3px solid #E60012;
-            border-radius: 8px;
-            padding: 5px 8px;
-            font-size: 18px;
-            animation: question-block-float 3s ease-in-out infinite;
-            z-index: 10;
-        }
-        
-        @keyframes question-block-float {
-            0%, 100% { transform: translateX(-50%) translateY(0px); }
-            50% { transform: translateX(-50%) translateY(-5px); }
-        }
-        
-        /* Game Over / Continue Styling */
-        body.nintendo-theme .visitor-counter::before {
-            content: 'HIGH SCORE: ';
-            font-weight: bold;
-            color: #E60012;
-        }
-        
-        body.nintendo-theme .visitor-counter::after {
-            content: ' COINS!';
-            font-weight: bold;
-            color: #FFD700;
-        }
-        
-        /* Nintendo Menu Sound Effect Simulation */
-        body.nintendo-theme .nineties-nav-table td:hover::after {
-            content: '♪';
-            position: absolute;
-            top: -10px;
-            right: -10px;
-            color: #FFD700;
-            font-size: 16px;
-            animation: menu-sound 0.3s ease-out;
-        }
-        
-        @keyframes menu-sound {
-            0% { opacity: 0; transform: scale(0.5); }
-            50% { opacity: 1; transform: scale(1.2); }
-            100% { opacity: 0; transform: scale(1) translateY(-20px); }
-        }
-        
-        /* Nintendo Marquee Special Effects */
-        body.nintendo-theme .nintendo-marquee {
-            background: linear-gradient(45deg, #E60012, #FF4444, #FFD700, #00A652, #5C94FC);
-            background-size: 400% 100%;
-            animation: nintendo-rainbow-scroll 4s linear infinite;
-            border: 3px solid #FFD700;
-            color: #FFFFFF;
-            text-shadow: 2px 2px 0px #000;
-            font-weight: bold;
-        }
-        
-        /* Nintendo Theme Game UI Elements */
-        body.nintendo-theme .guestbook-form::before {
-            content: '[o] MULTIPLAYER LOBBY [o]';
-            display: block;
-            text-align: center;
-            background: #E60012;
-            color: #FFFFFF;
-            padding: 10px;
-            margin: -10px -10px 10px -10px;
-            border-radius: 10px 10px 0 0;
-            font-weight: bold;
-            text-shadow: 1px 1px 0px #000;
-        }
-        
-        body.nintendo-theme .webring::before {
-            content: '[*] WARP ZONE [*]';
-            display: block;
-            text-align: center;
-            font-size: 20px;
-            font-weight: bold;
-            margin-bottom: 10px;
-            color: #FFD700;
-            text-shadow: 2px 2px 0px #E60012;
-        }
-        
         /* Matrix Digital Rain Canvas */
         #matrix-canvas {
             position: fixed;
@@ -1376,51 +442,6 @@
                 display: none; /* Disable scanlines on very small screens */
             }
             
-            /* Nintendo theme mobile optimizations */
-            body.nintendo-theme .nineties-header::before,
-            body.nintendo-theme .nineties-header::after {
-                font-size: 16px;
-                top: 5px;
-            }
-            
-            body.nintendo-theme #nineties-about::before,
-            body.nintendo-theme #nineties-resume::before,
-            body.nintendo-theme #nineties-skills::before,
-            body.nintendo-theme #nineties-projects::before,
-            body.nintendo-theme .guestbook::before,
-            body.nintendo-theme .nineties-section::before {
-                width: 24px;
-                height: 24px;
-                top: -10px;
-                left: 10px;
-            }
-            
-            body.nintendo-theme::before {
-                background-size: 30px 30px, 40px 40px, 50px 50px;
-            }
-            
-            /* Reduce Nintendo decorative elements on small screens */
-            body.nintendo-theme .nintendo-world-title::before {
-                left: -25px;
-                width: 24px;
-                height: 24px;
-            }
-            
-            body.nintendo-theme .nintendo-skill::after {
-                right: -15px;
-                font-size: 12px;
-            }
-            
-            body.nintendo-theme .ascii-border::before {
-                font-size: 14px;
-                padding: 3px 5px;
-            }
-            
-            body.nintendo-theme .skill-fill::after {
-                right: -15px;
-                font-size: 12px;
-            }
-            
             /* ASCII border mobile responsiveness */
             .ascii-border {
                 overflow-x: auto;
@@ -1429,17 +450,14 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="css/kirby-showcase.css">
-    <link rel="stylesheet" href="css/kirby-level-cards.css">
-    <link rel="stylesheet" href="css/kirby-fonts.css">
-    <link rel="stylesheet" href="css/vista-aero.css?v=6">
+    <link rel="stylesheet" href="css/vista-aero.css?v=7">
     <link rel="stylesheet" href="css/windows-xp.css?v=3">
-    <link rel="stylesheet" href="css/theme-picker.css">
-    <link rel="stylesheet" href="css/matrix-glass.css?v=1">
-    <link rel="stylesheet" href="css/hypercube.css?v=2">
+    <link rel="stylesheet" href="css/theme-picker.css?v=1">
+    <link rel="stylesheet" href="css/matrix-glass.css?v=2">
+    <link rel="stylesheet" href="css/hypercube.css?v=3">
     <link rel="stylesheet" href="css/windows-98.css?v=1">
     <link rel="stylesheet" href="css/windows-2100.css?v=3">
-    <link rel="stylesheet" href="css/retro-experience.css?v=1">
+    <link rel="stylesheet" href="css/retro-experience.css?v=2">
     <link rel="stylesheet" href="css/hypercube-art.css?v=1">
     <link rel="stylesheet" href="css/macos.css?v=2">
     <style>
@@ -1493,7 +511,6 @@
                     <button type="button" class="theme-option" role="option" data-theme="vista" aria-selected="true" tabindex="-1"><img src="images/vista/start-orb.svg" alt="" width="30" height="30"><span>Windows Vista Aero<small>Glass &amp; aurora</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="xp" aria-selected="false" tabindex="-1"><img src="images/xp/windows-logo.png" alt="" width="30" height="30"><span>Windows XP<small>Bliss &amp; Luna blue</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="win98" aria-selected="false" tabindex="-1"><img src="images/win98/windows-logo.png" alt="" width="30" height="30"><span>Windows 98<small>Teal, pixels &amp; beveled buttons</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
-                    <button type="button" class="theme-option" role="option" data-theme="nintendo" aria-selected="false" tabindex="-1"><img src="images/sprites/nintendo/kirby/super-star/warp_star.png" alt="" width="30" height="30"><span>Kirby<small>A trip to Dream Land</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="matrix" aria-selected="false" tabindex="-1"><img src="images/theme-icons/matrix.svg?v=2" alt="" width="30" height="30"><span>Matrix<small>Follow the green code</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="hypercube" aria-selected="false" tabindex="-1"><img src="images/hypercube/art/emblem.png" alt="" width="30" height="30"><span>Hypercube<small>Neon geometry beyond 3D</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="win2100" aria-selected="false" tabindex="-1"><img src="images/win2100/art/windows-logo.png" alt="" width="30" height="30"><span>Windows 2100<small>An imagined spatial desktop</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
@@ -1551,30 +568,6 @@
                         <p id="hyper-summary" class="hyper-summary">16 vertices · 32 edges · 4 independent directions. Drag to orbit the projection.</p>
                     </div>
                 </div>
-                <div class="kirby-hero-pair">
-                    <div class="griffin-kirby-hero">
-                        <img src="images/sprites/nintendo/kirby/griffin-kirby-snes.png" alt="A custom 16-bit Griffin Kirby sprite with dark hair and a black polo" width="144" height="138">
-                        <span>PLAYER 1: GRIFFIN KIRBY</span>
-                    </div>
-                    <details class="luna-kirby-promo">
-                        <summary>
-                            <img src="images/sprites/nintendo/kirby/luna-poodle-kirby-snes.png" alt="" width="144" height="138">
-                            <span class="luna-secret-label">PLAYER 2: ???</span>
-                            <span class="luna-revealed-label">PLAYER 2: LUNA KIRBY</span>
-                            <small class="luna-secret-hint">CLICK TO REVEAL</small>
-                        </summary>
-                        <div class="luna-reveal-details">
-                            <a href="https://coherascentlabs.com/lune-synth/" target="_blank" rel="noopener noreferrer">LUNE SYNTH ↗</a>
-                            <small>Scan your work. Get feedback that helps.</small>
-                        </div>
-                    </details>
-                </div>
-                <div class="kirby-hero-crew" aria-hidden="true">
-                    <img src="images/sprites/nintendo/kirby/super-star/fire.png" alt="" width="48" height="64">
-                    <img src="images/sprites/nintendo/kirby/super-star/ninja.png" alt="" width="48" height="60">
-                    <img src="images/sprites/nintendo/kirby/super-star/wing.png" alt="" width="60" height="68">
-                    <img src="images/sprites/nintendo/kirby/super-star/ice.png" alt="" width="48" height="64">
-                </div>
                 <div class="nineties-subtitle" data-theme-text="headerSubtitle">Building Lune Synth &amp; technology people can trust</div>
             </div>
         </div>
@@ -1592,18 +585,6 @@
             <a href="#nineties-resume"><img src="images/hypercube/art/experience.webp" alt="" width="88" height="88"><span>Experience</span><small>A path through possibilities</small></a>
             <a href="#nineties-skills"><img src="images/hypercube/art/studio.webp" alt="" width="88" height="88"><span>Studio</span><small>Tools for the next dimension</small></a>
         </nav>
-
-        <!-- Kirby Sound Toggle -->
-        <div class="kirby-sfx-settings" style="position: fixed; bottom: 20px; right: 20px; background: #C0C0C0; border: 2px outset #808080; padding: 10px; z-index: 1000;">
-            <div style="background: #000080; color: #FFF; padding: 3px; margin: -10px -10px 5px -10px; font-size: 12px;">
-                <b>Sound Test</b>
-            </div>
-            <label style="display: flex; align-items: center; cursor: pointer; font-family: 'MS Sans Serif', sans-serif;">
-                <input type="checkbox" id="kirby-sfx-toggle" checked style="margin-right: 5px;">
-                <span>Kirby Sound FX</span>
-            </label>
-            <button id="kirby-sfx-test" type="button" style="margin-top: 5px; padding: 2px 5px; font-size: 11px; width: 100%;">Test Sound</button>
-        </div>
 
         <!-- Visitor Counter -->
         <div class="visitor-counter">
@@ -1624,47 +605,25 @@
                     <td colspan="4"><center><b><font color="#FFFFFF" size="5">CHOOSE YOUR DESTINATION</font></b></center></td>
                 </tr>
                 <tr>
-                    <td bgcolor="#00FFFF"><a href="#nineties-about"><img class="vista-shortcut-icon vista-only" src="images/vista/people.ico" alt="" width="44" height="44" loading="lazy"><img class="kirby-door-sprite" src="images/sprites/nintendo/kirby/level-tiles/star-door.png" alt="" width="120" height="68"><b>About Me</b></a></td>
-                    <td bgcolor="#00FF00"><a href="#nineties-resume"><img class="vista-shortcut-icon vista-only" src="images/vista/documents.ico" alt="" width="44" height="44" loading="lazy"><img class="kirby-door-sprite" src="images/sprites/nintendo/kirby/level-tiles/star-door.png" alt="" width="120" height="68"><b>My Resume</b></a></td>
-                    <td bgcolor="#FFFF00"><a href="#nineties-projects"><img class="vista-shortcut-icon vista-only" src="images/vista/folder.ico" alt="" width="44" height="44" loading="lazy"><img class="kirby-door-sprite" src="images/sprites/nintendo/kirby/level-tiles/star-door.png" alt="" width="120" height="68"><b>Cool Stuff</b></a></td>
-                    <td bgcolor="#FF6600"><a href="#nineties-skills"><img class="vista-shortcut-icon vista-only" src="images/vista/control-panel.ico" alt="" width="44" height="44" loading="lazy"><img class="kirby-door-sprite" src="images/sprites/nintendo/kirby/level-tiles/star-door.png" alt="" width="120" height="68"><b>What I Know</b></a></td>
+                    <td bgcolor="#00FFFF"><a href="#nineties-about"><img class="vista-shortcut-icon vista-only" src="images/vista/people.ico" alt="" width="44" height="44" loading="lazy"><b>About Me</b></a></td>
+                    <td bgcolor="#00FF00"><a href="#nineties-resume"><img class="vista-shortcut-icon vista-only" src="images/vista/documents.ico" alt="" width="44" height="44" loading="lazy"><b>My Resume</b></a></td>
+                    <td bgcolor="#FFFF00"><a href="#nineties-projects"><img class="vista-shortcut-icon vista-only" src="images/vista/folder.ico" alt="" width="44" height="44" loading="lazy"><b>Cool Stuff</b></a></td>
+                    <td bgcolor="#FF6600"><a href="#nineties-skills"><img class="vista-shortcut-icon vista-only" src="images/vista/control-panel.ico" alt="" width="44" height="44" loading="lazy"><b>What I Know</b></a></td>
                 </tr>
             </table>
         </center>
 
         <!-- Marquee Text -->
-        <marquee behavior="scroll" direction="left" scrollamount="8" class="nineties-marquee nintendo-marquee" data-theme-text="marquee">
-            >>> Welcome to the Information Superhighway! <<< This site is best viewed in Netscape Navigator 4.0 or higher! >>> Don't forget to sign my guestbook! <<< Email me at griffin@cyberspace.net! :-) Try the Kirby sound test! >>> Totally radical coding since 1996! >>>
+        <marquee behavior="scroll" direction="left" scrollamount="8" class="nineties-marquee" data-theme-text="marquee">
+            >>> Welcome to the Information Superhighway! <<< This site is best viewed in Netscape Navigator 4.0 or higher! >>> Don't forget to sign my guestbook! <<< Email me at griffin@cyberspace.net! :-) >>> Totally radical coding since 1996! >>>
         </marquee>
-
-        <section class="kirby-showcase" aria-labelledby="kirby-showcase-title">
-            <div class="kirby-showcase-heading">
-                <img src="images/sprites/nintendo/kirby/super-star/warp_star.png" alt="" width="74" height="84">
-                <div>
-                    <p class="kirby-eyebrow">SNES • 1996 • DREAM LAND</p>
-                    <h2 id="kirby-showcase-title">KIRBY'S COPY ABILITY CABINET</h2>
-                    <p>Choose your power-up! Twenty-five little pieces of Dream Land are here to explore.</p>
-                </div>
-                <img src="images/sprites/nintendo/kirby/super-star/hover.png" alt="" width="62" height="62">
-            </div>
-            <div class="kirby-feature" aria-live="polite">
-                <img id="kirby-feature-image" src="images/sprites/nintendo/kirby/super-star/sword.png" alt="Sword Kirby" width="124" height="120">
-                <div>
-                    <span class="kirby-feature-label">ABILITY EQUIPPED</span>
-                    <strong id="kirby-feature-name">Sword Kirby</strong>
-                    <span id="kirby-feature-hint">Pick a sprite below to change powers.</span>
-                </div>
-            </div>
-            <div class="kirby-grid" id="kirby-grid"></div>
-            <p class="kirby-credit">Sprites from <a href="https://wikirby.com/wiki/Kirby_Super_Star/gallery" target="_blank" rel="noopener noreferrer">WiKirby</a>; level tiles from <a href="https://vgmaps.com/Atlas/SuperNES/index.htm#KirbySuperStar" target="_blank" rel="noopener noreferrer">VGMaps</a>. Original game art © Nintendo / HAL Laboratory.</p>
-        </section>
 
         <!-- Main Content in Retro Style -->
         <div class="nineties-content">
             <!-- About Section -->
             <div id="nineties-about" class="nineties-section">
                 <h2 class="nineties-section-title">
-                    <span class="flame-text nintendo-world-title" data-theme-text="welcomeTitle">WELCOME TO MY HOMEPAGE!</span>
+                    <span class="flame-text" data-theme-text="welcomeTitle">WELCOME TO MY HOMEPAGE!</span>
                 </h2>
                 <div class="ascii-border">
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -1681,13 +640,13 @@
                 </div>
                 <center>
                     <div class="spinning-email">@</div>
-                    <a class="nineties-blink nintendo-press-start" href="#nineties-resume" data-theme-text="welcomePress">PRESS START TO BEGIN! CODING SINCE THE DIAL-UP DAYS!</a>
+                    <a class="nineties-blink" href="#nineties-resume" data-theme-text="welcomePress">PRESS START TO BEGIN! CODING SINCE THE DIAL-UP DAYS!</a>
                 </center>
             </div>
 
             <!-- Resume Section -->
             <div id="nineties-resume" class="nineties-section">
-                <h2 class="nineties-section-title rainbow-text nintendo-world-title" data-theme-text="resumeTitle">MY RESUME</h2>
+                <h2 class="nineties-section-title rainbow-text" data-theme-text="resumeTitle">MY RESUME</h2>
                 <pre class="ascii-art matrix-experience" tabindex="0" aria-label="Experience and education in Matrix terminal format"></pre>
                 <div class="experience-collection">
                     <section class="experience-group" aria-labelledby="experience-experience">
@@ -1714,35 +673,35 @@
             <!-- Skills Section -->
             <div id="nineties-skills" class="nineties-section">
                 <h2 class="nineties-section-title">
-                    <span class="rotating-3d nintendo-world-title" data-theme-text="skillsTitle">WHAT I KNOW</span>
+                    <span class="rotating-3d" data-theme-text="skillsTitle">WHAT I KNOW</span>
                 </h2>
                 <div class="skills-bars">
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">&lt;/&gt; HTML/CSS</div>
+                        <div class="skill-name">&lt;/&gt; HTML/CSS</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 95%;">95%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">[JS] JavaScript</div>
+                        <div class="skill-name">[JS] JavaScript</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 90%;">90%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">~ Python</div>
+                        <div class="skill-name">~ Python</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 93%;">93%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">{AI} AI/ML</div>
+                        <div class="skill-name">{AI} AI/ML</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 88%;">88%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">[DB] Databases</div>
+                        <div class="skill-name">[DB] Databases</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 85%;">85%</div>
                         </div>
@@ -1750,29 +709,29 @@
                 </div>
                 <br>
                 <h3 style="color: #00FFFF; text-align: center; font-size: 20px;">
-                    <span class="nineties-blink nintendo-people-skills" data-theme-text="peopleSkills">*** PEOPLE SKILLS ***</span>
+                    <span class="nineties-blink" data-theme-text="peopleSkills">*** PEOPLE SKILLS ***</span>
                 </h3>
                 <div class="skills-bars">
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">(*) Communication</div>
+                        <div class="skill-name">(*) Communication</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 92%;">92%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">[o] Presentations</div>
+                        <div class="skill-name">[o] Presentations</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 89%;">89%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">^_^ Community Building</div>
+                        <div class="skill-name">^_^ Community Building</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 94%;">94%</div>
                         </div>
                     </div>
                     <div class="skill-bar">
-                        <div class="skill-name nintendo-skill">:-) Being Talkative</div>
+                        <div class="skill-name">:-) Being Talkative</div>
                         <div class="skill-progress">
                             <div class="skill-fill" style="width: 96%;">96%</div>
                         </div>
@@ -1783,7 +742,7 @@
             <!-- Projects Section -->
             <div id="nineties-projects" class="nineties-section">
                 <h2 class="nineties-section-title">
-                    <span class="flame-text nintendo-world-title" data-theme-text="projectsTitle">COOL STUFF I MADE</span>
+                    <span class="flame-text" data-theme-text="projectsTitle">COOL STUFF I MADE</span>
                 </h2>
                 <div class="vista-folder-toolbar vista-only">
                     <div class="vista-breadcrumb"><img src="images/vista/folder.ico" alt="" width="22" height="22" loading="lazy"><span>Griffin Rutherford <b aria-hidden="true">›</b> Projects</span></div>
@@ -1817,13 +776,13 @@
                 </center>
                 <br>
                 <center>
-                    <div class="nineties-blink nintendo-achievement" data-theme-text="achievement">*** ALL PROJECTS 100% Y2K COMPLIANT! ***</div>
+                    <div class="nineties-blink" data-theme-text="achievement">*** ALL PROJECTS 100% Y2K COMPLIANT! ***</div>
                 </center>
             </div>
 
             <!-- Guestbook Section -->
             <div class="guestbook" id="nineties-guestbook">
-                <h2 class="nineties-section-title rainbow-text nintendo-world-title" data-theme-text="guestbookTitle">SIGN MY GUESTBOOK!</h2>
+                <h2 class="nineties-section-title rainbow-text" data-theme-text="guestbookTitle">SIGN MY GUESTBOOK!</h2>
                 <div class="guestbook-form">
                     <form onsubmit="event.preventDefault(); alert('Thanks for signing my guestbook! Your message has been saved to my floppy disk! [SAVE]'); return false;">
                         <table width="100%" cellpadding="5">
@@ -1884,7 +843,7 @@
             <!-- Contact Section -->
             <div id="nineties-links" class="nineties-section">
                 <h2 class="nineties-section-title">
-                    <span class="rainbow-text nintendo-world-title" data-theme-text="linksTitle">FIND ME ON THE INFORMATION SUPERHIGHWAY!</span>
+                    <span class="rainbow-text" data-theme-text="linksTitle">FIND ME ON THE INFORMATION SUPERHIGHWAY!</span>
                 </h2>
                 <center>
                     <table border="3" cellpadding="10" bgcolor="#000">
@@ -1959,11 +918,6 @@
             </div>
         </div>
 
-        <!-- Kirby sound-test display -->
-        <div class="midi-player">
-            <div class="midi-display">~o~ Sound Test: Kirby Super Star ~o~</div>
-            <div class="midi-controls">Select an ability to hear its sound!</div>
-        </div>
     </div>
 
     <dialog id="hyper-art-dialog" aria-labelledby="hyper-art-title">
@@ -2017,352 +971,26 @@
     </nav>
 
     <script src="js/theme-picker.js?v=3" defer></script>
-    <script src="js/retro-experience.js?v=2" defer></script>
+    <script src="js/retro-experience.js?v=3" defer></script>
     <script src="gradient-descent-worksheet/dimensions-core.js" defer></script>
     <script src="js/hypercube-core.js?v=1" defer></script>
     <script src="js/hypercube.js?v=2" defer></script>
     <script src="js/windows-2100.js?v=2" defer></script>
     <script src="js/macos.js?v=2" defer></script>
 
-    <!-- Kirby Super Star sound effects -->
-    <script src="js/kirby-sfx.js"></script>
-    <script src="js/nintendo-header-sprites.js"></script>
-    <script src="js/kirby-showcase.js" defer></script>
-    
-    <!-- Nintendo Theme Styles and Sprites -->
-    <style id="nintendo-sprite-styles">
-        /* Nintendo Sprite Animations */
-        .nintendo-sprite {
-            position: fixed;
-            z-index: 100;
-            pointer-events: none;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-            background: transparent !important;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        /* Ensure sprites maintain aspect ratio and have transparent backgrounds */
-        .nintendo-sprite img {
-            background: transparent !important;
-            max-width: none;
-            max-height: 100%;
-            width: auto !important;
-            height: 100% !important;
-            object-fit: contain !important;
-            display: block;
-            image-rendering: pixelated !important;
-            image-rendering: -moz-crisp-edges !important;
-            image-rendering: crisp-edges !important;
-        }
-        
-        /* Override all sprite backgrounds to be transparent */
-        .sprite-mario, .sprite-luigi, .sprite-kirby, .sprite-yoshi,
-        .sprite-pikachu, .sprite-mushroom, .sprite-star, .sprite-qblock,
-        .sprite-coin-block, .sprite-goomba, .sprite-koopa {
-            background: transparent !important;
-            border: none !important;
-            box-shadow: none !important;
-        }
-        
-        /* Remove all pseudo-elements that create backgrounds */
-        .sprite-mario::before, .sprite-mario::after,
-        .sprite-luigi::before, .sprite-luigi::after,
-        .sprite-kirby::before, .sprite-kirby::after,
-        .sprite-yoshi::before, .sprite-yoshi::after,
-        .sprite-pikachu::before, .sprite-pikachu::after,
-        .sprite-mushroom::before, .sprite-mushroom::after,
-        .sprite-star::before, .sprite-star::after,
-        .sprite-qblock::before, .sprite-qblock::after {
-            display: none !important;
-        }
-        
-        /* Mario Sprite - removed CSS background */
-        .sprite-mario {
-            background: transparent !important;
-            animation: nintendo-bounce 2s infinite;
-        }
-        
-        /* Luigi Sprite */
-        .sprite-luigi {
-            width: 32px;
-            height: 32px;
-            background: linear-gradient(to bottom,
-                #00AA00 0%, #00AA00 30%,  /* Hat */
-                #FDB5A7 30%, #FDB5A7 50%, /* Face */
-                #00AA00 50%, #00AA00 70%, /* Shirt */
-                #0000FF 70%, #0000FF 100% /* Overalls */
-            );
-            border-radius: 30% 30% 40% 40%;
-            animation: nintendo-bounce 2.2s infinite;
-        }
-        
-        /* Kirby Sprite - removed CSS background */
-        .sprite-kirby {
-            background: transparent !important;
-            position: relative;
-            animation: nintendo-float 3s ease-in-out infinite;
-        }
-        
-        .sprite-kirby::before,
-        .sprite-kirby::after {
-            display: none !important;
-        }
-        
-        /* Pikachu Sprite */
-        .sprite-pikachu {
-            width: 35px;
-            height: 35px;
-            background: #FFD700;
-            border-radius: 45% 45% 50% 50%;
-            position: relative;
-            animation: nintendo-hop 1.5s infinite;
-        }
-        
-        .sprite-pikachu::before,
-        .sprite-pikachu::after {
-            content: '';
-            position: absolute;
-            width: 5px;
-            height: 5px;
-            background: #000;
-            border-radius: 50%;
-            top: 12px;
-        }
-        
-        .sprite-pikachu::before {
-            left: 8px;
-        }
-        
-        .sprite-pikachu::after {
-            right: 8px;
-        }
-        
-        /* Mushroom Sprite */
-        .sprite-mushroom {
-            width: 30px;
-            height: 30px;
-            position: relative;
-            animation: nintendo-pulse 2s infinite;
-        }
-        
-        .sprite-mushroom::before {
-            content: '';
-            position: absolute;
-            width: 30px;
-            height: 20px;
-            background: #FF0000;
-            border-radius: 50% 50% 0 0;
-            top: 0;
-            border: 2px solid #FFF;
-            box-sizing: border-box;
-        }
-        
-        .sprite-mushroom::after {
-            content: '';
-            position: absolute;
-            width: 20px;
-            height: 15px;
-            background: #FFF;
-            bottom: 0;
-            left: 5px;
-            border-radius: 0 0 40% 40%;
-        }
-        
-        /* Star Sprite */
-        .sprite-star {
-            width: 30px;
-            height: 30px;
-            background: #FFD700;
-            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-            animation: nintendo-spin 2s linear infinite, nintendo-rainbow 1s linear infinite;
-        }
-        
-        /* Question Block */
-        .sprite-question-block {
-            width: 32px;
-            height: 32px;
-            background: linear-gradient(135deg, #FFA500 0%, #FFD700 50%, #FFA500 100%);
-            border: 2px solid #8B4513;
-            position: relative;
-            animation: nintendo-pulse 1s infinite;
-        }
-        
-        .sprite-question-block::after {
-            content: '?';
-            position: absolute;
-            width: 100%;
-            text-align: center;
-            font-size: 20px;
-            font-weight: bold;
-            color: #FFF;
-            top: 2px;
-            text-shadow: 1px 1px 0 #8B4513;
-        }
-        
-        /* Coin Sprite */
-        .sprite-coin {
-            width: 25px;
-            height: 25px;
-            background: radial-gradient(circle, #FFD700, #FFA500);
-            border-radius: 50%;
-            border: 2px solid #FF8C00;
-            animation: nintendo-coin-spin 1s linear infinite;
-            position: relative;
-        }
-        
-        .sprite-coin::after {
-            content: '$';
-            position: absolute;
-            width: 100%;
-            text-align: center;
-            font-size: 14px;
-            font-weight: bold;
-            color: #8B4513;
-            top: 3px;
-        }
-        
-        /* Goomba Sprite */
-        .sprite-goomba {
-            width: 30px;
-            height: 30px;
-            background: #8B4513;
-            border-radius: 50% 50% 40% 40%;
-            position: relative;
-            animation: nintendo-waddle 2s linear infinite;
-        }
-        
-        .sprite-goomba::before,
-        .sprite-goomba::after {
-            content: '';
-            position: absolute;
-            width: 5px;
-            height: 7px;
-            background: #000;
-            top: 10px;
-        }
-        
-        .sprite-goomba::before {
-            left: 7px;
-        }
-        
-        .sprite-goomba::after {
-            right: 7px;
-        }
-        
-        /* Yoshi Sprite */
-        .sprite-yoshi {
-            background: transparent !important;
-            position: relative;
-            animation: nintendo-bounce 1.8s infinite;
-        }
-        
-        .sprite-yoshi::before {
-            display: none !important;
-        }
-        
-        /* Animations */
-        @keyframes nintendo-bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
-        }
-        
-        @keyframes nintendo-float {
-            0%, 100% { transform: translateY(0) rotate(0deg); }
-            25% { transform: translateY(-5px) rotate(5deg); }
-            75% { transform: translateY(5px) rotate(-5deg); }
-        }
-        
-        @keyframes nintendo-hop {
-            0%, 100% { transform: translateY(0) scaleY(1); }
-            50% { transform: translateY(-15px) scaleY(0.9); }
-        }
-        
-        @keyframes nintendo-pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.1); }
-        }
-        
-        @keyframes nintendo-spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        
-        @keyframes nintendo-rainbow {
-            0% { filter: hue-rotate(0deg); }
-            100% { filter: hue-rotate(360deg); }
-        }
-        
-        @keyframes nintendo-coin-spin {
-            0% { transform: rotateY(0deg); }
-            100% { transform: rotateY(360deg); }
-        }
-        
-        @keyframes nintendo-waddle {
-            0%, 100% { transform: translateX(0) rotate(-5deg); }
-            50% { transform: translateX(5px) rotate(5deg); }
-        }
-        
-        /* Path animations */
-        @keyframes nintendo-path-horizontal {
-            0% { left: -50px; }
-            100% { left: calc(100% + 50px); }
-        }
-        
-        @keyframes nintendo-path-vertical {
-            0% { top: -50px; }
-            100% { top: calc(100% + 50px); }
-        }
-        
-        @keyframes nintendo-path-diagonal {
-            0% { left: -50px; top: 20%; }
-            100% { left: calc(100% + 50px); top: 80%; }
-        }
-        
-        /* Apply path animations to sprites */
-        .path-horizontal {
-            animation: nintendo-path-horizontal 15s linear infinite;
-        }
-        
-        .path-vertical {
-            animation: nintendo-path-vertical 20s linear infinite;
-        }
-        
-        .path-diagonal {
-            animation: nintendo-path-diagonal 18s linear infinite;
-        }
-        
-        /* Nintendo-themed modifications when theme is active */
-        body.nintendo-theme .nineties-header {
-            border-color: #FFD700 !important;
-        }
-        
-        body.nintendo-theme .nineties-section {
-            background: linear-gradient(135deg, rgba(92, 148, 252, 0.3), rgba(200, 76, 12, 0.3)) !important;
-            border-color: #FFD700 !important;
-        }
-        
-        body.nintendo-theme .rainbow-text {
-            animation: nintendo-rainbow 2s linear infinite !important;
-        }
-    </style>
-
     <!-- Matrix Digital Rain Canvas -->
     <canvas id="matrix-canvas"></canvas>
     
     <script>
         // Vista is the default; an explicit theme link opens the requested version.
-        const themes = ['vista', 'xp', 'nintendo', 'matrix', 'hypercube', 'win98', 'win2100', 'macos', 'mac2010'];
+        const themes = ['vista', 'xp', 'matrix', 'hypercube', 'win98', 'win2100', 'macos', 'mac2010'];
         const requestedTheme = new URLSearchParams(window.location.search).get('theme');
         let currentTheme = themes.includes(requestedTheme) ? requestedTheme : 'vista';
         
         // Theme-specific text content
         const themeTexts = {
             nineties: {
-                marquee: ">>> Welcome to the Information Superhighway! <<< This site is best viewed in Netscape Navigator 4.0 or higher! >>> Don't forget to sign my guestbook! <<< Email me at griffin@cyberspace.net! :-) Try the Kirby sound test! >>> Totally radical coding since 1996! >>> ",
+                marquee: ">>> Welcome to the Information Superhighway! <<< This site is best viewed in Netscape Navigator 4.0 or higher! >>> Don't forget to sign my guestbook! <<< Email me at griffin@cyberspace.net! :-) >>> Totally radical coding since 1996! >>> ",
                 headerSubtitle: "Building Lune Synth & technology people can trust",
                 welcomeTitle: "WELCOME TO MY HOMEPAGE!",
                 welcomeGreeting: "Hey there, cyber-surfer! =)",
@@ -2420,26 +1048,6 @@
                 linksTitle: "NETWORK ACCESS POINTS",
                 peopleSkills: "*** SOCIAL ENGINEERING PROTOCOLS ***",
                 achievement: "*** MISSION COMPLETE: ALL SYSTEMS OPERATIONAL ***"
-            },
-            nintendo: {
-                marquee: ">>> Welcome to the Information Superhighway! <<< Best viewed in Netscape Navigator 4.0 or higher! >>> Don't forget to sign my guestbook! <<< Try the Kirby sound test! >>> A little Dream Land for the road! >>> ",
-                headerSubtitle: "Building Lune Synth: learn from every step",
-                welcomeTitle: "WELCOME TO MY HOMEPAGE!",
-                welcomeGreeting: "Hey there, cyber-surfer! =)",
-                welcomeIntro1: "I build Lune Synth at Coherascent Labs: an app",
-                welcomeIntro2: "that scans handwritten work and catches missed steps.",
-                welcomeIntro3: "Honest feedback helps learners know what to try next.",
-                welcomeBody1: "Outside work, I care about mental and physical health,",
-                welcomeBody2: "and you can usually find me on mountain trails or lifting.",
-                welcomeBody3: "Mind AND body still matter, even in Dream Land!",
-                welcomePress: "PRESS START TO BEGIN! CODING SINCE THE DIAL-UP DAYS!",
-                resumeTitle: "MY RESUME",
-                skillsTitle: "WHAT I KNOW",
-                projectsTitle: "COOL STUFF I MADE",
-                guestbookTitle: "SIGN MY GUESTBOOK!",
-                linksTitle: "FIND ME ON THE INFORMATION SUPERHIGHWAY!",
-                peopleSkills: "*** PEOPLE SKILLS ***",
-                achievement: "*** ALL PROJECTS 100% Y2K COMPLIANT! KIRBY APPROVED. ***"
             }
         };
         
@@ -2508,9 +1116,7 @@
                     'Communication', 'Presentations', 'Community building', 'Conversation'],
                 matrix: ['</> Web Interface Protocol', '[JS] Client-Side Execution', '~ Code Injection',
                     '{AI} Neural Network Access', '[DB] Data Vault Entry', '(*) Social Engineering',
-                    '[o] Information Broadcast', '^_^ Network Infiltration', ':-) Human Interface'],
-                nintendo: ['</> HTML/CSS', '[JS] JavaScript', '~ Python', '{AI} AI/ML', '[DB] Databases',
-                    '(*) Communication', '[o] Presentations', '^_^ Kirby-level Teamwork', ':-) Being Talkative']
+                    '[o] Information Broadcast', '^_^ Network Infiltration', ':-) Human Interface']
             };
             
             document.querySelectorAll('.skill-name').forEach((skillElement, index) => {
@@ -2521,7 +1127,7 @@
         }
         
         function initializeTheme() {
-            document.body.classList.remove('matrix-theme', 'nintendo-theme', 'vista-theme', 'xp-theme', 'hypercube-theme', 'win98-theme', 'win2100-theme', 'macos-theme', 'mac2010-theme');
+            document.body.classList.remove('matrix-theme', 'vista-theme', 'xp-theme', 'hypercube-theme', 'win98-theme', 'win2100-theme', 'macos-theme', 'mac2010-theme');
             stopMatrixRain();
             document.body.classList.add(`${currentTheme}-theme`);
             if (currentTheme === 'matrix') initMatrixRain();
@@ -2530,7 +1136,6 @@
 
         window.applyRetroTheme = function(theme) {
             if (!themes.includes(theme) || theme === currentTheme) return;
-            if (currentTheme === 'nintendo' || theme === 'nintendo') window.KirbySfx.play('switch');
             currentTheme = theme;
             initializeTheme();
         };
@@ -2593,110 +1198,7 @@
         // Initialize theme on page load
         document.addEventListener('DOMContentLoaded', function() {
             initializeTheme();
-            
-            // Add Nintendo theme-specific interactions and sound controls.
-            setupNintendoInteractions();
-            const soundToggle = document.getElementById('kirby-sfx-toggle');
-            soundToggle.checked = window.KirbySfx.enabled;
-            soundToggle.addEventListener('change', () => {
-                window.KirbySfx.enabled = soundToggle.checked;
-            });
-            document.getElementById('kirby-sfx-test').addEventListener('click', () => {
-                window.KirbySfx.play('abilityGain');
-            });
         });
-        
-        function setupNintendoInteractions() {
-            const lunaReveal = document.querySelector('.luna-kirby-promo summary');
-            lunaReveal?.addEventListener('click', () => {
-                if (!lunaReveal.parentElement.open && document.body.classList.contains('nintendo-theme')) {
-                    window.KirbySfx.play('pop');
-                }
-            });
-
-            // Each stage door is a real in-page portal.
-            document.querySelectorAll('.nineties-nav-table td a').forEach(door => {
-                door.addEventListener('click', function() {
-                    if (document.body.classList.contains('nintendo-theme')) {
-                        window.KirbySfx.play('enterDoor');
-                    }
-                });
-            });
-
-            document.querySelector('.nintendo-press-start')?.addEventListener('click', () => {
-                if (document.body.classList.contains('nintendo-theme')) window.KirbySfx.play('jump');
-            });
-
-            document.querySelectorAll('#nineties-projects td a').forEach(project => {
-                project.addEventListener('click', () => {
-                    if (document.body.classList.contains('nintendo-theme')) window.KirbySfx.play('treasure');
-                });
-            });
-
-            document.querySelectorAll('.webring-nav a').forEach(link => {
-                link.addEventListener('click', () => {
-                    if (document.body.classList.contains('nintendo-theme')) window.KirbySfx.play('menuSelect');
-                });
-            });
-            
-            // Add Kirby sound to people skills section
-            const peopleSkillsTitle = document.querySelector('.nintendo-people-skills');
-            if (peopleSkillsTitle) {
-                peopleSkillsTitle.addEventListener('click', function() {
-                    if (document.body.classList.contains('nintendo-theme')) {
-                        window.KirbySfx.play('pop');
-                    }
-                });
-            }
-            
-            // Add special click effects to Nintendo world titles
-            const worldTitles = document.querySelectorAll('.nintendo-world-title');
-            worldTitles.forEach(title => {
-                title.addEventListener('click', function() {
-                    if (document.body.classList.contains('nintendo-theme')) {
-                        // Create a temporary "1UP" effect
-                        const oneUp = document.createElement('div');
-                        oneUp.textContent = '1UP!';
-                        oneUp.style.position = 'absolute';
-                        oneUp.style.color = '#00A652';
-                        oneUp.style.fontWeight = 'bold';
-                        oneUp.style.fontSize = '16px';
-                        oneUp.style.pointerEvents = 'none';
-                        oneUp.style.zIndex = '1000';
-                        oneUp.style.animation = 'float-up 1s ease-out forwards';
-                        
-                        // Position near the clicked title
-                        const rect = title.getBoundingClientRect();
-                        oneUp.style.left = (rect.left + rect.width / 2) + 'px';
-                        oneUp.style.top = (rect.top - 10) + 'px';
-                        
-                        document.body.appendChild(oneUp);
-                        window.KirbySfx.play('starHit');
-                        window.KirbySfx.play('oneUp');
-                        
-                        // Remove after animation
-                        setTimeout(() => {
-                            if (oneUp.parentNode) {
-                                oneUp.parentNode.removeChild(oneUp);
-                            }
-                        }, 1000);
-                    }
-                });
-            });
-            
-            // Add CSS for float-up animation if not exists
-            if (!document.getElementById('nintendo-interactions-styles')) {
-                const style = document.createElement('style');
-                style.id = 'nintendo-interactions-styles';
-                style.textContent = `
-                    @keyframes float-up {
-                        0% { opacity: 1; transform: translateY(0px) scale(1); }
-                        100% { opacity: 0; transform: translateY(-50px) scale(1.2); }
-                    }
-                `;
-                document.head.appendChild(style);
-            }
-        }
         
         // Animate the visitor counter
         setInterval(() => {
@@ -2706,183 +1208,6 @@
             lastDigit.textContent = (currentValue + 1) % 10;
         }, 3000);
 
-        // Nintendo Sprite System for Nintendo Theme
-        function initNintendoSprites() {
-            if (currentTheme !== 'nintendo') return;
-            
-            const container = document.getElementById('nintendo-sprites-container');
-            if (!container) return;
-            
-            // Clear existing sprites
-            container.innerHTML = '';
-            
-            // Sprite types and their properties
-            const sprites = [
-                { class: 'sprite-mario', count: 2, paths: ['path-horizontal'] },
-                { class: 'sprite-luigi', count: 1, paths: ['path-diagonal'] },
-                { class: 'sprite-kirby', count: 2, paths: ['path-horizontal', 'path-vertical'] },
-                { class: 'sprite-pikachu', count: 2, paths: ['path-horizontal'] },
-                { class: 'sprite-mushroom', count: 3, paths: ['path-horizontal'] },
-                { class: 'sprite-star', count: 2, paths: ['path-diagonal'] },
-                { class: 'sprite-question-block', count: 4, paths: [] }, // Static blocks
-                { class: 'sprite-coin', count: 5, paths: ['path-horizontal', 'path-vertical'] },
-                { class: 'sprite-goomba', count: 2, paths: ['path-horizontal'] },
-                { class: 'sprite-yoshi', count: 1, paths: ['path-diagonal'] }
-            ];
-            
-            // Create sprites
-            sprites.forEach(spriteType => {
-                for (let i = 0; i < spriteType.count; i++) {
-                    const sprite = document.createElement('div');
-                    sprite.className = `nintendo-sprite ${spriteType.class}`;
-                    
-                    // Add path animation if specified
-                    if (spriteType.paths.length > 0) {
-                        const randomPath = spriteType.paths[Math.floor(Math.random() * spriteType.paths.length)];
-                        sprite.classList.add(randomPath);
-                        
-                        // Set random starting position
-                        sprite.style.animationDelay = `${Math.random() * 10}s`;
-                        
-                        // Random vertical position for horizontal paths
-                        if (randomPath === 'path-horizontal') {
-                            sprite.style.top = `${Math.random() * 80 + 10}%`;
-                        }
-                        // Random horizontal position for vertical paths
-                        else if (randomPath === 'path-vertical') {
-                            sprite.style.left = `${Math.random() * 80 + 10}%`;
-                        }
-                    } else {
-                        // Static positioning for blocks
-                        sprite.style.position = 'fixed';
-                        sprite.style.left = `${Math.random() * 90 + 5}%`;
-                        sprite.style.top = `${Math.random() * 80 + 10}%`;
-                    }
-                    
-                    container.appendChild(sprite);
-                }
-            });
-            
-            // Add special effects
-            addNintendoEffects();
-        }
-        
-        function addNintendoEffects() {
-            // Add coin counter
-            const coinCounter = document.createElement('div');
-            coinCounter.style.cssText = `
-                position: fixed;
-                top: 20px;
-                left: 20px;
-                z-index: 200;
-                background: rgba(0, 0, 0, 0.7);
-                color: #FFD700;
-                padding: 10px;
-                border-radius: 10px;
-                font-family: 'Courier New', monospace;
-                font-size: 20px;
-                font-weight: bold;
-                border: 3px solid #FFD700;
-            `;
-            coinCounter.innerHTML = '🪙 x 000';
-            coinCounter.id = 'nintendo-coin-counter';
-            document.body.appendChild(coinCounter);
-            
-            // Animate coin counter
-            let coinCount = 0;
-            setInterval(() => {
-                coinCount = (coinCount + 1) % 1000;
-                coinCounter.innerHTML = `🪙 x ${String(coinCount).padStart(3, '0')}`;
-            }, 2000);
-            
-            // Add sound effect placeholders (visual feedback)
-            document.addEventListener('click', (e) => {
-                if (currentTheme !== 'nintendo') return;
-                
-                // Create visual "pop" effect
-                const pop = document.createElement('div');
-                pop.style.cssText = `
-                    position: fixed;
-                    left: ${e.clientX - 15}px;
-                    top: ${e.clientY - 15}px;
-                    width: 30px;
-                    height: 30px;
-                    background: radial-gradient(circle, #FFD700, transparent);
-                    border-radius: 50%;
-                    pointer-events: none;
-                    z-index: 1000;
-                    animation: pop-effect 0.5s ease-out forwards;
-                `;
-                document.body.appendChild(pop);
-                setTimeout(() => pop.remove(), 500);
-            });
-            
-            // Add pop effect animation
-            if (!document.getElementById('nintendo-pop-style')) {
-                const style = document.createElement('style');
-                style.id = 'nintendo-pop-style';
-                style.textContent = `
-                    @keyframes pop-effect {
-                        0% { transform: scale(0); opacity: 1; }
-                        100% { transform: scale(3); opacity: 0; }
-                    }
-                `;
-                document.head.appendChild(style);
-            }
-        }
-        
-        // Clean up Nintendo sprites when switching themes
-        function cleanupNintendoSprites() {
-            // Clean up header sprites
-            if (window.nintendoHeaderSprites) {
-                window.nintendoHeaderSprites.cleanup();
-                window.nintendoHeaderSprites = null;
-            }
-            
-            // Clean up any sprite systems
-            if (window.nintendoSpriteSystem) {
-                window.nintendoSpriteSystem.cleanup();
-                window.nintendoSpriteSystem = null;
-            }
-            
-            // Clean up old system
-            const container = document.getElementById('nintendo-sprites-container');
-            if (container) container.innerHTML = '';
-            
-            const coinCounter = document.getElementById('nintendo-coin-counter');
-            if (coinCounter) coinCounter.remove();
-        }
-        
-        // Hook into theme switching
-        const originalUpdateThemeText = updateThemeText;
-        updateThemeText = function() {
-            originalUpdateThemeText();
-            
-            // Clean up previous Nintendo sprites
-            cleanupNintendoSprites();
-            
-            // Initialize Nintendo header sprites if Nintendo theme is active
-            if (currentTheme === 'nintendo') {
-                setTimeout(() => {
-                    if (window.NintendoHeaderSprites) {
-                        const headerSprites = new window.NintendoHeaderSprites();
-                        headerSprites.init();
-                        window.nintendoHeaderSprites = headerSprites;
-                    }
-                }, 100);
-            }
-        };
-        
-        // Initialize sprites if starting with Nintendo theme
-        if (currentTheme === 'nintendo') {
-            setTimeout(() => {
-                if (window.NintendoHeaderSprites) {
-                    const headerSprites = new window.NintendoHeaderSprites();
-                    headerSprites.init();
-                    window.nintendoHeaderSprites = headerSprites;
-                }
-            }, 500);
-        }
     </script>
 </body>
 </html>

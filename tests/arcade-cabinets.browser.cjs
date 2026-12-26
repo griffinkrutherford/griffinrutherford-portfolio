@@ -12,7 +12,7 @@ const fs=require('node:fs'),path=require('node:path');
  const errors=[];
  const open=async({setup,block,...options}={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
-  page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack||`${e.name}: ${e.message} (no stack) at ${page.url()}`);}); // those two read the storage unguarded, which has nothing to do with the arcade
+  page.on('pageerror',e=>{if(!/js\/script\.js/.test(e.stack))errors.push(e.stack||`${e.name}: ${e.message} (no stack) at ${page.url()}`);}); // this one reads the storage unguarded, which has nothing to do with the arcade
   page.on('console',m=>{if(m.type()==='error'&&!/net::ERR_FAILED|Failed to load resource|due to access control|requestStorageAccess/.test(m.text()))errors.push(m.text());});
   await page.route('**/*',r=>{const url=r.request().url();if(/images\/arcade\//.test(url))asked.push(url);if(block?.test(url))return r.fulfill({status:404,body:''});return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});
   if(setup)await page.addInitScript(setup);

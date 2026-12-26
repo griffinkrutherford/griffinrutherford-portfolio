@@ -460,9 +460,11 @@ window.ShooterMenu = (() => {
     /* ---------- More ---------- */
 
     const extras = m => m.items.map(item => item.act).filter(act => act !== 'title');
+    /* The longer the list, the smaller the wheel above it. */
+    const listTop = m => Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24));
     const more = {
-        place: m => place(m, {...column(m, extras(m), 48, Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24)), 24), title: backBox(m)}),
-        draw(pen, m) { night(pen, m); wheel(pen, MID, 70, 46, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 70, 47, SUN); choices(pen, m, extras(m)); back(pen, m); }
+        place: m => place(m, {...column(m, extras(m), 48, listTop(m), 24), title: backBox(m)}),
+        draw(pen, m) { const r = Math.max(20, Math.min(46, (listTop(m) - 30) >> 1)); night(pen, m); wheel(pen, MID, 24 + r, r, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 24 + r, r + 1, SUN); choices(pen, m, extras(m)); back(pen, m); }
     };
 
     /* ---------- Sound: two channels of the ship's mixing desk ---------- */

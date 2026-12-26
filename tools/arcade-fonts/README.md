@@ -4,8 +4,8 @@ Two pixel faces, drawn for this site and for nothing else:
 
 | Face | Game | Idea |
 | --- | --- | --- |
-| `facet.txt`, "Arcade Facet" | Kaleidovoid | Cut glass: light from the left, so left edges are two dots thick and right edges one; round letters are cut like stones; cross bars float free of the stem |
-| `signpost.txt`, "Arcade Signpost" | aMAZEment | A street sign cut by hand: heavy feet, slabs, the A a gable and the M two gate posts, as in the game's name |
+| `facet.txt`, "Arcade Facet" | Kaleidovoid | Cut glass: round letters are cut like stones, bowls come to a point, bars float free of the stem; the A is the ship with its flame |
+| `signpost.txt`, "Arcade Signpost" | aMAZEment | Painted wood on a street corner: thick slabs above and below, thinner stems between them; the A is a gable with a lit window |
 
 Every letter is 8 x 8 dots, `#` for ink, and as wide and as high as the letters these replaced, so no screen moves. At 8, 16 or 24 device pixels a dot is a whole pixel; use no size in between.
 

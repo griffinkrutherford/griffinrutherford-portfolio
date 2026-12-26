@@ -28,6 +28,12 @@ function again(difficulty, seed, only, secs, hand = () => {}) {
 for (const only of ['drain', 'gates', 'lamp', 'scrawl']) test(`${only}: whoever reads the marks is never hit, whoever stays where they are is`, () => {
     for (const difficulty of LEVELS) { for (const seed of [1, 2, 3, 4, 5, 6]) assert.equal(again(difficulty, seed, only, 60), 0, `${difficulty}, seed ${seed}`); let hits = 0; for (const seed of [1, 2, 3]) hits += again(difficulty, seed, only, 45, input => { input.move = input.climb = 0; }); assert(hits > 0, `${difficulty}: it asks for nothing`); }
 });
+test('scrawl: what will follow is to be seen where it starts from the first moment, and is as large as it hits', () => {
+    for (const [level, difficulty] of LEVELS.entries()) { let act = null, went = 0, warned = 0; fly(difficulty, 5, g => {
+        const s = g.boss.wake, o = s?.acts.find(q => q.id === 'scrawl'), v = s?.scrawl; if (!o || !v) return; if (o !== act) { act = o; assert(o.t < .02 && Math.hypot(v.from.x - g.ship.x, v.from.y - g.ship.y) < 3, 'it waits where the ship was'); assert(Math.abs(s.calls.at(-1).seconds - v.late) < .001 && s.calls.at(-1).id === 'scrawl', 'it is heard for as long as it winds itself up'); }
+        const hot = s.areas.filter(q => q.hot === 'scrawl'); assert.equal(hot.length, v.heads.length); for (const [i, q] of hot.entries()) assert(q.r === v.r && q.x === v.heads[i].x && q.y === v.heads[i].y); if (v.now < v.late) assert.equal(hot.length, 0); else went++; if (v.soon < .5) warned++;
+    }, 'scrawl'); assert(went > 100, difficulty); }
+});
 test('every act is met before any comes again', () => {
     for (const difficulty of LEVELS) for (const seed of [1, 2, 3]) { const order = []; let was = null; fly(difficulty, seed, g => { const o = g.boss.wake?.acts[0]; if (o && o !== was) order.push(o.id); was = o; }); const first = order.slice(0, KEYS.length); assert.equal(new Set(first).size, first.length, first.join()); }
 });

@@ -1252,8 +1252,9 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         game.waiting = !!place && !packs.ready(place); if (!game.waiting) return;
         packs.fetch(place).catch(() => {}); if (game.state === 'clear' && game.timer < -PATIENCE) { game.closed = true; game.waiting = false; }
     }
+    const timed = {game: null, world: null};
     function tick(steps, time) {
-        if (state !== 'playing') { sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
+        if (state !== 'playing') { timed.game = null; sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -1262,7 +1263,10 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         input.exact = held.exact || held.two || padNow[1]; // slow and exact, where the stage allows it
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id; ahead();
+        // The beat that is heard at the end of this frame, if the music has been told about this very game and world.
+        const pulse = sound.muted || timed.game !== game || timed.world !== game.world ? null : sound.music?.pulse ?? null;
         for (let i = 0; i < steps; i++) {
+            input.pulse = pulse === null || timed.world !== game.world ? null : pulse - (steps - 1 - i) * STEP * game.bpm / 60;
             const share = Math.min(1 / (steps - i), input.reach / (Math.hypot(drag, lift) || 1)), part = drag * share; // all of it within this frame
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
@@ -1291,7 +1295,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         game.drain();
         if (game.state === 'credits') { rollCredits(steps, time); return; }
         dress(); if (game.boss.last || game.boss.wake || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
-        sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
+        sound.music?.sync(game.beat, game.bpm, !sound.muted); timed.game = game; timed.world = game.world; sound.hear(game);
         view.step(steps * STEP, game); view.draw(game, time);
         if (game.state === 'over' || game.state === 'done') finish(); // done: only a trial fight stops after its stage
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }

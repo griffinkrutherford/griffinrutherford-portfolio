@@ -601,7 +601,7 @@
             for (const s of g.shots) if (s.on && !s.loose && s.volley !== seen) { seen = s.volley; live++; }
             const {many, cool, echo} = powers.now();
             if (live >= many * ship.ships + (echo ? 5 * echo.n : 0)) return;
-            const part = g.beat % 1, off = Math.min(part, 1 - part) * 60 / g.bpm, beat = tap && !!g.rules.beat && off < .085;
+            const heard = api.hands?.pulse ?? g.beat, part = heard % 1, off = Math.min(part, 1 - part) * 60 / g.bpm, beat = tap && !!g.rules.beat && off < .085;
             volley++;
             for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships >> 1)) * WING, ship.y, beat, volley, i === ship.ships >> 1, i === ship.ships >> 1 ? 1 : .6);
             for (let i = 0; i < ship.ships; i++) if (i !== ship.ships >> 1) flank.fire(flank.wingAt(i), ship.x + (i - (ship.ships >> 1)) * WING, ship.y, beat, volley);
@@ -794,12 +794,19 @@
             begin(g.highRoad ? next.high : next.low);
         }
 
+        /* Music never changes its speed to keep up with the game, so the game keeps time with the music. `pulse` is the beat that is heard. Whole beats that
+           were lost while the page stood still are made up at once, which nothing shows; the rest is caught up with, an eighth faster or slower at most.
+           The game is never taken back: a music that is whole beats behind is met on its nearest beat. */
+        function listen(pulse, before) {
+            const lost = pulse - g.beat, whole = Math.abs(lost) > .75 ? Math.round(lost) : 0, most = STEP * g.bpm / 60 / 8, made = Math.max(0, whole);
+            g.beat += made + Math.max(-most, Math.min(most, (lost - whole) * .05)); return before + made;
+        }
         g.step = input => {
             if (g.state === 'over' || g.state === 'ending' || g.state === 'done') return;
-            const dt = STEP, before = g.beat;
+            const dt = STEP; let before = g.beat;
             if (boss.on && boss.off) input = NO_HANDS; // the set is off: nothing that is pressed does anything
             api.hands = input;
-            g.time += dt; g.beat += dt * g.bpm / 60; g.scroll += g.scrollSpeed * dt; dream.flow(dt);
+            g.time += dt; g.beat += dt * g.bpm / 60; if (input.pulse != null) before = listen(input.pulse, before); g.scroll += g.scrollSpeed * dt; dream.flow(dt);
             halfBeat = Math.floor(g.beat * 2) !== Math.floor(before * 2);
             if (g.state === 'credits') { movePlayer(input, dt); moveShots(dt); return; }
             if (g.state === 'ready') { g.timer -= dt; movePlayer(input, dt); moveItems(dt); dream.idle(dt); if (g.timer <= 0) g.state = 'play'; return; }

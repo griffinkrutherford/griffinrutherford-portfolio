@@ -121,7 +121,10 @@ const fs=require('node:fs');
     await page.locator('.kv-screen [data-act="more"]').tap();await page.locator('.kv-screen [data-act="warning"]').tap();await up(true);await back();await up(false);await page.waitForSelector('.kv-dialog[open][data-state="more"]');await wait(100);assert.equal(await mark(),true);
     await back();await page.waitForSelector('.kv-dialog[open][data-state="title"]');
    }else{await page.locator('.maze-screens [data-act="play"]').tap();await page.waitForSelector('.maze-dialog[data-state="playing"]');await back();await page.waitForSelector('.maze-dialog[data-state="paused"]');}
-   await back();await page.waitForFunction(box=>!document.querySelector(box).open,box);await wait(200);assert.equal(page.url(),here);assert.equal(await mark(),false);await context.close();
+   // One more back asks before the game closes, back again keeps it open, as often as it is done; only Exit closes it.
+   for(let i=0;i<2;i++){await back();await page.waitForSelector('.arcade-leave[open]');await wait(200);assert.equal(await mark(),true);assert.equal(await page.locator(`${box}[open]`).count(),1);await back();await up(false);await wait(200);assert.equal(page.url(),here);assert.equal(await page.locator(`${box}[open]`).count(),1,'still in the game');assert.equal(await mark(),true,'the game has the gesture again');}
+   await back();await page.waitForSelector('.arcade-leave[open]');await wait(200);await page.locator('.arcade-leave [data-leave="go"]').tap();
+   await page.waitForFunction(box=>!document.querySelector(box).open,box);await wait(200);assert.equal(page.url(),here);assert.equal(await mark(),false);await context.close();
   }
   assert.deepEqual(errors,[]);console.log(`PASS (${tag})`);
  }finally{await browser?.close();}

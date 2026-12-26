@@ -147,7 +147,7 @@
     for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
     const VERSION = '50.4';
-    const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'second', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
+    const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'pixels', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'second', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [ // the first one is up until a visitor has chosen another
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270],
             view: {dialog: '.kv-dialog', panel: '.kv-panel', stage: '.kv-stage', side: '.kv-side', follow: true, sign: .55, whole: .72, crown: -.278, ticker: '.kv-hint', high: 480, reach: [.385, .36, .28], keep: .66, strip: 20,

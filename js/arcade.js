@@ -55,7 +55,7 @@
         let back = null, pause = null, going = false, wide = false, timer = 0;
         const mark = () => { if (!going && !history.state?.arcade) history.pushState({arcade: true}, ''); };
         const ask = () => { // only Android: iPhones have no full screen for a page, and iPads lay a button over it
-            if (!back || document.fullscreenElement || !/Android/.test(navigator.userAgent)) return;
+            if (!back || document.fullscreenElement || window.ArcadeApp?.installed || !/Android/.test(navigator.userAgent)) return;
             document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.(screen.orientation.type.split('-')[0])).catch(() => {});
         };
         window.addEventListener('popstate', () => {
@@ -144,7 +144,7 @@
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160],
             view: {dialog: '.maze-dialog', panel: '.maze-panel', stage: '.maze-stage', side: '.maze-hud', sign: .66, whole: .8, crown: -.206, grow: [-.1, .02, .36], reach: [.336, .262, .21], keep: .7, display: [-.25, -.2055, .5, .04],
                 keys: {pause: [-.158, .214, .1, .038], close: [.07, .214, .1, .038]}, buttons: {left: ['enter'], right: ['p', 'm']}}},
-    ];
+    ].filter(({id}) => (window.ArcadeApp?.game || id) === id); // an app of its own (js/arcade-app.js) has one game
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
     if (!card || !playButton) return;
@@ -357,6 +357,7 @@
     window.Arcade = {pixels, full, watchSize, tube,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
+        ready: () => load(current), // brings the files of the game that is up
         pick,
         letter,
         /* For start screens: arrows that close this game's dialog and open the next one's. */

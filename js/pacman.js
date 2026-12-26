@@ -1080,6 +1080,6 @@
         start() { opener = playButton; openGame('play'); }, levels(options) { opener = options ? playButton : levelsButton || playButton; openGame(options ? 'title' : 'levels', options); },
         stop() { if (gameOpen) ui.dialog.close(); }, close() { this.stop(); },
         attract(on = true) { demoWanted = !!on; updateDemo(); },
-        get open() { return gameOpen; }, get game() { return game; }
+        ready: loadExtras, get open() { return gameOpen; }, get game() { return game; }
     };
 })();

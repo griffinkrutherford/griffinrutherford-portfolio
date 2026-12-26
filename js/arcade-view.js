@@ -13,7 +13,7 @@
  */
 window.ArcadeView = (() => {
     'use strict';
-    const VERSION = '3', KEY = 'arcadeView';
+    const VERSION = '3', KEY = window.ArcadeApp ? 'arcadeViewApp' : 'arcadeView'; // an installed game begins without the machine, whatever was chosen on the site
     const calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const ICON = '<svg viewBox="0 0 12 12" width="24" height="24" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 0h8v2H2zM1 2h2v10H1zM9 2h2v10H9zM3 6h6v1H3zM3 9h6v3H3zM4 3h4v2H4z" fill="currentColor"/></svg>';
     const NAMES = {cabinet: 'In the cabinet', standard: 'Full screen'}, booths = new Map();

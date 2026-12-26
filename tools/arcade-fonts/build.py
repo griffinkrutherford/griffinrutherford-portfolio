@@ -18,7 +18,8 @@ from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / 'fonts' / 'arcade'
-FACES = {'facet': 'Arcade Facet', 'signpost': 'Arcade Signpost'}
+FACES = {'facet': 'Arcade Facet', 'signpost': 'Arcade Signpost', 'facet-text': 'Arcade Facet Text'}
+NATURAL = {'facet-text': 'facet'}  # letters as wide as they are drawn, ten rows high; signs that are not in its table come from the other
 SHEET = HERE.parent.parent / 'css' / 'arcade-fonts.css'
 DOT, EM = 125, 1000
 SAME = {'\u00a0': ' ', '\u00ad': '-', '\u2010': '-', '\u2011': '-', '\u2212': '-', '\u2044': '/', '\u2715': '×'}
@@ -30,21 +31,31 @@ PLAIN = {'acute': 'aeiou', 'grave': 'aeiou', 'round': 'aeiou', 'dots': 'aeiou', 
 def read(name):
     """{letter: its eight rows}"""
     lines = [line for line in (HERE / f'{name}.txt').read_text(encoding='utf8').split('\n') if line and not line.startswith(';;')]
-    letters = {}
-    for at in range(0, len(lines), 9):
-        names, rows = lines[at].split(), [line.split() for line in lines[at + 1:at + 9]]
+    letters, high = {}, 10 if name in NATURAL else 8
+    for at in range(0, len(lines), high + 1):
+        names, rows = lines[at].split(), [line.split() for line in lines[at + 1:at + 1 + high]]
         for i, letter in enumerate(names):
             drawn = [row[i] for row in rows]
             if letter in letters or len(letter) != 1 or any(len(row) != 8 or set(row) - {'.', '#'} for row in drawn):
-                raise SystemExit(f'{name}.txt: {letter!r} is drawn twice or not in 8 x 8 dots')
+                raise SystemExit(f'{name}.txt: {letter!r} is drawn twice or not in 8 x {high} dots')
             letters[letter] = drawn
     letters[' '] = ['........'] * 8
+    if name in NATURAL:
+        for letter, drawn in read(NATURAL[name]).items():
+            if letter not in 'áéíóúàèìòùâêîôûäëïöüãñõ' and letter not in SAME:
+                letters.setdefault(letter, drawn)
     for letter, like in SAME.items():
         letters.setdefault(letter, letters[like])
     for mark, whole in MARKED.items():
         for letter, plain in zip(whole, PLAIN[mark]):
             letters.setdefault(letter, [*MARKS[mark], *letters[plain][2:]])
     return letters
+
+
+def width(letters, letter):
+    """In a face of natural widths: the drawing and one empty column. Figures are equally wide, so that a number does not move while it counts."""
+    wide = lambda one: max((x for row in letters[one] for x, dot in enumerate(row) if dot == '#'), default=2) + 2
+    return max(map(wide, '0123456789')) if letter in '0123456789' else min(8, wide(letter))
 
 
 def outline(rows):
@@ -96,11 +107,12 @@ def build(name, family):
     font.setupCharacterMap({ord(letter): glyph for letter, glyph in named.items()})
     shapes = {'.notdef': box.glyph(), **{named[letter]: outline(rows) for letter, rows in letters.items()}}
     font.setupGlyf(shapes)
-    font.setupHorizontalMetrics({glyph: (EM, getattr(shapes[glyph], 'xMin', 0) or 0) for glyph in order})
+    wide = {named[letter]: DOT * width(letters, letter) for letter in letters} if name in NATURAL else {}
+    font.setupHorizontalMetrics({glyph: (wide.get(glyph, EM), getattr(shapes[glyph], 'xMin', 0) or 0) for glyph in order})
     font.setupHorizontalHeader(ascent=EM, descent=0)
     font.setupNameTable({'familyName': family, 'styleName': 'Regular', 'uniqueFontIdentifier': f'{family} 1', 'fullName': family, 'psName': family.replace(' ', ''), 'version': 'Version 1.000', 'copyright': 'Drawn for griffinrutherford.com'})
-    font.setupOS2(version=4, sTypoAscender=EM, sTypoDescender=0, sTypoLineGap=0, usWinAscent=EM, usWinDescent=0, sxHeight=750, sCapHeight=EM, fsSelection=192)
-    font.setupPost(isFixedPitch=1)
+    font.setupOS2(version=4, sTypoAscender=EM, sTypoDescender=0, sTypoLineGap=0, usWinAscent=EM, usWinDescent=2 * DOT if name in NATURAL else 0, sxHeight=750, sCapHeight=EM, fsSelection=192)
+    font.setupPost(isFixedPitch=int(name not in NATURAL))
     font.font['head'].created = font.font['head'].modified = 3849120000  # the same letters give the same file
     font.font.recalcTimestamp = False
     return font.font

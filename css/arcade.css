@@ -3,9 +3,9 @@
 .arcade-bar .arcade-arrow { min-width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
 .arcade-arrow.is-next svg { transform: scaleX(-1); }
 /* Each game speaks in its own letters (css/arcade-fonts.css): aMAZEment in Signpost, which css/pacman.css sets for everything, Kaleidovoid in Facet. */
-[data-game="shooter"], [data-cabinet="shooter"], .kv-dialog { --pixel-font: 'Arcade Facet', 'Courier New', monospace; }
-[data-game="maze"] { --pixel-font: 'Arcade Signpost', 'Courier New', monospace; }
-.arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--pixel-font); color: #fff; }
+[data-game="shooter"], [data-cabinet="shooter"], .kv-dialog { --pixel-font: 'Arcade Facet', 'Courier New', monospace; --body-font: 'Arcade Facet Text', 'Courier New', monospace; } /* headings, buttons and scores; longer texts, notes and codes */
+[data-game="maze"] { --pixel-font: 'Arcade Signpost', 'Courier New', monospace; --body-font: var(--pixel-font); }
+.arcade-name { display: grid; gap: 5px; justify-items: center; min-width: 0; text-align: center; font-family: var(--body-font); color: #fff; }
 .arcade-name strong { font: 400 16px/1.1 var(--pixel-font); text-transform: uppercase; }
 [data-game="maze"] .arcade-name strong { text-transform: none; } /* aMAZEment is written the way it is meant */
 strong.is-sign, .kv-logo.is-sign { width: calc(var(--dot) * var(--dots-wide)); height: calc(var(--dot) * var(--dots-high)); max-width: 100%; overflow: hidden; color: transparent; text-shadow: none; background: center / calc(var(--dot) * var(--dots-wide)) calc(var(--dot) * var(--dots-high)) no-repeat; image-rendering: pixelated; }

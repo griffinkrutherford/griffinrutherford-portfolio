@@ -40,7 +40,8 @@
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], dither = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16;
     const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const FACES = {maze: 'Arcade Signpost', shooter: 'Arcade Facet'}; // each game's own letters, drawn in tools/arcade-fonts
-    for (const face of typeof document === 'object' && document.fonts ? Object.values(FACES) : []) document.fonts.load(`8px '${face}'`).catch(() => {});
+    const SMALL = {'Arcade Facet': 'Arcade Facet Text'}; // longer texts, notes and codes; its letters have natural widths
+    for (const face of typeof document === 'object' && document.fonts ? [...Object.values(FACES), ...Object.values(SMALL)] : []) document.fonts.load(`8px '${face}'`).catch(() => {});
     const glyphs = new Map();
     /* The font's own pixels, on or off, and two rows below the line: the browser would smooth their edges. */
     function glyph(letter, face) {
@@ -54,10 +55,20 @@
         return runs;
     }
 
+    /* How far it is to the next letter: 8 pixels, or less in a face of natural widths. Until the font is there it is 8. */
+    const steps = new Map(), plain = new Set(Object.values(FACES)), ruler = () => rule || (rule = canvas(1, 1).getContext('2d')); let rule = null;
+    function step(letter, face) {
+        if (plain.has(face)) return 8;
+        const key = `${face} ${letter}`, FACE = `8px '${face}'`; if (steps.has(key)) return steps.get(key);
+        if (!document.fonts.check(FACE)) return 8;
+        ruler().font = FACE; const wide = Math.max(1, Math.min(8, Math.round(ruler().measureText(letter).width))); steps.set(key, wide); return wide;
+    }
+    const small = face => SMALL[face] || face, span = (text, face = FACES.maze) => [...String(text)].reduce((sum, letter) => sum + step(letter, face), 0);
+
     /* Whole words in rows of at most `wide` pixels. */
-    function fold(text, wide) {
+    function fold(text, wide, face = FACES.maze) {
         const rows = [''];
-        for (const word of String(text).trim().split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
+        for (const word of String(text).trim().split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (span(next, face) > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
         return rows;
     }
 
@@ -69,11 +80,11 @@
             box(x, y, w, h, colour) { ctx.fillStyle = colour; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
             put(picture, x, y) { ctx.drawImage(picture, Math.round(x), Math.round(y)); },
             center(picture, x, y) { ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2)); },
-            /* Capitals, 8 pixels each, or with `mixed` as they are written, for longer texts; `edge` draws a dark line around them so that they stay readable over any picture. */
-            text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false} = {}) {
-                const letters = [...(mixed ? String(text) : String(text).toUpperCase())], wide = letters.length * 8 * size - size;
+            /* Capitals, 8 pixels each, or with `mixed` as they are written, for longer texts; `body` sets them in the game's small letters, as `mixed` does; `edge` draws a dark line around them so that they stay readable over any picture. */
+            text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false, body = mixed} = {}) {
+                const letters = [...(mixed ? String(text) : String(text).toUpperCase())], own = body ? small(face) : face, at = []; let end = 0; for (const l of letters) { at.push(end); end += step(l, own); } const wide = end * size - size;
                 x = Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x); y = Math.round(y);
-                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l, face)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
+                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l, own)) ctx.fillRect(x + dx + (at[i] + gx) * size, y + dy + gy * size, w * size, size); }); };
                 if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) run(dx * size, dy * size, edge);
                 run(0, 0, colour);
                 return wide;
@@ -83,7 +94,7 @@
             /* Whole words in lines of at most `wide` pixels; returns the height used. */
             lines(text, x, y, wide, colour, more = {}) {
                 const gap = more.gap || 12; let used = 0;
-                for (const row of fold(text, wide)) { this.text(row, x, y + used, colour, more); used += gap; }
+                for (const row of fold(text, wide, more.body || more.mixed ? small(face) : face)) { this.text(row, x, y + used, colour, more); used += gap; }
                 return used;
             },
             /* Darkens by leaving out pixels: 0 nothing, 1 everything. */
@@ -280,8 +291,8 @@
     const viewOf = item => item.el.dataset.viewChoice || '', viewWords = item => { const words = item.text.split(' '); return [words.slice(0, -1).join(' '), words.at(-1)]; };
     function drawView(pen, item, x, y, ink) {
         const rows = SIGNS[viewOf(item)], wide = rows[0].length; rows.forEach((row, j) => [...row].forEach((dot, i) => { if (dot === '#') pen.box(x + i, y + ((18 - rows.length) >> 1) + j, 1, 1, ink); }));
-        viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink));
+        viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink, {body: true}));
     }
 
-    return {FACES, create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
+    return {FACES, small, span, create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
 });

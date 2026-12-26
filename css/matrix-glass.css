@@ -5,7 +5,6 @@ body.matrix-theme {
     isolation: isolate;
 }
 body.matrix-theme .nineties-wrapper { position: relative; z-index: 1; overflow-x: clip; overflow-y: visible; }
-body.matrix-theme .kirby-sfx-settings { display: none; }
 body.matrix-theme .nineties-toggle-btn {
     background: rgba(0, 20, 9, .85);
     color: #baffd0;

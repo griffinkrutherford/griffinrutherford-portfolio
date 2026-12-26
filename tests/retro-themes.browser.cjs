@@ -24,7 +24,7 @@ const fs = require('node:fs');
         assert.equal(await toggle.locator('.theme-toggle-text').textContent(), 'Windows Vista Aero');
         await toggle.focus(); await page.keyboard.press('ArrowDown');
         assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-        assert.equal(await menu.getByRole('option').count(), 9);
+        assert.equal(await menu.getByRole('option').count(), 8);
         assert.equal(await page.evaluate(() => document.activeElement.dataset.theme), 'vista');
         assert(await menu.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)));
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
@@ -83,17 +83,14 @@ const fs = require('node:fs');
         await toggle.click(); await page.locator('h1').click();
         assert.equal(await menu.isVisible(), false);
 
-        // Leaving the desktop clears its transient UI; Matrix and Kirby clean up too.
+        // Leaving the desktop clears its transient UI; Matrix cleans up too.
         await skills.locator('.vista-window-minimize').click();
         await search.fill('no-such-project');
-        await select('nintendo');
-        assert(await page.locator('.kirby-showcase').isVisible());
+        await select('matrix');
         assert.equal(await page.locator('.vista-taskbar').isVisible(), false);
         assert.equal(await page.locator('.is-vista-minimized,.is-vista-maximized').count(), 0);
         assert.equal(await page.locator('[data-vista-project][hidden]').count(), 0);
-        await select('matrix');
         assert(await page.locator('#matrix-canvas').isVisible());
-        assert.equal(await page.locator('.kirby-showcase').isVisible(), false);
 
         assert.match(await toggle.locator('img').getAttribute('src'), /matrix.svg/);
         assert.match(await page.locator('link[rel="icon"]').getAttribute('href'), /matrix.svg/);
@@ -118,7 +115,6 @@ const fs = require('node:fs');
         await page.waitForTimeout(120); assert.equal(await rain(), stopped, 'motion preference can change while Matrix is selected');
         await select('xp');
         assert.equal(await page.locator('#matrix-canvas').isVisible(), false);
-        assert.equal(await page.locator('.kirby-showcase').isVisible(), false);
         await search.fill('');
         await select('vista');
         assert.match(await page.locator('.vista-globe').getAttribute('src'), /vista\/network.ico/);
@@ -126,7 +122,7 @@ const fs = require('node:fs');
 
         for (const width of [320, 390, 768, 1440]) {
             await page.setViewportSize({ width, height: 1000 });
-            for (const theme of ['vista', 'xp', 'win98', 'nintendo', 'matrix', 'hypercube', 'win2100']) {
+            for (const theme of ['vista', 'xp', 'win98', 'matrix', 'hypercube', 'win2100']) {
                 await select(theme);
                 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${theme} fits ${width}px`);
                 if (theme === 'matrix') assert.equal(await page.locator('.nineties-wrapper').evaluate(el => el.scrollLeft), 0, 'theme changes do not leave a hidden horizontal pan');
@@ -150,7 +146,12 @@ const fs = require('node:fs');
         }
         await page.reload();
         assert.equal(await page.locator('body.vista-theme').count(), 1);
+        // A bookmark to a theme that no longer exists opens the default without an error.
+        const gone = new URL(page.url()); gone.searchParams.set('theme', 'a-retired-theme');
+        await page.goto(gone.href, { waitUntil: 'load' });
+        assert.equal(await page.locator('body.vista-theme').count(), 1);
+        assert.equal(await toggle.locator('.theme-toggle-text').textContent(), 'Windows Vista Aero');
         assert.deepEqual(errors, []);
-        console.log('PASS: nine-theme picker and favicons, authentic XP assets and Start states, desktop controls/search, transparent Matrix layers and rain motion, cleanup, keyboard navigation, and 320–1440px layouts.');
+        console.log('PASS: eight-theme picker and favicons, authentic XP assets and Start states, desktop controls/search, transparent Matrix layers and rain motion, cleanup, keyboard navigation, and 320–1440px layouts.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

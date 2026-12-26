@@ -12,7 +12,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),throughWarning=
  const GAMES={maze:{dialog:'.maze-dialog',play:'.maze-screens [data-act="play"]'},shooter:{dialog:'.kv-dialog',play:'.kv-screen [data-act="play"]'}},errors=[];
  const one=async(game,hand)=>{
   const finger=hand==='finger',context=await browser.newContext(finger?{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true}:{viewport:{width:1440,height:900}}),page=await context.newPage(),{dialog}=GAMES[game];
-  await throughWarning(page);page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack);});await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
+  await throughWarning(page);page.on('pageerror',e=>{if(!/js\/script\.js/.test(e.stack))errors.push(e.stack);});await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
   await page.addInitScript(([g,v,pad])=>{localStorage.setItem('arcadeGame',g);localStorage.setItem('arcadeView',v);localStorage.setItem('mazeMuted','true');
    if(pad){const stick={connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};window.standIn=stick;Object.defineProperty(navigator,'getGamepads',{value:()=>[stick]});addEventListener('load',()=>setInterval(()=>dispatchEvent(new Event('gamepadconnected')),500));}},[game,way,hand==='pad']);
   await page.goto(new URL('index.html',root).href);await page.waitForFunction(()=>window.MazeGame&&window.Arcade&&window.ArcadeView);

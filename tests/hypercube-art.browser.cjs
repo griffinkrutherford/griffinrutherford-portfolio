@@ -42,10 +42,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   await page.setViewportSize({width:844,height:390});await opener.click();assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight));
   await page.locator('button[data-hyper-wallpaper="void"]').click();await page.screenshot({path:`${out}/hypercube-art-landscape.png`});
   await page.evaluate(()=>window.applyRetroTheme('vista'));assert.equal(await dialog.isVisible(),false,'theme switch closes Personalization');
-  // Actual resume text has one source, while all seven views get their own presentation.
+  // Actual resume text has one source, while all six views get their own presentation.
   const content=page.locator('#nineties-resume'),cards=page.locator('.experience-collection');
   const canonical=await cards.innerText();
-  for(const theme of ['vista','xp','win98','win2100','hypercube','nintendo','matrix','vista']){
+  for(const theme of ['vista','xp','win98','win2100','hypercube','matrix','vista']){
    await choose(theme);
    if(theme==='matrix'){
     assert(await page.locator('.matrix-experience').isVisible());assert.equal(await cards.isVisible(),false);
@@ -56,7 +56,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
     assert.equal(await page.locator('.experience-card').count(),8);assert.doesNotMatch(await content.innerText(),/[┌┐└┘│─]/);
     await page.locator('.experience-group').last().scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>[...document.querySelectorAll('.experience-icon')].every(im=>im.complete&&im.naturalWidth>0));
-    const family=theme==='hypercube'?'hypercube/art/':theme==='win2100'?'win2100/art/':theme==='nintendo'?'sprites/nintendo/kirby/super-star/':`${theme}/`;
+    const family=theme==='hypercube'?'hypercube/art/':theme==='win2100'?'win2100/art/':`${theme}/`;
     assert(await page.locator('.experience-icon').evaluateAll((images,path)=>images.every(im=>im.src.includes(`images/${path}`)),family));
     assert.doesNotMatch(await page.locator('.experience-description').first().evaluate(el=>getComputedStyle(el).fontFamily.split(',')[0]),/Courier|Consolas/);
     if(['vista','xp','win98','win2100'].includes(theme)){

@@ -14,7 +14,7 @@ const fs=require('node:fs');
   const select=async theme=>{await page.locator('#theme-toggle').click();await page.locator(`[data-theme="${theme}"]`).click();await page.waitForFunction(theme=>document.body.classList.contains(`${theme}-theme`),theme);};
   for(const theme of ['macos','mac2010']){
    await page.goto(`${root}?theme=${theme}`);
-   assert.equal(await page.locator('.theme-option').count(),9);
+   assert.equal(await page.locator('.theme-option').count(),8);
    assert(await page.locator('.mac-menubar').isVisible());assert(await page.locator('.mac-dock').isVisible());
    assert.equal(await page.locator('.vista-taskbar').isVisible(),false);
    assert.equal(await page.locator('.vista-hero').isVisible(),false);
@@ -70,7 +70,7 @@ const fs=require('node:fs');
    await skills.locator('.mac-window-close').click();await select('vista');assert.equal(await page.locator('.is-mac-closed').count(),0);
    assert.equal(await page.locator('.mac-dock').isVisible(),false);assert(await page.locator('.vista-taskbar').isVisible());
    assert.equal(await page.locator('.mac-window-close:visible').count(),0);assert(await skills.isVisible());
-   for(const other of ['matrix','nintendo','hypercube','xp','win98','win2100',theme]){await select(other);assert.equal(await page.locator('#mac-desktop-menu').isVisible(),false);}
+   for(const other of ['matrix','hypercube','xp','win98','win2100',theme]){await select(other);assert.equal(await page.locator('#mac-desktop-menu').isVisible(),false);}
   }
   assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);assert.deepEqual(generatedRequests,[],'Mac themes never request generated artwork');
   console.log('PASS: both Mac themes, authentic Apple Finder icons/wallpapers and sourced local assets, nine-theme selection, menu keyboard/focus/Escape, current headshot, real Dock links, minimize/expand/close/reopen, show-all, project search, reduced-motion magnification, clean theme switching, unique IDs, 320–1440px and landscape layouts.');

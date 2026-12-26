@@ -14,7 +14,7 @@ const fs=require('node:fs');
         const pixels=()=>canvas.evaluate(c=>c.toDataURL()),sky=()=>bg.evaluate(c=>c.toDataURL());
         assert(await page.locator('body.hypercube-theme').count());assert.equal(await page.locator('#theme-toggle .theme-toggle-text').textContent(),'Hypercube');
         assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/hypercube\/art\/emblem.png/);
-        assert.equal(await page.locator('.vista-taskbar').isVisible(),false);assert.equal(await page.locator('.kirby-showcase').isVisible(),false);
+        assert.equal(await page.locator('.vista-taskbar').isVisible(),false);
         assert.equal(await page.locator('#matrix-canvas').isVisible(),false);
         assert.match(await page.locator('#hyper-summary').textContent(),/16 vertices · 32 edges/);
         const initial=await pixels(),initialSky=await sky();await page.waitForTimeout(180);assert.equal(await pixels(),initial);assert.equal(await sky(),initialSky);

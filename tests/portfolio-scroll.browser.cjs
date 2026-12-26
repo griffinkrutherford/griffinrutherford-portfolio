@@ -36,7 +36,7 @@ const fs=require('node:fs');
     assert.equal(state.bodyScrollTop,0);
    }
   }
-  for(const theme of ['vista','xp','win98','nintendo','matrix','hypercube','win2100','macos','mac2010']){
+  for(const theme of ['vista','xp','win98','matrix','hypercube','win2100','macos','mac2010']){
    await page.setViewportSize({width:720,height:900});await page.goto(new URL(`90s.html?theme=${theme}`,root).href);
    const state=await metrics();assert(state.bodyScrollHeight<=state.bodyHeight+1,`${theme} has one page scroll area`);
    assert(await page.locator('.nineties-wrapper').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'retro wrapper does not add an inner vertical scrollbar');

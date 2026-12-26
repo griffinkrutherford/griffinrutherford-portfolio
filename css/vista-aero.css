@@ -10,7 +10,6 @@ body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .ma
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) :where(*) { font-family: 'Segoe UI', 'Trebuchet MS', sans-serif !important; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .vista-only { display: flex; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .starfield-bg, body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .matrix-rain, body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) #matrix-canvas,
-body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .kirby-sfx-settings, body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .midi-player,
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .nineties-title-container > .nineties-blink { display: none; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .nineties-wrapper { max-width: 1120px; margin: auto; padding: 136px 28px 110px; background: none; overflow: visible; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .nineties-header,
@@ -73,7 +72,6 @@ body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .ma
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .nineties-nav-table a { text-decoration: none; font-size: 14px; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .nineties-nav-table tr:first-child td { background: linear-gradient(#e2f2fc, #b9dce9); }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .nineties-nav-table font { color: #224f64; font-size: 13px; letter-spacing: .08em; }
-body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .kirby-door-sprite { display: none; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .visitor-counter { background: #e7fcf4c9; border: 1px solid white; border-radius: 10px; padding: 14px; margin: 20px auto; box-shadow: inset 0 1px white, 0 3px 12px #15607826; max-width: 290px; color: #275772; display: block; text-align: center; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .counter-digit { color: #125587; background: linear-gradient(#fff, #bcd9e8); border: 1px solid #76a0b6; border-radius: 3px; text-shadow: 0 1px white; }
 body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .counter-label, body:is(.vista-theme, .xp-theme, .win98-theme, .win2100-theme, .macos-theme, .mac2010-theme) .counter-since { color: #254d61; }

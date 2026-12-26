@@ -12,7 +12,7 @@ const fs=require('node:fs');
  const errors=[],GAMES={maze:{dialog:'.maze-dialog',canvas:'.maze-stage canvas',size:[270,160],start:async page=>{await page.locator('.maze-screens [data-act="play"]').click();}},shooter:{dialog:'.kv-dialog',canvas:'.kv-stage canvas',size:[180,270],start:async page=>{await page.locator('.kv-screen [data-act="play"]').click();}}};
  const open=async(game,{setup,block,view,...options}={})=>{
   const context=await browser.newContext({viewport:{width:1440,height:900},...options}),page=await context.newPage(),asked=[];await throughWarning(page);
-  page.on('pageerror',e=>{if(!/js\/(script|kirby-sfx)\.js/.test(e.stack))errors.push(e.stack);});
+  page.on('pageerror',e=>{if(!/js\/script\.js/.test(e.stack))errors.push(e.stack);});
   await page.route('**/*',r=>{const url=r.request().url();if(/play[-.]/.test(url))asked.push(url);if(block?.test(url))return r.fulfill({status:404,body:''});return /^(data|blob):/.test(url)||new URL(url).origin===new URL(root).origin?r.continue():r.abort();});
   if(setup)await page.addInitScript(setup);
   await page.addInitScript(([g,v])=>{try{if(!localStorage.getItem('arcadeGame'))localStorage.setItem('arcadeGame',g);if(v&&!localStorage.getItem('arcadeView'))localStorage.setItem('arcadeView',v);}catch(e){}},[game,view]);

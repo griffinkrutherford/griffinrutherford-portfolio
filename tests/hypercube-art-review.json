@@ -230,20 +230,6 @@
       "interpretability": 96
     },
     {
-      "screenshot": "images/hypercube-art-review/experience-nintendo-1440.jpg",
-      "view": "nintendo / experience",
-      "viewport_width": 1440,
-      "aesthetics": 96,
-      "interpretability": 94
-    },
-    {
-      "screenshot": "images/hypercube-art-review/education-nintendo-1440.jpg",
-      "view": "nintendo / education",
-      "viewport_width": 1440,
-      "aesthetics": 96,
-      "interpretability": 94
-    },
-    {
       "screenshot": "images/hypercube-art-review/experience-matrix-1440.jpg",
       "view": "Matrix-only terminal view",
       "viewport_width": 1440,
@@ -459,20 +445,6 @@
       "viewport_width": 390,
       "aesthetics": 96,
       "interpretability": 96
-    },
-    {
-      "screenshot": "images/hypercube-art-review/experience-nintendo-390.jpg",
-      "view": "nintendo / experience",
-      "viewport_width": 390,
-      "aesthetics": 96,
-      "interpretability": 94
-    },
-    {
-      "screenshot": "images/hypercube-art-review/education-nintendo-390.jpg",
-      "view": "nintendo / education",
-      "viewport_width": 390,
-      "aesthetics": 96,
-      "interpretability": 94
     },
     {
       "screenshot": "images/hypercube-art-review/experience-matrix-390.jpg",

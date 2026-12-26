@@ -1602,7 +1602,7 @@ h3 {
 
 @font-face {
     font-family: 'Portfolio Pixel Display';
-    src: url('../fonts/kirby-ui/PressStart2P-Regular.ttf') format('truetype');
+    src: url('../fonts/pixel-ui/PressStart2P-Regular.ttf') format('truetype');
     font-style: normal;
     font-weight: 400;
     font-display: swap;

@@ -11,7 +11,7 @@ body.hypercube-theme {
 body.hypercube-theme, body.hypercube-theme :where(*) { font-family: 'Segoe UI', system-ui, sans-serif !important; }
 body.hypercube-theme #hypercube-background { display: block; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 body.hypercube-theme .nineties-wrapper { position: relative; z-index: 1; max-width: 1260px; padding: 28px 28px 60px; margin: auto; box-sizing: border-box; background: none; overflow: clip; }
-body.hypercube-theme :is(.starfield-bg,.matrix-rain,#matrix-canvas,.kirby-sfx-settings,.midi-player,.nineties-title-container > .nineties-blink,.nineties-subtitle) { display: none; }
+body.hypercube-theme :is(.starfield-bg,.matrix-rain,#matrix-canvas,.nineties-title-container > .nineties-blink,.nineties-subtitle) { display: none; }
 body.hypercube-theme .hypercube-only { display: block; }
 body.hypercube-theme :is(.nineties-header,.nineties-section,.guestbook,.webring,.badges-section) {
     margin: 24px 0; padding: 28px; border: 1px solid var(--hyper-line); border-radius: 20px;

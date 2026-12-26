@@ -1,6 +1,6 @@
 /*
  * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
- *   PART=high|low|finale|tube|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there, SHIP=star+star,star+crab gives the low roads those fighters,
+ *   PART=high|low|finale|tube|shell|calm|page runs one part; SEED= and LEVEL= fly another journey, FROM=8-1 starts it there, SHIP=star+star,star+crab gives the low roads those fighters,
  *   TO=1-B ends them after that stage, BALANCE=old flies them with the old numbers. REPORT=1 also lists the worst moments.
  *
  * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
@@ -135,7 +135,7 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
   for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red])assert(n<=(/^x/.test(id)?FINE:LIMIT),`${id}: ${n} flashes a second`);
   return {...r,worlds};
  };
- const seen=new Set(),events=new Set(),keep=r=>{Object.keys(r.stages).forEach(s=>seen.add(s));Object.keys(r.events).forEach(e=>events.add(e));};
+ let shellDives=0;const seen=new Set(),events=new Set(),keep=r=>{Object.keys(r.stages).forEach(s=>seen.add(s));Object.keys(r.events).forEach(e=>events.add(e));};
  try{
   {const {context,page}=await open(),known=await page.evaluate(()=>checkMeter());await context.close();console.log('meter',JSON.stringify(known));
    assert.deepEqual(known['thin shots, 8 a second'],[0,0]);
@@ -208,6 +208,29 @@ async function film({high,difficulty,seed,from,to,ship,balance,before,plant,seco
     console.log(`TUBE ${difficulty}: ${seen.join(' ')}`);
    }
    await context.close();
+  }
+  // The Shell and those who look after it: the moth crossed the rows of teeth and the rings with its wings going, on one flight in ten. Here it comes again and again,
+  // and the Shell stays in the stretch where each of its attacks has its turn. LEVEL=, SEED=
+  if(!only||only==='shell'){
+   const {context,page}=await ready({});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));
+   for(const difficulty of process.env.LEVEL?[process.env.LEVEL]:['fever','abyss'])for(const phase of [1,2])for(const seed of process.env.SEED?[+process.env.SEED]:[2,3,4]){
+    const [flashes,red,dives,attacks,at]=await page.evaluate(async({difficulty,phase,seed})=>{
+     const box=document.body.appendChild(document.createElement('div')),canvas=box.appendChild(Object.assign(document.createElement('canvas'),{width:180,height:270})),ctx=canvas.getContext('2d',{willReadFrequently:true}),g=ShooterCore.createGame({data:{...ShooterStages,...ShooterWorlds,...ShooterBosses},difficulty,seed,start:'xs',practice:true}),pilot=ShooterPilot.create(),view=ShooterGame.createView(canvas),meter=createMeter(180,270,10,15,4,3,60),fired=new Set();let top=0,reds=0,at='',dives=0,was='',held=0;
+     for(let f=1;f<=150*60&&held<45*60&&g.state!=='done'&&g.stage.id==='xs';f++){
+      g.lives=9;const b=g.boss,s=b.wake;
+      if(b.on&&s&&b.phase===phase&&b.entering<=0&&b.ease<=0&&!b.dying){
+       held++;b.hp=b.maxHp*.9;s.give=0;if(b.attack.state==='fire')fired.add(b.attack.id);
+       for(const o of s.crew)if(o.kind==='moth'&&o.state!=='gone'){o.hp=9;if(o.state==='stay')s.turn=Math.min(s.turn,.6);if(o.state!==was){was=o.state;if(was==='act')dives++;}}else if(o.state==='stay')o.at=0; // only the moth has a turn
+      }
+      g.step(pilot.fly(g));g.step(pilot.fly(g));for(let i=0;i<g.eventCount;i++)view.show(g.events[i],g);g.drain();view.step(1/60,g);view.draw(g,f/60);
+      const [general,r]=meter.add(ctx.getImageData(0,0,180,270).data);if(held&&general.flashes>top){top=general.flashes;at=`${b.attack.id} at ${g.stageTime.toFixed(1)} s`;}reds=Math.max(reds,r.flashes);if(f%240===0)await new Promise(r=>setTimeout(r));
+     }
+     box.remove();return [top,reds,dives,[...fired],at];
+    },{difficulty,phase,seed});
+    console.log(`SHELL ${difficulty} phase ${phase+1} seed ${seed}: ${flashes}, red ${red}, the moth ${dives} times, ${attacks.join(' ')} | ${at}`);
+    assert.equal(attacks.length,4,'each attack had its turn');shellDives+=dives;assert(flashes<=FINE&&red===0,`the Shell, ${difficulty}, phase ${phase+1}, seed ${seed}: ${flashes} flashes a second, red ${red}, ${at}`);
+   }
+   assert(shellDives>=15,'the moth came often');await context.close();
   }
   if(!only||only==='calm'){
    const plan={high:true,difficulty:'drift',seed:5},full=await journey('the same flight',{},plan),calm=await journey('with Reduce Motion',{reducedMotion:'reduce'},plan);

@@ -12,7 +12,7 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), vm = require('node:vm');
 const ROOT = path.join(__dirname, '..', '..');
 const APPS = {
-    kaleidovoid: {game: 'shooter', name: 'Kaleidovoid', description: 'Strange skies, one small ship.', without: /js\/(pacman|maze-)/, sounds: 'void'},
+    kaleidovoid: {game: 'shooter', name: 'Kaleidovoid', description: 'Strange skies, one small ship.', without: /js\/(pacman\.|pacman-core|maze-)/, sounds: 'void'},
     amazement: {game: 'maze', name: 'aMAZEment', description: 'One purse. Nosy neighbors.', without: /js\/shooter/, sounds: 'maze'}
 };
 /* Only for the homepage: its glass, its scrolling, its turning machines. */

@@ -1,6 +1,6 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "kaleidovoid", "version": "13ccafdce74e", "files": [
-["./","2bc17f6c70d333c5",2789,2],
+const RELEASE = {"app": "kaleidovoid", "version": "feb479eb0fed", "files": [
+["./","0eaababf763ba6f5",2841,2],
 ["app.webmanifest","530a1f74e71fc7c1768d03ae303ca47c",932,1],
 ["icons/icon-192.png","20360b2284d0940bc5a400dfd4f91b8b",1134,1],
 ["icons/icon-512.png","7b30b5bdda54271b8d5ccfd74473f48c",4525,1],
@@ -14,6 +14,7 @@ const RELEASE = {"app": "kaleidovoid", "version": "13ccafdce74e", "files": [
 ["../css/arcade-tube.css?v=2","5458018006454c81cf5cf2fb39abbd28",5141,1],
 ["../css/arcade-app.css?v=9a249690","9a24969053a3a1c9a790054f5a572ec2",2902,1],
 ["../js/arcade-app.js?v=807c2691","807c26912cfe49c8c4ee7493c274ae26",13039,1],
+["../js/pacman-art.js?v=4","fe0e10b5d43718989db04829b6fcb14e",1545,1],
 ["../js/arcade-warning.js?v=4","3271769f39f6c8df6d7ded5bb3118542",10679,1],
 ["../js/arcade-lettering.js?v=1","c24f903e44fe4dd37e3771407935b1cf",5693,1],
 ["../js/arcade-view.js?v=2","da3960f0218420103a99b07cb9410a3e",28254,1],

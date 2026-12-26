@@ -70,7 +70,7 @@ function next(app,edit){
   },
   async broken(app){
    const w=await world(app),own=app==='kaleidovoid'?'js/shooter-credits.js':'js/maze-ghosts.js';let page=await w.open();await w.ready(page);const old=await w.mark(page),before=await w.saved(page);
-   const later=next(app,({read,write})=>{write(own,`${read(own)}\nwindow.nextRelease = true;\n`);write('js/arcade-glow.js',`${read('js/arcade-glow.js')}\n/* next */\n`);return [own,'js/arcade-glow.js'];});
+   const later=next(app,({read,write})=>{write(own,`${read(own)}\nwindow.nextRelease = true;\n`);write('js/arcade-glow.js',`${read('js/arcade-glow.js')}\n/* next */\n`);write('tools/arcade-app/page.html',read('tools/arcade-app/page.html').replace('</main>','<i hidden>next</i></main>'));return [own,'js/arcade-glow.js'];});
    const tries=async what=>{
     await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(async r=>{const end=new Promise(go=>r.addEventListener('updatefound',()=>{const i=r.installing;i.addEventListener('statechange',()=>{if(['redundant','installed'].includes(i.state))go(i.state);});},{once:true}));await r.update().catch(()=>{});return end;})).then(s=>assert.equal(s,'redundant',what));
     await page.close();w.server.down=true;page=await w.open();assert.equal(await w.mark(page),old,`${what}: the last working version`);await w.enter(page);await w.start(page);assert.equal(await page.evaluate(()=>window.nextRelease),undefined);for(const sum of before)assert((await w.saved(page)).includes(sum));w.server.down=false;

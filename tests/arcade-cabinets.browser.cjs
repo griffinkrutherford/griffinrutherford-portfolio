@@ -150,7 +150,7 @@ const fs=require('node:fs'),path=require('node:path');
   },
   async calm(){
    const {context,page,asked}=await open({reducedMotion:'reduce',setup:()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});}});
-   await near(page);await settled(page,'maze');
+   await near(page);await settled(page,'shooter');await page.locator('.arcade-bar .is-next').click();await settled(page,'maze'); // no storage, so no earlier choice: Kaleidovoid comes first
    await page.evaluate(()=>{const stage=document.querySelector('.arcade-stage');window.phases=[];new MutationObserver(()=>window.phases.push(stage.dataset.turning||'done')).observe(stage,{attributeFilter:['data-turning']});});
    await page.locator('.arcade-bar .is-next').click();await page.waitForFunction(()=>window.phases.includes('done'));assert.deepEqual(await page.evaluate(()=>window.phases),['fade','back','done'],'a plain fade');
    await settled(page,'shooter');await page.waitForSelector('.arcade-screen[data-state="ready"]');await pinned(page,'shooter','without motion');

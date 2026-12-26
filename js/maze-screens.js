@@ -268,7 +268,7 @@ window.createMazeScreens = function (game) {
             const c = d.c, left = Math.round(d.w * 0.12), top = d.y - 60, wide = Math.min(110, Math.round(d.w * 0.5));
             c.fillStyle = '#0b1226'; c.fillRect(0, 0, d.w, d.h); c.save(); c.translate(0, 24); /* the house stands below its title */ c.fillStyle = '#6b7fb5'; for (let i = 0; i < 30; i++) c.fillRect(i * 73 % d.w, i * 37 % (d.y - 20), 1, 1);
             c.fillStyle = '#1a2c22'; c.fillRect(0, d.y + 8, d.w, d.h);
-            c.fillStyle = '#31422a'; c.fillRect(left, top + 18, wide, d.y + 8 - top - 18); c.fillStyle = '#5b3424'; for (let k = 0; k < 18; k++) c.fillRect(left - 6 + k * (wide / 40), top + 18 - k, wide + 12 - k * (wide / 20), 1);
+            c.fillStyle = '#31422a'; c.fillRect(left, top + 18, wide, d.y + 8 - top - 18); c.fillStyle = '#5b3424'; for (let k = 0; k < 18; k++) { const in_ = Math.round(k * wide / 40); c.fillRect(left - 6 + in_, top + 18 - k, wide + 12 - 2 * in_, 1); }
             const door = left + wide - 26, window = left + 14;
             c.fillStyle = '#ffe9a8'; c.fillRect(door, d.y - 16, 16, 24); c.fillRect(window, d.y - 42, 40, 34); // there is nobody else in there
             const wave = Math.floor(t * 40) % 2;

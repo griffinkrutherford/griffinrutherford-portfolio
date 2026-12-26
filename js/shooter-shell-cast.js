@@ -11,7 +11,9 @@
 
     function create(canvas) {
         const kept = new Map();
-        const cut = (key, w, h, paint) => { let c = kept.get(key); if (!c) { const b = M.board(w, h, canvas); paint(b); c = b.edge().show(); kept.set(key, c); } return c; };
+        /* shaded(() => door(0)): the same picture in the shadow, half as light. */
+        let shade = false; const shaded = draw => { shade = true; try { return draw(); } finally { shade = false; } };
+        const cut = (key, w, h, paint) => { if (shade) key += ' shaded'; let c = kept.get(key); if (!c) { const b = M.board(w, h, canvas); paint(shade ? {...b, put: (x, y, ink, tone, ...more) => b.put(x, y, ink, tone * .5, ...more)} : b); c = b.edge().show(); kept.set(key, c); } return c; };
         const each = (b, fn) => { for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const v = fn(x, y); if (v) b.put(x, y, v[0], v[1], v[2] ?? .7); } };
         /* A limb: a line with a thickness and a light side. */
         const limb = (b, pts, r, ink, tone = .6) => { for (let i = 1; i < pts.length; i++) { const [x, y] = pts[i - 1], [u, v] = pts[i], n = max(1, round(hypot(u - x, v - y) * 2)); for (let k = 0; k <= n; k++) { const cx = x + (u - x) * k / n, cy = y + (v - y) * k / n; for (let j = -Math.ceil(r); j <= r; j++) for (let q = -Math.ceil(r); q <= r; q++) if (hypot(q, j) <= r) b.put(round(cx + q), round(cy + j), ink, tone - (q + j) * .16 / max(1, r), .3); } } };
@@ -78,7 +80,7 @@
             }
             box(58, 17, 3, 2, 'gold', .8); for (let y = 11; y < 25; y++) for (let x = 60; x < 65; x++) { const hole = x > 60 && x < 64 && (y > 12 && y < 16 || y > 19 && y < 23), corner = (x === 64 || x === 60) && (y === 11 || y === 24); if (!hole && !corner) b.put(x, y, 'gold', .95 - (x - 60) * .06 - (y - 11) * .03, 0); }
         });
-        return {door, ladder, moth, umbrella, palm, hanging, choir, cut};
+        return {shaded, door, ladder, moth, umbrella, palm, hanging, choir, cut};
     }
     return {create};
 });

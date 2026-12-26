@@ -116,7 +116,7 @@
         const ceil6 = k => Math.ceil(clamp(k) * 6);
 
         /* ---------- The tank ---------- */
-        const FLAP = [0, 1, 2, 1];
+        const FLAP = [0, 1, 2, 1], DIVE = 1; // on its way through it holds its wings still, as wide as what hurts: fluttering over a row of shots flickered
         function tank(ctx, b, s, t, calm) {
             const {parts, cast} = kit, {T} = parts, now = floor(t * (calm ? 6 : 12)) / 12, awake = s.awake;
             put(ctx, parts.hall(false), 0, 0); put(ctx, parts.inside(now, kit.asleep()), T.l, T.top + 1); put(ctx, parts.latchOver(), 113, 153); parts.alive(ctx, t, 1); tubes(ctx, s, t, calm);
@@ -151,12 +151,13 @@
         function helper(ctx, o, t, calm) {
             const {cast} = kit, gone = o.state === 'gone' && o.at > 0, tell = o.state === 'tell', p = tell ? o.at / o.wait : 0, act = o.state === 'act', shake = calm ? 0 : (o.hurt > .5 ? 1 : 0) + (tell ? round(sin(o.t * 18) * p) : 0), sway = calm ? 0 : 1, x = o.x + shake, y = o.y, back = gone;
             if (o.way && !gone) { const from = act ? clamp(o.at / o.lasts) : 0; for (let k = from + .02; k < 1; k += .035) { const [u, v] = R.along(o.way, k); if (tell && k > p * 1.8) break; if (v < STRIP + 4) continue; ctx.fillStyle = K; ctx.fillRect(round(u) - 2, round(v) - 2, 4, 4); ctx.fillStyle = PINK; ctx.fillRect(round(u) - 1, round(v) - 1, 2, 2); } }
-            if (o.kind === 'door') mid(ctx, cast.door(o.state === 'come' && !calm ? floor(o.t * 5) & 1 : 0, back), x, y + sway * sin(o.t * 1.6));
-            else if (o.kind === 'ladder') mid(ctx, cast.ladder(58, (tell || act ? -14 : -4) * o.side, calm ? 0 : floor(o.t * (tell ? 9 : 3)) % 6), x, y);
-            else if (o.kind === 'moth') mid(ctx, cast.moth(calm ? 0 : FLAP[floor(o.t * (act || tell ? 11 : 6)) & 3], back), x, y + (act ? 0 : 3 * sway * sin(o.t * 2.2)));
-            else if (o.kind === 'umbrella') mid(ctx, cast.umbrella(1, back), x, y + 2 * sway * sin(o.t * 1.4));
-            else if (o.kind === 'choir') mid(ctx, cast.choir(gone ? 3 : act ? min(2, o.n) : tell ? calm ? 1 : floor(o.t * 7) % 3 : 3), x, y);
-            else mid(ctx, cast.palm(), x, y + sway * sin(o.t * 9) * (o.state === 'tape' ? 1 : 0));
+            const lit = o.state === 'come' ? cast.shaded : draw => draw(); // whoever joins them steps out of the shadow: bright things coming in over a row of shots flickered
+            if (o.kind === 'door') mid(ctx, lit(() => cast.door(o.state === 'come' && !calm ? floor(o.t * 5) & 1 : 0, back)), x, y + sway * sin(o.t * 1.6));
+            else if (o.kind === 'ladder') mid(ctx, lit(() => cast.ladder(58, (tell || act ? -14 : -4) * o.side, calm ? 0 : floor(o.t * (tell ? 9 : 3)) % 6)), x, y);
+            else if (o.kind === 'moth') mid(ctx, lit(() => cast.moth(calm ? 0 : act || gone ? DIVE : FLAP[floor(o.t * 6) & 3], back || act)), x, y + (act ? 0 : 3 * sway * sin(o.t * 2.2)));
+            else if (o.kind === 'umbrella') mid(ctx, lit(() => cast.umbrella(1, back)), x, y + 2 * sway * sin(o.t * 1.4));
+            else if (o.kind === 'choir') mid(ctx, lit(() => cast.choir(gone ? 3 : act ? min(2, o.n) : tell ? calm ? 1 : floor(o.t * 7) % 3 : 3)), x, y);
+            else mid(ctx, lit(() => cast.palm()), x, y + sway * sin(o.t * 9) * (o.state === 'tape' ? 1 : 0));
             if (tell) for (const [u, v] of MUZZLES[o.kind](o)) lights(ctx, o.x + u, o.y + v, p, calm);
         }
 

@@ -159,6 +159,11 @@
             const corner = picture.getBoundingClientRect(), home = {left: corner.left + m.out.left * pixel, top: corner.top + m.out.top * pixel};
             for (const {body: {style}, box, at} of laid) { style.left = `${home.left + box[0] * pixel - at.left}px`; style.top = `${home.top + box[1] * pixel - at.top}px`; }
         }
+        /* The drawing goes and the screen stays: the controls stand in the page again, where the page has them. */
+        function release() {
+            for (const {body} of m.items) { body.classList.remove('is-laid'); for (const side of ['left', 'top', 'width', 'height']) body.style[side] = ''; }
+            m.items = [];
+        }
         function find() {
             const at = m.items.findIndex(item => item.el === document.activeElement);
             if (at === m.at) return;
@@ -216,7 +221,7 @@
                 cancelAnimationFrame(frame);
                 if (m.name) { before.width = picture.width; before.height = picture.height; before.getContext('2d').drawImage(picture, 0, 0); } else before.width = 1;
                 m.name = look[name] ? name : ''; screen.toggleAttribute('data-drawn', !!m.name);
-                if (!m.name) { sheet.remove(); return false; }
+                if (!m.name) { release(); sheet.remove(); return false; }
                 screen.prepend(sheet); m.info = info(); m.at = -1; m.quiet = 0; m.t = 0; m.attract = false; m.still = motion.matches; began = last = performance.now(); pads = [];
                 collect(); drawn().enter?.(m); menu.fit(); find();
                 const goal = aim(); if (goal) Object.assign(m.cursor, goal);
@@ -225,7 +230,7 @@
             },
             /* The screen changed a part of itself: another text on a button, another list. */
             refresh() { if (!m.name) return; m.info = info(); collect(); m.at = -1; menu.fit(); find(); },
-            hide() { cancelAnimationFrame(frame); m.name = ''; screen.removeAttribute('data-drawn'); sheet.remove(); },
+            hide() { cancelAnimationFrame(frame); release(); m.name = ''; screen.removeAttribute('data-drawn'); sheet.remove(); },
             fit() {
                 if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
                 if (controls().length !== m.items.length) { collect(); m.at = -1; } // a phone was turned

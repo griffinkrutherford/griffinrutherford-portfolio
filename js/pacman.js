@@ -390,7 +390,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 22 : 15; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 22 : 16; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -833,8 +833,8 @@
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
         ui[first].focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.overlay, 'amazement', lunaPlace(title));
-        // The last boss and its calls keep the plain box: that is its trick.
-        if (screens) showMenu(game.finale ? '' : paused ? 'paused' : 'over');
+        // Where the last boss can be called about, and the calls themselves, the plain box stays: that is its trick.
+        if (screens) showMenu(game.finale && (!paused || calling || finale?.caller() || finale?.waiting()) ? '' : paused ? 'paused' : 'over');
     }
     /* The three letters, on a page of their own. */
     function sign() {
@@ -856,7 +856,7 @@
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : how;
         const kept = full && !ui.dialog.dataset.view ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
-        showOverlay('Paused', [codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', 'scoresButton', ...(someone ? [] : ['keep']), ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'tube', 'calm'], 'resume');
+        showOverlay('Paused', [!someone && codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), someone || finale?.waiting() ? ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', ...(someone ? [] : ['hush'])] : ['resume', 'restart', 'quit', 'map', 'scoresButton', 'keep', ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'tube', 'calm'], 'resume'); // the plain box has room for few
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */

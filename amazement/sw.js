@@ -1,6 +1,6 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "amazement", "version": "0e0e501e2ca1", "files": [
-["./","b59992d4209327ee",3274,2],
+const RELEASE = {"app": "amazement", "version": "edbd7fb39746", "files": [
+["./","53300d44b38eda16",3274,2],
 ["app.webmanifest","b6883d7e24f1dc8fc6e4c7e21a6ae706",918,1],
 ["icons/icon-192.png","3e89bd58462dede7d93b79ccf11d7aa8",925,1],
 ["icons/icon-512.png","8c7c23bd0900a7f03ec5fdeb755dc837",4071,1],
@@ -13,8 +13,8 @@ const RELEASE = {"app": "amazement", "version": "0e0e501e2ca1", "files": [
 ["../css/arcade-view.css?v=2","3cac8912a2021d9d645c8a0f5be23208",18542,1],
 ["../css/arcade-warning.css?v=2","044273766eab12806a5995466b6fa6f6",3264,1],
 ["../css/arcade-tube.css?v=3","5458018006454c81cf5cf2fb39abbd28",5141,1],
-["../css/arcade-app.css?v=c49eff32","c49eff32756e039133183b5737496116",3172,1],
-["../js/arcade-app.js?v=195981b9","195981b913860b3c5f9b207fa492706d",13641,1],
+["../css/arcade-app.css?v=421eb81d","421eb81dc9ed4054e71cf1d09d6640da",3200,1],
+["../js/arcade-app.js?v=07c319df","07c319df67380deed163e108b58d656f",13645,1],
 ["../js/pacman-core.js?v=5","849eab82f7c4e5badf4419faf35cefb0",52047,1],
 ["../js/pacman-art.js?v=4","fe0e10b5d43718989db04829b6fcb14e",1545,1],
 ["../js/maze-cast.js?v=10","8a638e455c79e33df8a68305277190bd",14842,1],
@@ -25,7 +25,7 @@ const RELEASE = {"app": "amazement", "version": "0e0e501e2ca1", "files": [
 ["../js/arcade-lettering.js?v=1","c24f903e44fe4dd37e3771407935b1cf",5693,1],
 ["../js/arcade-view.js?v=3","487f2b356c7d8c12eac71c07e38f3335",28254,1],
 ["../js/arcade-audio.js?v=1","7c266d961c178c234268aae285994830",6023,1],
-["../js/arcade.js?v=50.7","32203b8e1a8b49c44c6aad11777ac221",25993,1],
+["../js/arcade.js?v=50.7","e363d1906e4a38fd34f91f317784d70c",26123,1],
 ["../js/arcade-glow.js?v=1","3ad99d150c6a85da6a6e7e9d8a2491fc",3480,1],
 ["../js/pacman.js?v=37","1927d31844a09884370ea36e57ada467",82315,1],
 ["../css/arcade-scores.css?v=19","4e12cf6cae860d3dab5f194253e6c414",3647,1],

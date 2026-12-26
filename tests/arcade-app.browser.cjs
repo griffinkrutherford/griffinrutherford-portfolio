@@ -5,7 +5,8 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {serve,ROOT}=require('./arcade-app-server.cjs'),{APPS,plan}=require('../tools/arcade-app/build.cjs');
 const out=process.env.SCREENSHOT_DIR||path.join(os.tmpdir(),'arcade-app-review');fs.mkdirSync(out,{recursive:true});
-const PHONE={viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'};
+/* Not named Android: there the games ask for full screen, and a browser without a window then paints the page over the game. */
+const PHONE={viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (Linux; a phone) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'};
 const DIALOG={kaleidovoid:'.kv-dialog',amazement:'.maze-dialog'},MENU={kaleidovoid:'.kv-screen',amazement:'.maze-screens'},SLOW={timeout:120000};
 /* The site as it would be after a change, as a map for the server: {file: new text}. */
 function next(app,edit){
@@ -103,7 +104,7 @@ function next(app,edit){
   async install(app){
    const w=await world(app);let page=await w.open();await w.enter(page);
    const more=async()=>{await page.locator(`${MENU[app]} [data-act="more"]`).evaluate(b=>b.click());await page.waitForFunction(s=>document.querySelector(`${s} [data-act="warning"]`),MENU[app]);};
-   await more();assert.equal(await page.locator(`${MENU[app]} [data-act="app"]`).count(),0,'no button where the browser offers nothing');await page.locator(`${MENU[app]} [data-act="title"]`).evaluate(b=>b.click());
+   await more();assert.equal(await page.locator(`${MENU[app]} [data-step]`).count(),0,'no other game to choose');assert.equal(await page.locator(`${MENU[app]} [data-act="app"]`).count(),0,'no button where the browser offers nothing');await page.locator(`${MENU[app]} [data-act="title"]`).evaluate(b=>b.click());
    await page.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{window.prompted=true;};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e);window.held=e.defaultPrevented;});assert(await page.evaluate(()=>window.held));
    await more();await page.waitForTimeout(700);await page.screenshot({path:`${out}/${app}-more.png`});
    const boxes=await page.evaluate(s=>[...document.querySelectorAll(`${s} button`)].filter(b=>b.offsetParent).map(b=>{const r=b.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,b.textContent];}),MENU[app]);

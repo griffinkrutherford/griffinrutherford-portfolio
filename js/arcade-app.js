@@ -39,7 +39,7 @@
 
     /* One dot of the letters and drawings on this page: at least 1.6 CSS pixels, and a whole number of the screen's own. The icon, too, is shown dot for dot. */
     function measure() {
-        const ratio = devicePixelRatio || 1, icon = find('.app-icon'), large = 512 / ratio <= 260; root.style.setProperty('--dot', `${Math.ceil(1.6 * ratio - .01) / ratio}px`);
+        const ratio = devicePixelRatio || 1, icon = find('.app-icon'), large = 512 / ratio <= 260; root.style.setProperty('--app-dot', `${Math.ceil(1.6 * ratio - .01) / ratio}px`);
         if (icon) { icon.src = `icons/icon-${large ? 512 : 192}.png`; icon.width = icon.height = 512; icon.style.width = icon.style.height = `${(large ? 512 : 192) / ratio}px`; }
     }
     addEventListener('resize', measure);

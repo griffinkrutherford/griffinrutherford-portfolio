@@ -225,6 +225,7 @@
             <button type="button" class="glass-btn arcade-arrow" data-step="-1">${ARROW}</button>
             <div class="arcade-name">${inside ? '<img class="arcade-mini" alt="" height="88">' : ''}<strong></strong><span></span><i aria-hidden="true">${GAMES.map(() => '<b></b>').join('')}</i></div>
             <button type="button" class="glass-btn arcade-arrow is-next" data-step="1">${ARROW}</button>`;
+        if (GAMES.length < 2) host.querySelectorAll('[data-step], i').forEach(el => el.remove()); // an app has nothing to choose
         host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'Choose a game');
         const show = now => {
             const game = GAMES[at(now)];

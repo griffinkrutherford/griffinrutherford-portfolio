@@ -47,6 +47,19 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/';
    await page.waitForTimeout(300);await page.locator(`${more} [data-act="play"]`).evaluate(b=>b.click());const dialog=box==='.maze-stage'?'.maze-dialog':'.kv-dialog';await page.waitForSelector(`${dialog}[data-state="playing"]`);await lit(page,box,where);
    await page.keyboard.press('p');await page.waitForSelector(`${dialog}[data-state="paused"]`);await no(page,`${where}, Pause`);await lit(page,box,`${where}, Pause`);await context.close();
   }
+  // It can be seen on the menus and on the pause menu, not only behind them: the same place with and without the glass is not the same picture.
+  const seenOn=async(page,sign,where)=>{
+   const b=await page.evaluate(s=>{const e=[...document.querySelectorAll(s)].find(e=>{const r=e.getBoundingClientRect();return r.width>8&&r.height>8&&r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight;}),r=e.getBoundingClientRect();return {x:Math.round(r.x+r.width/2-10),y:Math.round(r.y+r.height/2-6),width:20,height:12};},sign);b.x-=20;b.width=60;b.y-=8;b.height=28;
+   const shot=async()=>(await page.screenshot({clip:b})).toString('base64'),on=await shot(),style=await page.addStyleTag({content:'.maze-stage::after,.kv-stage::after{visibility:hidden!important}'}),off=await shot();await style.evaluate(e=>e.remove());
+   const share=await page.evaluate(async([a,b])=>{const read=async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return x.getImageData(0,0,c.width,c.height).data;},p=await read(a),q=await read(b);let n=0,lit=0;for(let i=0;i<p.length;i+=4){if(Math.max(q[i],q[i+1],q[i+2])<48||Math.min(q[i],q[i+1],q[i+2])>240)continue;lit++;if(Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2])>6)n++;}return lit<20?-1:n/lit;},[on,off]);
+   assert(share>.6,`${where}: the glass lies over it, ${(share*100).toFixed(0)}% of what is neither black nor white, which the glass leaves alone`);
+  };
+  for(const [game,dialog] of [['maze','.maze-dialog'],['shooter','.kv-dialog']])for(const [kind,options] of [['a desktop',{}],['a phone',{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true}]]){
+   ({context,page}=await open(options,()=>localStorage.setItem('arcadeView','full')));await page.evaluate(id=>window.Arcade.pick(id),game);await page.waitForTimeout(500);
+   await page.locator('#play-game').click();await page.locator(`${dialog} [data-act="more"]`).first().waitFor({state:'attached'});await page.waitForTimeout(1200);await seenOn(page,`${dialog} [data-act="more"]`,`${game}, ${kind}, menu`);
+   await page.locator(`${dialog} [data-act="play"]`).first().evaluate(b=>b.click());await page.waitForSelector(`${dialog}[data-state="playing"]`);await page.keyboard.press('p');await page.waitForSelector(`${dialog}[data-state="paused"]`);await page.waitForTimeout(500);
+   await seenOn(page,`${dialog} [data-act="restart"]`,`${game}, ${kind}, Pause`);await context.close();
+  }
   // The calmer picture has none, as the seizure warning says: chosen for one game it leaves the other alone.
   const none=async(page,box)=>{const g=await glass(page,box);assert(!g.shown&&!g.edge&&!g.glow,`${box}: no glass`);};
   for(const [game,start,box,dialog] of [['maze',maze,'.maze-stage','.maze-dialog'],['shooter',shooter,'.kv-stage','.kv-dialog']]){

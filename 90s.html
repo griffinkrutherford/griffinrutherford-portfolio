@@ -452,7 +452,7 @@
     </style>
     <link rel="stylesheet" href="css/vista-aero.css?v=7">
     <link rel="stylesheet" href="css/windows-xp.css?v=3">
-    <link rel="stylesheet" href="css/theme-picker.css?v=1">
+    <link rel="stylesheet" href="css/theme-picker.css?v=2">
     <link rel="stylesheet" href="css/matrix-glass.css?v=2">
     <link rel="stylesheet" href="css/hypercube.css?v=3">
     <link rel="stylesheet" href="css/windows-98.css?v=1">
@@ -511,6 +511,8 @@
                     <button type="button" class="theme-option" role="option" data-theme="vista" aria-selected="true" tabindex="-1"><img src="images/vista/start-orb.svg" alt="" width="30" height="30"><span>Windows Vista Aero<small>Glass &amp; aurora</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="xp" aria-selected="false" tabindex="-1"><img src="images/xp/windows-logo.png" alt="" width="30" height="30"><span>Windows XP<small>Bliss &amp; Luna blue</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="win98" aria-selected="false" tabindex="-1"><img src="images/win98/windows-logo.png" alt="" width="30" height="30"><span>Windows 98<small>Teal, pixels &amp; beveled buttons</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
+                    <button type="button" class="theme-option" role="option" data-theme="kaleidovoid" aria-selected="false" tabindex="-1"><img src="images/theme-icons/kaleidovoid.png" alt="" width="30" height="30"><span>Kaleidovoid<small>Fly through a living kaleidoscope</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
+                    <button type="button" class="theme-option" role="option" data-theme="amazement" aria-selected="false" tabindex="-1"><img src="images/theme-icons/amazement.png" alt="" width="30" height="30"><span>aMAZEment<small>Walk the street, meet the neighbors</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="matrix" aria-selected="false" tabindex="-1"><img src="images/theme-icons/matrix.svg?v=2" alt="" width="30" height="30"><span>Matrix<small>Follow the green code</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="hypercube" aria-selected="false" tabindex="-1"><img src="images/hypercube/art/emblem.png" alt="" width="30" height="30"><span>Hypercube<small>Neon geometry beyond 3D</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
                     <button type="button" class="theme-option" role="option" data-theme="win2100" aria-selected="false" tabindex="-1"><img src="images/win2100/art/windows-logo.png" alt="" width="30" height="30"><span>Windows 2100<small>An imagined spatial desktop</small></span><span class="theme-option-check" aria-hidden="true">✓</span></button>
@@ -971,7 +973,8 @@
     </nav>
 
     <script src="js/theme-picker.js?v=3" defer></script>
-    <script src="js/retro-experience.js?v=3" defer></script>
+    <script src="js/game-themes.js?v=1" defer></script>
+    <script src="js/retro-experience.js?v=4" defer></script>
     <script src="gradient-descent-worksheet/dimensions-core.js" defer></script>
     <script src="js/hypercube-core.js?v=1" defer></script>
     <script src="js/hypercube.js?v=2" defer></script>
@@ -983,7 +986,7 @@
     
     <script>
         // Vista is the default; an explicit theme link opens the requested version.
-        const themes = ['vista', 'xp', 'matrix', 'hypercube', 'win98', 'win2100', 'macos', 'mac2010'];
+        const themes = ['vista', 'xp', 'kaleidovoid', 'amazement', 'matrix', 'hypercube', 'win98', 'win2100', 'macos', 'mac2010'];
         const requestedTheme = new URLSearchParams(window.location.search).get('theme');
         let currentTheme = themes.includes(requestedTheme) ? requestedTheme : 'vista';
         
@@ -1087,6 +1090,21 @@
         themeTexts.macos = { ...themeTexts.vista, headerSubtitle: 'A little curiosity goes a long way.', welcomeTitle: 'About Griffin', resumeTitle: 'Experience & education', skillsTitle: 'Tools & capabilities', projectsTitle: 'Projects', guestbookTitle: 'Mail · Say hello', achievement: 'Made with curiosity.' };
         themeTexts.mac2010 = { ...themeTexts.macos, headerSubtitle: 'A familiar desktop. A few new adventures.' };
 
+        themeTexts.kaleidovoid = { ...themeTexts.vista,
+            headerSubtitle: 'Strange skies, one small ship, and a resume.',
+            welcomeTitle: 'About the pilot', welcomeGreeting: 'Hello from Santa Fe.',
+            resumeTitle: 'Flight record', skillsTitle: 'Ship systems', projectsTitle: 'Discoveries',
+            guestbookTitle: 'Leave a signal', linksTitle: 'Open channels', peopleSkills: 'Crew skills',
+            achievement: 'Every one of these can be visited.', welcomePress: 'Read the flight record'
+        };
+        themeTexts.amazement = { ...themeTexts.vista,
+            headerSubtitle: 'One purse, nosy neighbors, and a resume behind every door.',
+            welcomeTitle: 'Who lives here', welcomeGreeting: 'Come in, the door was open.',
+            resumeTitle: 'Where I have worked', skillsTitle: 'What is in the purse', projectsTitle: 'Things I built',
+            guestbookTitle: 'Leave a note', linksTitle: 'Ways to reach me', peopleSkills: 'Good with neighbors',
+            achievement: 'All of them are open for visitors.', welcomePress: 'See where I have worked'
+        };
+
         // Function to update text content based on current theme
         function updateThemeText() {
             const themeKey = currentTheme;
@@ -1127,7 +1145,7 @@
         }
         
         function initializeTheme() {
-            document.body.classList.remove('matrix-theme', 'vista-theme', 'xp-theme', 'hypercube-theme', 'win98-theme', 'win2100-theme', 'macos-theme', 'mac2010-theme');
+            document.body.classList.remove('kaleidovoid-theme', 'amazement-theme', 'game-theme-failed', 'matrix-theme', 'vista-theme', 'xp-theme', 'hypercube-theme', 'win98-theme', 'win2100-theme', 'macos-theme', 'mac2010-theme');
             stopMatrixRain();
             document.body.classList.add(`${currentTheme}-theme`);
             if (currentTheme === 'matrix') initMatrixRain();

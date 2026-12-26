@@ -1,0 +1,73 @@
+/* What the two game themes share: the 90s decoration is taken off, and the resume lies in quiet panels. Loaded only with one of them. The colors come from each theme's own file. */
+body:is(.kaleidovoid-theme, .amazement-theme) { margin: 0; overflow-x: clip; cursor: auto; font-family: var(--g-text) !important; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper, body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :where(*) { font-family: var(--g-text) !important; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper { background: none; min-height: 100vh; overflow: visible; color: var(--g-ink); position: relative; z-index: 1; cursor: auto; padding: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) :is(.starfield-bg, .matrix-rain, #matrix-canvas, .visitor-counter, .nineties-nav-table, .nineties-marquee, .webring, .badge, .rainbow-divider, .hit-counter, .spinning-email, .nineties-title-container > .nineties-blink) { display: none !important; }
+body:is(.kaleidovoid-theme, .amazement-theme)::before, body:is(.kaleidovoid-theme, .amazement-theme)::after { content: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :is(.rainbow-text, .flame-text, .rotating-3d, .nineties-blink, .nineties-section-title, .nineties-name, .nineties-subtitle, .nineties-section h2, .nineties-title-container) { animation: none; text-shadow: none; background: none; -webkit-text-fill-color: currentColor; transform: none; filter: none; visibility: visible; opacity: 1; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .skill-fill { animation: none; text-shadow: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .g-panel :is(h2, h3) { text-transform: none; text-align: left; letter-spacing: 0; border: 0; padding: 0; background: none; text-shadow: none; animation: none; color: var(--g-ink); }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :is(.theme-toggle-btn, .nineties-toggle-btn) { background: var(--g-control) !important; color: var(--g-control-ink) !important; border: 2px solid var(--g-control-edge) !important; border-radius: 0; box-shadow: none; text-shadow: none; font-size: 15px !important; font-weight: 600; animation: none; transform: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section div.nineties-blink { color: var(--g-soft); font-size: 16px; font-weight: 500; margin-top: 16px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .theme-controls { position: absolute !important; z-index: 60 !important; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-header { background: none; border: 0; margin: 0; padding: 0; box-shadow: none; text-align: center; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-title-container { background: none; border: 0; padding: 0; margin: 0; box-shadow: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-content { max-width: 1040px; margin: 0 auto; padding: 0 24px 40px; box-sizing: border-box; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :is(.nineties-section, .guestbook) { background: var(--g-panel); border: 0; box-shadow: none; margin: 0; padding: 40px; color: var(--g-ink); box-sizing: border-box; scroll-margin-top: 24px; outline: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .g-head { font-family: var(--g-head) !important; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .nineties-section-title { font-family: var(--g-head) !important; color: var(--g-title) !important; text-align: left; border: 0; margin: 0 0 28px; padding: 0; letter-spacing: 0 !important; text-transform: none !important; line-height: 1.35; font-size: var(--g-title-size) !important; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .nineties-section-title * { font: inherit !important; color: inherit; display: inline; text-transform: none !important; letter-spacing: 0 !important; }
+body:is(.kaleidovoid-theme, .amazement-theme) .ascii-border { font-size: 0 !important; white-space: normal; overflow: visible; background: none; border: 0; padding: 0; margin: 0 0 24px; color: inherit; }
+body:is(.kaleidovoid-theme, .amazement-theme) .ascii-border span { font-size: 18px; line-height: 1.7; }
+body:is(.kaleidovoid-theme, .amazement-theme) .ascii-border span::after { content: " "; }
+body:is(.kaleidovoid-theme, .amazement-theme) .ascii-border span:first-of-type { display: block; font-size: 24px; line-height: 1.4; color: var(--g-accent); margin-bottom: 12px; font-weight: 700; }
+body:is(.kaleidovoid-theme, .amazement-theme) .ascii-border [data-theme-text="welcomeBody1"]::before { content: ""; display: block; height: 14px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper center { text-align: left; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper a { color: var(--g-link); text-decoration: underline; text-underline-offset: 3px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :is(a, button, input, textarea, canvas, [tabindex="0"]):focus-visible { outline: 3px solid var(--g-focus); outline-offset: 3px; }
+/* The resume */
+body:is(.kaleidovoid-theme, .amazement-theme) .experience-collection { --exp-surface: var(--g-card); --exp-border: var(--g-line); --exp-text: var(--g-ink); --exp-muted: var(--g-soft); --exp-accent: var(--g-accent); --exp-chip: var(--g-chip); }
+body:is(.kaleidovoid-theme, .amazement-theme) .experience-icon { image-rendering: pixelated; width: 48px; height: 48px; }
+body:is(.kaleidovoid-theme, .amazement-theme) :is(.experience-category, .experience-date) { font-size: 13px; letter-spacing: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .experience-description { font-size: 15px; line-height: 1.6; }
+body:is(.kaleidovoid-theme, .amazement-theme) .experience-organization { font-size: 15px; }
+/* Skills */
+body:is(.kaleidovoid-theme, .amazement-theme) .skills-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px 32px; margin: 0; padding: 0; background: none; border: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .skill-bar { margin: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .skill-name { color: var(--g-ink); font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+body:is(.kaleidovoid-theme, .amazement-theme) #nineties-skills h3 { color: var(--g-accent) !important; text-align: left !important; margin: 20px 0 16px; font-size: 20px !important; border: 0; padding: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) #nineties-skills h3 span { color: inherit; font-size: inherit; }
+/* Projects and contact: the old tables become rows */
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section table { display: block; width: auto; background: none; border: 0; box-shadow: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section tbody { display: grid; gap: 12px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section tr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; background: var(--g-card); border: 1px solid var(--g-line); padding: 16px 20px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section td { display: block; background: none !important; border: 0; padding: 0; color: var(--g-ink); overflow-wrap: anywhere; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section td:first-child { flex: 1 1 280px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section td font { color: inherit; font-size: 16px; }
+/* Guestbook */
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form { background: none; border: 0; padding: 0; margin: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form td[colspan] { text-align: left; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form tr:not(:last-child) td:first-child { width: 120px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form td { color: var(--g-ink); padding: 6px 8px 6px 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form :is(input, textarea) { box-sizing: border-box; background: var(--g-field); color: var(--g-ink); border: 1px solid var(--g-line); padding: 12px; font-size: 16px; border-radius: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form ::placeholder { color: var(--g-soft); opacity: 1; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-entries { background: none !important; border: 0 !important; padding: 0 !important; color: var(--g-ink); line-height: 1.6; }
+body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-entries > div { background: var(--g-card); border: 1px solid var(--g-line) !important; padding: 14px 18px !important; margin-bottom: 10px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .badges-section { background: none; border: 0; margin: 0; padding: 0; }
+body:is(.kaleidovoid-theme, .amazement-theme) .badges-section div { color: var(--g-soft) !important; margin: 0 !important; font-size: 14px; line-height: 1.7; }
+body:is(.kaleidovoid-theme, .amazement-theme) .badges-section br:first-child { display: none; }
+.g-button { appearance: none; border: 0; border-radius: 0; cursor: pointer; font-size: 16px; line-height: 1.3; min-height: 48px; padding: 12px 20px; text-align: center; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; touch-action: manipulation; }
+.g-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 700px) {
+    body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .skill-fill { animation: none; text-shadow: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper .g-panel :is(h2, h3) { text-transform: none; text-align: left; letter-spacing: 0; border: 0; padding: 0; background: none; text-shadow: none; animation: none; color: var(--g-ink); }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :is(.theme-toggle-btn, .nineties-toggle-btn) { background: var(--g-control) !important; color: var(--g-control-ink) !important; border: 2px solid var(--g-control-edge) !important; border-radius: 0; box-shadow: none; text-shadow: none; font-size: 15px !important; font-weight: 600; animation: none; transform: none; }
+body:is(.kaleidovoid-theme, .amazement-theme) .nineties-section div.nineties-blink { color: var(--g-soft); font-size: 16px; font-weight: 500; margin-top: 16px; }
+body:is(.kaleidovoid-theme, .amazement-theme) .theme-controls { position: relative !important; top: auto !important; right: auto !important; padding: 12px 16px 0; align-items: center; }
+    body:is(.kaleidovoid-theme, .amazement-theme) .nineties-content { padding: 0 12px 32px; }
+    body:is(.kaleidovoid-theme, .amazement-theme) .nineties-wrapper :is(.nineties-section, .guestbook) { padding: 28px 18px; }
+    body:is(.kaleidovoid-theme, .amazement-theme) .experience-list { grid-template-columns: minmax(0, 1fr); }
+    body:is(.kaleidovoid-theme, .amazement-theme) .experience-card { grid-template-columns: 48px minmax(0, 1fr); padding: 16px; gap: 12px; }
+    body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form :is(table, tbody, tr, td) { display: block; width: 100%; box-sizing: border-box; padding-right: 0; }
+    body:is(.kaleidovoid-theme, .amazement-theme) .guestbook-form tr:not(:last-child) td:first-child { width: 100%; }
+}

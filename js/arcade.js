@@ -204,6 +204,8 @@
     const remember = value => { try { if (value === undefined) return localStorage.getItem('arcadeGame'); localStorage.setItem('arcadeGame', value); } catch (error) { /* storage is blocked */ } return null; };
     const at = id => GAMES.findIndex(game => game.id === id);
     const step = (id, by) => GAMES[(at(id) + by + GAMES.length) % GAMES.length];
+    const asked = /^#arcade-(\w+)$/.exec(location.hash)?.[1]; // the themes of Retro Mode send visitors straight to a game
+    if (at(asked) >= 0) { remember(asked); addEventListener('load', () => playButton.scrollIntoView({block: 'center'})); }
     let current = GAMES[Math.max(0, at(remember()))], demos = {}, dialogOpen = false, inView = false, turning = false, cabinets = null;
 
     const mazeScreen = card.querySelector('.maze-screen'), actions = card.querySelector('.maze-actions');

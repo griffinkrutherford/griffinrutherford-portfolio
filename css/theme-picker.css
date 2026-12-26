@@ -64,6 +64,11 @@ body.nineties-mode .theme-picker #theme-toggle {
 .theme-menu .theme-option:hover { background: var(--picker-hover); }
 .theme-menu .theme-option:focus-visible { outline: 2px solid var(--picker-ink); outline-offset: -2px; background: var(--picker-hover); }
 body.xp-theme .theme-picker { --picker-bg: #ece9d8; --picker-border: #165ac3; --picker-hover: #dce8fa; --picker-selected: #c1d7f5; }
+.theme-option:is([data-theme="kaleidovoid"], [data-theme="amazement"]) img, body:is(.kaleidovoid-theme, .amazement-theme) .theme-toggle-icon { image-rendering: pixelated; }
+body.kaleidovoid-theme .theme-picker { --picker-bg: #0e0826; --picker-ink: #f1ecff; --picker-border: #7a5cff; --picker-hover: #251852; --picker-selected: #3a2478; }
+body.amazement-theme .theme-picker { --picker-bg: #fbe9cf; --picker-ink: #3a1728; --picker-border: #ad3040; --picker-hover: #f6d9b4; --picker-selected: #f2c98c; }
+/* Until a game theme has arrived the page is already its color. */
+body.kaleidovoid-theme { background: #0a0620; color: #f1ecff; } body.amazement-theme { background: #2a1e3b; color: #fbe9cf; }
 body.matrix-theme .theme-picker { --picker-bg: #031007; --picker-ink: #9bffad; --picker-border: #29bd52; --picker-hover: #122f1c; --picker-selected: #194b28; }
 @media(max-width:700px) {
     body.nineties-mode .theme-controls { position: relative !important; top: auto !important; right: auto !important; width: fit-content; margin: 0 auto 22px; }

@@ -270,7 +270,7 @@
 .kv-dialog[data-full] .kv-stats div:is(:nth-child(2), :nth-child(3), :nth-child(6)) { display: none; }
 .kv-dialog[data-full] .kv-stats [data-hud="score"] { min-width: 6ch; font-size: calc(var(--u) * 16); line-height: 1; }
 .kv-dialog[data-full] .kv-stats [data-hud="lives"] { display: flex; align-items: center; gap: calc(var(--u) * 5); }
-.kv-dialog[data-full] .kv-stats [data-hud="lives"]::before { content: ''; width: calc(var(--u) * 15); height: calc(var(--u) * 15); background: var(--ship) center / contain no-repeat; image-rendering: pixelated; }
+.kv-dialog[data-full] .kv-stats [data-hud="lives"]::before { content: ''; width: calc(var(--u) * 15); height: calc(var(--u) * 15); background: var(--ship) center / contain no-repeat; background-size: max(var(--ship-step), round(down, calc(var(--u) * 15), var(--ship-step))); image-rendering: pixelated; }
 .kv-dialog[data-full] .kv-tools { display: flex; gap: calc(var(--u) * 6); margin: 0 0 0 auto; padding: 0; pointer-events: auto; }
 .kv-dialog[data-full] .kv-tools .glass-btn { width: var(--tap); height: var(--tap); }
 .kv-dialog[data-full] .kv-tools [data-act="close"] { width: auto; padding-inline: calc(var(--u) * 9); }

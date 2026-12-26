@@ -87,7 +87,8 @@ window.ShooterMenu = (() => {
     /* A sky seen from far away: lit up until it clearly is one, so that only a locked one is dark. */
     const distant = (m, world, r) => once(`distant ${r} ${world.id}`, () => {
         const size = r * 2 + 1, c = canvas(size, size), g = c.getContext('2d', {willReadFrequently: true}), copy = canvas(size, size);
-        m.info.sky(paneCtx, world.id, 5); g.drawImage(pane, MID - r * 2, 120 - r * 2, size * 2, size * 2, 0, 0, size, size);
+        m.info.sky(paneCtx, world.id, 5); const near = canvas(size * 2, size * 2); near.getContext('2d').drawImage(pane, MID - r * 2, 120 - r * 2, size * 2, size * 2, 0, 0, size * 2, size * 2);
+        g.drawImage(window.ShooterPixels.sized(near, size, size), 0, 0); // every second pixel of every second row
         const light = () => { const {data} = g.getImageData(0, 0, size, size); let sum = 0; for (let i = 0; i < data.length; i += 4) sum += Math.max(data[i], data[i + 1], data[i + 2]); return sum / (size * size); };
         g.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 3 && light() < 120; i++) { copy.getContext('2d').drawImage(c, 0, 0); g.drawImage(copy, 0, 0); }
@@ -669,7 +670,8 @@ window.ShooterMenu = (() => {
     /* From one screen to the next: the old picture closes like the end of a tube. */
     function pass(pen, before, share) {
         const {ctx} = pen, {width, height} = before, reach = Math.hypot(width, height) / 2 * (1 - share);
-        for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
+        const mid = width >> 1;
+        for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width - mid, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))), from = mid - half, wide = Math.min(width, mid + half) - Math.max(0, from); if (half > 0) ctx.drawImage(before, Math.max(0, from), y, wide, 2, Math.max(0, from), y, wide, 2); }
     }
 
     return {create: () => ({title, modes, map, paused, scores, over, more, help, mixtures, ending, pass})};

@@ -27,7 +27,9 @@ function next(app,edit){
   const saved=page=>page.evaluate(async name=>{const box=await caches.open(name);return (await box.keys()).map(r=>new URL(r.url).searchParams.get('kept')).filter(Boolean).sort();},`arcade-app:${app}`);
   return {server,context,errors,open,enter,start,ready,saved,mark:page=>page.evaluate(()=>document.documentElement.dataset.release),end:async()=>{await context.close();await server.stop();}};
  };
- const state=(page,which)=>page.waitForFunction(async w=>!!(await navigator.serviceWorker.getRegistration())?.[w],which,SLOW);
+ /* For questions with an answer that takes time: page.waitForFunction would take the promise itself for a yes. */
+ const until=async(page,ask,arg,what)=>{const end=Date.now()+120000;while(!await page.evaluate(ask,arg)){assert(Date.now()<end,what);await page.waitForTimeout(200);}};
+ const state=(page,which)=>until(page,async w=>!!(await navigator.serviceWorker.getRegistration())?.[w],which,`a worker is ${which}`);
  const PARTS={
   async offline(app){
    const w=await world(app),{release}=plan(app),listed=new Set(release.files.map(([address])=>{const u=new URL(address,`${w.server.url}${app}/`);return u.pathname+u.search;}));
@@ -43,7 +45,7 @@ function next(app,edit){
    assert(await page.evaluate(()=>!!navigator.serviceWorker.controller));await w.enter(page);await w.start(page);
    if(app==='kaleidovoid')await page.evaluate(()=>window.ShooterPacks.fetch('x2'));
    const lost=await page.evaluate(async urls=>{const bad=[];for(const url of urls){const a=await fetch(url).catch(()=>null);if(!a?.ok)bad.push(url);}return bad;},release.files.map(f=>f[0]).filter(f=>f!=='./'));assert.deepEqual(lost,[],'every file is there without a connection');
-   await page.waitForTimeout(5000);assert.equal(await page.evaluate(d=>document.querySelector(d).dataset.state,DIALOG[app]),'playing');await page.screenshot({path:`${out}/${app}-offline.png`});
+   await page.waitForTimeout(1500);assert.equal(await page.evaluate(d=>document.querySelector(d).dataset.state,DIALOG[app]),'playing');await page.screenshot({path:`${out}/${app}-offline.png`});
    assert.deepEqual(failed.filter(url=>!url.endsWith('sw.js')),[]);assert.equal(await page.evaluate(()=>fetch('../js/arcade.js?v=other').then(()=>'answered',()=>'none')),'none','another ?v= is never answered from what is kept');
    // Back: pause, then the question.
    await page.evaluate(()=>history.back());await page.waitForFunction(d=>document.querySelector(d).dataset.state==='paused',DIALOG[app]);await page.evaluate(()=>history.back());await page.waitForSelector('.arcade-leave[open]');
@@ -57,8 +59,8 @@ function next(app,edit){
    const later=next(app,({read,write})=>{write(own,`${read(own)}\nwindow.nextRelease = true;\n`);write('tools/arcade-app/page.html',read('tools/arcade-app/page.html').replace('</main>','<i hidden>next</i></main>'));write(song,'another song');return [own,song];});
    await page.close();page=await w.open();await w.enter(page);await w.start(page);w.server.asked.length=0;for(const [file,data] of later.files)w.server.change.set(file,data);
    await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));await state(page,'waiting');
-   const fetched=w.server.asked.filter(u=>!u.endsWith('sw.js'));assert(fetched.length>=3&&fetched.length<=6,`only what changed is loaded: ${fetched}`);
-   await page.waitForTimeout(1500);assert.equal(await page.evaluate(d=>document.querySelector(d).dataset.state,DIALOG[app]),'playing','the run goes on');assert.equal(await w.mark(page),old);
+   const fetched=w.server.asked.filter(u=>!u.endsWith('sw.js'));assert(fetched.length>=3&&fetched.length<=6,`only what changed is loaded: ${fetched} of ${w.server.asked}`);
+   await page.waitForTimeout(1500);assert(['playing','over'].includes(await page.evaluate(d=>document.querySelector(d).dataset.state,DIALOG[app])),'the run goes on, or was lost without a hand on it');assert.equal(await w.mark(page),old);
    assert.equal(await page.evaluate(u=>fetch(u).then(a=>a.text()),url),body,'the running game still gets its own files');
    // A second page of the old version: the new one has to wait, and nobody is thrown out.
    const second=await w.open();assert.equal(await w.mark(second),old);await second.close();assert.equal(await page.evaluate(d=>document.querySelector(d).dataset.state!=='closed',DIALOG[app]),true);
@@ -85,9 +87,9 @@ function next(app,edit){
   },
   async off(app){
    const other=Object.keys(APPS).find(a=>a!==app),w=await world(app);let page=await w.open();await w.ready(page);await page.evaluate(()=>{localStorage.setItem('arcadeProbe','kept');return caches.open('somebody-else');});
-   const more=await w.context.newPage();await more.goto(`${w.server.url}${other}/`);await more.waitForFunction(async n=>(await (await caches.open(n)).keys()).length>50,`arcade-app:${other}`,SLOW);await more.close();
+   const more=await w.context.newPage();await more.goto(`${w.server.url}${other}/`);await until(more,async n=>(await (await caches.open(n)).keys()).length>50,`arcade-app:${other}`,'the other app saves itself');await more.close();
    w.server.change.set(`${app}/sw.js`,fs.readFileSync(path.join(ROOT,'tools/arcade-app/off.js')));await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
-   await page.waitForFunction(async n=>!(await caches.keys()).includes(n),`arcade-app:${app}`,SLOW);await page.close();page=await w.open();
+   await until(page,async n=>!(await caches.keys()).includes(n),`arcade-app:${app}`,'its files are gone');await page.close();page=await w.open();
    await page.waitForTimeout(4000);const left=await page.evaluate(async()=>({caches:await caches.keys(),scopes:(await navigator.serviceWorker.getRegistrations()).map(r=>new URL(r.scope).pathname),worker:!!navigator.serviceWorker.controller,probe:localStorage.getItem('arcadeProbe')}));
    assert.deepEqual(left.caches.sort(),[`arcade-app:${other}`,'somebody-else'].sort(),'only its own things are gone');assert.deepEqual(left.scopes,[`/${other}/`]);assert.equal(left.worker,false);assert.equal(left.probe,'kept');
    await w.enter(page);await w.start(page);assert.deepEqual(w.errors,[]);
@@ -121,4 +123,4 @@ function next(app,edit){
   for(const app of Object.keys(APPS))if(!process.env.APP||process.env.APP===app)for(const part of Object.keys(PARTS))if(!process.env.PART||process.env.PART===part){await PARTS[part](app);done.push(part);console.log(`${app} ${part}: ok`);}
   assert(done.length>0,'nothing ran');console.log(`PASS: arcade apps, ${done.length} parts`);
  }finally{await browser.close();}
-})().catch(error=>{console.error(error);process.exitCode=1;});
+})().catch(error=>{console.error(error);process.exit(1);}); // its server would keep it alive

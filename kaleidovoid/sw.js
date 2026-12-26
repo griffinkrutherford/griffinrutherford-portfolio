@@ -1,6 +1,6 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "kaleidovoid", "version": "34d2bedb0f51", "files": [
-["./","b267ff67c38d970a",2924,2],
+const RELEASE = {"app": "kaleidovoid", "version": "304153043a41", "files": [
+["./","113e61e3a45cdee1",2924,2],
 ["app.webmanifest","530a1f74e71fc7c1768d03ae303ca47c",932,1],
 ["icons/icon-192.png","20360b2284d0940bc5a400dfd4f91b8b",1134,1],
 ["icons/icon-512.png","7b30b5bdda54271b8d5ccfd74473f48c",4525,1],
@@ -13,7 +13,7 @@ const RELEASE = {"app": "kaleidovoid", "version": "34d2bedb0f51", "files": [
 ["../css/arcade-view.css?v=2","3cac8912a2021d9d645c8a0f5be23208",18542,1],
 ["../css/arcade-warning.css?v=2","044273766eab12806a5995466b6fa6f6",3264,1],
 ["../css/arcade-tube.css?v=3","5458018006454c81cf5cf2fb39abbd28",5141,1],
-["../css/arcade-app.css?v=421eb81d","421eb81dc9ed4054e71cf1d09d6640da",3200,1],
+["../css/arcade-app.css?v=3eb13812","3eb13812944243f73594faeb89906dc9",3222,1],
 ["../js/arcade-app.js?v=07c319df","07c319df67380deed163e108b58d656f",13645,1],
 ["../js/pacman-art.js?v=4","fe0e10b5d43718989db04829b6fcb14e",1545,1],
 ["../js/arcade-warning.js?v=4","3271769f39f6c8df6d7ded5bb3118542",10679,1],
@@ -70,7 +70,7 @@ const RELEASE = {"app": "kaleidovoid", "version": "34d2bedb0f51", "files": [
 ["../js/shooter-ears.js?v=50.7","df2f1003e071146393be3b7bc6b526ab",26710,1],
 ["../js/shooter-music.js?v=50.7","48565e4c646393f536a53264ad5fabe9",29880,1],
 ["../js/shooter-pilot.js?v=50.7","b0c379fdeafa2aa23ff90569c267f9c9",9585,1],
-["../js/shooter-menu.js?v=50.7","9349bbaad96d451b5c05dcb9ca0e44ed",64493,1],
+["../js/shooter-menu.js?v=50.7","83416b051d367630580c2d20cb2f878f",64418,1],
 ["../js/shooter.js?v=50.7","3a71b9b4132b9f69754e86cac79bf394",120522,1],
 ["../js/shooter-pixels.js?v=50.7","a9eaa568a300e63533e81eceaaf4d884",3957,1],
 ["../js/shooter-bullets.js?v=50.7","1cb21010063fecb8a29db37baaef7e66",8087,1],

@@ -1,6 +1,6 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "amazement", "version": "edbd7fb39746", "files": [
-["./","53300d44b38eda16",3274,2],
+const RELEASE = {"app": "amazement", "version": "7420c2c484ce", "files": [
+["./","7c61196f2fc24c90",3274,2],
 ["app.webmanifest","b6883d7e24f1dc8fc6e4c7e21a6ae706",918,1],
 ["icons/icon-192.png","3e89bd58462dede7d93b79ccf11d7aa8",925,1],
 ["icons/icon-512.png","8c7c23bd0900a7f03ec5fdeb755dc837",4071,1],
@@ -13,7 +13,7 @@ const RELEASE = {"app": "amazement", "version": "edbd7fb39746", "files": [
 ["../css/arcade-view.css?v=2","3cac8912a2021d9d645c8a0f5be23208",18542,1],
 ["../css/arcade-warning.css?v=2","044273766eab12806a5995466b6fa6f6",3264,1],
 ["../css/arcade-tube.css?v=3","5458018006454c81cf5cf2fb39abbd28",5141,1],
-["../css/arcade-app.css?v=421eb81d","421eb81dc9ed4054e71cf1d09d6640da",3200,1],
+["../css/arcade-app.css?v=3eb13812","3eb13812944243f73594faeb89906dc9",3222,1],
 ["../js/arcade-app.js?v=07c319df","07c319df67380deed163e108b58d656f",13645,1],
 ["../js/pacman-core.js?v=5","849eab82f7c4e5badf4419faf35cefb0",52047,1],
 ["../js/pacman-art.js?v=4","fe0e10b5d43718989db04829b6fcb14e",1545,1],

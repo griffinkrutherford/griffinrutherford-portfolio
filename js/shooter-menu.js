@@ -462,7 +462,7 @@ window.ShooterMenu = (() => {
     const extras = m => m.items.map(item => item.act).filter(act => act !== 'title');
     const more = {
         place: m => place(m, {...column(m, extras(m), 48, Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24)), 24), title: backBox(m)}),
-        draw(pen, m) { const full = extras(m).length > 5, y = full ? 58 : 70, r = full ? 32 : 46; night(pen, m); wheel(pen, MID, y, r, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, y, r + 1, SUN); choices(pen, m, extras(m)); back(pen, m); }
+        draw(pen, m) { night(pen, m); wheel(pen, MID, 70, 46, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 70, 47, SUN); choices(pen, m, extras(m)); back(pen, m); }
     };
 
     /* ---------- How to play: seven things, each shown by the thing itself ---------- */

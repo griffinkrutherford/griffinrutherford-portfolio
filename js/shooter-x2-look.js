@@ -117,9 +117,9 @@
                 const mine = lit === (i < 7 ? 'c' : 'a'), ink = hint && k > .5 ? mine ? i < 7 ? s.full.on && s.full.help && sin(t * PI) > 0 ? '#fff2b0' : GOLD : PINK : DIM : PALE, x = 24 + i * 11 + (i < 7 ? 6 - gap : gap - 6), g = window.ShooterLetters.letter(ch, ink, 2, K), h = max(2, round(g.height * tall));
                 if (s?.inside) { // they go after the ship, the lit ones last
                     const p = clamp((s.inside - .5 - (i < 7 ? .5 + i * .09 : (i - 7) * .09)) / .9), e = p * p; if (p >= 1) continue; const lit_ = i < 7 && s.inside < .5 ? window.ShooterLetters.letter(ch, '#fff6d8', 2, GOLD) : g, w = max(1, round(g.width * (1 - e * .8)) ), tall_ = max(1, round(g.height * (1 - e * .8)));
-                    ctx.drawImage(lit_, 0, 0, g.width, g.height, round(x + (F.X - 6 - x) * e + 14 * sin(p * PI) * (i & 1 ? 1 : -1)), round(9 + (F.Y - 15) * e), w, tall_); continue;
+                    ctx.drawImage(window.ShooterPixels.sized(lit_, w, tall_), round(x + (F.X - 6 - x) * e + 14 * sin(p * PI) * (i & 1 ? 1 : -1)), round(9 + (F.Y - 15) * e)); continue;
                 }
-                ctx.drawImage(g, 0, 0, g.width, g.height, x, 9 + round((g.height - h) / 2), g.width, h); if (hint && k > .5 && mine) { ctx.fillStyle = ink; ctx.fillRect(x - 1, 23, 12, 2); }
+                ctx.drawImage(window.ShooterPixels.sized(g, g.width, h), x, 9 + round((g.height - h) / 2)); if (hint && k > .5 && mine) { ctx.fillStyle = ink; ctx.fillRect(x - 1, 23, 12, 2); }
             }
         }
         const under = (ctx, q) => window.ShooterX2Shots.under(ctx, q, F.LOOKS); // before all of them

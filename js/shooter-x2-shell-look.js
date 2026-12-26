@@ -179,7 +179,7 @@
             const s = b.wake; shown = null; if (!s) return; kit = open(s.kiln); work(kit); const age = calm ? s.age * .5 : s.age;
             if (!b.phase) { tank(ctx, b, s, age, calm); return; }
             sinking(ctx, s, age, calm); const near = ease(s.drain);
-            if (s.drain < 1) { const px = kit.face('rest', 0, 0), dark = round(4 * min(1, near * 5, (1 - near) * 5)), id = `near${dark}${s.kiln}`; if (laid !== id) { laid = id; const k = dark ? SHADE[dark - 1] : 1; for (let i = 0; i < px.length; i++) plate.px[i] = shade(px[i], k); plate.show(); } const z = lerp(.66, 1, near), w = round(FW * z), h = round(FH * z); ctx.imageSmoothingEnabled = false; ctx.drawImage(plate.canvas, 0, 0, FW, FH, round(X - w / 2), round(lerp(129, Y, near) - h / 2), w, h); }
+            if (s.drain < 1) { const px = kit.face('rest', 0, 0), dark = round(4 * min(1, near * 5, (1 - near) * 5)), id = `near${dark}${s.kiln}`; if (laid !== id) { laid = id; const k = dark ? SHADE[dark - 1] : 1; for (let i = 0; i < px.length; i++) plate.px[i] = shade(px[i], k); plate.show(); } const z = lerp(.66, 1, near), w = round(FW * z), h = round(FH * z); ctx.drawImage(window.ShooterPixels.sized(plate.canvas, w, h, laid), round(X - w / 2), round(lerp(129, Y, near) - h / 2)); }
             else if (s.end && s.end.t >= .9) opening(ctx, b, s, age, calm); else mask(ctx, b, s, age, calm);
             for (const o of s.crew) if (o.kind !== 'glove') helper(ctx, o, t, calm); for (const o of s.crew) if (o.kind === 'glove') helper(ctx, o, t, calm);
         }

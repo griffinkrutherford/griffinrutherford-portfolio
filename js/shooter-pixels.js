@@ -28,6 +28,21 @@
     /* A picture round x, y, turned to the nearest step. */
     function turned(ctx, art, x, y, angle) { const f = frame(art, step(angle)); ctx.drawImage(f, round(x) - f.width / 2, round(y) - f.height / 2); }
 
+    /*
+     * A picture in another size, made of whole pixels of the original: rows and columns are left out or taken twice.
+     * Each size is made once. `stamp` names what is on a picture that gets painted again.
+     */
+    const sizes = new WeakMap();
+    function sized(art, w, h, stamp = '') {
+        if (w === art.width && h === art.height) return art;
+        let set = sizes.get(art); if (!set || set.stamp !== stamp) { sizes.set(art, set = new Map()); set.stamp = stamp; }
+        const key = w * 4096 + h; let made = set.get(key); if (made) return made;
+        made = canvas(w, h); set.set(key, made);
+        const {width, height} = art, from = art.getContext('2d').getImageData(0, 0, width, height).data, ctx = made.getContext('2d'), to = ctx.createImageData(w, h);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (floor((y + .5) * height / h) * width + floor((x + .5) * width / w)) * 4, j = (y * w + x) * 4; for (let k = 0; k < 4; k++) to.data[j + k] = from[i + k]; }
+        ctx.putImageData(to, 0, 0); return made;
+    }
+
     /* What is taken away at each level, for the whole screen. */
     const holes = []; let sheet = null;
     function hole(level) {
@@ -55,5 +70,5 @@
         } else ctx.fillStyle = colour;
         ctx.fillRect(round(x), round(y), round(w), round(h));
     }
-    return {turned, fade, veil, step, source, STEPS};
+    return {turned, sized, fade, veil, step, source, STEPS};
 });

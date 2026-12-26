@@ -419,7 +419,7 @@
                 if (dying > 0 || boss.entering > 0.02) {
                     /* It folds: flat one way, then flat the other. */
                     const k = dying > 0 ? 1 - dying : 1 - boss.entering, w = round(102 * max(0.03, abs(cos((1 - k) * PI * 2.5)) * (dying ? k : 1))), h = round(98 * max(0.03, abs(cos((1 - k) * PI * 1.5)) * (dying ? k : 1)));
-                    if (dying < 0.97) ctx.drawImage(art[frame], round(x - w / 2), round(y - h / 2), w, h);
+                    if (dying < 0.97) { const c = window.ShooterPixels.sized(art[frame], w + 1 & ~1, h + 1 & ~1); put(ctx, c, x, y); }
                     if (dying > 0.3) for (let i = 0; i < 9; i++) put(ctx, gems()[i & 1], x + cos(i * 2.4) * dying * 70, y + sin(i * 2.4) * dying * 60); return;
                 }
                 put(ctx, art[frame], x, y);

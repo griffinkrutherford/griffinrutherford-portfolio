@@ -14,6 +14,17 @@
     /* ---------- Pictures, baked once ---------- */
 
     const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    /* A picture without its empty edges, square. */
+    function trimmed(art) {
+        const {width, height} = art, data = art.getContext('2d').getImageData(0, 0, width, height).data;
+        let left = width, top = height, right = 0, low = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i]) { const x = (i >> 2) % width, y = (i >> 2) / width | 0; left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); low = Math.max(low, y); }
+        const wide = right - left + 1, tall = low - top + 1, side = Math.max(wide, tall), c = makeCanvas(side, side);
+        c.getContext('2d').drawImage(art, left, top, wide, tall, side - wide >> 1, side - tall >> 1, wide, tall);
+        return c;
+    }
+    /* A whole picture to paint on the side; like the screen, it never smooths. */
+    const sheet = () => { const to = makeCanvas(W, H).getContext('2d'); to.imageSmoothingEnabled = false; return to; };
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join()})`;
     function bake(rows, colour) {
@@ -78,6 +89,7 @@
     const REST = {W, H, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, flow: 0, held: false};
     function createView(canvas, rim = null) {
         const ctx = canvas.getContext('2d', {alpha: false}), edge = rim?.getContext('2d'), effects = window.ShooterEffects.create();
+        ctx.imageSmoothingEnabled = false; // a picture that is squeezed or opens does so by whole rows and columns
         const sight = {W, H, scroll: 0, beat: 0, calm: false, final: false, stageKind: '', bossPhase: 0, ship: 90, shipY: SHIP_Y, dark: false, eyes: null, flowX: 0, flowY: 0, leanX: 0, held: false, flow: 0, faceless: false};
         const pops = Array.from({length: 10}, () => ({text: '', x: 0, y: 0, t: 1, strong: false})), note = {text: '', ink: '', t: 9};
         const prepared = new Set();
@@ -321,7 +333,7 @@
         function drawLit(b, calm) {
             const shade = b.dying > 0 ? Math.min(b.def.fades || 0, b.dying * 8) : b.entering > 0 ? Math.min(.72, b.entering * 9) : b.def.dim ? b.def.dim(b) : 0;
             if (!shade) { b.def.draw(ctx, b, b.t, calm); return; }
-            if (!layer) layer = makeCanvas(W, H).getContext('2d');
+            if (!layer) layer = sheet();
             layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, W, H);
             b.def.draw(layer, b, b.t, calm);
             layer.globalCompositeOperation = 'source-atop'; layer.globalAlpha = steps(shade); layer.fillStyle = '#0a0618'; layer.fillRect(0, 0, W, H); layer.globalAlpha = 1;
@@ -331,11 +343,11 @@
         function drawWhole(g, time, calm) {
             const b = g.boss;
             if (b.entering > 0 && g.stage.fine) { // behind the glass nothing is ever half transparent
-                if (!layer) layer = makeCanvas(W, H).getContext('2d'); sky(ctx, world, time, intensity, sight);
+                if (!layer) layer = sheet(); sky(ctx, world, time, intensity, sight);
                 layer.globalCompositeOperation = 'source-over'; b.def.draw(layer, b, b.t, calm); window.ShooterPixels.fade(ctx, layer.canvas, 0, 0, (1 - b.entering) * 1.6); return;
             }
             if (b.entering > 0) { sky(ctx, world, time, intensity, sight); ctx.globalAlpha = steps((1 - b.entering) * 1.6); }
-            if (b.entering > 0) { if (!layer) layer = makeCanvas(W, H).getContext('2d'); layer.globalCompositeOperation = 'source-over'; b.def.draw(layer, b, b.t, calm); ctx.drawImage(layer.canvas, 0, 0); ctx.globalAlpha = 1; } else b.def.draw(ctx, b, b.t, calm);
+            if (b.entering > 0) { if (!layer) layer = sheet(); layer.globalCompositeOperation = 'source-over'; b.def.draw(layer, b, b.t, calm); ctx.drawImage(layer.canvas, 0, 0); ctx.globalAlpha = 1; } else b.def.draw(ctx, b, b.t, calm);
         }
         /* Over the page: the ship beside the picture, under a number with something behind it. `to` is a clear canvas of
            g.outside.w x g.outside.tall game pixels; its lower edge is a little under the ship. */
@@ -643,7 +655,8 @@
         ui = {dialog, panel: find('.kv-panel'), side: find('.kv-side'), stage: find('.kv-stage'), screen: find('.kv-screen'), banner: find('.kv-banner'), hint: find('.kv-hint'), pad: find('.kv-pad'), outside: find('.kv-outside'), holdKey: find('.kv-hold-key'), pause: find('[data-act="pause"]'), mute: find('[data-act="mute"]'), shift: find('[data-act="shift"]'), holds: [...dialog.querySelectorAll('[data-act="hold"]')], tip: find('.kv-pad p'),
             score: part('score'), best: part('best'), stageName: part('stage'), lives: part('lives'), chain: part('chain'), capsules: part('capsules'), power: part('power'), squad: part('squad'), fuses: [...dialog.querySelectorAll('[data-act="fuse"]')], status: part('status')};
         ui.colorKey = find('.kv-color-key');
-        ui.lives.style.setProperty('--ship', `url(${squadLook.plain('', 1, 0, 0, 0, 0, '', 0).toDataURL()})`);
+        const icon = trimmed(squadLook.plain('', 1, 0, 0, 0, 0, '', 0)), fitIcon = () => ui.lives.style.setProperty('--ship-step', `${icon.width / devicePixelRatio}px`); // one device pixel to each of the picture's
+        ui.lives.style.setProperty('--ship', `url(${icon.toDataURL()})`); fitIcon(); window.Arcade?.pixels?.onChange(fitIcon);
         view = createView(find('.kv-stage canvas'), find('.kv-around')); demo = createDemo(view); loop = createLoop(tick);
         ui.screen.addEventListener('pointerdown', () => { aimed = chosen; }, true); ui.screen.addEventListener('keydown', () => { aimed = null; }, true);
         shown.ship = squadLook.plain('', 1, 0, 0, 0, 0, '', 0);

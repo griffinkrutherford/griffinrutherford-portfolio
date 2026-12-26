@@ -19,7 +19,7 @@ const fs=require('node:fs');
  };
  // Storage that refuses everything the arcade asks of it.
  const blocked=()=>{const real=window.localStorage;const deny=()=>{throw new DOMException('blocked','SecurityError');};Object.defineProperty(window,'localStorage',{get:()=>new Proxy(real,{get:(t,k)=>k==='getItem'?key=>/^(arcade|shooter|maze)/.test(key)?deny():t.getItem(key):k==='setItem'?(key,v)=>/^(arcade|shooter|maze)/.test(key)?deny():t.setItem(key,v):Reflect.get(t,k)})});};
- const pick=async page=>{await page.locator('.maze-card').scrollIntoViewIfNeeded();await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');};
+ const pick=async page=>{await page.locator('.maze-card').scrollIntoViewIfNeeded();/* without storage the page already opens with it */if(await page.locator('.arcade-name strong').first().textContent()!=='Kaleidovoid')await page.locator('.arcade-bar .is-next').click();await page.waitForSelector('.arcade-screen[data-state="ready"]');};
  const state=page=>page.locator('.kv-dialog').getAttribute('data-state');
  const title=async page=>{await pick(page);await page.locator('#play-game').click();await page.waitForSelector('.kv-dialog[data-state="title"]');};
  const play=async page=>{await page.locator('.kv-dialog [data-act="play"]').click();await page.waitForSelector('.kv-dialog[data-state="playing"]');};

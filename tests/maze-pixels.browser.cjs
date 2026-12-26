@@ -9,7 +9,7 @@ const root=process.env.SITE_URL||'http://127.0.0.1:8796/',near=(v,step=1)=>Math.
   for(const [width,height,ratio] of [[1440,900,1],[1536,864,1.25],[1280,720,1.5],[1097,617,1.75],[1440,900,2],[320,640,1],[390,844,2],[412,915,2.625],[393,852,3]]){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:ratio}),page=await context.newPage();await throughWarning(page);page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>/^(data|blob):/.test(r.request().url())||new URL(r.request().url()).origin===new URL(root).origin?r.continue():r.abort());
-   await page.addInitScript(()=>{localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
+   await page.addInitScript(()=>{localStorage.arcadeGame='maze';localStorage.setItem('mazeMuted','true');localStorage.setItem('arcadeCodes.maze','9-3');});
    await page.goto(new URL('index.html',root).href);await page.locator('#play-game').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.createMazeScreens&&window.createMazeSkin&&window.MazeLevels&&window.createMazeFinaleView);await page.waitForTimeout(400);
    // On a phone the card's cabinet may show the game at a size in between (js/arcade-cabinets.js marks it); tests/arcade-cabinets.browser.cjs checks those.
    const read=where=>page.evaluate(where=>{

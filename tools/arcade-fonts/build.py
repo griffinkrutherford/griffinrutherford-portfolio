@@ -118,6 +118,12 @@ def build(name, family):
     return font.font
 
 
+# Who uses which face. It stands beside the faces so that the two always arrive together: a page or a sheet of an earlier version, kept by a
+# browser, then shows the new letters everywhere or not at all. `:root:root` outranks the rule that css/pacman.css had for the old letters.
+USE = """:root:root, [data-game="maze"] { --pixel-font: 'Arcade Signpost', 'Courier New', monospace; --body-font: var(--pixel-font); }
+[data-game="shooter"], [data-cabinet="shooter"], .kv-dialog { --pixel-font: 'Arcade Facet', 'Courier New', monospace; --body-font: 'Arcade Facet Text', 'Courier New', monospace; } /* headings, buttons and scores; longer texts, notes and codes */"""
+
+
 def main():
     checking = sys.argv[1:] == ['check']
     OUT.mkdir(parents=True, exist_ok=True)
@@ -137,7 +143,7 @@ def main():
         data = base64.b64encode((OUT / f'{name}.woff2').read_bytes()).decode()
         rules.append(f"@font-face {{ font-family: '{family}'; font-style: normal; font-weight: 400; font-display: block; src: url('data:font/woff2;base64,{data}') format('woff2'); }}")
         print(f'{family}: {len(read(name))} letters, {(OUT / f"{name}.woff2").stat().st_size} bytes')
-    text = '\n'.join(rules) + '\n'
+    text = '\n'.join([*rules, USE]) + '\n'
     if not checking:
         SHEET.write_text(text, encoding='utf8')
     elif SHEET.read_text(encoding='utf8') != text:

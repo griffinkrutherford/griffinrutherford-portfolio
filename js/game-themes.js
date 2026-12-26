@@ -6,7 +6,7 @@
  */
 (() => {
     'use strict';
-    const VERSION = '1', body = document.body;
+    const VERSION = '2', body = document.body;
     /* The games' files, as they are on the homepage. The stand-ins take the place of parts of Kaleidovoid that this page neither needs nor tells about. */
     const PACKS = {
         kaleidovoid: {

@@ -41,7 +41,15 @@
     const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
     const FACES = {maze: 'Arcade Signpost', shooter: 'Arcade Facet'}; // each game's own letters, drawn in tools/arcade-fonts
     const SMALL = {'Arcade Facet': 'Arcade Facet Text'}; // longer texts, notes and codes; its letters have natural widths
-    for (const face of typeof document === 'object' && document.fonts ? [...Object.values(FACES), ...Object.values(SMALL)] : []) document.fonts.load(`8px '${face}'`).catch(() => {});
+    const own = [...Object.values(FACES), ...Object.values(SMALL)], bare = name => name.replace(/["']/g, ''); // some browsers keep the quotes
+    if (typeof document === 'object' && document.fonts) {
+        const ask = () => { for (const face of own) document.fonts.load(`8px '${face}'`).catch(() => {}); }, src = document.currentScript?.src || '';
+        // A page kept from before these letters existed does not name their sheet: then it is fetched here.
+        if (document.querySelector('link[href*="arcade-fonts.css"]') || !src) ask();
+        else { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = src.replace(/js\/arcade-menu\.js/, 'css/arcade-fonts.css'); link.onload = ask; document.head.append(link); }
+    }
+    /* check() alone says yes to a name nobody has heard of. */
+    const known = new Set(), ready = face => { if (!known.has(face)) for (const {family} of document.fonts) known.add(bare(family)); return known.has(face) && document.fonts.check(`8px '${face}'`); };
     const glyphs = new Map();
     /* The font's own pixels, on or off, and two rows below the line: the browser would smooth their edges. */
     function glyph(letter, face) {
@@ -51,7 +59,7 @@
         ctx.font = FACE; ctx.fillStyle = '#fff'; ctx.fillText(letter, 0, 8);
         const {data} = ctx.getImageData(0, 0, 8, 10), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
         for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
-        if (document.fonts.check(FACE)) glyphs.set(key, runs);
+        if (ready(face)) glyphs.set(key, runs);
         return runs;
     }
 
@@ -60,7 +68,7 @@
     function step(letter, face) {
         if (plain.has(face)) return 8;
         const key = `${face} ${letter}`, FACE = `8px '${face}'`; if (steps.has(key)) return steps.get(key);
-        if (!document.fonts.check(FACE)) return 8;
+        if (!ready(face)) return 8;
         ruler().font = FACE; const wide = Math.max(1, Math.min(8, Math.round(ruler().measureText(letter).width))); steps.set(key, wide); return wide;
     }
     const small = face => SMALL[face] || face, span = (text, face = FACES.maze) => [...String(text)].reduce((sum, letter) => sum + step(letter, face), 0);

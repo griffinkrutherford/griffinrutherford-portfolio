@@ -133,10 +133,32 @@ window.ShooterMenu = (() => {
 
     /* ---------- The first screen ---------- */
 
+    /* The five signs of the first screen, 21 pixels wide in the smallest pixels of the picture, each a small thing with light and shade:
+       a cut stone, a chart with a road between planets, a cup, a dial, a brass wheel with a lens. d darkest, m the color, l light, w white, s gold, o dark gold, i ice, n night. */
     const ICONS = {
-        play: ['#......', '###....', '#####..', '#######', '#####..', '###....', '#......'], map: ['#.....#', '.#...#.', '..#.#..', '...#...', '..#....', '.#.....', '#......'],
-        scores: ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'], modes: ['...#...', '.#.#.#.', '..###..', '###.###', '..###..', '.#.#.#.', '...#...'], more: ['.......', '.......', '##.#.##', '##.#.##', '.......', '.......', '.......']
+        play: ['.....................', '....d................', '....ddd..............', '....dwldd............', '....dlwlldd..........', '....dllwllmdd........', '....dlllwlmmmdd......', '....dllllwmmmmmdd....', '....dlllllwmmmmmmdd..', '....dllllliwmmmmmmmdd', '....dmmmmmmiwwwwwwwwd', '....dmmmmmoonnooooodd', '....dmmmmoonooooodd..', '....dmmmoonooood.....', '....dmmoonoodd.......', '....dmoonodd.........', '....doondd...........', '....dnodd............', '....ddd..............', '....d................', '.....................'],
+        map: ['...............s.....', '...ddd........sws....', '..dllmd........s.....', '.dlwlmmd...........d.', '.dllmmmd.w.......dlmd', '.dmmmmnd...w....dlwmm', '..dmmnd......w..dmmmn', '...ddd........w..dmnd', '..................dd.', '.i...........w.......', '..........w..........', '.......w.............', '....w................', '...........dddd...i..', '..w......dslllsd.....', '.......iidswlllmdii..', '..w..iid.dslllmmd.dii', '....i....dmlmmmnd...i', '....iid..ddmmnndd.dii', '......iiiiiiiiiiiii..', '...........ddd.......'],
+        scores: ['.....................', '....ddddddddddddd....', '...dwllllmmmmmmnnd...', '....ddddddddddddd....', '.dddswlllmmsmmnnoddd.', 'dslldlwllmsssmnndnnod', 'dld.dlwlsssssssnd.dnd', 'dld.dlwllsssssmnd.dnd', 'dsldlwllmsssmmnndnod.', '.dslddwllsmsmnndnod..', '..dddldwllmmmndddd...', '......dwllmmnnd......', '.......dwlmmnd.......', '........dlmnd........', '.........dmd.........', '........dslod........', '.........dmd.........', '.......ddlmndd.......', '......dwllmmnnd......', '.....dsssssooood.....', '.....ddddddddddd.....'],
     };
+    const SIGN = 21, signs = {
+        modes(x, y) { // a dial: a scale from quiet to bright, a needle, a hub
+            const r = Math.hypot(x, y - 3), a = Math.atan2(-(y - 3), x) / Math.PI; if (y > 7) return ''; if (y > 4) return Math.abs(x) > 8 ? '' : y === 7 || Math.abs(x) === 8 ? 'd' : x < -2 ? 'l' : x < 4 ? 'm' : 'n';
+            if (r > 10.6) return ''; if (r > 9.5) return 'd'; if (r > 8.5) return a > .6 ? 'w' : a > .3 ? 'l' : 'm';
+            const along = x * .62 - (y - 3) * .785, off = Math.abs(x * .785 + (y - 3) * .62); if (r < 2.6) return r < 1.3 ? 'w' : 's'; if (along > 0 && along < 7.6 && off < 1.25 - along * .11) return 'w';
+            if (r > 5.6 && r < 8) return Math.abs(a * 6 - Math.round(a * 6)) < .16 ? 'd' : a > .67 ? 'i' : a > .34 ? 's' : 'l'; return y > 3 ? 'd' : 'n';
+        },
+        more(x, y) { // a wheel with eight teeth, lit from the upper left, and glass in the middle
+            const r = Math.hypot(x, y), a = Math.atan2(y, x), tooth = Math.cos(a * 8) > .15 ? 10.4 : 7.9, light = (-x - y) / (r + .1); if (r > tooth) return ''; if (r > tooth - 1.1) return 'd';
+            if (r > 5.4) return light > .8 ? 'w' : light > .1 ? 'l' : light > -.8 ? 'm' : 'n'; if (r > 4.3) return 'd';
+            if (Math.hypot(x + 1.6, y + 1.6) < 1.2) return 'w'; const k = Math.floor((a / Math.PI + 1) * 4); return r < 1.5 ? 's' : k % 2 ? 'i' : 'o';
+        }
+    };
+    const sign = (name, hue, lit) => once(`sign ${name} ${hue} ${lit}`, () => {
+        const c = canvas(SIGN, SIGN), g = c.getContext('2d'), k = lit ? 1.25 : 1, css = t => `rgb(${t.join(',')})`, half = SIGN >> 1;
+        const inks = {d: css(tone(hue, .22)), n: css(tone(hue, .5 * k)), m: css(tone(hue, k)), l: css(tone(hue, 1.38 * k)), w: '#fffdf4', s: SUN, o: '#a8641e', i: '#9fe8ff'};
+        for (let y = 0; y < SIGN; y++) for (let x = 0; x < SIGN; x++) { const ink = signs[name] ? signs[name](x - half, y - half) : ICONS[name][y][x]; if (inks[ink]) { g.fillStyle = inks[ink]; g.fillRect(x, y, 1, 1); } }
+        return c;
+    });
     const FAN = ['modes', 'map', 'play', 'scores', 'more'], NAMES = {modes: 'Skill', map: 'Levels', play: 'Play', scores: 'Scores', more: 'More'};
     const SPAN = [-Math.PI * .96, -Math.PI * .04], WEDGE = (SPAN[1] - SPAN[0]) / FAN.length, wayOf = i => SPAN[0] + WEDGE * (i + .5), HUB = {x: MID, y: 214, inner: 38, outer: 80}, AMID = (HUB.inner + HUB.outer) / 2;
     const slice = (i, lit, hue) => once(`slice ${i} ${lit} ${hue}`, () => {
@@ -153,7 +175,6 @@ window.ShooterMenu = (() => {
         g.putImageData(image, 0, 0);
         return c;
     });
-    function picture(pen, name, x, y, colour) { ICONS[name].forEach((row, j) => [...row].forEach((bit, i) => { if (bit === '#') pen.box(Math.round(x) - 7 + i * 2, Math.round(y) - 7 + j * 2, 2, 2, colour); })); }
     /* Something round and dark, with a crack of light. It is no choice, and nothing says what it is. */
     function secret(pen, m, x, y) {
         pen.disc(x, y, 14, INK); ring(pen, x, y, 13, RIM);
@@ -187,7 +208,7 @@ window.ShooterMenu = (() => {
                 push[i] += ((i === on ? 1 : 0) - push[i]) * (m.still ? 1 : .25);
                 const lit = i === on, far = push[i] * 7 - (1 - open) * 30, dx = Math.cos(wayOf(i)) * far, dy = Math.sin(wayOf(i)) * far, x = HUB.x + Math.cos(wayOf(i)) * AMID + dx, y = HUB.y + Math.sin(wayOf(i)) * AMID + dy;
                 if (hash(i, 4) > open) return;
-                pen.put(slice(i, lit, hues[i]), HUB.x - HUB.outer + dx, HUB.y - HUB.outer + dy); pen.disc(x, y, 11, INK); picture(pen, act, x, y, lit ? WHITE : hues[i]);
+                pen.put(slice(i, lit, hues[i]), HUB.x - HUB.outer + dx, HUB.y - HUB.outer + dy); pen.disc(x, y, 13, INK); pen.center(sign(act, hues[i], lit), x, y);
             });
             FAN.forEach((act, i) => {
                 if (act === 'play') return;

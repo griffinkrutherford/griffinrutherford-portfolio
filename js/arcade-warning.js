@@ -76,7 +76,52 @@
     }
     const choose = (game, choice) => { if (choice) setCalm(game, choice === 'calm'); };
 
+    /* ---------- Before a game closes: are you sure? ---------- */
+
+    let asked = null, stayed = null, leaving = false, letBack = null, frame = 0, asks = 0;
+    function buildLeave() {
+        asked = document.createElement('dialog'); asked.className = 'arcade-warning arcade-leave';
+        asked.setAttribute('aria-labelledby', 'arcade-leave-title'); asked.setAttribute('aria-describedby', 'arcade-leave-text');
+        asked.innerHTML = `<div class="arcade-warning-page"><h2 id="arcade-leave-title">Exit the game?</h2><p id="arcade-leave-text"></p>
+            <div class="arcade-warning-choices"><button type="button" data-leave="stay">Keep playing</button><button type="button" data-leave="go">Exit</button></div></div>`;
+        document.body.append(asked);
+        const buttons = [...asked.querySelectorAll('button')], step = () => buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
+        asked.addEventListener('click', event => {
+            if (event.isTrusted && event.detail && performance.now() - since < 400) return; // the second half of a double tap on Close
+            const choice = event.target.closest('[data-leave]')?.dataset.leave; if (choice) answerLeave(choice === 'go'); else if (event.target === asked) answerLeave(false);
+        });
+        asked.addEventListener('cancel', event => { event.preventDefault(); answerLeave(false); });
+        asked.addEventListener('close', () => { if (!asked.open) answerLeave(false); });
+        asked.addEventListener('keydown', event => {
+            event.stopPropagation();
+            if (event.repeat && ['Enter', ' ', 'Escape'].includes(event.key)) event.preventDefault(); else if (/^Arrow/.test(event.key)) { event.preventDefault(); step(); }
+        });
+        asked.pad = () => { // the stick or the cross goes to the other button, the first button presses, the second stays
+            let was = null; const mine = ++asks;
+            const look = () => {
+                if (!stayed || mine !== asks) return; frame = requestAnimationFrame(look);
+                const pad = navigator.getGamepads?.().find?.(Boolean); if (!pad) return;
+                const on = i => !!pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes, now = [on(12) || on(13) || on(14) || on(15) || Math.abs(x) > .5 || Math.abs(y) > .5, on(0), on(1)], old = was; was = now; if (!old) return;
+                if (now[0] && !old[0]) step(); if (now[1] && !old[1]) (buttons.find(b => b === document.activeElement) || buttons[0]).click(); else if (now[2] && !old[2]) answerLeave(false);
+            };
+            frame = requestAnimationFrame(look);
+        };
+    }
+    function answerLeave(go) {
+        const done = stayed; if (!done) return; stayed = null; cancelAnimationFrame(frame); asked.close(); letBack?.(); letBack = null;
+        setTimeout(() => { if (!stayed) leaving = false; }, 120); // a gamepad button still held was meant for this question, not for the menu under it
+        done(go);
+    }
+
     window.ArcadeWarning = {
+        get leaving() { return leaving; }, // while somebody is asked, the game and its menus take no gamepad
+        get asking() { return !!stayed; },
+        /* Asks before `game` closes. `playing`: a run is under way and would end. done(true) to exit, done(false) to stay. */
+        leave(game, playing, done) {
+            if (stayed) return; if (!asked) buildLeave();
+            asked.querySelector('p').textContent = `Are you sure you want to exit ${GAMES[game].name}?${playing ? ' Your run will end.' : ''}`; asked.dataset.game = game;
+            stayed = done; leaving = true; since = performance.now(); letBack = window.Arcade?.full?.hold(() => answerLeave(false)); asked.showModal(); asked.querySelector('button').focus({preventScroll: true}); asked.pad();
+        },
         motion, button, chosen, // chosen(game): whether the player picked the calmer picture, whatever the device asks for
         /* Runs `go` after the warning, or at once when this visit has seen it; `stay` when somebody turns back instead. */
         before(game, go, stay = () => {}) {

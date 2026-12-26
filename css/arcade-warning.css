@@ -30,3 +30,8 @@
 @media (max-width: 560px) { .arcade-warning-choices { grid-template-columns: 1fr; } }
 @media (max-width: 360px) { .arcade-warning { padding-block: 8px; } .arcade-warning p { line-height: 1.2; } .arcade-warning-choices { gap: 8px; margin-top: 8px; } }
 :root[data-calm~="maze"] :is(.maze-toast, .maze-screen), :root[data-calm~="shooter"] .arcade-screen { animation: none !important; } /* what the calmer picture stops beside each game's own rules */
+
+/* Are you sure? A box in front of the game, not a page: the game stays to be seen behind it. */
+.arcade-leave { inset: 0; margin: auto; width: min(460px, calc(100% - 32px)); height: fit-content; max-height: calc(100% - 16px); padding: 24px 22px; border: 4px solid #ffd23f; background: #120a24; }
+.arcade-leave::backdrop { background: rgb(7 4 15 / .72); }
+.arcade-leave p { margin: 0; }

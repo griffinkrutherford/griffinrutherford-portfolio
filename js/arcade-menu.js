@@ -199,7 +199,7 @@
             if (!pad) return;
             const on = i => !!pad.buttons[i]?.pressed, x = pad.axes[0] || 0, y = pad.axes[1] || 0;
             const now = [on(14) || x < -.5, on(15) || x > .5, on(12) || y < -.5, on(13) || y > .5, on(0) || on(9), on(1)], was = pads; pads = now;
-            const hit = i => now[i] && was[i] === false;
+            const hit = i => now[i] && was[i] === false; if (window.ArcadeWarning?.leaving) return;
             ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach((key, i) => { if (hit(i)) send(key); });
             if (hit(4)) { const el = document.activeElement; if (el?.matches('button')) el.click(); else send('Enter'); }
             if (hit(5)) send('Escape');

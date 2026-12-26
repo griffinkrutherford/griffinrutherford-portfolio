@@ -729,7 +729,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         let was = null; requestAnimationFrame(function look() {
             if (state !== name || menu.m.name || !ui.dialog.open) return;
             requestAnimationFrame(look); const pad = navigator.getGamepads?.().find?.(Boolean); if (!pad) return;
-            const on = i => !!pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes, now = [on(14) || x < -.5 || on(12) || y < -.5, on(15) || x > .5 || on(13) || y > .5, on(0) || on(9), on(1)], old = was, hit = i => now[i] && !old[i]; was = now; if (!old) return;
+            const on = i => !!pad.buttons[i]?.pressed, [x = 0, y = 0] = pad.axes, now = [on(14) || x < -.5 || on(12) || y < -.5, on(15) || x > .5 || on(13) || y > .5, on(0) || on(9), on(1)], old = was, hit = i => now[i] && !old[i]; was = now; if (!old || warning.leaving) return;
             const list = [...ui.screen.querySelectorAll('button:not(:disabled), a[href]')].filter(el => el.offsetParent), at = list.indexOf(document.activeElement), way = hit(1) ? 1 : hit(0) ? -1 : 0;
             if (way && list.length > 1) list[at < 0 ? 0 : (at + way + list.length) % list.length].focus(); else if (way) ui.screen.scrollBy({top: way * ui.screen.clientHeight * .6});
             if (hit(2)) (at < 0 ? list[0] : list[at])?.click(); else if (hit(3)) back();
@@ -1052,7 +1052,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         if (name === 'turn') turnPage(target);
         if (name === 'pause') pauseOrPower();
         if (name === 'mute') { sound.muted = !sound.muted; if (borrowed.sound === null) setting('mazeMuted', String(sound.muted)); sound.level(); showMute(); if (state === 'playing') ui.stage.focus(); }
-        if (name === 'close') ui.dialog.close();
+        if (name === 'close') leave();
 if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); toTitle(); }
         if (name === 'modes') toModes();
         if (name === 'more') toMore();
@@ -1084,12 +1084,19 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'finish') finish();
     }
     const fromKeyboard = () => document.activeElement === ui.shift && ui.shift.matches(':focus-visible');
+    /* Every way out asks first. The flight is paused, everything else stands still until there is an answer. */
+    function leave() {
+        if (warning.asking) return;
+        const under = ['playing', 'paused'].includes(state); pause();
+        const ran = loop.running; loop.stop();
+        warning.leave('shooter', under, go => { if (go) ui.dialog.close(); else if (ran && state !== 'closed') loop.start(); });
+    }
     /* Escape goes one step back. From the game it pauses first, so a slip never loses a run. */
     function back() {
         if (state === 'playing') pauseOrPower();
         else if (state === 'scores' && lost()) toEnd();
         else if (['map', 'scores', 'help', 'mixtures', 'modes', 'more'].includes(state)) toTitle();
-        else ui.dialog.close();
+        else leave();
     }
     const showMute = () => { const label = sound.muted ? 'Sound off' : 'Sound on'; ui.mute.setAttribute('aria-label', label); ui.mute.title = `${label} (M)`; ui.mute.setAttribute('aria-pressed', String(sound.muted)); };
     const showBest = () => { ui.best.textContent = board.best().toLocaleString('en-US'); };

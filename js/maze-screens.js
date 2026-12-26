@@ -323,7 +323,7 @@ window.createMazeScreens = function (game) {
 
     function scene(index, done) {
         stop();
-        const show = SCENES[index], canvas = ui.canvas, c = canvas.getContext('2d'), length = still.matches ? 3.5 : show.length || 7, begun = performance.now();
+        const show = SCENES[index], canvas = ui.canvas, c = canvas.getContext('2d'), length = still.matches ? 3.5 : show.length || 7; let begun = performance.now(), last = begun;
         ui.cardName.textContent = show.title; ui.cardHint.textContent = show.text; ui.card.hidden = false; ui.card.classList.add('is-scene');
         say(`${show.title}. ${show.text} Press any key to go on.`);
         sound.play('start');
@@ -336,6 +336,7 @@ window.createMazeScreens = function (game) {
             ghost: (look, x, dy, dir) => put(kit.figures.of(look).walk[dir][Math.floor(d.time * 7) % 2], x, y + dy),
             boss: (look, x, dy = 0, blue = false) => put(blue ? skin.bosses[look].foil[0] : skin.bosses[look].normal, x, y - 4 + dy)};
         const paint = now => {
+            if (window.ArcadeWarning.leaving) begun += Math.max(0, now - last); last = now; // somebody is asked whether to exit
             d.time = Math.max(0, (now - begun) / 1000); // the first frame can carry a time from before the scene began
             c.fillStyle = '#07040f'; c.fillRect(0, 0, w, h);
             show.draw(d, still.matches ? show.still || 0.62 : Math.min(1, d.time / length));

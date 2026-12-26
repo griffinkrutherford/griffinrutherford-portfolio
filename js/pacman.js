@@ -390,7 +390,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 22 : 16; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 23 : 17; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -612,7 +612,7 @@
             pause: () => paused ? resume() : pause(),
             sound() { ui.mute.click(); }, // the same switch, on the glass of the machine
             mute() { sound.muted = !sound.muted; setting('mazeMuted', String(sound.muted)); showMute(); sound.mood?.(1); if (game && !paused && game.state !== 'over') ui.stage.focus(); }, // the start street has no game
-            close: () => dialog.close(), resume, next: () => advance(), call: () => callSomeone(),
+            close: () => leave(), resume, next: () => advance(), call: () => callSomeone(),
             restart() { levelAgain(); }, new() { if (saveEntry()) begin({difficulty: run.difficulty}); },
             // Continue plays at once: a score for the board goes there under the last initials, as on every way out of this screen.
             continue() { if (saveEntry()) levelAgain(); }, skip() { entry = null; ui.entry.replaceChildren(); showEnd(); },
@@ -722,7 +722,7 @@
         const now = on(12) || y < -0.55 ? 'ArrowUp' : on(13) || y > 0.55 ? 'ArrowDown' : on(14) || x < -0.55 ? 'ArrowLeft' : on(15) || x > 0.55 ? 'ArrowRight' : on(0) ? 'a' : on(1) ? 'b' : on(9) ? 'start' : '';
         if (padMenu) { padMenu = false; padWas = now; return; } // what is still held was pressed for the menu
         if (now === padWas) return;
-        padWas = now;
+        padWas = now; if (window.ArcadeWarning.leaving) return;
         const active = ui.dialog.contains(document.activeElement) ? document.activeElement : ui.stage;
         if (now.startsWith('Arrow')) active.dispatchEvent(new KeyboardEvent('keydown', {key: now, bubbles: true}));
         if (now === 'a') { if (active.matches('button')) active.click(); else active.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); }
@@ -730,12 +730,19 @@
         if (now === 'start') active.dispatchEvent(new KeyboardEvent('keydown', {key: 'p', bubbles: true}));
     }
 
+    /* Every way out asks first. A game that is being played is paused; a scene or a menu stands still until there is an answer. */
+    function leave() {
+        if (window.ArcadeWarning.asking) return;
+        if (ui.dialog.dataset.state === 'playing') pause();
+        const ran = loop.running; loop.stop();
+        window.ArcadeWarning.leave('maze', !!game && game.state !== 'over', go => { if (go) { saveEntry(true); ui.dialog.close(); } else if (ran && gameOpen) loop.start(); });
+    }
     /* Escape first pauses, so a slip never loses a game; from the pause or end screen it closes. */
     function escape() {
         const state = ui.dialog.dataset.state;
-        if (state === 'screen') { if (!screens.back()) ui.dialog.close(); }
+        if (state === 'screen') { if (!screens.back()) leave(); }
         else if (state === 'scene') screens.skipScene();
-        else if (paused || !game || state === 'over' || state === 'loading') { saveEntry(true); ui.dialog.close(); }
+        else if (paused || !game || state === 'over' || state === 'loading') leave();
         else pause();
     }
     const steer = dir => { if (game && !paused && game.state !== 'over') game.turn(dir); };
@@ -1047,7 +1054,7 @@
             board = window.ArcadeScores.create({game: 'maze', legacyKey: 'mazeHighScore'});
             progress = window.MazeProgress.create();
             codes = window.ArcadeCodes.create({game: 'maze', levels: window.MazeLevels.STAGES.map(s => s.id)});
-            screens = window.createMazeScreens({kit, skin, ui, board, progress, codes, sound, still: stillMotion, say, wear, fitGame, close: () => ui.dialog.close(), play: begin, end: backToEnd,
+            screens = window.createMazeScreens({kit, skin, ui, board, progress, codes, sound, still: stillMotion, say, wear, fitGame, close: () => leave(), play: begin, end: backToEnd,
                 /* The run behind a menu, for its drawing. */
                 now: () => ({stage, score: game?.score || 0, best: Math.max(shownBest || 0, board.best()), lost: lost(), won: ui.title.textContent !== 'Game over', code: codeLine().split(': ')[1] || '', frame: ui.dialog.dataset.state === 'screen' ? demoCanvas : ui.canvas}),
                 /* The start street lets the machine play by itself: where the purse is, in pixels of the picture, or null. */

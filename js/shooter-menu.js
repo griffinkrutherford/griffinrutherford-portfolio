@@ -10,7 +10,7 @@
  */
 window.ShooterMenu = (() => {
     'use strict';
-    const {canvas, dither, hash, ranks, viewOf, drawView, small, FACES} = window.ArcadeMenu, face = FACES.shooter, fold = (text, wide) => window.ArcadeMenu.fold(text, wide, small(face)), createPen = ctx => window.ArcadeMenu.createPen(ctx, face);
+    const {canvas, dither, hash, ranks, viewOf, drawView, among, small, FACES} = window.ArcadeMenu, face = FACES.shooter, fold = (text, wide) => window.ArcadeMenu.fold(text, wide, small(face)), createPen = ctx => window.ArcadeMenu.createPen(ctx, face);
     const W = 180, H = 270, MID = W / 2;
     const INK = '#07040f', NIGHT = '#0a0820', SUN = '#ffd93d', ICE = '#7ffcff', WHITE = '#ffffff', PALE = '#cfc8e6', DIM = '#8a86c8', RIM = '#4a4680', RED = '#ff5c5c';
     const GLASS = {
@@ -107,7 +107,7 @@ window.ShooterMenu = (() => {
     const place = (m, spots) => m.items.map(item => spots[item.act] || null);
     /* Every screen but the first has its way back in the same corner. */
     const backBox = m => [2, 2, Math.max(m.tap, 52), Math.max(m.tap, 18)];
-    function back(pen, m) { const on = ['title', 'end'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
+    function back(pen, m) { const on = ['title', 'end', 'back'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
     /* A column of choices with the ship in front of the chosen one. */
     function column(m, acts, x, y, step) {
         const list = m.items.filter(item => acts.includes(item.act)), wide = Math.min(m.W + Math.max(0, m.out.right - 1) - x + 10, Math.max(0, ...list.map(item => item.text.length)) * 8 + 20), tall = Math.max(m.tap, step); y = Math.min(y, Math.floor(m.H + Math.max(0, m.out.bottom - 10) - 4 - list.length * tall)); // on a phone held sideways they begin higher, so that the last one is not cut off
@@ -341,7 +341,7 @@ window.ShooterMenu = (() => {
 
     /* ---------- Pause: the tape stands still ---------- */
 
-    const PAUSED = ['resume', 'restart', 'auto', 'view', 'calm', 'leave'];
+    const PAUSED = ['resume', 'restart', 'auto', 'volume', 'view', 'calm', 'leave'];
     /* Where the list starts: under the large word, or on a small glass, where the buttons need the height, under a small one. */
     const pauseTop = m => { const tall = Math.max(m.tap, 21), many = m.items.filter(item => PAUSED.includes(item.act)).length, y = 238 - many * tall; return y >= 82 ? 88 - Math.max(0, 88 - y) : Math.max(20, 254 - many * tall); };
     /* The frozen game with its sky around it. The canvas of the game may be gone by the next frame, so it is copied once. */
@@ -463,6 +463,47 @@ window.ShooterMenu = (() => {
     const more = {
         place: m => place(m, {...column(m, extras(m), 48, Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24)), 24), title: backBox(m)}),
         draw(pen, m) { night(pen, m); wheel(pen, MID, 70, 46, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 70, 47, SUN); choices(pen, m, extras(m)); back(pen, m); }
+    };
+
+    /* ---------- Sound: two channels of the ship's mixing desk ---------- */
+
+    const DESK = '#1d1a3a', PLATE = '#2c2856', BRIGHT = '#55508c', LAMPS = [ICE, ICE, ICE, ICE, ICE, ICE, SUN, SUN, SUN, '#ff8a4d'];
+    const CHANNELS = ['music', 'effects'], ROOM = 16; // from the end of a slider's box to the end of its groove
+    /* For both: name, lamp and switch in one row, the fader below it. */
+    const channel = m => { const low = backBox(m)[3] + 2, most = Math.floor((H - low - 4) / 4), row = Math.min(most, Math.max(m.finger, 22)), tall = row + Math.min(most, Math.max(m.finger, 34)), head = H - low - tall * 2 > 40 ? 34 : 0, gap = Math.max(1, Math.min(14, Math.floor((H - 6 - low - head - tall * 2) / 2))); return {row, tall, gap, head, top: i => low + head + i * (tall + gap)}; };
+    const volume = {
+        enter(m) { m.caps = {}; },
+        place(m) {
+            const {row, tall, top} = channel(m);
+            return m.items.map(({act, value, el}) => { const y = top(CHANNELS.indexOf(value)); if (act === 'slider') { el.dataset.room = ROOM / (W - 12); return [6, y + row, W - 12, tall - row]; } return act === 'switch' ? [W - 74, y, 66, row] : ['back', 'title'].includes(act) ? backBox(m) : null; });
+        },
+        step: (m, from, way) => way === 'up' || way === 'down' ? among(m, from, way) : from,
+        draw(pen, m) {
+            const {ArcadeVolume: set} = window, {row, tall, head, top} = channel(m), chosen = m.items[m.at];
+            night(pen, m); if (head) pen.text('Sound', MID, top(0) - 28, WHITE, {align: 'center', size: 2, edge: INK});
+            CHANNELS.forEach((kind, i) => {
+                const y = top(i), on = set.on(kind), at = set.at(kind), here = chosen?.value === kind, ty = y + (row >> 1) - 4, left = 6 + ROOM, wide = W - 12 - ROOM * 2, groove = y + row + ((tall - row) >> 1) + 3, heard = on && !m.info.muted();
+                // The plate with its four screws.
+                pen.box(3, y - 1, W - 6, tall + 2, here ? SUN : INK); pen.box(4, y, W - 8, tall, DESK); pen.box(4, y, W - 8, 1, BRIGHT); pen.box(4, y + tall - 1, W - 8, 1, INK);
+                for (const x of [7, W - 10]) for (const sy of [y + 3, y + tall - 6]) { pen.box(x, sy, 3, 3, BRIGHT); pen.box(x, sy + 1, 3, 1, INK); }
+                pen.text(set.KINDS[kind], 15, ty, here ? SUN : WHITE, EDGE); pen.text(on ? String(at) : 'Off', W - 66, ty, on ? ICE : DIM, {align: 'right', edge: INK});
+                // The switch: a rocker with a lamp in it.
+                const pressed = chosen?.act === 'switch' && here, sx = W - 54, sy = y + (row >> 1) - 7; pen.box(sx - 2, sy - 2, 40, 18, pressed ? SUN : INK); pen.box(sx, sy, 36, 14, PLATE);
+                pen.box(on ? sx + 18 : sx, sy, 18, 14, on ? '#1fd0a8' : RIM); pen.box(on ? sx + 18 : sx, sy, 18, 1, on ? '#b8ffe8' : DIM); pen.box(on ? sx + 18 : sx, sy + 12, 18, 2, on ? '#0f6e5c' : INK);
+                pen.box(sx + 26, sy + 4, 2, 6, on ? INK : DIM); { const x = sx + 6, ink = on ? DIM : WHITE; pen.box(x + 1, sy + 4, 4, 1, ink); pen.box(x + 1, sy + 9, 4, 1, ink); pen.box(x, sy + 5, 1, 4, ink); pen.box(x + 5, sy + 5, 1, 4, ink); }
+                // Ten lamps over ten marks.
+                for (let n = 0; n <= set.STEPS; n++) {
+                    const x = Math.round(left + wide * n / set.STEPS); pen.box(x, groove + 6, 1, n % 5 ? 2 : 4, n % 5 ? DIM : WHITE); if (!n) continue;
+                    const lit = heard && n <= at, a = Math.round(left + wide * (n - 1) / set.STEPS) + 2; pen.box(a, groove - 14, x - a, 4, lit ? LAMPS[n - 1] : INK); if (lit) pen.box(a, groove - 14, x - a, 1, WHITE);
+                }
+                pen.box(left - 3, groove - 1, wide + 6, 3, INK); pen.box(left - 3, groove + 2, wide + 6, 1, BRIGHT);
+                // The cap glides after the finger.
+                const goal = left + wide * at / set.STEPS, cap = m.caps[kind] = m.still || m.caps[kind] === undefined ? goal : m.caps[kind] + (goal - m.caps[kind]) * .45, x = Math.round(cap);
+                pen.box(x - 6, groove - 8, 13, 17, INK); pen.box(x - 5, groove - 7, 11, 15, here && chosen.act === 'slider' ? SUN : PALE); pen.box(x - 5, groove - 7, 2, 15, WHITE); pen.box(x + 4, groove - 7, 2, 15, here && chosen.act === 'slider' ? '#b8860f' : DIM); pen.box(x, groove - 7, 1, 15, INK);
+            });
+            const y = top(1) + tall + 8; if (m.info.muted() && y < H - 10) pen.text('All sound is muted', MID, y, SUN, CENTER);
+            back(pen, m);
+        }
     };
 
     /* ---------- How to play: seven things, each shown by the thing itself ---------- */
@@ -672,5 +713,5 @@ window.ShooterMenu = (() => {
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width / 2, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))); if (half > 0) ctx.drawImage(before, width / 2 - half, y, half * 2, 2, width / 2 - half, y, half * 2, 2); }
     }
 
-    return {create: () => ({face, title, modes, map, paused, scores, over, more, help, mixtures, ending, pass})};
+    return {create: () => ({face, title, modes, map, paused, scores, over, more, volume, help, mixtures, ending, pass})};
 })();

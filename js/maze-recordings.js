@@ -28,7 +28,8 @@ window.addMazeRecordings = function (sound) {
     /* The recording for a world, a boss or a screen: its own, or its treatment of another one (js/arcade-treatments.js). */
     const fileOf = (name, {boss = false, last = false} = {}) => last ? 'maze/last' : boss ? has(`maze/${name}-boss`) ? `maze/${name}-boss` : 'maze/boss' : `maze/${name === 'glitch' ? 'street' : name}`;
     const made = {wake: sound.wake, play: sound.play, ambient: sound.ambient, mood: sound.mood, renewed: sound.renewed};
-    let samples = null, home = null, bus = null, timer = 0, files = [];
+    const chosen = kind => window.ArcadeVolume?.gain(kind) ?? 1;
+    let samples = null, home = null, bus = null, speech = null, desk = null, timer = 0, files = [];
     /* What should be playing, what is needed soon, and how it is played. */
     let scene = null, loud = 1, sagged = -99;
 
@@ -36,13 +37,17 @@ window.addMazeRecordings = function (sound) {
         const {context} = sound;
         if (home === context || !context || !window.ArcadeSamples) return;
         const from = samples; home = context; bus = context.createDynamicsCompressor(); bus.threshold.value = -9; bus.ratio.value = 8; bus.attack.value = 0.002; bus.connect(sound.exit);
-        const music = context.createGain(), effects = context.createGain(); music.gain.value = MUSIC_LEVEL; effects.gain.value = EFFECT_LEVEL; music.connect(bus); effects.connect(bus);
+        const music = context.createGain(), effects = context.createGain(); speech = context.createGain(); music.gain.value = MUSIC_LEVEL * chosen('music'); effects.gain.value = EFFECT_LEVEL * chosen('effects'); speech.gain.value = chosen('effects'); for (const part of [music, effects, speech]) part.connect(bus); desk = {music, effects};
         samples = window.ArcadeSamples.create(context, {music, effects, from}); if (from && scene) want(files);
     }
+    let tuned = true;
     /* The first music before anything else: an effect that is not there yet is made by the maze, music is not. */
     function want(soon) {
         // As in the shooter: a street's piece is long, so with nothing heard yet the short title theme is kept coming.
-        files = !samples.music.playing && !samples.music.ready(soon[0]) && !soon.includes('maze/theme') ? [...soon, 'maze/theme'] : soon; const first = samples.music.want(files), near = [sound.art, scene?.next], coins = near.map(art => BITES[art] || BITES['']).filter(Boolean).map(([file]) => file);
+        files = !samples.music.playing && !samples.music.ready(soon[0]) && !soon.includes('maze/theme') ? [...soon, 'maze/theme'] : soon; tuned = chosen('music') > 0;
+        // Music that is switched off is not fetched. What is there already stays, for when it is switched on again.
+        const first = samples.music.want(tuned ? files : files.filter(samples.music.ready)), near = [sound.art, scene?.next], coins = near.map(art => BITES[art] || BITES['']).filter(Boolean).map(([file]) => file);
+        if (!tuned) samples.effects.hold(false);
         first.then(() => samples.effects.load([...coins, ...(window.ArcadeTakes?.files('maze', RECORDED, near) || Object.values(RECORDED).map(([file]) => file))]));
     }
     const now = () => sound.context.currentTime;
@@ -56,7 +61,7 @@ window.addMazeRecordings = function (sound) {
     const under = () => made.mood(loud * (scene?.heard ? UNDER : 1));
     function roll() {
         if (!scene || !samples) return;
-        if (sound.muted) { samples.music.stop(0.1); return; }
+        if (sound.muted || !tuned) { samples.music.stop(0.1); return; }
         const heard = !!samples.music.follow(scene.file, {bend: scene.pace, warp: warp(), loud});
         if (scene.last && heard !== scene.heard) { scene.heard = heard; under(); }
     }
@@ -76,6 +81,15 @@ window.addMazeRecordings = function (sound) {
             if (last && sound.context) window.ArcadeVoices?.load('maze', sound.context.sampleRate);
             if (samples) want(soon);
             roll(); timer = setInterval(roll, 50);
+        },
+        /* The player moved one of the two: it glides there. `share` is how much of the music is let through while the game waits. */
+        volume(share = 1) {
+            const {context} = sound; if (!context) return;
+            const glide = (param, value) => param.setTargetAtTime(value, context.currentTime, 0.03), music = chosen('music') * share, effects = chosen('effects');
+            glide(sound.out.gain, sound.LEVEL * effects); glide(sound.low.gain, sound.LEVEL * music);
+            if (!desk) return;
+            glide(desk.music.gain, MUSIC_LEVEL * music); glide(desk.effects.gain, EFFECT_LEVEL * effects); glide(speech.gain, effects);
+            if (tuned !== music > 0) { if (scene) want(files); roll(); }
         },
         /* 0 is silence, 1 is how it always sounds. */
         mood(much) { loud = much; under(); roll(); },
@@ -103,9 +117,9 @@ window.addMazeRecordings = function (sound) {
     const chatter = () => !sound.muted && sound.context && bus ? window.ArcadeVoices : null, silent = () => sound.muted;
     Object.assign(sound, {
         /* One syllable of the nameless one, while its line is typed. False: nothing there to say it with. */
-        syllable(ending, last) { return !!chatter()?.ready('maze') && chatter().syllable(NAMELESS, {context: sound.context, out: bus, ending, last}); },
+        syllable(ending, last) { return !!chatter()?.ready('maze') && chatter().syllable(NAMELESS, {context: sound.context, out: speech, ending, last}); },
         /* A line that stands there at once, said by whoever answered. */
-        speak(text, who) { return !!chatter()?.line(CALLED[who?.[0]], text, {context: sound.context, out: bus, seconds: Math.min(2, text.length / 30), muted: silent}); },
+        speak(text, who) { return !!chatter()?.line(CALLED[who?.[0]], text, {context: sound.context, out: speech, seconds: Math.min(2, text.length / 30), muted: silent}); },
         hush() { window.ArcadeVoices?.hush(); }
     });
     sound.fileOf = fileOf;

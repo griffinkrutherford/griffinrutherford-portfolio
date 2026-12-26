@@ -5,7 +5,7 @@
  */
 window.createMazeScreens = function (game) {
     'use strict';
-    const {kit, skin, ui, board, progress, codes, sound, still, say, wear, close, play, end, setState, now, demo} = game;
+    const {kit, skin, ui, board, progress, codes, sound, volumeMoved, still, say, wear, close, play, end, setState, now, demo} = game;
     const {WORLDS, STAGES, KILL, ALL, DIFFICULTIES} = window.MazeLevels, {art} = kit, {RIGHT, LEFT} = window.PacmanCore;
     const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
     const button = (text, action, className = '') => { const node = el('button', `glass-btn ${className}`, text); node.type = 'button'; node.addEventListener('click', action); return node; };
@@ -55,7 +55,7 @@ window.createMazeScreens = function (game) {
         detail.hang.hidden = stage === KILL; detail.hang.setAttribute('aria-pressed', String(home.id === stage.id));
     }
     const go = () => { if (picked && isOpen(picked)) play({index: picked.index, difficulty: progress.difficulty}); };
-    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', from: 'Start', continue: 'Continue', end: 'Back', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', sound: '', warning: 'Seizure warning', app: window.ArcadeApp?.offer}[act]); node.dataset.act = act; return node; };
+    const start = act => { const node = button({play: 'Play', modes: 'Difficulty', map: 'Levels', scores: 'High scores', more: 'More', title: 'Back', awards: 'Awards', street: '', hang: 'Home street', from: 'Start', continue: 'Continue', end: 'Back', clear: 'Clear scores', yes: 'Yes, clear', no: 'No', pad: '', sound: '', volume: 'Sound', warning: 'Seizure warning', app: window.ArcadeApp?.offer}[act]); node.dataset.act = act; return node; };
 
     /* ---------- The start street, and what stands on it ---------- */
 
@@ -79,10 +79,10 @@ window.createMazeScreens = function (game) {
         ui.screens.append(el('h3', '', 'Difficulty'), group, start('title'));
         group.querySelector('[aria-pressed="true"]').focus({preventScroll: true});
     }
-    function more() {
-        const all = progress.list(), prizes = start('awards'), pad = start('pad'), hush = start('sound'); hush.textContent = ui.mute.title.replace(' (M)', '');
+    function more(from) {
+        const all = progress.list(), prizes = start('awards'), pad = start('pad'), hush = start('sound'); hush.textContent = sound.muted ? 'Unmute' : 'Mute';
         prizes.append(` ${all.filter(p => p.done).length}/${all.length}`); pad.textContent = ui.padSwitch.textContent; pad.hidden = !coarse.matches;
-        ui.screens.append(el('h3', '', 'More'), prizes, pad, hush, start('warning'), ...(window.ArcadeApp?.offer ? [start('app')] : []), start('title')); prizes.focus({preventScroll: true});
+        ui.screens.append(el('h3', '', 'More'), prizes, pad, hush, ...(window.ArcadeVolume ? [start('volume')] : []), start('warning'), ...(window.ArcadeApp?.offer ? [start('app')] : []), start('title')); (from && ui.screens.querySelector(`[data-act="${from}"]`) || prizes).focus({preventScroll: true});
     }
 
     function map() {
@@ -104,8 +104,8 @@ window.createMazeScreens = function (game) {
     /* A button of these screens was pressed. */
     function act(name, value) {
         if (name === 'play') play({difficulty: progress.difficulty});
-        else if (name === 'title') { if (shown === 'awards') open('more'); else open('title'); }
-        else if (['modes', 'more', 'awards'].includes(name)) open(name);
+        else if (name === 'title') { if (['awards', 'volume'].includes(shown)) open('more', shown); else open('title'); }
+        else if (['modes', 'more', 'awards', 'volume'].includes(name)) open(name);
         else if (name === 'warning') window.ArcadeWarning.read('maze');
         else if (name === 'app') window.ArcadeApp.page();
         else if (name === 'mode') { progress.difficulty = value; const mode = DIFFICULTIES.find(d => d.key === value); open('title'); say(`${mode.name}. ${mode.note}`); }
@@ -128,7 +128,7 @@ window.createMazeScreens = function (game) {
     function info() {
         const state = now(), open = WORLDS.map((w, i) => ({name: w.name, stages: STAGES.slice(i * 3, i * 3 + 3)})).filter(w => w.stages.some(isOpen)); if (isOpen(KILL)) open.push({name: KILL.name, stages: [KILL]});
         return {
-            ...state, streetOf, home: byId(home.id), difficulty: progress.difficulty, difficulties: DIFFICULTIES.map(({key, name, note}) => ({id: key, name, note})), more: !isOpen(STAGES.at(-1)), rows: board.list(), place, touch: coarse.matches, demo,
+            ...state, muted: () => sound.muted, streetOf, home: byId(home.id), difficulty: progress.difficulty, difficulties: DIFFICULTIES.map(({key, name, note}) => ({id: key, name, note})), more: !isOpen(STAGES.at(-1)), rows: board.list(), place, touch: coarse.matches, demo,
             worlds: open.map(({name, stages}) => ({name, roof: stages[0].theme.primary, stops: stages.map(s => ({id: s.id, name: s.name, boss: !!s.boss, open: isOpen(s), cleared: progress.isCleared(s.index), cast: people(s).filter(kind => !kind.boss).map(kind => kind.look), facts: [progress.time(s.index) && `Time ${clock(progress.time(s.index))}`].filter(Boolean)}))})),
             get chosen() { return picked?.id; }, choose(id) { pick(ALL.find(s => s.id === id)); }
         };
@@ -168,6 +168,10 @@ window.createMazeScreens = function (game) {
         if (place) say(`Saved. You are number ${place}.`);
     }
 
+    function volume() {
+        ui.screens.append(el('h3', '', 'Sound'), start('title'), window.ArcadeVolume.panel(volumeMoved)); ui.screens.querySelector('[role="slider"]').focus({preventScroll: true});
+    }
+
     function awards() {
         const all = progress.list(), list = el('ul', 'maze-awards'), back = start('title');
         for (const prize of all) {
@@ -184,7 +188,7 @@ window.createMazeScreens = function (game) {
     function open(name, details) {
         stop(); shown = name; place = 0; setState('screen'); wear(null); pane.hide(); menu.hide();
         ui.screens.hidden = false; ui.screens.replaceChildren(); ui.screens.dataset.screen = name; ui.screens.scrollTop = 0;
-        ({title, modes, more, map, scores, awards})[name](details);
+        ({title, modes, more, map, scores, awards, volume})[name](details);
         align(); menu.show(name);
     }
 

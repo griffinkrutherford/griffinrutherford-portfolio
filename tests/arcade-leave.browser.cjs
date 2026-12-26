@@ -15,7 +15,9 @@ const GAMES={maze:['.maze-dialog','MazeGame','aMAZEment'],shooter:['.kv-dialog',
   await page.evaluate(()=>document.querySelector('#play-game').scrollIntoView({block:'center'}));
   const state=()=>page.locator(box).getAttribute('data-state'),is=s=>page.waitForFunction(([b,s])=>[].concat(s).includes(document.querySelector(b)?.dataset.state),[box,s],{timeout:15000}),asked=yes=>page.waitForFunction(y=>!!document.querySelector('.arcade-leave[open]')===y,yes,{timeout:5000});
   const open=()=>page.evaluate(b=>!!document.querySelector(b)?.open,box),press=(sel)=>page.locator(sel).filter({visible:true}).first().click();
-  const run=async()=>{if(!await open())await page.evaluate(()=>document.querySelector('#play-game').click());await page.waitForFunction(b=>document.querySelector(b)?.open,box);await page.waitForTimeout(500);await page.evaluate(([b])=>document.querySelector(`${b} [data-act="play"], ${b} [data-act="start"]`)?.click(),[box]);await is('playing');};
+  const run=async()=>{if(!await open())await page.evaluate(()=>document.querySelector('#play-game').click());await page.waitForFunction(b=>document.querySelector(b)?.open,box);await page.waitForTimeout(500);
+   // The start screen may still be on its way: Play is pressed when it can be seen.
+   await page.waitForFunction(b=>{const play=[...document.querySelectorAll(`${b} [data-act="play"], ${b} [data-act="start"]`)].find(el=>el.offsetParent&&getComputedStyle(el).visibility!=='hidden');play?.click();return !!play;},box,{timeout:30000});await is('playing');};
   // The menu, before any run: it asks, and says nothing of a run.
   await page.evaluate(()=>document.querySelector('#play-game').click());await page.waitForFunction(b=>document.querySelector(b)?.open,box);await page.waitForTimeout(600);
   await press(`${box} [data-act="close"]`);await asked(true);const words=()=>page.locator('#arcade-leave-text').innerText();

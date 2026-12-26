@@ -341,7 +341,7 @@ window.ShooterMenu = (() => {
 
     /* ---------- Pause: the tape stands still ---------- */
 
-    const PAUSED = ['resume', 'restart', 'auto', 'view', 'tube', 'calm', 'leave'];
+    const PAUSED = ['resume', 'restart', 'auto', 'view', 'calm', 'leave'];
     /* Where the list starts: under the large word, or on a small glass, where the buttons need the height, under a small one. */
     const pauseTop = m => { const tall = Math.max(m.tap, 21), many = m.items.filter(item => PAUSED.includes(item.act)).length, y = 238 - many * tall; return y >= 82 ? 88 - Math.max(0, 88 - y) : Math.max(20, 254 - many * tall); };
     /* The frozen game with its sky around it. The canvas of the game may be gone by the next frame, so it is copied once. */
@@ -537,7 +537,7 @@ window.ShooterMenu = (() => {
             const {cols, w, h, y, foot} = lesson(m), low = H - foot - 2;
             return m.items.map(({act, value}) => {
                 if (act === 'topic') { const i = TOPICS.indexOf(value), row = Math.floor(i / cols), many = Math.min(cols, 7 - row * cols); return [Math.round((W - many * w) / 2) + i % cols * w, y + row * h, w, h]; }
-                return act === 'title' ? backBox(m) : act === 'auto' ? [2, foot, 100, low] : act === 'tube' ? [106, foot, 70, low] : null;
+                return act === 'title' ? backBox(m) : act === 'auto' ? [MID - 50, foot, 100, low] : null;
             });
         },
         step(m, from, way) { const {act, value} = m.items[from], to = TOPICS[TOPICS.indexOf(value) + (way === 'left' ? -1 : 1)]; return act === 'topic' && (way === 'left' || way === 'right') && to ? m.items.findIndex(item => item.act === 'topic' && item.value === to) : -1; },
@@ -553,7 +553,7 @@ window.ShooterMenu = (() => {
             for (const y of [top - 1, top + h]) pen.box(4, y, w, 1, RIM); for (const x of [3, 4 + w]) pen.box(x, top, 1, h, RIM);
             }
             say(pen, item.text, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => say(pen, row, text + i * NARROW, WHITE, PROSE));
-            for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire'); else if (it.act === 'tube') toggle(pen, m, it, 'CRT');
+            for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire');
             back(pen, m);
         }
     };

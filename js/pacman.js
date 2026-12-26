@@ -390,7 +390,7 @@
     /* ---------- The other worlds, fetched once and only when they may be needed ---------- */
 
     let extras = null;
-    const tag = file => file.startsWith('maze-') ? 24 : 18; // raise it when a file changes
+    const tag = file => file.startsWith('maze-') ? 25 : 18; // raise it when a file changes
     function loadExtras() {
         const add = file => new Promise((done, fail) => {
             const css = file.endsWith('.css');
@@ -573,7 +573,6 @@
                             <button type="button" class="glass-btn" data-act="pad">Hide pad</button>
                             <button type="button" class="glass-btn" data-act="view"></button>
                             <button type="button" class="glass-btn" data-act="sound"></button>
-                            <button type="button" class="glass-btn" data-act="tube"></button>
                             <button type="button" class="glass-btn" data-act="calm"></button>
                         </div>
                     </div>
@@ -594,7 +593,7 @@
         ui = {
             dialog, stage: find('.maze-stage'), pad: find('.maze-pad'), canvas: find('.maze-stage canvas'), around: find('.maze-around'), ready: find('.maze-ready'), swipe: find('.maze-swipe'), overlay: find('.maze-overlay'), title: find('.maze-overlay-title'), text: find('.maze-overlay-text'),
             entry: find('.maze-entry'), actions: find('.maze-overlay-actions'), screens: find('.maze-screens'), boss: find('.maze-boss'), card: find('.maze-title-card'),
-            pause: act('pause'), mute: act('mute'), resume: act('resume'), continue: act('continue'), skip: act('skip'), next: act('next'), call: act('call'), restart: act('restart'), new: act('new'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), view: act('view'), hush: act('sound'), tube: act('tube'), calm: act('calm'),
+            pause: act('pause'), mute: act('mute'), resume: act('resume'), continue: act('continue'), skip: act('skip'), next: act('next'), call: act('call'), restart: act('restart'), new: act('new'), sign: act('sign'), quit: act('title'), map: act('map'), scoresButton: act('scores'), keep: act('keep'), padSwitch: act('pad'), view: act('view'), hush: act('sound'), calm: act('calm'),
             score: part('score'), best: part('best'), bestName: part('best-name'), level: part('level'), lives: part('lives'), pips: part('pips'), status: part('status'),
             bossName: part('boss-name'), bossBar: part('boss'), cardName: part('card-name'), cardHint: part('card-hint'), cardCode: part('card-code')
         };
@@ -622,7 +621,7 @@
             pad() { const was = howTo(); padHidden = !padHidden; setting('mazePad', padHidden ? 'hidden' : 'shown'); showPad(); ui.text.textContent = ui.text.textContent.replace(was, howTo()); const copy = ui.screens.querySelector('[data-act="pad"]'); if (copy) copy.textContent = ui.padSwitch.textContent; screens?.refresh(); },
             keep() { keepLook(stage.theme); ui.keep.textContent = 'Colors kept'; ui.keep.disabled = true; ui.status.textContent = 'The page keeps these colors.'; (ui.resume.hidden ? ui.new : ui.resume).focus(); }
         };
-        window.Arcade?.tube.button(ui.tube, 'maze'); window.ArcadeView?.button(ui.view);
+        window.ArcadeView?.button(ui.view);
         dialog.addEventListener('click', event => { const name = event.target.closest('[data-act]')?.dataset.act; if (!name) return;
             if (ui.screens.contains(event.target) && !['pad', 'scores', 'map', 'continue', 'sound'].includes(name)) screens.act(name, event.target.closest('[data-act]').dataset.value); else actions[name]?.();
             event.stopPropagation();
@@ -834,7 +833,7 @@
     const lunaPlace = title => ui.dialog.dataset.state !== 'over' ? '' : title === 'The end' ? 'ending' : title === 'Game over' && !run.boss ? 'lost' : 'boss'; // she has something to say when a boss fell in this run
     function showOverlay(title, text, buttons, first) {
         ui.title.textContent = title; ui.text.textContent = text;
-        for (const name of ['resume', 'continue', 'next', 'call', 'restart', 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'view', 'hush', 'tube', 'calm']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (['keep', 'tube'].includes(name) && !window.Arcade) || (name === 'view' && !window.ArcadeView);
+        for (const name of ['resume', 'continue', 'next', 'call', 'restart', 'new', 'sign', 'quit', 'map', 'scoresButton', 'keep', 'padSwitch', 'view', 'hush', 'calm']) ui[name].hidden = !buttons.includes(name) || (!skin && ['quit', 'map', 'scoresButton', 'keep'].includes(name)) || (name === 'sign' && !entry) || (name === 'keep' && !window.Arcade) || (name === 'view' && !window.ArcadeView);
         ui.new.classList.toggle('glass-btn-primary', first === 'new');
         ui.entry.hidden = ui.skip.hidden = true; ui.actions.hidden = false;
         ui.overlay.hidden = false; ui.overlay.scrollTop = 0;
@@ -863,7 +862,7 @@
         if (someone) ui.call.textContent = game.finale.calls ? game.finale.calls === 5 ? 'Call everybody' : 'Call someone else' : 'Call someone';
         const text = someone ? game.finale.calls ? 'The line is still open.' : 'There is a phone here. There was never a phone here.' : finale?.waiting() ? 'They are on their way.' : how;
         const kept = full && !ui.dialog.dataset.view ? `Level ${ui.level.textContent}. ${ui.bestName.textContent} ${ui.best.textContent}.` : ''; // no room for them in the line while playing
-        showOverlay('Paused', [!someone && codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), someone || finale?.waiting() ? ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', ...(someone ? [] : ['hush'])] : ['resume', 'restart', 'quit', 'map', 'scoresButton', 'keep', ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'tube', 'calm'], 'resume'); // the plain box has room for few
+        showOverlay('Paused', [!someone && codeLine() && `${codeLine()}.`, kept, text].filter(Boolean).join(' '), someone || finale?.waiting() ? ['resume', ...(someone ? ['call'] : []), 'restart', 'quit', 'map', ...(someone ? [] : ['hush'])] : ['resume', 'restart', 'quit', 'map', 'scoresButton', 'keep', ...(matchMedia('(pointer: coarse)').matches ? ['padSwitch'] : []), 'view', 'hush', 'calm'], 'resume'); // the plain box has room for few
         if (someone) ui.call.focus({preventScroll: true});
     }
     /* Only against the last boss, and only when it cannot be done alone. */

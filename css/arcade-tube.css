@@ -2,8 +2,7 @@
  * The glass of an old picture tube, the same over both arcade games: menus, play, and the demo pictures on the card.
  * One layer over each screen: dark lines, a color grille, a curved dark edge. The calmer picture goes without it.
  * It is laid on as "overlay": what the lit rows gain the dark rows lose, black stays black and white stays white.
- * Bright things glow through a small soft copy of the picture (.arcade-glow). The switch in the pause menus sets
- * data-tube="off" on the page (js/arcade.js, Arcade.tube).
+ * Bright things glow through a small soft copy of the picture (.arcade-glow). There is no switch (js/arcade.js, Arcade.tube).
  *
  * The games say where their pixels are, always in whole device pixels:
  *   --pixel     one game pixel        --lit-rows  the bright part of its row; a dark line fills the rest
@@ -49,10 +48,8 @@
 .kv-stage::before, .kv-stage::after { transition: opacity .8s; }
 .kv-dialog[data-off] .kv-stage::before, .kv-dialog[data-off] .kv-stage::after { opacity: .3; }
 
-/* Switched off by the player, or by a system that asks for more contrast. */
-[data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, [data-tube="off"] :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, [data-tube="off"] .arcade-glow { display: none; }
+/* A system that asks for more contrast goes without. One that asks for less motion does not: the glass is a still layer. */
 @media (prefers-contrast: more), (forced-colors: active) { :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, .arcade-glow { display: none !important; } }
-/* The calmer picture (js/arcade-warning.js), chosen for one game, leaves it out. So does a device that asks for less motion, until the player switches the glass on. */
+/* The calmer picture (js/arcade-warning.js), chosen for one game, leaves it out, as the seizure warning says. */
 :root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::before, :root[data-calm~="maze"] :is(.maze-screen, .maze-stage)::after, :root[data-calm~="maze"] :is(.maze-screen, .maze-stage) .arcade-glow,
 :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube)::before, :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube)::after, :root[data-calm~="shooter"] :is(.kv-stage, .kv-tube) .arcade-glow { display: none; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-tube="on"]) :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::before, :root:not([data-tube="on"]) :is(.maze-screen, .maze-stage, .kv-stage, .kv-tube)::after, :root:not([data-tube="on"]) .arcade-glow { display: none; } }

@@ -100,13 +100,9 @@
         for (const box of boxes) observer.observe(box);
         return () => { observer.disconnect(); cancelAnimationFrame(frame); };
     }
-    /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. Where the device asks for
-       less motion it is off until somebody switches it on. */
-    const glows = new WeakMap(), shown = new Set(), tell = () => { for (const show of shown) if (show.el.isConnected) show(); else shown.delete(show); };
-    const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+    /* The tube glass over both games (css/arcade-tube.css): always on. Only the calmer picture and a device that asks for more contrast go without. */
+    const glows = new WeakMap();
     const tube = {
-        get on() { const chosen = document.documentElement.dataset.tube; return chosen ? chosen === 'on' : !quiet.matches; },
-        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; tell(); try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
         /* Lays the glass over a box whose game pixels are `scale` CSS pixels wide, all on whole device pixels. Pixels too small for lines
            or for three colors go without: they would only turn dark, or shimmer. */
         lay(box, scale) {
@@ -118,7 +114,6 @@
            large and soft. Called after every drawing; every second one is enough. The soft copy is no second picture of the game: it stands in a
            shadow root, where nothing that looks for the game's canvas can take it for the game. */
         glow(source) {
-            if (!tube.on) return;
             let g = glows.get(source);
             if (!g) {
                 const make = () => { const c = document.createElement('canvas'); return {c, ctx: c.getContext('2d')}; };
@@ -135,18 +130,11 @@
             soft.ctx.globalCompositeOperation = 'copy'; soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
             half.ctx.drawImage(soft.c, 0, 0, w, h); soft.ctx.globalCompositeOperation = 'multiply';
             for (let i = 0; i < 2; i++) soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
-        },
-        /* Makes a button the switch, which says why the glass is off if nobody switched it off. The calmer picture chosen for a game has none,
-           whatever is chosen here: then the switch rests. */
-        button(el, game) {
-            const show = () => { const calm = !!window.ArcadeWarning?.chosen(game), on = tube.on && !calm; el.textContent = on ? 'CRT on' : calm ? 'CRT off: calmer' : quiet.matches && !document.documentElement.dataset.tube ? 'CRT off by device' : 'CRT off'; el.setAttribute('aria-pressed', String(on)); el.disabled = calm; };
-            show.el = el; show(); shown.add(show); el.onclick = () => { tube.on = !tube.on; };
         }
     };
-    try { const chosen = localStorage.getItem('arcadeTube'); if (chosen === 'on' || chosen === 'off') document.documentElement.dataset.tube = chosen; } catch (error) { /* storage is blocked */ }
-    for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
+    try { localStorage.removeItem('arcadeTube'); } catch (error) { /* storage is blocked */ } // there was a switch once
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '50.5';
+    const VERSION = '50.6';
     const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'second', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [ // the first one is up until a visitor has chosen another
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270],

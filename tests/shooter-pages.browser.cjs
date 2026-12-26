@@ -41,7 +41,7 @@ const site=process.env.SITE_URL||'http://127.0.0.1:8000/',DESK={viewport:{width:
    }
    const {page,press,done}=await open(DESK);await to(page,press,'help');await page.locator('.kv-screen [data-value="fly"]').focus();
    for(const id of TOPICS.slice(1)){await page.keyboard.press('ArrowRight');assert.equal(await focus(page),id);}
-   await page.keyboard.press('ArrowDown');assert.match(await focus(page),/auto|tube/);await page.keyboard.press('Escape');assert.equal(await state(page),'title');await done();
+   await page.keyboard.press('ArrowDown');assert.match(await focus(page),/auto/);await page.keyboard.press('Escape');assert.equal(await state(page),'title');await done();
   },
   async mixtures(){
    for(const [name,options] of [['desktop',DESK],['phone',phone(390,844)],['small',phone(320,568,{reducedMotion:'reduce'})],['wide',phone(844,390)]]){

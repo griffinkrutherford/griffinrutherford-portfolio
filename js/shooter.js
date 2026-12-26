@@ -780,7 +780,6 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
-        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
         const place = ui.screen.querySelector('[data-act="view"]'); if (place) if (window.ArcadeView) window.ArcadeView.button(place); else place.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
@@ -805,7 +804,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     /* What is not needed for the first game. */
     function toMore() {
-        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
+        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
         showAuto();
     }
     /* What the drawings of the menus ask about (js/shooter-menu.js). */
@@ -895,7 +894,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
                 <li>${topic('power', 'Power-ups')} Catch a second one while the first still works, and they mix.</li>
                 <li>${topic('capsules', 'Capsules')} Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`);
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`);
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -970,7 +969,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     function pause() {
         if (state !== 'playing') return;
         loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }

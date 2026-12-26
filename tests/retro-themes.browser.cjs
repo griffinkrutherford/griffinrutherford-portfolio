@@ -24,7 +24,7 @@ const fs = require('node:fs');
         assert.equal(await toggle.locator('.theme-toggle-text').textContent(), 'Windows Vista Aero');
         await toggle.focus(); await page.keyboard.press('ArrowDown');
         assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-        assert.equal(await menu.getByRole('option').count(), 8);
+        assert.equal(await menu.getByRole('option').count(), 10);
         assert.equal(await page.evaluate(() => document.activeElement.dataset.theme), 'vista');
         assert(await menu.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)));
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');

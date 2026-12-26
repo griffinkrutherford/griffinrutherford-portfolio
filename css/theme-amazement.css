@@ -1,0 +1,74 @@
+/* aMAZEment: a street at dusk seen from above, and paper on it. The street itself is drawn in js/theme-amazement.js with the game's own houses, walls and people. */
+@font-face { font-family: "Game Fraunces"; src: url("../fonts/fraunces/Fraunces-800-latin.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+body.amazement-theme {
+    --g-text: "Avenir Next", "Segoe UI", system-ui, sans-serif; --g-head: "Game Fraunces", Georgia, serif; --g-title-size: clamp(28px, 4.4vw, 44px);
+    --g-ink: #35142a; --g-soft: #6b4552; --g-panel: #fbe9cf; --g-card: #fff6e6; --g-line: #d9ab8c; --g-chip: #f6d9b4; --g-field: #fffaf0;
+    --g-title: #35142a; --g-accent: #a02638; --g-link: #17605c; --g-focus: #17605c;
+    background-color: #2a1e3b; color: #fbe9cf; min-height: 100vh; image-rendering: auto;
+}
+body.amazement-theme .nineties-wrapper { padding-bottom: 104px; }
+body.amazement-theme .nineties-wrapper .nineties-section-title { font-weight: 800; line-height: 1.1; }
+body.amazement-theme .nineties-wrapper :is(.nineties-section, .guestbook), .am-panel { border-bottom: 8px solid #d9ab8c; }
+body.amazement-theme .nineties-wrapper :is(.nineties-section, .guestbook) { border-bottom: 8px solid #d9ab8c; }
+body.amazement-theme .nineties-wrapper :is(.experience-card, .experience-date) { border-radius: 0; box-shadow: none; }
+body.amazement-theme .experience-date { background: var(--g-chip); }
+
+.am-hero { max-width: 1068px; margin: 0 auto; padding: 24px 24px 0; box-sizing: border-box; }
+.am-words { display: grid; justify-items: start; text-align: left; gap: 4px; margin-bottom: 20px; padding-right: 270px; }
+.am-logo { image-rendering: pixelated; display: block; width: min(332px, 100%); height: auto; }
+body.amazement-theme .nineties-wrapper .nineties-name { font-family: var(--g-head) !important; font-weight: 800; color: #fbe9cf; font-size: clamp(30px, 5.2vw, 54px) !important; line-height: 1.1; letter-spacing: -.01em; margin: 8px 0 4px; text-align: left; }
+body.amazement-theme .nineties-wrapper .nineties-subtitle { color: #f0d2b6; font-size: 18px; line-height: 1.5; margin: 0; text-align: left; }
+.am-town { position: relative; border: 6px solid #170c20; background: #2a1e3b; }
+.am-town canvas { display: block; width: 100%; image-rendering: pixelated; touch-action: pan-y; cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.am-town canvas:focus-visible { outline-offset: 0 !important; }
+.am-door { position: absolute; appearance: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; display: flex; justify-content: center; align-items: flex-start; touch-action: manipulation; }
+.am-door span { margin-top: 6%; background: #fbe9cf; color: #35142a; font-size: clamp(13px, 1.5vw, 17px); font-weight: 700; line-height: 1.2; padding: 2px 8px; border: 2px solid #170c20; white-space: nowrap; }
+.am-door:hover span { background: #ffd977; }
+.am-say { position: absolute; z-index: 3; background: #fff6e6; color: #35142a; border: 2px solid #170c20; padding: 4px 10px; font-size: 15px; line-height: 1.35; max-width: 210px; pointer-events: none; transform: translate(-50%, -100%); width: max-content; box-sizing: border-box; }
+.am-say[hidden] { display: none; }
+.am-purse { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; background: #170c20; color: #fbe9cf; padding: 12px 16px; font-size: 16px; line-height: 1.4; }
+.am-purse p { margin: 0; flex: 1 1 260px; }
+.am-purse b { font-variant-numeric: tabular-nums; }
+.am-finds { display: flex; gap: 6px; }
+.am-finds canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.am-finds canvas.am-missing { filter: brightness(0) invert(1); opacity: .22; }
+.am-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 0; }
+body.amazement-theme .nineties-wrapper .am-main { background: #ffd977; color: #35142a; font-weight: 700; } body.amazement-theme .nineties-wrapper .am-main:hover { background: #fff2bd; }
+body.amazement-theme .nineties-wrapper .am-plain { background: #4c3767; color: #fbe9cf; } body.amazement-theme .nineties-wrapper .am-plain:hover { background: #614982; }
+.am-street { position: relative; margin: 28px 0 0; }
+.am-street canvas { display: block; width: 100%; height: 120px; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
+
+.am-panel { background: #fbe9cf; color: #35142a; padding: 40px; box-sizing: border-box; }
+.am-panel h2 { font-weight: 800; font-size: var(--g-title-size); line-height: 1.1; margin: 0 0 10px; }
+.am-panel > p { font-size: 17px; line-height: 1.6; margin: 0 0 24px; max-width: 62ch; }
+.am-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px 28px; }
+.am-person canvas { display: block; width: 100%; height: 96px; image-rendering: pixelated; cursor: ew-resize; touch-action: pan-y; }
+.am-person h3 { font-size: 18px; margin: 10px 0 2px; } .am-person p { margin: 0; font-size: 16px; line-height: 1.5; }
+.am-cabinet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; background: #54361f; border: 12px solid #54361f; }
+.am-cell { background: #221217; min-width: 0; display: flex; flex-direction: column; }
+.am-cell canvas { display: block; width: 100%; aspect-ratio: 8 / 5; image-rendering: pixelated; cursor: pointer; }
+.am-cell button { appearance: none; border: 0; cursor: pointer; background: #76502f; color: #fff6e6; min-height: 48px; padding: 10px; font-size: 16px; font-weight: 600; touch-action: manipulation; }
+.am-cell button:hover { background: #8a5f3e; }
+.am-cell p { margin: 0; color: #fbe9cf; padding: 10px 14px; font-size: 15px; line-height: 1.4; min-height: 42px; }
+
+body.amazement-theme .skill-progress { height: 28px; background: #ecd0ac; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+body.amazement-theme .nineties-wrapper .skill-fill { height: 28px; line-height: 28px; border-radius: 0; box-shadow: none; text-align: right; padding-right: 10px; box-sizing: border-box; font-size: 15px; font-weight: 700; color: #35142a; background: var(--am-coin) left center / 28px 28px repeat-x #f5bd3f; image-rendering: pixelated; }
+body.amazement-theme .guestbook-submit { background: #a02638; color: #fff6e6; border: 0; min-height: 48px; padding: 12px 24px; font-size: 16px; font-weight: 700; }
+body.amazement-theme .badges-section { padding: 28px 0 0; } body.amazement-theme .badges-section div { color: #e2c4b4 !important; }
+.am-end { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 18px !important; justify-content: center; }
+
+.am-row { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; background: #170c20; padding-bottom: env(safe-area-inset-bottom); }
+.am-row > div { position: relative; display: flex; max-width: 980px; margin: 0 auto; }
+.am-row a { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: end; height: 84px; padding-bottom: 8px; box-sizing: border-box; color: #fbe9cf; font-size: 14px; line-height: 1.2; text-decoration: none; }
+.am-row a canvas { display: block; image-rendering: pixelated; width: 34px; height: 44px; margin-bottom: 4px; }
+.am-row a[aria-current] { color: #ffd977; } .am-row a:focus-visible { outline: 3px solid #ffd977; outline-offset: -3px; }
+.am-row .am-walker { position: absolute; left: 0; bottom: 27px; width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+
+@media (min-width: 701px) and (max-width: 860px) { .am-words { padding-right: 260px; } .am-door span { padding: 1px 5px; } }
+@media (max-width: 860px) { .am-cabinet { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+    .am-hero { padding: 16px 12px 0; } .am-words { padding-right: 0; } .am-logo { width: min(249px, 100%); } .am-panel { padding: 28px 18px; }
+    .am-street canvas { height: 80px; } .am-row a { font-size: 12px; height: 66px; padding-bottom: 6px; } .am-row a canvas { width: 25px; height: 33px; margin-bottom: 2px; }
+    .am-row .am-walker { width: 24px; height: 24px; bottom: 21px; } body.amazement-theme .nineties-wrapper { padding-bottom: 84px; }
+    .am-cabinet { gap: 8px; border-width: 8px; } .am-cell button { font-size: 15px; } .am-cell p { font-size: 14px; padding: 8px 10px; }
+}

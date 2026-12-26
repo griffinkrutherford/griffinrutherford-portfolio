@@ -1,0 +1,85 @@
+/* Kaleidovoid: the page is the tube of a kaleidoscope. The sky is drawn in js/theme-kaleidovoid.js; here are the slabs of dark glass the resume is written on. */
+body.kaleidovoid-theme {
+    --g-text: "Avenir Next", "Segoe UI", system-ui, sans-serif; --g-head: "Game Pixel", monospace; --g-title-size: clamp(17px, 2.6vw, 27px);
+    --g-ink: #f3efff; --g-soft: #beb4e2; --g-panel: #0e0826f2; --g-card: #1a1142; --g-line: #45338f; --g-chip: #2b1d63; --g-field: #080418;
+    --g-title: #ffffff; --g-accent: #8ff3ff; --g-link: #ffd27a; --g-focus: #ffe066;
+    --kv-corner: 26px; background: #080418; color: #f3efff; min-height: 100vh;
+}
+.kv-sky { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 0; opacity: .82; pointer-events: none; }
+body.kaleidovoid-theme .nineties-wrapper { padding-left: 88px; }
+/* The panels are cut like the splinters in the tube: two corners are missing. */
+body.kaleidovoid-theme .nineties-wrapper :is(.nineties-section, .guestbook), .kv-panel { clip-path: polygon(var(--kv-corner) 0, 100% 0, 100% calc(100% - var(--kv-corner)), calc(100% - var(--kv-corner)) 100%, 0 100%, 0 var(--kv-corner)); }
+body.kaleidovoid-theme .nineties-wrapper .experience-card { border: 0; border-radius: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+body.kaleidovoid-theme .nineties-section tr, body.kaleidovoid-theme .guestbook-entries > div { border: 0 !important; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+body.kaleidovoid-theme .experience-date { border-radius: 0; }
+
+.kv-hero { position: relative; min-height: min(100svh, 940px); display: flex; flex-direction: column; box-sizing: border-box; padding-top: 28px; }
+.kv-hero-words { padding: 0 20px; pointer-events: none; }
+.kv-hero-words > * { pointer-events: auto; }
+.kv-logo { display: block; image-rendering: pixelated; margin: 0 auto 18px; width: min(558px, calc(100vw - 48px)); height: auto; }
+.kv-plate { display: inline-block; background: #080418e0; padding: 18px 26px 20px; clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); max-width: 100%; box-sizing: border-box; }
+body.kaleidovoid-theme .nineties-wrapper .nineties-name { font-family: var(--g-head) !important; font-size: clamp(16px, 3.1vw, 34px) !important; line-height: 1.4; color: #fff; letter-spacing: 0; margin: 0 0 8px; }
+body.kaleidovoid-theme .nineties-wrapper .nineties-subtitle { font-size: 18px; line-height: 1.5; color: #d9d0f6; margin: 0; }
+.kv-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; }
+body.kaleidovoid-theme .kv-main { background: #ffe066; color: #1a0f3d; font-weight: 700; }
+body.kaleidovoid-theme .kv-main:hover { background: #fff3b0; }
+body.kaleidovoid-theme .kv-side { background: #2b1d63; color: #f3efff; }
+body.kaleidovoid-theme .kv-side:hover, body.kaleidovoid-theme .kv-side[aria-pressed="true"] { background: #45338f; }
+body.kaleidovoid-theme .nineties-wrapper a.kv-main { color: #1a0f3d; } body.kaleidovoid-theme .nineties-wrapper a.kv-side { color: #f3efff; }
+.kv-field { display: block; width: 100%; image-rendering: pixelated; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kv-hero .kv-field { flex: 1 1 340px; min-height: 340px; height: 0; }
+.kv-stage { margin: 20px 0; }
+.kv-stage .kv-field { height: 190px; }
+.kv-help { margin: 0 auto 20px; padding: 10px 18px; background: #080418d9; color: #d9d0f6; font-size: 15px; line-height: 1.5; width: fit-content; max-width: calc(100% - 24px); box-sizing: border-box; text-align: center; }
+
+/* The route: a small copy of the ship flies along it as the page scrolls. */
+.kv-route { position: fixed; z-index: 50; left: 0; top: 0; bottom: 0; width: 88px; background: #080418eb; display: flex; flex-direction: column; justify-content: space-evenly; padding: 12px 0; box-sizing: border-box; }
+.kv-route::before { content: ""; position: absolute; left: 43px; top: 40px; bottom: 40px; width: 2px; background: repeating-linear-gradient(#7a5cff 0 4px, transparent 4px 10px); }
+.kv-route a { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 64px; color: #d9d0f6; font-size: 13px; line-height: 1.2; text-decoration: none; }
+.kv-route a span { background: #080418; padding: 1px 4px; }
+.kv-route canvas { image-rendering: pixelated; width: 32px; height: 32px; background: #080418; }
+.kv-route a[aria-current] { color: #ffe066; }
+.kv-route a:focus-visible { outline: 3px solid #ffe066; outline-offset: -3px; }
+.kv-route .kv-pilot { position: absolute; z-index: 2; left: 2px; top: 0; width: 28px; height: 32px; background: none; transform: rotate(180deg); pointer-events: none; will-change: transform; }
+
+.kv-panel { background: #0e0826f2; padding: 40px; margin: 0; box-sizing: border-box; }
+.kv-panel h2 { font-size: var(--g-title-size); line-height: 1.35; margin: 0 0 12px; color: #fff; }
+.kv-panel p { font-size: 17px; line-height: 1.6; margin: 0 0 20px; color: #d9d0f6; max-width: 62ch; }
+.kv-glass { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.kv-eye { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; image-rendering: pixelated; background: #000; cursor: grab; touch-action: pan-y; box-sizing: border-box; border: 10px solid #2b1d63; }
+.kv-eye:active { cursor: grabbing; }
+.kv-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; margin: 0 0 20px; }
+.kv-tray button { appearance: none; border: 0; background: #1a1142; min-height: 48px; padding: 0; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; }
+.kv-tray button:hover { background: #45338f; }
+.kv-tray canvas { image-rendering: pixelated; width: 36px; height: 36px; pointer-events: none; }
+.kv-knobs { display: flex; flex-wrap: wrap; gap: 8px; }
+.kv-knobs output { min-width: 108px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+.kv-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.kv-case { background: #1a1142; min-width: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); display: flex; flex-direction: column; }
+.kv-case canvas { display: block; width: 100%; aspect-ratio: 6 / 5; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
+.kv-case canvas:focus-visible { outline-offset: -4px !important; }
+.kv-case div { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.kv-case h3 { margin: 0; font-size: 18px; color: #fff; }
+.kv-case p { margin: 0; font-size: 15px; flex: 1; }
+.kv-case .g-button { min-height: 44px; font-size: 15px; padding: 8px 14px; }
+
+body.kaleidovoid-theme .skill-progress { height: 28px; background: #080418; border: 0; border-radius: 0; box-shadow: none; padding: 4px; box-sizing: border-box; }
+body.kaleidovoid-theme .nineties-wrapper .skill-fill { height: 20px; line-height: 20px; border-radius: 0; box-shadow: none; text-align: right; padding-right: 8px; box-sizing: border-box; font-size: 14px; font-weight: 700; color: #0e0826; background: repeating-linear-gradient(90deg, #8ff3ff 0 14px, #5fd0ea 14px 16px); }
+body.kaleidovoid-theme .skill-bar:nth-child(2n) .skill-fill { background: repeating-linear-gradient(90deg, #ffb7dc 0 14px, #ee8fc2 14px 16px); }
+body.kaleidovoid-theme .skill-bar:nth-child(3n) .skill-fill { background: repeating-linear-gradient(90deg, #ffe066 0 14px, #e6bd42 14px 16px); }
+body.kaleidovoid-theme .guestbook-submit { background: #ffe066; color: #1a0f3d; border: 0; min-height: 48px; padding: 12px 24px; font-size: 16px; font-weight: 700; }
+body.kaleidovoid-theme .badges-section { background: #080418e0; padding: 24px; }
+.kv-end { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 18px; }
+
+@media (max-width: 1000px) {
+    body.kaleidovoid-theme .nineties-wrapper { padding-left: 0; padding-bottom: 76px; }
+    .kv-route { top: auto; right: 0; bottom: 0; width: auto; height: calc(64px + env(safe-area-inset-bottom)); flex-direction: row; padding: 0 0 env(safe-area-inset-bottom); }
+    .kv-route::before { left: 24px; right: 24px; top: 4px; bottom: auto; width: auto; height: 2px; background: repeating-linear-gradient(90deg, #7a5cff 0 4px, transparent 4px 10px); }
+    .kv-route a { flex: 1 1 0; min-width: 0; min-height: 60px; font-size: 12px; gap: 0; padding-top: 6px; }
+    .kv-route .kv-pilot { top: -14px; left: 0; width: 21px; height: 24px; transform: rotate(90deg); }
+    .kv-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 701px) and (max-width: 1180px) { .kv-hero { padding-top: 146px; } }
+@media (max-width: 760px) { .kv-glass { grid-template-columns: minmax(0, 1fr); } .kv-eye { max-width: 340px; margin: 0 auto; } }
+@media (max-width: 700px) { .kv-panel { padding: 28px 18px; } .kv-hero { min-height: calc(100svh - 190px); padding-top: 20px; } .kv-plate { padding: 14px 16px 16px; } .kv-hero .kv-field { min-height: 260px; } .kv-stage .kv-field { height: 160px; } }
+@media (max-width: 460px) { .kv-cases { grid-template-columns: minmax(0, 1fr); } .kv-route canvas:not(.kv-pilot) { width: 28px; height: 28px; } }

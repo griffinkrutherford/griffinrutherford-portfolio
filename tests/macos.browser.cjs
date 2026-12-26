@@ -14,7 +14,7 @@ const fs=require('node:fs');
   const select=async theme=>{await page.locator('#theme-toggle').click();await page.locator(`[data-theme="${theme}"]`).click();await page.waitForFunction(theme=>document.body.classList.contains(`${theme}-theme`),theme);};
   for(const theme of ['macos','mac2010']){
    await page.goto(`${root}?theme=${theme}`);
-   assert.equal(await page.locator('.theme-option').count(),8);
+   assert.equal(await page.locator('.theme-option').count(),10);
    assert(await page.locator('.mac-menubar').isVisible());assert(await page.locator('.mac-dock').isVisible());
    assert.equal(await page.locator('.vista-taskbar').isVisible(),false);
    assert.equal(await page.locator('.vista-hero').isVisible(),false);

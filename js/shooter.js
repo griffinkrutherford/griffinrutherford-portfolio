@@ -427,23 +427,28 @@
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
-            powerLook.crumbs(ctx, g, world.palette.hues);
+            const deep = g.difficulty === 'abyss'; // the only difficulty where this much was needed
+            const own = deep && g.ship.ships > 1 && g.power.a ? (g.stage.id === 'x2' ? .25 : .45) : 1; // a fleet with a power-up throws the most light of its own, so all of it is drawn darker
+            ctx.globalAlpha = own; powerLook.crumbs(ctx, g, world.palette.hues); ctx.globalAlpha = 1;
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             if (g.boss.on && g.boss.warn && g.state === 'play') drawWarn(g.boss, calm);
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
-            effects.draw(ctx, g.ship, quiet);
+            effects.draw(ctx, g.ship, quiet, deep ? .2 : .35);
             for (const item of g.items) if (item.on) help(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)), time);
             squadLook.strays(ctx, g, time, sight.calm, help);
             drawShip(g, time);
             if (whole) def.over?.(ctx, g.boss, g.boss.t, calm);
-            powerLook.shots(ctx, g, world.palette.hues);
+            ctx.globalAlpha = own; powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
+            ctx.globalAlpha = 1;
             lunaLook.draw(ctx, g, time, sight.calm);
             const shard = g.boss.on && def.shard; // shots with a shape of their own
             if (shard && def.under) for (const b of g.bullets) if (b.on) def.under(ctx, b);
-            for (const b of g.bullets) if (b.on) { if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
+            for (const b of g.bullets) if (b.on) { if (shard && own < 1 && g.stage.id === 'xg') { // here the boss's shots flash together with the fleet's
+                    ctx.globalAlpha = .5; def.shard(ctx, b, g.boss); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 1, 2, 2);
+                } else if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);
             if (whole && g.boss.entering <= 0) def.top?.(ctx, g.boss);

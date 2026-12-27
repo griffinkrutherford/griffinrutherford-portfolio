@@ -459,7 +459,9 @@
             lunaLook.draw(ctx, g, time, sight.calm);
             const shard = g.boss.on && def.shard; // shots with a shape of their own
             if (shard && def.under) for (const b of g.bullets) if (b.on) def.under(ctx, b);
-            for (const b of g.bullets) if (b.on) { if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
+            for (const b of g.bullets) if (b.on) { if (shard && deep && g.ship.ships > 1 && g.power.a && g.stage.id === 'xg') { // here the boss's shots flash together with the fleet's
+                    ctx.globalAlpha = .5; def.shard(ctx, b, g.boss); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 1, 2, 2);
+                } else if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);
             if (whole && g.boss.entering <= 0) def.top?.(ctx, g.boss);

@@ -46,7 +46,7 @@
         function room(dt) {
             const rule = g.rules.room, {waves} = g.stage;
             clock += dt;
-            if (g.fall < 1) g.fall = min(1, g.fall + dt / 1.5);
+            if (g.fall < 1) g.fall = min(1, g.fall + dt / 2.2);
             if (rule.walls) {
                 const at = (clock - rule.first) / rule.every, n = floor(at), next = rule.walls[max(0, n + 1) % rule.walls.length];
                 if (n >= 0 && rule.walls[n % rule.walls.length] !== g.wall) turnRoom(rule.walls[n % rule.walls.length]);
@@ -76,6 +76,11 @@
             const drop = late < .78 ? late * late / .6084 : 1 - .07 * sin((late - .78) / .22 * PI);
             against(e, g.wallFrom); const x = slot.x, y = slot.y;
             against(e, g.wall); slot.x = x + (slot.x - x) * drop; slot.y = y + (slot.y - y) * drop;
+            // Straight across, all of them would pass one point in half a second, and that point would blink. So each takes its own way round.
+            if (late < .78) {
+                const n = e.col + e.row * g.grid.cols, wide = sin(drop * PI) * (20 + n * 7 % 5 * 15);
+                slot.x = clamp(slot.x + wide * Math.cos(n * 2.4), 9, W - 9); slot.y = clamp(slot.y + wide * sin(n * 2.4), 12, 190);
+            }
             return slot;
         }
         /* A flight path, seen from the wall it was drawn on. Turns e.x, e.y in place. */

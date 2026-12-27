@@ -1417,6 +1417,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* Every way into the game leads past the warning. */
     let asking = false;
     function open(options) {
+        if (state !== 'closed' && !ui.dialog.open) { ui.dialog.addEventListener('close', () => open(options), {once: true}); return; } // pressed while it is still closing
         if (state !== 'closed' || asking) return;
         asking = true;
         warning.before('shooter', () => { asking = false; enterGame(options); }, () => { asking = false; window.Arcade?.closed(); });

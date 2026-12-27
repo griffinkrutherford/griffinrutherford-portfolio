@@ -1,5 +1,5 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "amazement", "version": "1e51d38e8843", "files": [
+const RELEASE = {"app": "amazement", "version": "6f7e938c7d72", "files": [
 ["./","e02116843fb5c5fa",3330,2],
 ["app.webmanifest","b6883d7e24f1dc8fc6e4c7e21a6ae706",918,1],
 ["icons/icon-192.png","3e89bd58462dede7d93b79ccf11d7aa8",925,1],
@@ -28,7 +28,7 @@ const RELEASE = {"app": "amazement", "version": "1e51d38e8843", "files": [
 ["../js/arcade-audio.js?v=1","7c266d961c178c234268aae285994830",6023,1],
 ["../js/arcade.js?v=51.1","067ce065f2af75336899a1a85354c6ed",26133,1],
 ["../js/arcade-glow.js?v=1","3ad99d150c6a85da6a6e7e9d8a2491fc",3480,1],
-["../js/pacman.js?v=37","dc1bfb337d451de23ed38e5c0f7f5561",84594,1],
+["../js/pacman.js?v=37","5cf197b44319cf9746be07bbd5ad6988",84767,1],
 ["../css/arcade-scores.css?v=19","4e12cf6cae860d3dab5f194253e6c414",3647,1],
 ["../css/maze-worlds.css?v=26","5393ada5923758f2ba39d5abbef3600f",12330,1],
 ["../css/arcade-luna.css?v=19","8b3501ec77aa19eb7586ea7d03132487",4147,1],
@@ -47,7 +47,7 @@ const RELEASE = {"app": "amazement", "version": "1e51d38e8843", "files": [
 ["../js/maze-art.js?v=26","9d8e81d974f6cc10088476bbc2ea0006",9616,1],
 ["../js/maze-dream-art.js?v=26","b3272aa801a0563d6d49c0f5f7935575",2882,1],
 ["../js/maze-skin.js?v=26","6c042f7d470cc091e12b7abfc13ecffc",19056,1],
-["../js/maze-dream-skin.js?v=26","35bff8e0f575709ef976b10b03851846",38643,1],
+["../js/maze-dream-skin.js?v=26","76a5a8b224884de4b08bac9d21d6c01f",38752,1],
 ["../js/maze-finale-view.js?v=26","2fa89f05c02390f671c2a8d5cfa26d7b",21255,1],
 ["../js/luna-sprites.js?v=19","34751d1176ba42c993ebf4054247f6eb",4890,1],
 ["../js/maze-luna-look.js?v=26","f73f68a4813554bd64669521098bffb6",2698,1],

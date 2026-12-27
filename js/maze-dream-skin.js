@@ -93,10 +93,11 @@ window.createMazeDreamSkin = function (kit, skin) {
     /* ---------- Ghosts and bosses ---------- */
 
     const {figures} = kit;
-    /* The first four, as far as the last world remembers them: rows out of step, colours beside each other. */
+    /* The first four, as far as the last world remembers them: rows out of step, colours beside each other.
+       The colours are dim and the rows move slowly: five of them on one spot must not flash (maze-flash). */
     function melted(source, phase) {
         const W = source.width + 6, H = source.height, c = canvasOf(W, H), x = c.getContext('2d');
-        for (const [colour, dx] of [['#ff3d81', -2], ['#2de2e6', 2], [null, 0]]) {
+        for (const [colour, dx] of [['#8c2450', -2], ['#1b7a80', 2], [null, 0]]) {
             const layer = colour ? tinted(source, colour) : source;
             for (let y = 0; y < source.height; y++) x.drawImage(layer, 0, y, source.width, 1, 3 + dx + Math.round(Math.sin(y * 0.9 + phase * Math.PI / 2) * (y > 8 ? 1.6 : 0.8)), y, source.width, 1);
         }
@@ -187,7 +188,7 @@ window.createMazeDreamSkin = function (kit, skin) {
             const z = moving ? Math.floor(time * 1.5 + g.i) % 3 : 1; kit.word(place, at, 8 + z, -9 - z * 2);
             return true;
         }
-        if (kind.look > 16 && kind.look < 21) { place(remembered[kind.look - 17][moving ? Math.floor(time * 3 + g.i) % 4 : 0], at, 0, lift); return true; }
+        if (kind.look > 16 && kind.look < 21) { place(remembered[kind.look - 17][moving ? Math.floor(time * 1.5 + g.i) % 4 : 0], at, 0, lift); return true; }
         if (kind.key === 'auntie' && g.watching) { place(watching, at, 0, lift); return true; }
         return false;
     }

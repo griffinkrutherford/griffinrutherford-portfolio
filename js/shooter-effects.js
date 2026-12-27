@@ -108,8 +108,8 @@
                 if (ship && !calm && game.state === 'play' && !(ship.dead > 0) && !(ship.taken > 0) && (puff -= dt) < 0) { puff = 0.045; piece(ship.x + (chance() - 0.5) * 3, ship.y + 9, Math.PI / 2 + (chance() - 0.5) * 0.5, 46, SHIP, SHIP.inks[1 + Math.floor(chance() * 3)], 0.22); }
             },
             /* Near the ship everything is as faint as `quiet` says. */
-            draw(ctx, ship, quiet = 1) {
-                const most = ship?.ships > 1 ? .35 : 1; // the sparks of a whole fleet's kills flashed too
+            draw(ctx, ship, quiet = 1, fleet = .35) {
+                const most = ship?.ships > 1 ? fleet : 1; // the sparks of a whole fleet's kills flashed too
                 const faint = (px, py, room) => { ctx.globalAlpha = Math.min(most, quiet < 1 && Math.abs(px - ship.x) < room && Math.abs(py - ship.y) < room ? quiet : 1); };
                 for (let i = 0; i < RINGS; i++) {
                     if (rage[i] >= 1) continue;

@@ -137,9 +137,7 @@ async function film({high,difficulty,seed,from,to,busy,ship,balance,before,plant
   if(process.env.REPORT)console.log(JSON.stringify(r.events));
   if(plan.plant)return r;
   if(!plan.to)assert.equal(r.state,'ending',name);
-  // Known and still open: with full wings these stages behind the glass flash more often than allowed. They are listed, not passed over.
-  const known=id=>plan.busy&&['x2','xg','xs'].includes(id);
-  for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red]){const limit=/^x/.test(id)?FINE:LIMIT;if(known(id)&&n>limit)console.log(`KNOWN OPEN ${id}: ${n} flashes a second (limit ${limit})`);else assert(n<=limit,`${id}: ${n} flashes a second`);}
+  for(const [id,s] of Object.entries(r.stages))for(const n of [s.flashes,s.red]){const limit=/^x/.test(id)?FINE:LIMIT;assert(n<=limit,`${id}: ${n} flashes a second`);}
   return {...r,worlds};
  };
  let shellDives=0;const seen=new Set(),events=new Set(),keep=r=>{Object.keys(r.stages).forEach(s=>seen.add(s));Object.keys(r.events).forEach(e=>events.add(e));};

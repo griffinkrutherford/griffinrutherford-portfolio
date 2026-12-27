@@ -111,5 +111,5 @@ test('of a fan fired by three ships only the middle one has the full shots, the 
     const g = start('1-B'); while (g.state !== 'play') step(g, STEP, still);
     g.ship.ships = 3; g.take('prism'); g.take('bloom'); for (let i = 0; i < 60 && !g.shots.some(s => s.on && s.weight < 1); i++) step(g, STEP, fire);
     look.shots({fillRect() {}, drawImage(picture) { widths.push(picture.width); }}, g, ['#8fd0ff', '#ff9a6a']);
-    assert.deepEqual(widths.sort(), [5, 5, 5, 5, 5, 5, 9, 9, 9]);
+    assert.deepEqual(widths.sort(), [4, 4, 4, 4, 4, 4, 5, 5, 5]); // a fleet's shots are narrow; the side ships' still narrower
 });

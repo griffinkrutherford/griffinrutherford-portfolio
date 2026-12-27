@@ -1057,6 +1057,7 @@
 
     /* Every way into the game leads past the warning. */
     function openGame(first = 'title', options) {
+        if (gameOpen && !ui.dialog.open) { ui.dialog.addEventListener('close', () => openGame(first, options), {once: true}); return; } // pressed while it is still closing
         if (gameOpen || asking) return;
         asking = true; updateDemo();
         warning.before('maze', () => { asking = false; enterGame(first, options); }, () => { asking = false; updateDemo(); opener.focus({preventScroll: true}); });

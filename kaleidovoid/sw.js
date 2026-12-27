@@ -1,5 +1,5 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "kaleidovoid", "version": "284f465a5cea", "files": [
+const RELEASE = {"app": "kaleidovoid", "version": "7f5f42291862", "files": [
 ["./","d0084cfa23415720",2980,2],
 ["app.webmanifest","530a1f74e71fc7c1768d03ae303ca47c",932,1],
 ["icons/icon-192.png","20360b2284d0940bc5a400dfd4f91b8b",1134,1],
@@ -73,7 +73,7 @@ const RELEASE = {"app": "kaleidovoid", "version": "284f465a5cea", "files": [
 ["../js/shooter-music.js?v=51.1","d593d697bc39e2403ec7546d22dfca4b",31163,1],
 ["../js/shooter-pilot.js?v=51.1","b0c379fdeafa2aa23ff90569c267f9c9",9585,1],
 ["../js/shooter-menu.js?v=51.1","154b60131340016203c49f230aef03f7",69362,1],
-["../js/shooter.js?v=51.1","1688d694cce3fc98f2d669aeb0d13f0f",125262,1],
+["../js/shooter.js?v=51.1","54f95e973242d8f6b942353c4343c5a4",125434,1],
 ["../js/shooter-bullets.js?v=51.1","1cb21010063fecb8a29db37baaef7e66",8087,1],
 ["../js/shooter-bullet-families.js?v=51.1","35d283e0f490fcabf3dee9cb9f7c8ada",11494,1],
 ["../js/shooter-voice.js?v=51.1","dbe806c00b3a2d3b3e7e51de6db5a42c",974,1],

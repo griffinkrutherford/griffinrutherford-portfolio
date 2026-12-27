@@ -1,6 +1,6 @@
 /* Made by tools/arcade-app/build.cjs from tools/arcade-app/worker.js. Change that one. */
-const RELEASE = {"app": "amazement", "version": "6f7e938c7d72", "files": [
-["./","e02116843fb5c5fa",3330,2],
+const RELEASE = {"app": "amazement", "version": "d5322a3c2cf4", "files": [
+["./","f2537adcbdcbe56d",3330,2],
 ["app.webmanifest","b6883d7e24f1dc8fc6e4c7e21a6ae706",918,1],
 ["icons/icon-192.png","3e89bd58462dede7d93b79ccf11d7aa8",925,1],
 ["icons/icon-512.png","8c7c23bd0900a7f03ec5fdeb755dc837",4071,1],
@@ -26,7 +26,7 @@ const RELEASE = {"app": "amazement", "version": "6f7e938c7d72", "files": [
 ["../js/arcade-volume.js?v=1","f9e92042d4f087f99d3a902e106b2994",7409,1],
 ["../js/arcade-view.js?v=4","487f2b356c7d8c12eac71c07e38f3335",28254,1],
 ["../js/arcade-audio.js?v=1","7c266d961c178c234268aae285994830",6023,1],
-["../js/arcade.js?v=51.1","067ce065f2af75336899a1a85354c6ed",26133,1],
+["../js/arcade.js?v=51.2","77d1b648c6e0712a293c8c82f47708b3",26133,1],
 ["../js/arcade-glow.js?v=1","3ad99d150c6a85da6a6e7e9d8a2491fc",3480,1],
 ["../js/pacman.js?v=37","5cf197b44319cf9746be07bbd5ad6988",84767,1],
 ["../css/arcade-scores.css?v=19","4e12cf6cae860d3dab5f194253e6c414",3647,1],

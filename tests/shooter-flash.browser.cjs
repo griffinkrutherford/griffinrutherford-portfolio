@@ -1,6 +1,6 @@
 /*
  * Flashing in the shooter, by WCAG 2.3.1. Serve the site, then: node tests/shooter-flash.browser.cjs
- *   PART=high|low|finale|busy|tube|shell|calm|page runs one part (busy: three ships and a new power-up every five seconds); SEED= and LEVEL= fly another journey, FROM=8-1 starts it there, SHIP=star+star,star+crab gives the low roads those fighters,
+ *   PART=high|low|still|finale|busy|tube|shell|calm|page runs one part (still: a ship that does not shoot, or in short bursts; busy: three ships and a new power-up every five seconds); SEED= and LEVEL= fly another journey, FROM=8-1 starts it there, SHIP=star+star,star+crab gives the low roads those fighters,
  *   TO=1-B ends them after that stage, BALANCE=old flies them with the old numbers. REPORT=1 also lists the worst moments.
  *
  * Frames are stepped, not timed: two rule steps, one drawing, 60 a second, so a busy machine changes nothing.
@@ -78,7 +78,7 @@ function meterSource(){
 }
 
 /* Flies the whole journey through the game's own drawing and measures every frame. */
-async function film({high,difficulty,seed,from,to,busy,ship,balance,before,plant,seconds=3600}){
+async function film({quiet,high,difficulty,seed,from,to,busy,ship,balance,before,plant,seconds=3600}){
  const CREW=['star','book','moth','crab','book','ring'],GIFTS=['halo','prism','bloom','comet','tide','echo','lantern','slow'];let given=-9,turn=0;
  const core=ShooterCore,data={...ShooterStages,...ShooterWorlds,...ShooterBosses},W=180,H=270;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const ctx=canvas.getContext('2d',{willReadFrequently:true,alpha:false});
@@ -88,7 +88,7 @@ async function film({high,difficulty,seed,from,to,busy,ship,balance,before,plant
  // The level select as it is drawn: another sky under the dark of the page. The meter sees it first.
  if(before){const d=core.createGame({data,difficulty:'drift',seed:3}),p=ShooterPilot.create();for(let f=0;f<240;f++){d.step(p.fly(d));d.step(p.fly(d));d.drain();view.step(1/60,d);view.draw(d,f/60);if(f<120)continue;ctx.fillStyle='rgba(7,4,15,.84)';ctx.fillRect(0,0,W,H);meter.add(ctx.getImageData(0,0,W,H).data);}view.clear();}
  // The way on from Kaleidovoid is the ring in its middle, once the glass has fallen: fly in, and do not shoot at it.
- const hands=()=>{const h=pilot.fly(g),b=g.boss;if(g.stage.id==='x2'&&b.on&&b.wake?.gone)return {...h,fire:false,tap:false,drag:0,lift:0,move:Math.abs(b.x-g.ship.x)>2?Math.sign(b.x-g.ship.x):0,climb:Math.abs(b.y-g.ship.y)>2?Math.sign(g.ship.y-b.y):0};return h;};
+ const hands=()=>{const h=pilot.fly(g),b=g.boss;if(quiet==='bursts'?time%4.2>=.7:quiet)return {...h,fire:false,tap:false};if(g.stage.id==='x2'&&b.on&&b.wake?.gone)return {...h,fire:false,tap:false,drag:0,lift:0,move:Math.abs(b.x-g.ship.x)>2?Math.sign(b.x-g.ship.x):0,climb:Math.abs(b.y-g.ship.y)>2?Math.sign(g.ship.y-b.y):0};return h;};
  while(tail<120&&time<seconds&&!(to&&g.stage.id===to&&g.state==='clear'&&g.timer<.1)){
   g.lives=Math.max(g.lives,4);
   if(g.state==='ending'&&g.stage.onward)g.onward(); // past the false ending
@@ -162,6 +162,18 @@ async function film({high,difficulty,seed,from,to,busy,ship,balance,before,plant
     },{id,difficulty,seed,wings}));
     console.log(`ARRIVE ${difficulty} ${id}: ${most.map(m=>m[0]).join(' ')}, red ${Math.max(...most.map(m=>m[1]))}, filmed to ${Math.min(...most.map(m=>m[2])).toFixed(1)} s`);
     for(const m of most)assert(m[0]<=LIMIT&&m[1]===0,`${id} on ${difficulty}: ${m[0]} flashes a second, red ${m[1]}`);
+   }
+   await context.close();
+  }
+  // Whoever holds fire sees every foe that comes: one behind the other they once lit and darkened the same points up to nine times a second. Every stage by itself, half a
+  // minute each: without a shot, and firing .7 of every 4.2 seconds. LEVEL=, SEED=, IDS=4-1,6-1, HOW=never|bursts
+  if(!only||only==='still'){
+   const {context,page}=await ready({});await page.evaluate(()=>{document.querySelector('.maze-card').style.display='none';});await page.evaluate(()=>Promise.all(ShooterWorlds.PLACES.map(w=>ShooterPacks.fetch(w.id))));
+   const all=await page.evaluate(()=>[...new Set([...ShooterStages.STAGES,...(ShooterWorlds.STAGES||[])].map(s=>s.id))]),ids=process.env.IDS?process.env.IDS.split(','):only?all:['1-1','2-1','4-1','4-2','5-2','6-1','6-2','7-1','8-1','10-1'];assert(all.length>=42&&ids.every(id=>all.includes(id)),`stages: ${ids}`);
+   for(const difficulty of process.env.LEVEL?[process.env.LEVEL]:only?['calm','drift','fever','abyss']:['drift','abyss'])for(const id of ids){
+    const most=[];for(const how of process.env.HOW?[process.env.HOW]:['never','bursts'])for(const seed of process.env.SEED?process.env.SEED.split(',').map(Number):[1]){const s=(await page.evaluate(film,{quiet:how==='never'||how,high:false,difficulty,seed,from:id,to:id,seconds:35})).stages[id];assert(s&&s.frames>600,`${id} was filmed`);most.push({how,seed,...s});}
+    console.log(`STILL ${difficulty} ${id}: ${most.map(m=>`${m.how} ${m.seed}: ${m.flashes}`).join(', ')}, red ${Math.max(...most.map(m=>m.red))}`);
+    for(const m of most)assert(m.flashes<=LIMIT&&m.red===0,`${id} on ${difficulty}, seed ${m.seed}, fires ${m.how}: ${m.flashes} flashes a second at ${m.at?.toFixed(1)} s, red ${m.red}`);
    }
    await context.close();
   }

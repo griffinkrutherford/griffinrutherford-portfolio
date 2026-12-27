@@ -95,9 +95,9 @@
 
         /* World 4: wells. */
         {id: '4-1', world: 'w4', kind: 'formation', name: 'Slight Lean', intensity: .3, rules: {beat: true, wells: [{x: 90, y: 158, pull: 900, sway: 40, rate: .5}]}, dives: 1, fire: .9, next: {low: '4-2', high: '4-2+'},
-            grid: ['..chhc..', 'wwkwwkww', '.gggggg.', 'gsggggsg'], entries: [e(['orbit', '~orbit']), e('coil'), e(['side', '~side']), e(['swoop', '~swoop'], 6)]},
+            grid: ['..chhc..', 'wwkwwkww', '.gggggg.', 'gsggggsg'], entries: [e(['orbit', '~orbit'], 8, .2), e('coil', 8, .2), e(['side', '~side'], 8, .2), e(['swoop', '~swoop'], 6)]},
         {id: '4-2', world: 'w4', kind: 'formation', name: 'Two Admirers', intensity: .5, rules: {beat: true, wells: [{x: 45, y: 150, pull: 850, sway: 8, rate: .7}, {x: 135, y: 150, pull: 850, sway: 8, rate: .7}]}, dives: 1.1, fire: .9, next: '4-B',
-            grid: ['.h.kk.h.', 'wwwwwwww', 'sggggggs', '.gggggg.'], entries: [e('coil', 8, .24, 1.6), e('~coil', 8, .24, 1.6), e(['fall', '~fall'], 7, .24, 1.6), e(['dive', '~dive'], 7, .24)]},
+            grid: ['.h.kk.h.', 'wwwwwwww', 'sggggggs', '.gggggg.'], entries: [e('coil', 8, .24, 1.6), e('~coil', 8, .24, 1.6), e(['fall', '~fall'], 7, .24, 1.6), e(['dive', '~dive'], 7, .34)]},
         {id: '4-2+', world: 'w4', kind: 'scroll', name: 'Lensed', intensity: .75, rules: {beat: true, wells: [{x: 90, y: 120, pull: 1500, sway: 60, rate: .6}]}, fire: 1.2, speed: 95, next: '4-B',
             waves: [w(0, 'wing', 'arch', 8, .24), w(2, 'wing', '~arch', 8, .24), w(5, 'splitter', 'weave', 6, .4), w(7.5, 'splitter', '~weave', 6, .4), w(10, 'heavy', 'cross', 3, .7), w(11, 'heavy', '~cross', 3, .7), w(14, 'courier', 'slide', 3, .6), w(15, 'drifter', 'plunge', 8, .3), w(18, 'drifter', '~plunge', 8, .3), w(21, 'rock', null, 5, .3, {xs: [30, 60, 90, 120, 150]}), w(24, 'wing', 'hook', 8, .2), w(25.5, 'wing', '~hook', 8, .2)]},
         {id: '4-B', world: 'w4', kind: 'boss', boss: 'b4', name: 'Boss', intensity: 1, rules: {beat: true}, next: '5-1'},
@@ -114,7 +114,7 @@
 
         /* World 6: mirrors. */
         {id: '6-1', world: 'w6', kind: 'formation', name: 'Your Other Left', intensity: .4, rules: {beat: true, mirror: {first: 9, every: 14, lasts: 6}}, dives: 1, fire: .9, next: {low: '6-2', high: '6-2+'},
-            grid: ['.chkkhc.', 'wwwwwwww', 'sggggggs', 'gggggggg'], entries: [e(['coil', '~coil'], 8, .26), e('orbit'), e('~orbit'), e(['snake', '~snake'])]},
+            grid: ['.chkkhc.', 'wwwwwwww', 'sggggggs', 'gggggggg'], entries: [e(['coil', '~coil'], 8, .3), e('orbit', 8, .2), e('~orbit', 8, .2), e(['snake', '~snake'])]},
         {id: '6-2', world: 'w6', kind: 'formation', name: 'It Looks Back', intensity: .6, rules: {beat: true, dark: true, mirror: {first: 14, every: 16, lasts: 6}}, dives: 1.1, fire: .9, next: '6-B',
             grid: ['h.hkkh.h', '.wwwwww.', 'ssggggss', '.gggggg.'], entries: [e(['fall', '~fall']), e('coil', 7), e(['side', '~side'], 7), e('~coil')]},
         {id: '6-2+', world: 'w6', kind: 'scroll', name: 'Through the Tear', intensity: .85, rules: {beat: true, mirror: {first: 8, every: 13, lasts: 6}}, fire: 1, speed: 110, next: '6-B',

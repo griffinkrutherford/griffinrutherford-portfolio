@@ -1,0 +1,33 @@
+/* The page of an installed game (js/arcade-app.js): what is behind the game, and the page about installing it. Plain letters on black, in whole pixels. */
+html:has(body.arcade-app), body.arcade-app { height: 100%; margin: 0; background: #07040f; color: #fff6dc; overscroll-behavior: none; }
+.arcade-app [hidden] { display: none !important; }
+.arcade-app .maze-tools, .arcade-app .kv-tools { touch-action: manipulation; }
+.app-front {
+    box-sizing: border-box; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 22px; text-align: center;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.app-front h1 { margin: 0; font: 400 calc(var(--app-dot) * 16)/1.25 var(--pixel-font); color: #fff6dc; }
+.app-sign strong { display: block; font-weight: 400; }
+.app-icon { image-rendering: pixelated; }
+.app-front p { margin: 0; font: 400 calc(var(--app-dot) * 8)/1.6 var(--body-font); color: #cfc8e6; }
+.app-front .app-state:empty { display: none; }
+.app-front a { display: inline-block; padding: 12px; color: #cfc8e6; }
+.app-buttons { display: grid; gap: 12px; width: min(300px, 100%); }
+.app-buttons button { min-height: 56px; padding: 8px 12px; border: 2px solid #fff6dc; border-radius: 0; background: #2a1e3b; color: #fff6dc; font: 400 calc(var(--app-dot) * 8)/1.25 var(--pixel-font); text-transform: uppercase; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-buttons button:is(:focus-visible, :active) { border-color: #ffd23f; background: #ffd23f; color: #07040f; outline: none; }
+@media (hover: hover) { .app-buttons button:hover { border-color: #ffd23f; background: #ffd23f; color: #07040f; } }
+.app-front a:focus-visible { outline: 2px solid #ffd23f; }
+@media (max-height: 520px) { .app-front { gap: 10px; } .app-icon { display: none; } .app-buttons { grid-auto-flow: column; width: auto; } }
+
+/* About installing: the same page as the seizure warning (css/arcade-warning.css). */
+.app-page .arcade-warning-page { max-width: 460px; }
+.app-page { padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.app-steps { display: grid; gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+.app-steps li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; text-align: left; }
+.app-page :is(p, li, button) { font: 400 calc(var(--app-dot) * 8)/1.6 var(--body-font); }
+.app-page button { font-family: var(--pixel-font); }
+.app-page h2 { font-size: calc(var(--app-dot) * 16); text-transform: none; }
+.app-steps b { font-weight: 400; color: #ffd23f; }
+.app-steps canvas { width: calc(var(--app-dot) * 52); height: calc(var(--app-dot) * 36); image-rendering: pixelated; }
+.app-page .arcade-warning-choices:has(button[hidden]) { grid-template-columns: 1fr; }
+@media (max-height: 460px) { .app-steps { grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 6px; } .app-steps li { grid-template-columns: 1fr; justify-items: center; gap: 4px; text-align: center; } .app-page .arcade-warning-page { max-width: 760px; } }

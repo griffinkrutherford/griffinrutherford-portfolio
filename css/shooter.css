@@ -3,7 +3,7 @@
 .kv-dialog, .arcade-screen { --u: var(--ui-pixel, 1.5px); --tap: 45px; }
 .kv-dialog {
     position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
-    background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none; font: 400 calc(var(--u) * 8)/1.625 var(--pixel-font); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none; font: 400 calc(var(--u) * 8)/1.625 var(--body-font, var(--pixel-font)); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .kv-dialog:not([open]) { display: none; }
 .kv-dialog[open] { display: grid; place-items: center; }
@@ -20,9 +20,10 @@
 .kv-stats { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 8) calc(var(--u) * 7); margin: 0; padding: calc(var(--u) * 9) calc(var(--u) * 11) calc(var(--u) * 7); background: #07040f; }
 .kv-wide { grid-column: 1 / -1; }
 .kv-stats dt { color: var(--ink-primary); text-transform: uppercase; line-height: 1.25; }
-.kv-stats dd { margin: 0; font-size: calc(var(--u) * 8); line-height: 1.5; }
+.kv-stats dd { margin: 0; font-family: var(--pixel-font); font-size: calc(var(--u) * 8); line-height: 1.5; }
 .kv-wide dd { font-size: calc(var(--u) * 8); }
 .kv-power { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 4) calc(var(--u) * 5); margin: 0; padding: calc(var(--u) * 5) calc(var(--u) * 9); background: #07040f; color: #7dffb0; }
+.kv-power, .kv-squad, .kv-crew, .kv-boss, .kv-toast { font-family: var(--body-font, var(--pixel-font)); } /* also where the machine's small screen sets its own */
 .kv-power[hidden], .kv-power [hidden] { display: none; }
 .kv-power canvas { width: calc(var(--u) * 16); height: calc(var(--u) * 16); image-rendering: pixelated; }
 .kv-power b { font-weight: 400; line-height: 1.375; } .kv-power.is-mix b { color: #ffd93d; }
@@ -178,7 +179,7 @@
 /* Mixtures: 28 squares, dark until they are found */
 .kv-screen.is-mixtures { gap: calc(var(--u) * 8); }
 .kv-mixtures { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 76), 1fr)); gap: calc(var(--u) * 4); width: min(100%, calc(var(--u) * 333)); }
-.kv-mix { display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 3); min-height: calc(var(--u) * 41); padding: calc(var(--u) * 4) calc(var(--u) * 1); border: 0; background: #120a24; color: #8d84ab; font: 400 calc(var(--u) * 8)/1.25 var(--pixel-font); cursor: pointer; }
+.kv-mix { display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 3); min-height: calc(var(--u) * 41); padding: calc(var(--u) * 4) calc(var(--u) * 1); border: 0; background: #120a24; color: #8d84ab; font: 400 calc(var(--u) * 8)/1.25 var(--body-font, var(--pixel-font)); cursor: pointer; }
 .kv-mix span { display: flex; gap: calc(var(--u) * 3); } .kv-mix b { font-weight: 400; overflow-wrap: anywhere; }
 .kv-mix canvas { width: calc(var(--u) * 16); height: calc(var(--u) * 16); image-rendering: pixelated; }
 .kv-mix.is-hinted canvas { opacity: .5; }

@@ -439,23 +439,28 @@
             for (const e of g.enemies) if (e.state === STATES.SNARE) drawSnare(g, e, time);
             if (world.holes) drawHoles(g, time, calm);
             for (const e of g.enemies) if (e.state !== STATES.OFF) drawEnemy(e, g, time);
-            powerLook.crumbs(ctx, g, world.palette.hues);
+            const deep = g.difficulty === 'abyss'; // the only difficulty where this much was needed
+            const own = deep && g.ship.ships > 1 && g.power.a ? (g.stage.id === 'x2' ? .25 : .45) : 1; // a fleet with a power-up throws the most light of its own, so all of it is drawn darker
+            ctx.globalAlpha = own; powerLook.crumbs(ctx, g, world.palette.hues); ctx.globalAlpha = 1;
             if (g.boss.on && !whole) drawBoss(g.boss, calm);
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
             if (g.boss.on && g.boss.warn && g.state === 'play') drawWarn(g.boss, calm);
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
-            effects.draw(ctx, g.ship, quiet);
+            effects.draw(ctx, g.ship, quiet, deep ? .2 : .35);
             for (const item of g.items) if (item.on) help(items[item.kind].plain[0], item.x, item.y + Math.round(Math.sin(item.t * 5)), time);
             squadLook.strays(ctx, g, time, sight.calm, help);
             drawShip(g, time);
             if (whole) def.over?.(ctx, g.boss, g.boss.t, calm);
-            powerLook.shots(ctx, g, world.palette.hues);
+            ctx.globalAlpha = own; powerLook.shots(ctx, g, world.palette.hues);
             for (const s of g.shots) if (s.on && !s.p.look) stamp(shotLooks[s.hue > 0 ? 1 : 0][s.beat ? 1 : 0], s.x, s.y);
+            ctx.globalAlpha = 1;
             lunaLook.draw(ctx, g, time, sight.calm);
             const shard = g.boss.on && def.shard; // shots with a shape of their own
             if (shard && def.under) for (const b of g.bullets) if (b.on) def.under(ctx, b);
-            for (const b of g.bullets) if (b.on) { if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
+            for (const b of g.bullets) if (b.on) { if (shard && own < 1 && g.stage.id === 'xg') { // here the boss's shots flash together with the fleet's
+                    ctx.globalAlpha = .5; def.shard(ctx, b, g.boss); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 1, 2, 2);
+                } else if (shard) def.shard(ctx, b, g.boss); else place(b.size > 1 ? ball : dot, b.x, b.y, g.rules.wrap); }
             for (const p of pops) if (p.t < 1) drawNumber(p);
             if (note.t < 1.5) drawNote(g);
             if (whole && g.boss.entering <= 0) def.top?.(ctx, g.boss);
@@ -565,7 +570,7 @@
         context: null, music: null, out: null, muted: setting('mazeMuted') === 'true',
         wake() {
             this.keeper = this.keeper || window.ArcadeAudio?.keep({
-                needed: () => state === 'closed' ? null : state !== 'paused', muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
+                needed: () => state === 'closed' ? null : state !== 'paused' || !!tuning, muted: () => this.muted, playing: () => !!this.music?.samples?.music.playing,
                 build: (context, exit) => {
                     this.context = context; this.out = context.createGain(); this.level(); this.out.connect(exit);
                     const from = this.music; this.music = window.ShooterMusic.create(context, this.out, window.ArcadeSamples, from, window.ShooterEars); if (from && this.last) this.music.cue(this.last);
@@ -580,8 +585,24 @@
         hear(game) { if (this.music && !this.muted && this.keeper.live) this.music.hear(game); },
         cue(name) { if (this.music && this.last !== name) { this.last = name; this.music.cue(name); } }
     };
+    /* How loud the player wants the music and the effects (js/arcade-volume.js). While a flight is paused its sound sleeps; once one of the two
+       is moved it wakes up, the music softly and by a count of its own, until the panel is left. The flight finds its beat again as after a mute. */
+    let tuning = 0; const WAITING = .7, volumes = window.ArcadeVolume;
+    volumes?.watch(() => { if (state !== 'closed') sound.music?.volume(tuning ? WAITING : 1); });
+    const example = volumes?.paced(() => setTimeout(() => { if (state !== 'closed') sound.play('capsule'); }, 60));
+    function volumeMoved(kind) {
+        if (state === 'paused' && !tuning && !sound.muted) {
+            const from = game.beat, {bpm} = game, began = performance.now(), turn = () => sound.music?.sync(from + (performance.now() - began) * bpm / 60000, bpm, !sound.muted);
+            tuning = setInterval(turn, 40); sound.hear(null); sound.wake(); sound.music?.volume(WAITING); turn();
+        }
+        if (kind === 'effects' && volumes.on(kind)) example();
+    }
+    function endTuning() {
+        if (!tuning) return;
+        clearInterval(tuning); tuning = 0; sound.music?.sync(0, 1, false); sound.music?.volume(1); if (state === 'paused') sound.rest();
+    }
 
-    const THEMED = new Set(['title', 'modes', 'more', 'map', 'scores', 'help', 'ending']); // screens that have the theme under them
+    const THEMED = new Set(['title', 'modes', 'more', 'volume', 'map', 'scores', 'help', 'ending']); // screens that have the theme under them
 
     /* ---------- The dialog ---------- */
 
@@ -786,20 +807,20 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* ---------- Screens ---------- */
 
     const lunaPlace = name => name !== 'over' ? {title: 'title', map: 'map', ending: 'ending'}[name] : game.state === 'ending' ? 'ending' : fell ? 'boss' : 'lost'; // fell: a boss was beaten since the last end
-    function showScreen(name, html, focus) {
-        state = name; ui.dialog.dataset.state = name;
+    function showScreen(name, html, focus, look = name) { // look: another drawing for a screen inside this one
+        endTuning(); drawing = look; state = name; ui.dialog.dataset.state = name;
         ui.screen.className = `kv-screen is-${name}`; ui.screen.innerHTML = html; ui.screen.hidden = false; ui.banner.hidden = ui.hint.hidden = true; bannerKey = hintKey = '';
         ui.pause.disabled = name !== 'paused'; ui.pause.textContent = name === 'paused' ? 'Resume' : 'Pause';
         ui.pad.classList.toggle('is-idle', name !== 'paused');
         if (name !== 'paused') { ui.power.hidden = ui.squad.hidden = true; for (const b of ui.fuses) b.hidden = true; }
         ui.screen.scrollTop = 0;
-        const glass = ui.screen.querySelector('[data-act="tube"]'); if (glass) if (window.Arcade) window.Arcade.tube.button(glass, 'shooter'); else glass.remove();
         const place = ui.screen.querySelector('[data-act="view"]'); if (place) if (window.ArcadeView) window.ArcadeView.button(place); else place.remove();
         const target = ui.screen.querySelector(focus || '[data-act]');
         target?.focus({preventScroll: true});
         window.ArcadeLuna?.visit(ui.screen, 'kaleidovoid', lunaPlace(name), {grow: name === 'over' || name === 'ending'});
-        fit(); queueMicrotask(() => { if (state === name) { if (!menu.show(name)) padOnPage(name); snug(); } }); // some screens add their table or list right after this
+        fit(); queueMicrotask(() => { if (state === name && drawing === look) { if (!menu.show(look)) padOnPage(name); snug(); } }); // some screens add their table or list right after this
     }
+    let drawing = '';
     const button = (name, text, more = '', primary = false) => `<button type="button" class="glass-btn${primary ? ' glass-btn-primary' : ''}" data-act="${name}" ${more}>${text}</button>`;
 
     function toTitle(focus) {
@@ -817,8 +838,14 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         showScreen('modes', `<h3>Difficulty</h3><div class="kv-modes" role="group" aria-label="Difficulty">${Object.entries(DIFFICULTIES).map(([id, d]) => button('mode', `${d.name}<span class="visually-hidden">. ${d.line}</span>`, `data-value="${id}" aria-pressed="${id === difficulty}"`)).join('')}</div><div class="kv-actions">${button('title', 'Back')}</div>`, `[data-value="${difficulty}"]`);
     }
     /* What is not needed for the first game. */
+    /* Music and effects, from More or from a pause; a pause it stays. */
+    function toVolume() {
+        const paused = state === 'paused';
+        showScreen(paused ? 'paused' : 'volume', `<h3>Sound</h3>${button('back', 'Back')}`, '', 'volume'); ui.screen.append(volumes.panel(volumeMoved)); ui.screen.querySelector('[role="slider"]').focus({preventScroll: true});
+    }
+    function fromVolume() { if (state === 'paused') showPause(); else toMore(); ui.screen.querySelector('[data-act="volume"]')?.focus({preventScroll: true}); }
     function toMore() {
-        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('warning', 'Seizure warning')}${button('title', 'Back')}</div>`);
+        showScreen('more', `<h3>More</h3><div class="kv-actions">${button('help', 'How to play')}${button('mixtures', 'Mixtures')}${volumes ? button('volume', 'Sound') : ''}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('warning', 'Seizure warning')}${window.ArcadeApp?.offer ? button('app', window.ArcadeApp.offer) : ''}${button('title', 'Back')}</div>`);
         showAuto();
     }
     /* What the drawings of the menus ask about (js/shooter-menu.js). */
@@ -830,6 +857,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
         calmSight.scroll = time * 16; calmSight.beat = time * world.bpm / 60; calmSight.calm = stillMotion.matches; sky(ctx, world, time, .4, calmSight);
     }
     const shown = {
+        muted: () => sound.muted,
         get touch() { return fingers.matches; }, ship: null, chosen: '', score: 0, chain: 0, place: 0, difficulties: Object.entries(DIFFICULTIES).map(([id, {name, lives}]) => ({id, name, lives})),
         get frame() { return canvasElement(); }, get run() { return game; }, get first() { return !begun; }, get best() { return board.best(); }, get rows() { return board.list(); }, get difficulty() { return difficulty; }, get home() { return home.id; },
         get stage() { return game?.stage.id || home.id; }, get label() { return label(stageOf(this.stage)); }, get won() { return !!game && game.state === 'ending'; }, get more() { return !codes.isOpen(STAGES.at(-1).id); },
@@ -908,7 +936,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
                 <li>${topic('power', 'Power-ups')} Catch a second one while the first still works, and they mix.</li>
                 <li>${topic('capsules', 'Capsules')} Two open the high road at the next fork: harder, and worth more.</li>
             </ul>
-            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('tube', '')}${button('title', 'Back', '', true)}</div>`);
+            <div class="kv-actions">${button('auto', '', `aria-pressed="${autoFire}"`)}${button('title', 'Back', '', true)}</div>`);
         showAuto();
     }
     /* A picture on the page, as large as its pixels say (css/shooter.css). */
@@ -975,15 +1003,17 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     function play() {
         state = 'playing'; ui.dialog.dataset.state = 'playing';
-        menu.hide(); ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
+        endTuning(); menu.hide(); ui.screen.hidden = true; ui.screen.innerHTML = ''; ui.pause.disabled = false; ui.pause.textContent = borrowed.power ? 'Power' : 'Pause'; borrowed.key = ''; ui.pad.classList.remove('is-idle');
         window.Arcade?.full.ask(); fit(); ui.stage.focus({preventScroll: true}); sound.wake(); holdPad(); loop.start();
     }
     /* The Pause button, P and Start: while the last boss is the picture, that is its switch. Losing the window always pauses. */
     const pauseOrPower = () => { if (state === 'paused') resume(); else if (game?.state === 'credits') skipCredits = true; else if (borrowed.power) { pressed.power = true; ui.stage.focus({preventScroll: true}); } else pause(); };
     function pause() {
         if (state !== 'playing') return;
-        loop.stop(); sound.rest(); letGo();
-        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('tube', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
+        loop.stop(); sound.rest(); letGo(); showPause();
+    }
+    function showPause() {
+        showScreen('paused', `<h3>Paused</h3><p class="kv-note">${label(game.stage)} ${nameOf(game.stage)}</p>${codeLine() ? `<p class="kv-new">${codeLine()}</p>` : ''}<ul class="kv-crew"></ul><div class="kv-actions">${button('resume', 'Resume', '', true)}${button('restart', 'Restart stage')}${volumes ? button('volume', 'Sound') : ''}${button('auto', '', `aria-pressed="${autoFire}"`)}${button('view', '')}${button('calm', '')}${button('leave', from ? 'Level select' : 'Main menu')}</div>`);
         ui.screen.querySelector('.kv-crew').replaceChildren(...rowsOf(besideYou())); warning.button(ui.screen.querySelector('[data-act="calm"]'), 'shooter', fit);
         showAuto();
     }
@@ -1069,6 +1099,8 @@ let thumb = false; // came down while the first one flew, even if that one lifts
 if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); toTitle(); }
         if (name === 'modes') toModes();
         if (name === 'more') toMore();
+        if (name === 'volume') toVolume();
+        if (name === 'back') fromVolume();
         if (name === 'sky') { home.turn(id => STAGES.find(s => s.id === id).world); target.textContent = `Home sky: ${worldOf(STAGES.find(s => s.id === home.id)).name}`; }
         if (name === 'hang') { home.set(chosen); choose(chosen); ui.status.textContent = `${worldOf(STAGES.find(s => s.id === chosen)).name} is now the sky of the start screen.`; }
         if (name === 'play') begin();
@@ -1078,6 +1110,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         if (name === 'help') toHelp();
         if (name === 'topic') target.focus({preventScroll: true}); // Safari does not do it on a click
         if (name === 'warning') warning.read('shooter');
+        if (name === 'app') window.ArcadeApp.page();
         if (name === 'mixtures') toMixtures();
         if (name === 'mixture') { showMixture(value); target.focus({preventScroll: true}); }
         if (name === 'leaf') { const {leaves = [ui.screen.querySelectorAll('.kv-mix')].map(all => [...all].map(el => ({el}))), leaf = 0} = menu.m; leaves[(leaf + Number(value) + leaves.length) % leaves.length][0].el.focus({preventScroll: true}); }
@@ -1107,6 +1140,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* Escape goes one step back. From the game it pauses first, so a slip never loses a run. */
     function back() {
         if (state === 'playing') pauseOrPower();
+        else if (drawing === 'volume' && ['paused', 'volume'].includes(state)) fromVolume();
         else if (state === 'scores' && lost()) toEnd();
         else if (['map', 'scores', 'help', 'mixtures', 'modes', 'more'].includes(state)) toTitle();
         else leave();
@@ -1232,10 +1266,17 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
     /* A boss with a trick gives itself away, a little more each time. */
     let hintKey = '';
     function showHint() {
-        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = hints && game.hint ? hintText(hints) : lesson();
+        const hints = game.boss.on && game.state === 'play' && game.boss.def.hints, text = trail() || (hints && game.hint ? hintText(hints) : lesson());
         if (text === hintKey) return;
         hintKey = text; ui.hint.hidden = !text; ui.hint.textContent = text;
         if (text) ui.status.textContent = text;
+    }
+    /* What runs after the ship behind the glass: said while it does so for the first time on this device. */
+    let trailed = null;
+    function trail() {
+        const act = game.state === 'play' && game.boss.on && game.boss.wake?.scrawl && game.boss.wake.acts.find(o => o.id === 'scrawl'); if (!act) return '';
+        if (act !== trailed && !setting('shooterTrail')) { trailed = act; setting('shooterTrail', '1'); }
+        return act === trailed && act.t < 7 ? 'Fly away. It follows you.' : '';
     }
     /* Said until it has been done once on this device. */
     function lesson() {
@@ -1265,8 +1306,9 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         game.waiting = !!place && !packs.ready(place); if (!game.waiting) return;
         packs.fetch(place).catch(() => {}); if (game.state === 'clear' && game.timer < -PATIENCE) { game.closed = true; game.waiting = false; }
     }
+    const timed = {game: null, world: null};
     function tick(steps, time) {
-        if (state !== 'playing') { sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
+        if (state !== 'playing') { timed.game = null; sound.hear(null); demo.run(steps, time, !!menu.m.name && !menu.m.attract); const hung = home.picked && worldOf(STAGES.find(s => s.id === home.id)); if (THEMED.has(state) && state !== 'ending') sound.cue(hung ? hung.music : 'title'); sound.music?.sync(hung ? time * hung.bpm / 60 : demo.game.beat, hung ? hung.bpm : demo.game.bpm, !sound.muted && THEMED.has(state)); return; }
         const pad = readPad();
         if (state !== 'playing') return;
         input.move = pad || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -1275,7 +1317,10 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         input.exact = held.exact || held.two || padNow[1]; // slow and exact, where the stage allows it
         input.fire = !quiet && (held.fire || autoFire || (held.touch && !autoFire) || padNow[0]);
         const id = game.stage.id; ahead();
+        // The beat that is heard at the end of this frame, if the music has been told about this very game and world.
+        const pulse = sound.muted || timed.game !== game || timed.world !== game.world ? null : sound.music?.pulse ?? null;
         for (let i = 0; i < steps; i++) {
+            input.pulse = pulse === null || timed.world !== game.world ? null : pulse - (steps - 1 - i) * STEP * game.bpm / 60;
             const share = Math.min(1 / (steps - i), input.reach / (Math.hypot(drag, lift) || 1)), part = drag * share; // all of it within this frame
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
@@ -1304,7 +1349,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         game.drain();
         if (game.state === 'credits') { rollCredits(steps, time); return; }
         dress(); if (game.boss.last || game.boss.wake || borrowed.key) borrow(); showHud(); showBanner(); showHint(); showHold();
-        sound.music?.sync(game.beat, game.bpm, !sound.muted); sound.hear(game);
+        sound.music?.sync(game.beat, game.bpm, !sound.muted); timed.game = game; timed.world = game.world; sound.hear(game);
         view.step(steps * STEP, game); view.draw(game, time);
         if (game.state === 'over' || game.state === 'done') finish(); // done: only a trial fight stops after its stage
         if (game.state === 'ending') { if (game.stage.onward) startCredits(); else toEnding(); }
@@ -1385,7 +1430,7 @@ if (name === 'mode') { difficulty = value; setting('shooterDifficulty', value); 
         window.Arcade?.full.take(() => state === 'playing' ? pause() : back(), pause); ui.dialog.showModal(); showMute(); toTitle(focus); fit();
     }
     function onClosed() {
-        menu.hide(); giveBack(); loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
+        endTuning(); menu.hide(); giveBack(); loop.stop(); sound.rest(); sound.music?.stop(); letGo(); state = 'closed'; game = null; themed = '';
         document.documentElement.classList.remove('maze-open');
         window.Arcade?.full.leave(); window.Arcade?.closed();
     }

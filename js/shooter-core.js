@@ -55,7 +55,13 @@
                 spare += left; px = x; py = y;
             }
         }
-        return {x: Float32Array.from(xs, v => mirror ? W - v : v), y: Float32Array.from(ys), length: (xs.length - 1) * GRAIN};
+        // The way across the flight, for those who fly beside it. Taken over a longer stretch, so that nobody jerks in a bend.
+        const last = xs.length - 1, sx = new Float32Array(xs.length), sy = new Float32Array(xs.length);
+        for (let i = 0; i <= last; i++) {
+            const a = Math.max(0, i - 6), b = Math.min(last, i + 6), dx = xs[b] - xs[a], dy = ys[b] - ys[a], d = Math.hypot(dx, dy) || 1;
+            sx[i] = -dy / d * (mirror ? -1 : 1); sy[i] = dx / d;
+        }
+        return {x: Float32Array.from(xs, v => mirror ? W - v : v), y: Float32Array.from(ys), sx, sy, length: last * GRAIN};
     }
     function compilePaths(source) {
         const paths = {};
@@ -65,6 +71,9 @@
 
     const clamp = (v, low, high) => v < low ? low : v > high ? high : v;
     const wrapX = x => x < 0 ? x + W : x >= W ? x - W : x;
+    /* A group flies side by side, not nose to tail: one behind the other, eight pale foes light and darken every point of
+       their path seven times a second. n: which one it is on its path. */
+    const LANES = [0, 16, -16], laneOf = n => LANES[n % LANES.length];
     const FEW = 120, MANY = 600; // shots of the other side at once: anywhere, and where the stage is `fine`
     const turnTo = (from, to, most) => { let d = (to - from) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return from + clamp(d, -most, most); };
 
@@ -86,7 +95,7 @@
             out: false, outside: {w: 79, tall: 110, line: 14, glass: 0}, safety: false, outcome: '', rules: NONE, newRules: [],
             roof: HIGH,
             firedAt: -9, ship: {x: 90, y: SHIP_Y, home: false, tilt: 0, climb: 0, ships: 1, hue: 0, safe: 0, dead: 0, taken: 0, takenX: 0, takenY: 0, halo: false, cool: 0},
-            enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, cargo: '', snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
+            enemies: pool(80, () => ({state: OFF, role: 'grunt', x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, d: 0, path: null, lane: 0, ox: 0, oy: 0, speed: 0, hp: 1, hue: -1, col: 0, row: 0, fire: 0, hurt: 0, turn: 1, carry: false, cargo: '', snare: 0, home: false, dancer: false, n: 0, wall: 0, glyph: ''})),
             // loose: nobody fired it, it came from a power-up. p, its behaviour, and the rest: shooter-powers.js.
             shots: pool(128, () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, hue: -1, beat: false, life: 0, volley: 0, loose: false, p: Powers.PLAIN, left: 0, last: -1, side: 0, ink: 0, foe: null, part: false, think: 0, turned: false, weight: 1})),
             // kind, n, u, v, safe, mate, from, order: for bosses whose shots still mean to do something (shooter-x2-attacks.js)
@@ -200,7 +209,7 @@
             if (dance) { g.dancers++; follow(e, x < 90 ? 'drop' : '~drop', 118); return; }
             e.state = DIVE; e.x = x; e.y = -6; e.t = 1; e.a = DOWN; e.speed = 74 * (.8 + .2 * mode.speed); e.turn = 1;
         }
-        function follow(e, name, speed) { e.state = PATH; e.path = paths[name]; e.speed = speed; e.d = 0; e.x = e.path.x[0]; e.y = e.path.y[0]; if (e.wall) dream.turnPath(e); }
+        function follow(e, name, speed, lane = 0) { e.state = PATH; e.path = paths[name]; e.speed = speed; e.lane = lane; e.d = 0; e.x = e.path.x[0] + e.path.sx[0] * lane; e.y = e.path.y[0] + e.path.sy[0] * lane; if (e.wall) dream.turnPath(e); }
 
         function launchFormation(dt) {
             if (entryAt >= entries.length) return;
@@ -210,7 +219,7 @@
                 if (entry.from + n >= entry.to) { entryAt++; entryTimer += entry.wait; continue; }
                 const cell = formationOrder[entry.from + n], e = spawn(cell.role, cell.hue);
                 launched[entryAt]++;
-                if (e) { e.home = true; e.col = cell.col; e.row = cell.row; follow(e, entry.names[n % entry.names.length], 165); }
+                if (e) { e.home = true; e.col = cell.col; e.row = cell.row; follow(e, entry.names[n % entry.names.length], 165, laneOf(Math.floor(n / entry.names.length) + n % entry.names.length)); }
                 entryTimer += entry.names.length > 1 && n % entry.names.length === 0 ? 0 : entry.gap;
             }
         }
@@ -351,8 +360,8 @@
                     else { e.state = OFF; if (!e.dancer) unlinkOne(); return; }
                 } else {
                     const at = e.d / GRAIN, i = Math.floor(at), k = at - i, near = Math.max(0, 1 - e.d / 110);
-                    e.x = p.x[i] + (p.x[Math.min(p.x.length - 1, i + 1)] - p.x[i]) * k + e.ox * near;
-                    e.y = p.y[i] + (p.y[Math.min(p.y.length - 1, i + 1)] - p.y[i]) * k + e.oy * near;
+                    e.x = p.x[i] + (p.x[Math.min(p.x.length - 1, i + 1)] - p.x[i]) * k + p.sx[i] * e.lane + e.ox * near;
+                    e.y = p.y[i] + (p.y[Math.min(p.y.length - 1, i + 1)] - p.y[i]) * k + p.sy[i] * e.lane + e.oy * near;
                     if (e.wall) dream.turnPath(e);
                     if (!e.dancer && !e.home) reload(e, dt, 1);
                     else if (e.home && mode.level > 1) reload(e, dt, .35);
@@ -601,7 +610,7 @@
             for (const s of g.shots) if (s.on && !s.loose && s.volley !== seen) { seen = s.volley; live++; }
             const {many, cool, echo} = powers.now();
             if (live >= many * ship.ships + (echo ? 5 * echo.n : 0)) return;
-            const part = g.beat % 1, off = Math.min(part, 1 - part) * 60 / g.bpm, beat = tap && !!g.rules.beat && off < .085;
+            const heard = api.hands?.pulse ?? g.beat, part = heard % 1, off = Math.min(part, 1 - part) * 60 / g.bpm, beat = tap && !!g.rules.beat && off < .085;
             volley++;
             for (let i = 0; i < ship.ships; i++) powers.volleyFrom(ship.x + (i - (ship.ships >> 1)) * WING, ship.y, beat, volley, i === ship.ships >> 1, i === ship.ships >> 1 ? 1 : .6);
             for (let i = 0; i < ship.ships; i++) if (i !== ship.ships >> 1) flank.fire(flank.wingAt(i), ship.x + (i - (ship.ships >> 1)) * WING, ship.y, beat, volley);
@@ -794,12 +803,19 @@
             begin(g.highRoad ? next.high : next.low);
         }
 
+        /* Music never changes its speed to keep up with the game, so the game keeps time with the music. `pulse` is the beat that is heard. Whole beats that
+           were lost while the page stood still are made up at once, which nothing shows; the rest is caught up with, an eighth faster or slower at most.
+           The game is never taken back: a music that is whole beats behind is met on its nearest beat. */
+        function listen(pulse, before) {
+            const lost = pulse - g.beat, whole = Math.abs(lost) > .75 ? Math.round(lost) : 0, most = STEP * g.bpm / 60 / 8, made = Math.max(0, whole);
+            g.beat += made + Math.max(-most, Math.min(most, (lost - whole) * .05)); return before + made;
+        }
         g.step = input => {
             if (g.state === 'over' || g.state === 'ending' || g.state === 'done') return;
-            const dt = STEP, before = g.beat;
+            const dt = STEP; let before = g.beat;
             if (boss.on && boss.off) input = NO_HANDS; // the set is off: nothing that is pressed does anything
             api.hands = input;
-            g.time += dt; g.beat += dt * g.bpm / 60; g.scroll += g.scrollSpeed * dt; dream.flow(dt);
+            g.time += dt; g.beat += dt * g.bpm / 60; if (input.pulse != null) before = listen(input.pulse, before); g.scroll += g.scrollSpeed * dt; dream.flow(dt);
             halfBeat = Math.floor(g.beat * 2) !== Math.floor(before * 2);
             if (g.state === 'credits') { movePlayer(input, dt); moveShots(dt); return; }
             if (g.state === 'ready') { g.timer -= dt; movePlayer(input, dt); moveItems(dt); dream.idle(dt); if (g.timer <= 0) g.state = 'play'; return; }

@@ -23,7 +23,7 @@ window.addMazeDreamSound = function (sound) {
         const plan = ROOMS[name], {context} = sound;
         if (!plan || !context) { playing = null; return; }
         const level = context.createGain(), swell = context.createOscillator(), depth = context.createGain(), parts = [swell];
-        level.gain.value = 0.0001; level.connect(sound.out);
+        level.gain.value = 0.0001; level.connect(sound.low);
         swell.frequency.value = plan.swell; depth.gain.value = 0; swell.connect(depth).connect(level.gain); swell.start();
         for (const [pitch, wave, gain] of plan.tones) { const tone = context.createOscillator(), own = context.createGain(); tone.type = wave; tone.frequency.value = pitch; own.gain.value = gain; tone.connect(own).connect(level); tone.start(); parts.push(tone); }
         room = {level, depth, parts, plan};

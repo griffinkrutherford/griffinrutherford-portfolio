@@ -13,7 +13,7 @@
  */
 window.ArcadeCabinets = (function () {
     'use strict';
-    const VERSION = '2', TURN_TIME = 1150, PARKED = {x: .66, deep: .8, yaw: -24}, DIM = .42, GRIP = .34; // GRIP: how far from its axis one takes hold of a machine
+    const VERSION = '3', TURN_TIME = 1150, PARKED = {x: .66, deep: .8, yaw: -24}, DIM = .42, GRIP = .34; // GRIP: how far from its axis one takes hold of a machine
     const LABELS = {stick: 'Joystick', fire: 'Fire button', color: 'Color button', left: 'Left button', right: 'Right button', coin: 'Coin slot: insert a coin and play', sign: 'Lamp behind the name', side: 'Side of the machine: knock'};
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const mixed = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -39,12 +39,12 @@ window.ArcadeCabinets = (function () {
         });
     }
 
-    /* Small noises for small touches, made here; they keep to the games' own sound switch. */
+    /* Small noises for small touches, made here; they keep to the games' own sound switch and to how loud their effects are. */
     const noise = (() => {
         let audio = null;
         const quiet = () => { try { return localStorage.getItem('mazeMuted') === 'true'; } catch (error) { return false; } };
         return (from, to, length, volume = .05, shape = 'triangle', wait = 0) => {
-            if (quiet()) return;
+            volume *= window.ArcadeVolume?.gain('effects') ?? 1; if (quiet() || !volume) return;
             try {
                 audio = audio || new AudioContext(); audio.resume();
                 const tone = audio.createOscillator(), level = audio.createGain(), at = audio.currentTime + wait;

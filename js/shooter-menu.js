@@ -10,7 +10,7 @@
  */
 window.ShooterMenu = (() => {
     'use strict';
-    const {canvas, createPen, dither, hash, ranks, viewOf, drawView, fold} = window.ArcadeMenu;
+    const {canvas, dither, hash, ranks, viewOf, drawView, among, small, FACES} = window.ArcadeMenu, face = FACES.shooter, fold = (text, wide) => window.ArcadeMenu.fold(text, wide, small(face)), createPen = ctx => window.ArcadeMenu.createPen(ctx, face);
     const W = 180, H = 270, MID = W / 2;
     const INK = '#07040f', NIGHT = '#0a0820', SUN = '#ffd93d', ICE = '#7ffcff', WHITE = '#ffffff', PALE = '#cfc8e6', DIM = '#8a86c8', RIM = '#4a4680', RED = '#ff5c5c';
     const GLASS = {
@@ -18,7 +18,7 @@ window.ShooterMenu = (() => {
         fever: ['#ff5a3c', '#ffd93d', '#ff8a4d', '#ff4f8b', '#c02a6a', '#fff27a'], abyss: ['#5a2a8a', '#a8243c', '#2a1a5a', '#e0304c', '#4a1440', '#6a3ac8']
     };
     const FOLDS = {calm: [4, 7], drift: [6, 11], fever: [9, 13], abyss: [14, 15]}; // mirrors, and pieces of glass between them
-    const EDGE = {edge: INK}, CENTER = {align: 'center', edge: INK}, PLAIN = {align: 'center'};
+    const EDGE = {edge: INK}, CENTER = {align: 'center', edge: INK}, PLAIN = {align: 'center'}, NOTE = {align: 'center', mixed: true}, LIT = {...NOTE, edge: INK}; // NOTE and LIT: longer texts and codes, in the small letters
     const count = n => n.toLocaleString('en-US');
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     const tone = (hex, k) => rgb(hex).map(v => Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)))));
@@ -108,7 +108,7 @@ window.ShooterMenu = (() => {
     const place = (m, spots) => m.items.map(item => spots[item.act] || null);
     /* Every screen but the first has its way back in the same corner. */
     const backBox = m => [2, 2, Math.max(m.tap, 52), Math.max(m.tap, 18)];
-    function back(pen, m) { const on = ['title', 'end'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
+    function back(pen, m) { const on = ['title', 'end', 'back'].includes(m.items[m.at]?.act), [x, y,, h] = backBox(m), ink = on ? SUN : PALE; pen.arrow(x + 3, y + (h >> 1), 'left', ink, 4); pen.text('Back', x + 11, y + (h >> 1) - 4, ink, EDGE); }
     /* A column of choices with the ship in front of the chosen one. */
     function column(m, acts, x, y, step) {
         const list = m.items.filter(item => acts.includes(item.act)), wide = Math.min(m.W + Math.max(0, m.out.right - 1) - x + 10, Math.max(0, ...list.map(item => item.text.length)) * 8 + 20), tall = Math.max(m.tap, step); y = Math.min(y, Math.floor(m.H + Math.max(0, m.out.bottom - 10) - 4 - list.length * tall)); // on a phone held sideways they begin higher, so that the last one is not cut off
@@ -331,18 +331,18 @@ window.ShooterMenu = (() => {
                     pen.text(item.text, 88, ty, ink, on ? {} : EDGE);
                 }
                 else if (el.type === 'submit') pressed(pen, m, item, 'Open');
-                else if (el.tagName === 'INPUT') { pen.text('Code', 18, ty, ICE, EDGE); const typed = el.value.toUpperCase().slice(-8); for (let k = 0; k < 8; k++) pen.box(54 + k * 9, ty + 10, 7, 1, on && k === Math.min(7, typed.length) && blink(m) ? SUN : DIM); [...typed].forEach((l, k) => pen.text(l, 54 + k * 9, ty, WHITE)); }
+                else if (el.tagName === 'INPUT') { pen.text('Code', 18, ty, ICE, {...EDGE, body: true}); const typed = el.value.toUpperCase().slice(-8); for (let k = 0; k < 8; k++) pen.box(54 + k * 9, ty + 10, 7, 1, on && k === Math.min(7, typed.length) && blink(m) ? SUN : DIM); [...typed].forEach((l, k) => pen.text(l, 54 + k * 9, ty, WHITE, {body: true})); }
             }
             // A locked stage, one that is loading or cannot be: that is more urgent than what a code has opened.
             const waits = m.items.some(item => item.act === 'from' && item.el.getAttribute('aria-busy') === 'true'), news = m.words(waits ? '.kv-pick' : '.kv-pick.is-wrong') || m.words('.arcade-code [role="status"]');
-            if (news) { const rows = fold(news, W - 12), gap = Math.min(12, Math.floor(46 / rows.length)); pen.box(0, 174, W, 48, INK); pen.lines(news, MID, rows.length > 3 ? 175 : 180, W - 12, ICE, {...PLAIN, gap}); }
+            if (news) { const rows = fold(news, W - 12), gap = Math.min(12, Math.floor(46 / rows.length)); pen.box(0, 174, W, 48, INK); pen.lines(news, MID, rows.length > 3 ? 175 : 180, W - 12, ICE, {...NOTE, gap}); }
             back(pen, m);
         }
     };
 
     /* ---------- Pause: the tape stands still ---------- */
 
-    const PAUSED = ['resume', 'restart', 'auto', 'view', 'tube', 'calm', 'leave'];
+    const PAUSED = ['resume', 'restart', 'auto', 'volume', 'view', 'calm', 'leave'];
     /* Where the list starts: under the large word, or on a small glass, where the buttons need the height, under a small one. */
     const pauseTop = m => { const tall = Math.max(m.tap, 21), many = m.items.filter(item => PAUSED.includes(item.act)).length, y = 238 - many * tall; return y >= 82 ? 88 - Math.max(0, 88 - y) : Math.max(20, 254 - many * tall); };
     /* The frozen game with its sky around it. The canvas of the game may be gone by the next frame, so it is copied once. */
@@ -363,7 +363,7 @@ window.ShooterMenu = (() => {
             if (small) pen.text('Pause', 8, 6, WHITE, EDGE); else { for (const x of [30, 41]) { pen.box(x - 1, 53 - up, 8, 24, INK); pen.box(x, 54 - up, 6, 22, WHITE); } pen.text('Pause', 58, 58 - up, WHITE, {size: 2, edge: INK}); }
             pen.text(m.info.label, W - 8, small ? 6 : 32 - up, SUN, {align: 'right', edge: INK});
             choices(pen, m, PAUSED);
-            const code = m.words('.kv-new'); if (code) pen.lines(code, MID, small ? 258 : 242, W - 8, ICE, CENTER);
+            const code = m.words('.kv-new'); if (code) pen.lines(code, MID, small ? 258 : 242, W - 8, ICE, LIT);
         }
     };
 
@@ -438,8 +438,8 @@ window.ShooterMenu = (() => {
             let y = 36; y += pen.lines(m.words('h3'), MID, y, 116, WHITE, CENTER) + 4;
             const share = m.still ? 1 : Math.min(1, m.t / 1.1), points = count(Math.round(m.info.score * share)); pen.text(points, MID, y, SUN, {align: 'center', size: points.length > 8 ? 1 : 2}); y += 22;
             pen.text(`${m.info.label}  Chain ${m.info.chain}`, MID, y, ICE, PLAIN); y += 13;
-            const code = /Code for \S+: ([^.]+)/i.exec(m.words('.kv-note')); if (code) pen.text(code[1].trim(), MID, y, ICE, PLAIN);
-            pen.lines(m.words('.kv-again').split('. ')[1] || '', MID, y + 17, 104, PALE, PLAIN);
+            const code = /Code for \S+: ([^.]+)/i.exec(m.words('.kv-note')); if (code) pen.text(code[1].trim(), MID, y, ICE, NOTE);
+            pen.lines(m.words('.kv-again').split('. ')[1] || '', MID, y + 17, 104, PALE, NOTE);
             const list = ends(m), [, top] = list[0].box; pen.veil(4, top - 3, W - 8, H - top + 3, INK, .85); // readable over any picture
             list.forEach((item, i) => pressed(pen, m, item, i ? OVER[item.act] : item.text));
         }
@@ -454,16 +454,59 @@ window.ShooterMenu = (() => {
             ring(pen, x, 150, r, live ? SUN : RIM); pen.disc(x, 150, 17, INK); ring(pen, x, 150, 17, live ? SUN : RIM); pen.text(letter, x + 1, 139, live ? WHITE : PALE, {align: 'center', size: 3});
             if (live) { pen.arrow(x, 112, 'up', SUN, 6); pen.arrow(x, 188, 'down', SUN, 6); }
         });
-        const hint = m.words('.arcade-hint'); if (/other/i.test(hint)) pen.lines(hint, MID, 210, 168, RED, CENTER);
+        const hint = m.words('.arcade-hint'); if (/other/i.test(hint)) pen.lines(hint, MID, 210, 168, RED, LIT);
         pressed(pen, m, save); pressed(pen, m, m.items[index(m, 'end')]);
     }
 
     /* ---------- More ---------- */
 
     const extras = m => m.items.map(item => item.act).filter(act => act !== 'title');
+    /* The longer the list, the smaller the wheel above it. */
+    const listTop = m => Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24));
     const more = {
-        place: m => place(m, {...column(m, extras(m), 48, Math.min(128, 246 - extras(m).length * Math.max(m.tap, 24)), 24), title: backBox(m)}),
-        draw(pen, m) { night(pen, m); wheel(pen, MID, 70, 46, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 70, 47, SUN); choices(pen, m, extras(m)); back(pen, m); }
+        place: m => place(m, {...column(m, extras(m), 48, listTop(m), 24), title: backBox(m)}),
+        draw(pen, m) { const r = Math.max(20, Math.min(46, (listTop(m) - 30) >> 1)); night(pen, m); wheel(pen, MID, 24 + r, r, 'fever', m.still ? 4 : m.t * .8 + 4, {seed: 21}); ring(pen, MID, 24 + r, r + 1, SUN); choices(pen, m, extras(m)); back(pen, m); }
+    };
+
+    /* ---------- Sound: two channels of the ship's mixing desk ---------- */
+
+    const DESK = '#1d1a3a', PLATE = '#2c2856', BRIGHT = '#55508c', LAMPS = [ICE, ICE, ICE, ICE, ICE, ICE, SUN, SUN, SUN, '#ff8a4d'];
+    const CHANNELS = ['music', 'effects'], ROOM = 16; // from the end of a slider's box to the end of its groove
+    /* For both: name, lamp and switch in one row, the fader below it. */
+    const channel = m => { const low = backBox(m)[3] + 2, most = Math.floor((H - low - 4) / 4), row = Math.min(most, Math.max(m.finger, 22)), tall = row + Math.min(most, Math.max(m.finger, 34)), head = H - low - tall * 2 > 40 ? 34 : 0, gap = Math.max(1, Math.min(14, Math.floor((H - 6 - low - head - tall * 2) / 2))); return {row, tall, gap, head, top: i => low + head + i * (tall + gap)}; };
+    const volume = {
+        enter(m) { m.caps = {}; },
+        place(m) {
+            const {row, tall, top} = channel(m);
+            return m.items.map(({act, value, el}) => { const y = top(CHANNELS.indexOf(value)); if (act === 'slider') { el.dataset.room = ROOM / (W - 12); return [6, y + row, W - 12, tall - row]; } return act === 'switch' ? [W - 74, y, 66, row] : ['back', 'title'].includes(act) ? backBox(m) : null; });
+        },
+        step: (m, from, way) => way === 'up' || way === 'down' ? among(m, from, way) : from,
+        draw(pen, m) {
+            const {ArcadeVolume: set} = window, {row, tall, head, top} = channel(m), chosen = m.items[m.at];
+            night(pen, m); if (head) pen.text('Sound', MID, top(0) - 28, WHITE, {align: 'center', size: 2, edge: INK});
+            CHANNELS.forEach((kind, i) => {
+                const y = top(i), on = set.on(kind), at = set.at(kind), here = chosen?.value === kind, ty = y + (row >> 1) - 4, left = 6 + ROOM, wide = W - 12 - ROOM * 2, groove = y + row + ((tall - row) >> 1) + 3, heard = on && !m.info.muted();
+                // The plate with its four screws.
+                pen.box(3, y - 1, W - 6, tall + 2, here ? SUN : INK); pen.box(4, y, W - 8, tall, DESK); pen.box(4, y, W - 8, 1, BRIGHT); pen.box(4, y + tall - 1, W - 8, 1, INK);
+                for (const x of [7, W - 10]) for (const sy of [y + 3, y + tall - 6]) { pen.box(x, sy, 3, 3, BRIGHT); pen.box(x, sy + 1, 3, 1, INK); }
+                pen.text(set.KINDS[kind], 15, ty, here ? SUN : WHITE, EDGE); pen.text(on ? String(at) : 'Off', W - 66, ty, on ? ICE : DIM, {align: 'right', edge: INK});
+                // The switch: a rocker with a lamp in it.
+                const pressed = chosen?.act === 'switch' && here, sx = W - 54, sy = y + (row >> 1) - 7; pen.box(sx - 2, sy - 2, 40, 18, pressed ? SUN : INK); pen.box(sx, sy, 36, 14, PLATE);
+                pen.box(on ? sx + 18 : sx, sy, 18, 14, on ? '#1fd0a8' : RIM); pen.box(on ? sx + 18 : sx, sy, 18, 1, on ? '#b8ffe8' : DIM); pen.box(on ? sx + 18 : sx, sy + 12, 18, 2, on ? '#0f6e5c' : INK);
+                pen.box(sx + 26, sy + 4, 2, 6, on ? INK : DIM); { const x = sx + 6, ink = on ? DIM : WHITE; pen.box(x + 1, sy + 4, 4, 1, ink); pen.box(x + 1, sy + 9, 4, 1, ink); pen.box(x, sy + 5, 1, 4, ink); pen.box(x + 5, sy + 5, 1, 4, ink); }
+                // Ten lamps over ten marks.
+                for (let n = 0; n <= set.STEPS; n++) {
+                    const x = Math.round(left + wide * n / set.STEPS); pen.box(x, groove + 6, 1, n % 5 ? 2 : 4, n % 5 ? DIM : WHITE); if (!n) continue;
+                    const lit = heard && n <= at, a = Math.round(left + wide * (n - 1) / set.STEPS) + 2; pen.box(a, groove - 14, x - a, 4, lit ? LAMPS[n - 1] : INK); if (lit) pen.box(a, groove - 14, x - a, 1, WHITE);
+                }
+                pen.box(left - 3, groove - 1, wide + 6, 3, INK); pen.box(left - 3, groove + 2, wide + 6, 1, BRIGHT);
+                // The cap glides after the finger.
+                const goal = left + wide * at / set.STEPS, cap = m.caps[kind] = m.still || m.caps[kind] === undefined ? goal : m.caps[kind] + (goal - m.caps[kind]) * .45, x = Math.round(cap);
+                pen.box(x - 6, groove - 8, 13, 17, INK); pen.box(x - 5, groove - 7, 11, 15, here && chosen.act === 'slider' ? SUN : PALE); pen.box(x - 5, groove - 7, 2, 15, WHITE); pen.box(x + 4, groove - 7, 2, 15, here && chosen.act === 'slider' ? '#b8860f' : DIM); pen.box(x, groove - 7, 1, 15, INK);
+            });
+            const y = top(1) + tall + 8; if (m.info.muted() && y < H - 10) pen.text('All sound is muted', MID, y, SUN, CENTER);
+            back(pen, m);
+        }
     };
 
     /* ---------- How to play: seven things, each shown by the thing itself ---------- */
@@ -538,7 +581,7 @@ window.ShooterMenu = (() => {
             const {cols, w, h, y, foot} = lesson(m), low = H - foot - 2;
             return m.items.map(({act, value}) => {
                 if (act === 'topic') { const i = TOPICS.indexOf(value), row = Math.floor(i / cols), many = Math.min(cols, 7 - row * cols); return [Math.round((W - many * w) / 2) + i % cols * w, y + row * h, w, h]; }
-                return act === 'title' ? backBox(m) : act === 'auto' ? [2, foot, 100, low] : act === 'tube' ? [106, foot, 70, low] : null;
+                return act === 'title' ? backBox(m) : act === 'auto' ? [MID - 50, foot, 100, low] : null;
             });
         },
         step(m, from, way) { const {act, value} = m.items[from], to = TOPICS[TOPICS.indexOf(value) + (way === 'left' ? -1 : 1)]; return act === 'topic' && (way === 'left' || way === 'right') && to ? m.items.findIndex(item => item.act === 'topic' && item.value === to) : -1; },
@@ -554,7 +597,7 @@ window.ShooterMenu = (() => {
             for (const y of [top - 1, top + h]) pen.box(4, y, w, 1, RIM); for (const x of [3, 4 + w]) pen.box(x, top, 1, h, RIM);
             }
             say(pen, item.text, name, SUN, {...CENTER, size: 2}); rows.forEach((row, i) => say(pen, row, text + i * NARROW, WHITE, PROSE));
-            for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire'); else if (it.act === 'tube') toggle(pen, m, it, 'CRT');
+            for (const it of m.items) if (it.act === 'auto') toggle(pen, m, it, 'Auto-fire');
             back(pen, m);
         }
     };
@@ -631,7 +674,7 @@ window.ShooterMenu = (() => {
             const small = Math.max(7, r >> 1); wheel(pen, -x, foot - small - 1, small, 'fever', m.still ? 3 : m.t * .4 + 3, {seed: 8}); ring(pen, -x, foot - small - 1, small, SUN);
         }
     };
-    const FINAL = ['onward', 'finish', 'again'], label = item => fold(item.el.textContent, item.box[2] - 4), PAGE = 5;
+    const FINAL = ['onward', 'finish', 'again'], label = item => window.ArcadeMenu.fold(item.el.textContent, item.box[2] - 4, face), PAGE = 5;
     /* What is said, a few rows at a time: whole sentences while they fit, and the points on a page of their own. */
     function leaves(list) {
         const pages = [];
@@ -674,5 +717,5 @@ window.ShooterMenu = (() => {
         for (let y = 0; y < height; y += 2) { const half = Math.floor(Math.min(width - mid, reach - Math.abs(y - height / 2) * (1 + (Math.floor(y / 10) & 1) * .18))), from = mid - half, wide = Math.min(width, mid + half) - Math.max(0, from); if (half > 0) ctx.drawImage(before, Math.max(0, from), y, wide, 2, Math.max(0, from), y, wide, 2); }
     }
 
-    return {create: () => ({title, modes, map, paused, scores, over, more, help, mixtures, ending, pass})};
+    return {create: () => ({face, title, modes, map, paused, scores, over, more, volume, help, mixtures, ending, pass})};
 })();

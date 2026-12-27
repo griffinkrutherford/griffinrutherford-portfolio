@@ -55,7 +55,7 @@
         let back = null, pause = null, going = false, wide = false, timer = 0;
         const mark = () => { if (!going && !history.state?.arcade) history.pushState({arcade: true}, ''); };
         const ask = () => { // only Android: iPhones have no full screen for a page, and iPads lay a button over it
-            if (!back || document.fullscreenElement || !/Android/.test(navigator.userAgent)) return;
+            if (!back || document.fullscreenElement || window.ArcadeApp?.installed || !/Android/.test(navigator.userAgent)) return;
             document.documentElement.requestFullscreen?.({navigationUI: 'hide'}).then(() => screen.orientation?.lock?.(screen.orientation.type.split('-')[0])).catch(() => {});
         };
         window.addEventListener('popstate', () => {
@@ -100,13 +100,9 @@
         for (const box of boxes) observer.observe(box);
         return () => { observer.disconnect(); cancelAnimationFrame(frame); };
     }
-    /* The tube glass over both games (css/arcade-tube.css): on until somebody switches it off, and remembered. Where the device asks for
-       less motion it is off until somebody switches it on. */
-    const glows = new WeakMap(), shown = new Set(), tell = () => { for (const show of shown) if (show.el.isConnected) show(); else shown.delete(show); };
-    const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+    /* The tube glass over both games (css/arcade-tube.css): always on. Only the calmer picture and a device that asks for more contrast go without. */
+    const glows = new WeakMap();
     const tube = {
-        get on() { const chosen = document.documentElement.dataset.tube; return chosen ? chosen === 'on' : !quiet.matches; },
-        set on(yes) { document.documentElement.dataset.tube = yes ? 'on' : 'off'; tell(); try { localStorage.setItem('arcadeTube', yes ? 'on' : 'off'); } catch (error) { /* storage is blocked */ } },
         /* Lays the glass over a box whose game pixels are `scale` CSS pixels wide, all on whole device pixels. Pixels too small for lines
            or for three colors go without: they would only turn dark, or shimmer. */
         lay(box, scale) {
@@ -118,7 +114,6 @@
            large and soft. Called after every drawing; every second one is enough. The soft copy is no second picture of the game: it stands in a
            shadow root, where nothing that looks for the game's canvas can take it for the game. */
         glow(source) {
-            if (!tube.on) return;
             let g = glows.get(source);
             if (!g) {
                 const make = () => { const c = document.createElement('canvas'); return {c, ctx: c.getContext('2d')}; };
@@ -135,18 +130,11 @@
             soft.ctx.globalCompositeOperation = 'copy'; soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
             half.ctx.drawImage(soft.c, 0, 0, w, h); soft.ctx.globalCompositeOperation = 'multiply';
             for (let i = 0; i < 2; i++) soft.ctx.drawImage(half.c, 0, 0, w >> 1, h >> 1);
-        },
-        /* Makes a button the switch, which says why the glass is off if nobody switched it off. The calmer picture chosen for a game has none,
-           whatever is chosen here: then the switch rests. */
-        button(el, game) {
-            const show = () => { const calm = !!window.ArcadeWarning?.chosen(game), on = tube.on && !calm; el.textContent = on ? 'CRT on' : calm ? 'CRT off: calmer' : quiet.matches && !document.documentElement.dataset.tube ? 'CRT off by device' : 'CRT off'; el.setAttribute('aria-pressed', String(on)); el.disabled = calm; };
-            show.el = el; show(); shown.add(show); el.onclick = () => { tube.on = !tube.on; };
         }
     };
-    try { const chosen = localStorage.getItem('arcadeTube'); if (chosen === 'on' || chosen === 'off') document.documentElement.dataset.tube = chosen; } catch (error) { /* storage is blocked */ }
-    for (const game of ['maze', 'shooter']) window.ArcadeWarning?.motion(game).addEventListener('change', tell);
+    try { localStorage.removeItem('arcadeTube'); } catch (error) { /* storage is blocked */ } // there was a switch once
     window.Arcade = {pixels, full, watchSize, tube}; // the rest is added below, on pages with the arcade card
-    const VERSION = '50.4';
+    const VERSION = '51.1';
     const shooter = ['dream-rules', 'balance', 'layers', 'powers', 'squad', 'luna', 'x2', 'core', 'dream-stages', 'stages', 'dream-enemies', 'enemies', 'art', 'letters', 'pixels', 'power-look', 'fleet-art', 'hull-art', 'squad-look', 'luna-look', 'dream-skies', 'worlds', 'dream-bosses', 'last-look', 'last', 'second', 'bosses', 'packs', 'effects', 'credits', 'pews', 'attack-sounds', 'ears', 'music', 'pilot', 'menu'].map(name => `js/shooter-${name}.js`);
     const GAMES = [ // the first one is up until a visitor has chosen another
         {id: 'shooter', name: 'Kaleidovoid', line: 'Strange skies, one small ship.', global: 'ShooterGame', screen: [180, 270],
@@ -156,7 +144,7 @@
         {id: 'maze', name: 'aMAZEment', line: 'One purse. Nosy neighbors.', builtIn: true, screen: [270, 160],
             view: {dialog: '.maze-dialog', panel: '.maze-panel', stage: '.maze-stage', side: '.maze-hud', sign: .66, whole: .8, crown: -.206, grow: [-.1, .02, .36], reach: [.336, .262, .21], keep: .7, display: [-.25, -.2055, .5, .04],
                 keys: {pause: [-.158, .214, .1, .038], close: [.07, .214, .1, .038]}, buttons: {left: ['enter'], right: ['p', 'm']}}},
-    ];
+    ].filter(({id}) => (window.ArcadeApp?.game || id) === id); // an app of its own (js/arcade-app.js) has one game
     const FOLDER = 'images/arcade/';
     const card = document.querySelector('.maze-card'), playButton = document.getElementById('play-game');
     if (!card || !playButton) return;
@@ -237,6 +225,7 @@
             <button type="button" class="glass-btn arcade-arrow" data-step="-1">${ARROW}</button>
             <div class="arcade-name">${inside ? '<img class="arcade-mini" alt="" height="88">' : ''}<strong></strong><span></span><i aria-hidden="true">${GAMES.map(() => '<b></b>').join('')}</i></div>
             <button type="button" class="glass-btn arcade-arrow is-next" data-step="1">${ARROW}</button>`;
+        if (GAMES.length < 2) host.querySelectorAll('[data-step], i').forEach(el => el.remove()); // an app has nothing to choose
         host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'Choose a game');
         const show = now => {
             const game = GAMES[at(now)];
@@ -369,6 +358,7 @@
     window.Arcade = {pixels, full, watchSize, tube,
         games: GAMES.map(({id, name, line}) => ({id, name, line})), theme, swipe,
         get current() { return current.id; },
+        ready: () => load(current), // brings the files of the game that is up
         pick,
         letter,
         /* For start screens: arrows that close this game's dialog and open the next one's. */

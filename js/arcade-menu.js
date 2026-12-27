@@ -9,7 +9,7 @@
  *     frame()     {el, pixel, x, y, W, H}: the picture's corner inside el in CSS pixels, the size of one game pixel, and the picture in game pixels.
  *                 The drawing covers all of el; (0, 0) is the picture's own corner, and nothing that matters may lie outside it
  *     look        {name: {place(m), draw(pen, m), enter?(m), follow?(m), aim?(m), step?(m, from, way)}, pass(pen, before, share)}; a screen without a drawing
- *                 keeps its page look, and pass() is the change from one screen to the next
+ *                 keeps its page look, and pass() is the change from one screen to the next. look.face names the letters, one of ArcadeMenu.FACES
  *     info()      what the drawings need to know about the game
  *     cue(name)   plays a sound: 'move'
  *     change(by)  the cursor flew off the left (-1) or right (1) edge
@@ -39,50 +39,70 @@
     const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], dither = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16;
     const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-    const FACE = "8px 'Portfolio Pixel Display'";
+    const FACES = {maze: 'Arcade Signpost', shooter: 'Arcade Facet'}; // each game's own letters, drawn in tools/arcade-fonts
+    const SMALL = {'Arcade Facet': 'Arcade Facet Text'}; // longer texts, notes and codes; its letters have natural widths
+    const own = [...Object.values(FACES), ...Object.values(SMALL)], bare = name => name.replace(/["']/g, ''); // some browsers keep the quotes
+    if (typeof document === 'object' && document.fonts) {
+        const ask = () => { for (const face of own) document.fonts.load(`8px '${face}'`).catch(() => {}); }, src = document.currentScript?.src || '';
+        // A page kept from before these letters existed does not name their sheet: then it is fetched here.
+        if (document.querySelector('link[href*="arcade-fonts.css"]') || !src) ask();
+        else { const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = src.replace(/js\/arcade-menu\.js/, 'css/arcade-fonts.css'); link.onload = ask; document.head.append(link); }
+    }
+    /* check() alone says yes to a name nobody has heard of. */
+    const known = new Set(), ready = face => { if (!known.has(face)) for (const {family} of document.fonts) known.add(bare(family)); return known.has(face) && document.fonts.check(`8px '${face}'`); };
     const glyphs = new Map();
-    /* The font's own pixels, on or off, and two rows below the line for a g or a y: the browser would smooth their edges. */
-    function glyph(letter) {
-        const found = glyphs.get(letter);
+    /* The font's own pixels, on or off, and two rows below the line: the browser would smooth their edges. */
+    function glyph(letter, face) {
+        const key = `${face} ${letter}`, found = glyphs.get(key), FACE = `8px '${face}'`;
         if (found) return found;
         const c = canvas(8, 10), ctx = c.getContext('2d', {willReadFrequently: true}), runs = [];
         ctx.font = FACE; ctx.fillStyle = '#fff'; ctx.fillText(letter, 0, 8);
         const {data} = ctx.getImageData(0, 0, 8, 10), on = (x, y) => x < 8 && data[(y * 8 + x) * 4 + 3] > 110;
         for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) if (on(x, y)) { let w = 1; while (on(x + w, y)) w++; runs.push([x, y, w]); x += w; }
-        if (document.fonts.check(FACE)) glyphs.set(letter, runs);
+        if (ready(face)) glyphs.set(key, runs);
         return runs;
     }
 
+    /* How far it is to the next letter: 8 pixels, or less in a face of natural widths. Until the font is there it is 8. */
+    const steps = new Map(), plain = new Set(Object.values(FACES)), ruler = () => rule || (rule = canvas(1, 1).getContext('2d')); let rule = null;
+    function step(letter, face) {
+        if (plain.has(face)) return 8;
+        const key = `${face} ${letter}`, FACE = `8px '${face}'`; if (steps.has(key)) return steps.get(key);
+        if (!ready(face)) return 8;
+        ruler().font = FACE; const wide = Math.max(1, Math.min(8, Math.round(ruler().measureText(letter).width))); steps.set(key, wide); return wide;
+    }
+    const small = face => SMALL[face] || face, span = (text, face = FACES.maze) => [...String(text)].reduce((sum, letter) => sum + step(letter, face), 0);
+
     /* Whole words in rows of at most `wide` pixels. */
-    function fold(text, wide) {
+    function fold(text, wide, face = FACES.maze) {
         const rows = [''];
-        for (const word of String(text).trim().split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (next.length * 8 > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
+        for (const word of String(text).trim().split(/\s+/)) { const next = `${rows.at(-1)} ${word}`.trim(); if (span(next, face) > wide && rows.at(-1)) rows.push(word); else rows[rows.length - 1] = next; }
         return rows;
     }
 
     /* Draws only whole pixels. */
-    function createPen(ctx) {
+    function createPen(ctx, face = FACES.maze) {
         const veils = new Map();
         return {
             ctx,
             box(x, y, w, h, colour) { ctx.fillStyle = colour; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
             put(picture, x, y) { ctx.drawImage(picture, Math.round(x), Math.round(y)); },
             center(picture, x, y) { ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2)); },
-            /* Capitals, 8 pixels each, or with `mixed` as they are written, for longer texts; `edge` draws a dark line around them so that they stay readable over any picture. */
-            text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false} = {}) {
-                const letters = [...(mixed ? String(text) : String(text).toUpperCase())], wide = letters.length * 8 * size - size;
+            /* Capitals, 8 pixels each, or with `mixed` as they are written, for longer texts; `body` sets them in the game's small letters, as `mixed` does; `edge` draws a dark line around them so that they stay readable over any picture. */
+            text(text, x, y, colour, {align = 'left', size = 1, edge = '', mixed = false, body = mixed} = {}) {
+                const letters = [...(mixed ? String(text) : String(text).toUpperCase())], own = body ? small(face) : face, at = []; let end = 0; for (const l of letters) { at.push(end); end += step(l, own); } const wide = end * size - size;
                 x = Math.round(align === 'center' ? x - wide / 2 : align === 'right' ? x - wide : x); y = Math.round(y);
-                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l)) ctx.fillRect(x + dx + (i * 8 + gx) * size, y + dy + gy * size, w * size, size); }); };
+                const run = (dx, dy, ink) => { ctx.fillStyle = ink; letters.forEach((l, i) => { for (const [gx, gy, w] of glyph(l, own)) ctx.fillRect(x + dx + (at[i] + gx) * size, y + dy + gy * size, w * size, size); }); };
                 if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]]) run(dx * size, dy * size, edge);
                 run(0, 0, colour);
                 return wide;
             },
             /* Calls each(x, y) for every pixel of one letter. */
-            dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase())) for (let i = 0; i < w; i++) each(x + i, y); },
+            dots(letter, each) { for (const [x, y, w] of glyph(letter.toUpperCase(), face)) for (let i = 0; i < w; i++) each(x + i, y); },
             /* Whole words in lines of at most `wide` pixels; returns the height used. */
             lines(text, x, y, wide, colour, more = {}) {
                 const gap = more.gap || 12; let used = 0;
-                for (const row of fold(text, wide)) { this.text(row, x, y + used, colour, more); used += gap; }
+                for (const row of fold(text, wide, more.body || more.mixed ? small(face) : face)) { this.text(row, x, y + used, colour, more); used += gap; }
                 return used;
             },
             /* Darkens by leaving out pixels: 0 nothing, 1 everything. */
@@ -125,14 +145,20 @@
         return best;
     }
 
+    /* Up and down between the sliders of the Sound panel and the way back; left and right belong to the slider itself. */
+    function among(m, from, way) {
+        const stops = m.items.map((item, i) => item.box && item.act !== 'switch' ? i : -1).filter(i => i >= 0).sort((a, b) => m.items[a].box[1] - m.items[b].box[1]);
+        const at = stops.findIndex(i => i === from || m.items[from].act === 'switch' && m.items[i].value === m.items[from].value); return stops[Math.max(0, Math.min(stops.length - 1, at + (way === 'up' ? -1 : 1)))];
+    }
+
     const WAYS = {arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down'};
 
     function create({screen, frame: placeOf, look, info, cue = () => {}, change = () => {}, motion = matchMedia('(prefers-reduced-motion: reduce)')}) {
-        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx), before = canvas(1, 1);
+        const picture = canvas(1, 1), ctx = picture.getContext('2d', {alpha: false}), pen = createPen(ctx, look.face), before = canvas(1, 1);
         // The drawing stands in a shadow root of its own: whoever looks for the game's canvas finds only the game.
         const sheet = document.createElement('div'); sheet.className = 'arcade-menu'; sheet.setAttribute('aria-hidden', 'true');
         sheet.style.overflow = 'hidden'; picture.style.cssText = 'position: absolute; image-rendering: pixelated;'; sheet.attachShadow({mode: 'closed'}).append(picture);
-        const m = {name: '', W: 0, H: 0, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
+        const m = {name: '', W: 0, H: 0, line: null, out: {left: 0, top: 0, right: 0, bottom: 0}, tap: 22, t: 0, still: false, items: [], at: -1, cursor: {x: 0, y: 0}, info: null, quiet: 0};
         let frame = 0, last = 0, began = 0, size = null, pads = [];
         const drawn = () => look[m.name];
         m.words = selector => screen.querySelector(selector)?.textContent.trim() || '';
@@ -235,7 +261,8 @@
                 if (!m.name || m.items.length && !m.items[0].el.isConnected) return; // the page is already the next one's, and show() comes in a moment
                 if (controls().length !== m.items.length) { collect(); m.at = -1; } // a phone was turned
                 size = placeOf(); const {el, pixel, x, y} = size, area = el.getBoundingClientRect(), {out} = m, more = n => Math.max(0, Math.ceil(n - .01));
-                m.W = size.W; m.H = size.H; m.tap = Math.ceil((m.H * pixel < 200 ? 32 : 44) / pixel - .01); // on a phone the glass of a machine is a hand's breadth: there 32 is what fits
+                m.W = size.W; m.H = size.H; m.line = size.line ?? null; m.tap = Math.ceil((m.H * pixel < 200 ? 32 : 44) / pixel - .01); // on a phone the glass of a machine is a hand's breadth: there 32 is what fits
+                m.finger = Math.ceil(44 / pixel - .01);
                 Object.assign(out, {left: more(x / pixel), top: more(y / pixel), right: more((area.width - x) / pixel - m.W), bottom: more((area.height - y) / pixel - m.H)});
                 const wide = out.left + m.W + out.right, tall = out.top + m.H + out.bottom;
                 if (picture.width !== wide || picture.height !== tall) { picture.width = wide; picture.height = tall; }
@@ -279,8 +306,8 @@
     const viewOf = item => item.el.dataset.viewChoice || '', viewWords = item => { const words = item.text.split(' '); return [words.slice(0, -1).join(' '), words.at(-1)]; };
     function drawView(pen, item, x, y, ink) {
         const rows = SIGNS[viewOf(item)], wide = rows[0].length; rows.forEach((row, j) => [...row].forEach((dot, i) => { if (dot === '#') pen.box(x + i, y + ((18 - rows.length) >> 1) + j, 1, 1, ink); }));
-        viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink));
+        viewWords(item).forEach((word, i) => pen.text(word, x + wide + 4, y + 1 + i * 9, ink, {body: true}));
     }
 
-    return {create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, canvas, dither, hash};
+    return {FACES, small, span, create, createPen, createHome, viewOf, drawView, ranks, fold, nearest, among, canvas, dither, hash};
 });

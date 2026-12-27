@@ -9,7 +9,7 @@ const root = process.env.SITE_URL || 'http://127.0.0.1:8796/';
         page.on('pageerror', error => errors.push(error.message));
         await page.addInitScript(g => { localStorage.setItem('arcadeGame', g); localStorage.setItem('arcadeView', 'cabinet'); localStorage.setItem('mazeMuted', 'true'); localStorage.setItem('shooterMuted', 'true'); }, game);
         await page.route('**/*', route => new URL(route.request().url()).origin === new URL(root).origin ? route.continue() : route.abort());
-        if (file) await page.route(url => url.pathname.endsWith(`arcade/${game}/${file}`) && url.search === '?v=3', route => { asked.push(Date.now()); return asked.length <= fails ? route.abort() : route.continue(); });
+        if (file) await page.route(url => url.pathname.endsWith(`arcade/${game}/${file}`) && url.search === '?v=4', route => { asked.push(Date.now()); return asked.length <= fails ? route.abort() : route.continue(); });
         if (slow) { const line = await context.newCDPSession(page); await line.send('Network.enable'); await line.send('Network.emulateNetworkConditions', {offline: false, latency: 60, downloadThroughput: 1.5e6 / 8, uploadThroughput: 1e6 / 8}); }
         await page.goto(root, {waitUntil: 'commit'}); await page.waitForFunction(() => window.MazeGame && window.Arcade?.pick && window.ArcadeView, null, {timeout: 60000});
         await page.locator('.maze-card').scrollIntoViewIfNeeded(); await page.evaluate(() => document.querySelector('#play-game').click());

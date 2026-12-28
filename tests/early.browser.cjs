@@ -17,5 +17,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),site
   const after=await page.evaluate(()=>{const all=Object.entries(localStorage);return{plain:JSON.stringify(all.filter(([k])=>!k.startsWith('early')).sort()),own:all.filter(([k])=>k.startsWith('early.')).map(([k])=>k)};});
   assert.equal(after.plain,before,'the regular saves stay as they are');assert(after.own.includes('early.shooterCleared'),'it begins with a copy of the progress');
   assert.deepEqual(errors,[]);console.log('ok',app,after.own.length,'saves of its own');await context.close();
+ {const second=await browser.newContext(),p=await second.newPage();await p.goto(`${site}early/${app}/`);const cdp=await second.newCDPSession(p),{url,errors:wrong}=await cdp.send('Page.getAppManifest');assert.equal(url,`${site}early/${app}/app.webmanifest`);assert.deepEqual(wrong,[]);assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter(e=>e.errorId!=='in-incognito'),[],'it can be installed');
+  await p.waitForFunction(()=>/Ready to play offline/.test(document.querySelector('.app-state')?.textContent||''),null,{timeout:150000});assert.deepEqual(await p.evaluate(()=>caches.keys()),[`arcade-app:early-${app}`]);
+  await second.setOffline(true);await p.reload();await p.waitForFunction(()=>{document.querySelector('.arcade-warning[open] [data-warning="go"]')?.click();return document.querySelector('.kv-dialog[open],.maze-dialog[open]');},null,{timeout:60000});console.log('ok',app,'can be installed and plays offline');await second.close();}
  }console.log('PASS');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -83,11 +83,24 @@ window.ShooterMenu = (() => {
         m.info.sky(paneCtx, id, t); g.globalCompositeOperation = 'source-over'; g.drawImage(pane, MID - r, 120 - r, size, size, 0, 0, size, size); createPen(g).veil(0, 0, size, size, INK, dim);
         g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); pen.center(c, x, y); ring(pen, x, y, r, rim);
     }
+    /* The levels as they are: photographs from the game itself (tools/arcade-levels.cjs), one strip for each world, fetched when the map first shows it. */
+    const SHOT = 124, strips = new Map(), folder = typeof document === 'undefined' ? '' : (document.currentScript?.src || '').replace(/js\/shooter-menu\.js.*$/, 'images/arcade/shooter/levels/');
+    function strip(world) {
+        if (!strips.has(world)) { const image = new Image(); strips.set(world, {image, ready: false}); image.onload = () => { strips.get(world).ready = true; }; image.onerror = () => setTimeout(() => strips.delete(world), 8000); image.src = `${folder}${world}.png?v=1`; }
+        const one = strips.get(world); return one?.ready ? one.image : null;
+    }
+    /* The chosen level under the glass, drifting a little; until its picture is here, the sky of its world. */
+    function look(pen, m, x, y, r, world, stage, t) {
+        const image = world.no > 0 && strip(world.id), i = Math.max(0, world.stops.findIndex(s => s.id === stage)); if (!image) return lens(pen, m, x, y, r, world.id, .3, SUN, t);
+        const size = r * 2 + 1, room = Math.max(0, SHOT - size), c = once(`look ${r}`, () => canvas(size, size)), g = c.getContext('2d'), sway = k => Math.round(room / 2 + (m.still ? 0 : Math.sin(t * k) * room / 2));
+        g.globalCompositeOperation = 'source-over'; g.drawImage(image, i * SHOT + sway(.31), sway(.23), size, size, 0, 0, size, size); createPen(g).veil(0, 0, size, size, INK, .22);
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(once(`mask ${r}`, () => { const k = canvas(size, size); createPen(k.getContext('2d')).disc(r, r, r, '#fff'); return k; }), 0, 0); pen.center(c, x, y); ring(pen, x, y, r, SUN);
+    }
     /* A quiet night in the tall picture, for lists and charts; around it the same sky as around the first screen. */
     /* A sky seen from far away: lit up until it clearly is one, so that only a locked one is dark. */
-    const distant = (m, world, r) => world.near === false ? once(`far ${r} ${world.id}`, () => { const c = canvas(r * 2 + 1, r * 2 + 1), pen = createPen(c.getContext('2d')); const ink = k => `rgb(${tone(world.hue, k)})`; pen.disc(r, r, r, ink(.45)); pen.disc(r, r, Math.round(r * .6), ink(.65)); return c; }) : once(`distant ${r} ${world.id}`, () => { // one whose files are not here yet has only its color, not the sky of another
+    const distant = (m, world, r) => world.near === false && !strip(world.id) ? once(`far ${r} ${world.id}`, () => { const c = canvas(r * 2 + 1, r * 2 + 1), pen = createPen(c.getContext('2d')); const ink = k => `rgb(${tone(world.hue, k)})`; pen.disc(r, r, r, ink(.45)); pen.disc(r, r, Math.round(r * .6), ink(.65)); return c; }) : once(`distant ${r} ${world.id} ${!!strip(world.id)}`, () => { // one whose files are not here yet has only its color, not the sky of another
         const size = r * 2 + 1, c = canvas(size, size), g = c.getContext('2d', {willReadFrequently: true}), copy = canvas(size, size);
-        m.info.sky(paneCtx, world.id, 5); const near = canvas(size * 2, size * 2); near.getContext('2d').drawImage(pane, MID - r * 2, 120 - r * 2, size * 2, size * 2, 0, 0, size * 2, size * 2);
+        const near = canvas(size * 2, size * 2), photo = strip(world.id), in2 = near.getContext('2d'); if (photo) in2.drawImage(photo, SHOT / 2 - size, SHOT / 2 - size, size * 2, size * 2, 0, 0, size * 2, size * 2); else { m.info.sky(paneCtx, world.id, 5); in2.drawImage(pane, MID - r * 2, 120 - r * 2, size * 2, size * 2, 0, 0, size * 2, size * 2); }
         g.drawImage(window.ShooterPixels.sized(near, size, size), 0, 0); // every second pixel of every second row
         const light = () => { const {data} = g.getImageData(0, 0, size, size); let sum = 0; for (let i = 0; i < data.length; i += 4) sum += Math.max(data[i], data[i + 1], data[i + 2]); return sum / (size * size); };
         g.globalCompositeOperation = 'lighter';
@@ -359,7 +372,7 @@ window.ShooterMenu = (() => {
                 pen.disc(s.x, s.y, s.r, INK); for (let i = 0; i < s.r * 9; i++) { const a = hash(i, 2) * 6.283, d = Math.sqrt(hash(2, i)) * (s.r - 2); pen.box(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 2, 1, hash(i) > .5 ? DIM : RIM); }
                 ring(pen, s.x, s.y, s.r, RIM); pen.disc(s.x, s.y, 6, INK); pen.text('?', s.x + 1, s.y - 4, SUN, PLAIN);
             }
-            lens(pen, m, x, y, r, m.world, .3, SUN, m.still ? 5 : m.t + 5);
+            look(pen, m, x, y, r, here, m.info.chosen, m.still ? 5 : m.t + 5);
             let last = null;
             here.stops.forEach((s, i) => {
                 const at = points.get(s.id); if (!s.high) { if (last) pen.line(last.x, last.y, at.x, at.y, WHITE, 2, 1); last = at; return; }

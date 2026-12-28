@@ -1,0 +1,408 @@
+/* Kaleidovoid's dialog and its cabinet on the homepage (js/shooter.js). --pixel is one game pixel. --u is one pixel of the panel, always
+   whole pixels of the screen (Arcade.pixels in js/arcade.js): letters are 8 or 16 of them high, and every gap, edge and icon counts in them. */
+.kv-dialog, .arcade-screen { --u: var(--ui-pixel, 1.5px); --tap: 45px; }
+.kv-dialog {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+    background: none; color: #fff; overflow: hidden; overscroll-behavior: contain; touch-action: none; font: 400 calc(var(--u) * 8)/1.625 var(--body-font, var(--pixel-font)); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.kv-dialog:not([open]) { display: none; }
+.kv-dialog[open] { display: grid; place-items: center; }
+.kv-dialog::backdrop { background: rgba(5, 2, 12, .34); }
+.kv-dialog [hidden] { display: none !important; }
+.kv-panel {
+    position: relative; isolation: isolate; display: grid; grid-template-columns: calc(var(--u) * 157) auto; gap: calc(var(--u) * 16); padding: calc(var(--u) * 15); border-radius: 30px; touch-action: none;
+    background: linear-gradient(155deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 32%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .09)), rgba(var(--glass-base), .94);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .4), inset 0 0 calc(var(--u) * 17) calc(var(--u) * -1) rgba(255, 255, 255, .34), 0 calc(var(--u) * 27) calc(var(--u) * 60) calc(var(--u) * -13) rgba(0, 0, 0, .9);
+    animation: glass-open .36s cubic-bezier(.2, 1.1, .4, 1);
+}
+.kv-panel.has-lens { --surface: linear-gradient(155deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 32%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .08)), rgba(var(--glass-base), .9); }
+.kv-side { display: flex; flex-direction: column; gap: calc(var(--u) * 11); min-width: 0; }
+.kv-stats { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 8) calc(var(--u) * 7); margin: 0; padding: calc(var(--u) * 9) calc(var(--u) * 11) calc(var(--u) * 7); background: #07040f; }
+.kv-wide { grid-column: 1 / -1; }
+.kv-stats dt { color: var(--ink-primary); text-transform: uppercase; line-height: 1.25; }
+.kv-stats dd { margin: 0; font-family: var(--pixel-font); font-size: calc(var(--u) * 8); line-height: 1.5; }
+.kv-wide dd { font-size: calc(var(--u) * 8); }
+.kv-power { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 4) calc(var(--u) * 5); margin: 0; padding: calc(var(--u) * 5) calc(var(--u) * 9); background: #07040f; color: #7dffb0; }
+.kv-power, .kv-squad, .kv-crew, .kv-boss, .kv-toast { font-family: var(--body-font, var(--pixel-font)); } /* also where the machine's small screen sets its own */
+.kv-power[hidden], .kv-power [hidden] { display: none; }
+.kv-power canvas { width: calc(var(--u) * 16); height: calc(var(--u) * 16); image-rendering: pixelated; }
+.kv-power b { font-weight: 400; line-height: 1.375; } .kv-power.is-mix b { color: #ffd93d; }
+.kv-power i { flex: 0 0 100%; height: calc(var(--u) * 3); transform-origin: 0 0; background: currentColor; } .kv-power.is-mix i { background: #ffd93d; }
+.kv-keys { margin: auto 0 0; padding: 0 calc(var(--u) * 11); display: grid; gap: calc(var(--u) * 4); }
+.kv-keys div { display: grid; grid-template-columns: max-content 1fr; column-gap: calc(var(--u) * 4); }
+.kv-keys dt { min-width: calc(var(--u) * 45); white-space: nowrap; color: var(--ink-primary); } .kv-keys dd { margin: 0; }
+.kv-tools { display: grid; gap: calc(var(--u) * 9); padding: calc(var(--u) * 3); }
+
+.kv-dialog .glass-btn {
+    --edge: calc(var(--u) * 2); --lit: rgba(255, 255, 255, .38); --shade: rgba(0, 0, 0, .42);
+    min-height: var(--tap); padding: .75rem 1rem .6rem; border-radius: 0; background: rgb(var(--tint)); font: 400 calc(var(--u) * 8)/1.375 var(--pixel-font); transition: none;
+    box-shadow: inset var(--edge) var(--edge) 0 var(--lit), inset calc(var(--edge) * -1) calc(var(--edge) * -1) 0 var(--shade),
+        0 calc(var(--edge) * -1) 0 #07040f, 0 var(--edge) 0 #07040f, calc(var(--edge) * -1) 0 0 #07040f, var(--edge) 0 0 #07040f;
+}
+.kv-dialog .glass-btn::before, .kv-dialog .glass-sheen { display: none; }
+.kv-dialog .glass-btn:hover { transform: none; filter: brightness(1.18); }
+.kv-dialog .glass-btn:active { --lit: rgba(0, 0, 0, .42); --shade: rgba(255, 255, 255, .3); transform: translateY(calc(var(--u) * 1)); }
+.kv-dialog .glass-btn:focus-visible, .kv-stop:focus-visible { outline: calc(var(--u) * 2) solid #fff; outline-offset: calc(var(--u) * 3); }
+.kv-dialog .glass-btn:disabled { opacity: .45; }
+
+.kv-stage { position: relative; overflow: hidden; background: #07040f; outline: none; }
+.kv-stage canvas { display: block; image-rendering: pixelated; }
+.kv-stage:focus-visible { box-shadow: 0 0 0 calc(var(--u) * 1) rgba(255, 255, 255, .5); }
+.kv-banner { position: absolute; left: 0; right: 0; top: 40%; display: grid; gap: calc(var(--u) * 5); justify-items: center; padding: calc(var(--u) * 11) calc(var(--u) * 8); text-align: center; background: rgba(7, 4, 15, .86); pointer-events: none; }
+.kv-banner strong { order: 1; color: #ffd93d; font: 400 calc(var(--u) * 16)/1.2 var(--pixel-font); }
+.kv-banner span { font-size: calc(var(--u) * 8); }
+.kv-banner p { order: 2; margin: 0; font-size: calc(var(--u) * 8); max-width: 40ch; line-height: 1.75; white-space: pre-line; }
+
+.kv-hint { position: absolute; left: 6%; right: 6%; top: 3%; margin: 0; padding: calc(var(--u) * 5) calc(var(--u) * 8); text-align: center; background: rgba(7, 4, 15, .86); color: #ffe7a3; font-size: calc(var(--u) * 8); line-height: 1.625; pointer-events: none; }
+.kv-hint.is-low { top: auto; bottom: 5%; }
+.kv-hint.is-under { top: 18%; }
+/* What is said on the way between two worlds: a box at the foot of the playfield, below the ship. */
+.kv-talk { position: absolute; left: calc(var(--play-x, 0px) + var(--pixel) * 7); width: calc(var(--play-w, 100%) - var(--pixel) * 14); bottom: calc(100% - var(--play-y, 0px) - var(--play-h, 100%) + var(--pixel) * 8); box-sizing: border-box; display: grid; grid-template-columns: calc(var(--pixel) * 26) 1fr; gap: calc(var(--pixel) * 5); align-items: center; min-height: calc(var(--pixel) * 42); padding: calc(var(--pixel) * 4) calc(var(--pixel) * 6) calc(var(--pixel) * 4) calc(var(--pixel) * 5); background: rgba(7, 4, 15, .86); pointer-events: none; }
+.kv-talk canvas { width: calc(var(--pixel) * 26); height: calc(var(--pixel) * 26); image-rendering: pixelated; }
+.kv-talk p { margin: 0; color: #fff; font-size: calc(var(--u) * 8); line-height: 1.625; } .kv-talk span + span { visibility: hidden; }
+@media (min-resolution: 2.6dppx) { .kv-talk p { font-size: calc(var(--u) * 10); line-height: 1.5; } } /* where a pixel of the letters is a third smaller, one step larger and still whole pixels of the screen */
+.kv-dialog .kv-skip { position: absolute; right: calc(100% - var(--play-x, 0px) - var(--play-w, 100%) + var(--pixel) * 4); top: calc(var(--play-y, 0px) + var(--pixel) * 4); padding: .5rem .75rem .4rem; background: linear-gradient(90deg, rgba(255, 217, 61, .5) calc(var(--held, 0) * 100%), transparent 0), rgba(7, 4, 15, .86); touch-action: none; }
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) { /* a phone on its side: there is room beside the playfield, but none in it */
+    .kv-dialog:not([data-view]) .kv-talk { left: calc(var(--play-x, 0px) - 52px); width: calc(var(--play-w, 100%) + 104px); }
+    .kv-dialog:not([data-view]) .kv-skip { right: auto; left: calc(var(--play-x, 0px) + var(--play-w, 100%) + 12px); top: calc(var(--play-y, 0px) + 60px); }
+}
+/* The last boss: the room beside the picture, the two buttons it borrows, and the glass while the set is off. */
+.kv-outside { position: absolute; z-index: 2; pointer-events: none; image-rendering: pixelated; }
+.kv-dialog .glass-btn.is-calling { outline: calc(var(--u) * 2) solid #ffd93d; outline-offset: calc(var(--u) * 3); animation: kv-call 1.6s ease-in-out infinite; }
+@keyframes kv-call { 50% { outline-offset: 1px; }}
+.kv-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: calc(var(--u) * 12); padding: calc(var(--u) * 13); overflow-y: auto; text-align: center; background: rgba(7, 4, 15, .84); touch-action: pan-y; scrollbar-width: thin; }
+.kv-screen h3 { margin: 0; padding: 0; border: 0; color: #ffd93d; font: 400 calc(var(--u) * 16)/1.3 var(--pixel-font); }
+.kv-screen p { margin: 0; max-width: 46ch; line-height: 1.75; }
+.kv-screen.is-title { background: rgba(7, 4, 15, .74); }
+.is-title .kv-cabinet { margin-bottom: auto; }
+.is-title .kv-actions { margin-bottom: auto; }
+.kv-cabinet { width: 100%; padding: calc(var(--u) * 3); }
+.kv-cabinet .arcade-name span { display: none; }
+.kv-cabinet .arcade-name strong { font-size: calc(var(--u) * 8); }
+.kv-cabinet .arcade-name { column-gap: 0; } .kv-cabinet .arcade-mini { margin-right: calc(var(--u) * 8); } .kv-cabinet .arcade-name :is(strong, i) { grid-column: 2; } /* the name stands in the middle, with or without the small machine */
+.kv-logo { flex: none; font-size: calc(var(--u) * 24); text-transform: uppercase; } /* drawn by js/arcade-lettering.js, over its text */
+.kv-screen .kv-logo { max-width: none; margin-inline: calc(var(--u) * -6); } /* snug() has measured it: it may reach into the margin, but is never cut */
+.kv-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 8); width: min(100%, calc(var(--u) * 307)); padding: 0 calc(var(--u) * 3); }
+.kv-dialog .kv-modes .glass-btn { padding-inline: calc(var(--u) * 1); }
+.kv-dialog .glass-btn[data-act="mode"][aria-pressed="true"] { background: #ffd93d; color: #120a24; }
+.kv-mode-line { flex: none; min-height: 3.4em; }
+.kv-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 11); padding: calc(var(--u) * 3); }
+.is-title .kv-actions { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, calc(var(--u) * 267)); }
+.kv-note, .kv-again { color: #ded8ee; }
+.kv-new { color: #7dffb0; }
+.kv-board { width: min(100%, calc(var(--u) * 347)); }
+.kv-help { display: grid; gap: calc(var(--u) * 8); margin: 0; padding: 0; list-style: none; text-align: left; max-width: 50ch; line-height: 1.625; }
+.kv-topic { min-height: 44px; margin-right: .5em; padding: 0; border: 0; background: none; color: #ffd93d; font: inherit; }
+
+.kv-map { display: grid; gap: calc(var(--u) * 3); margin: 0; padding: 0; list-style: none; width: min(100%, calc(var(--u) * 313)); }
+.kv-map li { display: grid; gap: 0 calc(var(--u) * 9); grid-template-columns: calc(var(--u) * 120) 1fr; align-items: center; text-align: left; padding: calc(var(--u) * 1) calc(var(--u) * 4) calc(var(--u) * 1) calc(var(--u) * 7); background: linear-gradient(90deg, color-mix(in srgb, var(--sky) 46%, #07040f) 25%, color-mix(in srgb, var(--sky) 34%, #07040f) 0 50%, color-mix(in srgb, var(--glow) 18%, #07040f) 0 75%, color-mix(in srgb, var(--glow) 26%, #07040f) 0); }
+.kv-map .is-after { margin-top: calc(var(--u) * 7); }
+.kv-sky b { color: #ffd93d; font-weight: 400; }
+.kv-road { display: flex; position: relative; }
+.kv-road::before { content: ''; position: absolute; left: calc(var(--u) * 13); right: calc(var(--u) * 13); top: 50%; height: calc(var(--u) * 1); background: rgba(255, 255, 255, .35); }
+.kv-stop { position: relative; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.kv-stop i, .kv-legend span { display: block; width: calc(var(--u) * 11); height: calc(var(--u) * 11); background: #cfc8e6; box-shadow: 0 0 0 calc(var(--u) * 2) #07040f; }
+.kv-stop.is-scroll i, .kv-legend .is-scroll { background: #6fd0ff; clip-path: none; height: calc(var(--u) * 13); width: calc(var(--u) * 7); }
+.kv-stop.is-dance i, .kv-legend .is-dance { background: #ff9ad2; width: calc(var(--u) * 10); height: calc(var(--u) * 10); clip-path: polygon(40% 0, 60% 0, 60% 20%, 80% 20%, 80% 40%, 100% 40%, 100% 60%, 80% 60%, 80% 80%, 60% 80%, 60% 100%, 40% 100%, 40% 80%, 20% 80%, 20% 60%, 0 60%, 0 40%, 20% 40%, 20% 20%, 40% 20%); }
+.kv-stop.is-boss i, .kv-legend .is-boss { background: #ff5c5c; width: calc(var(--u) * 16); height: calc(var(--u) * 16); }
+.kv-stop.is-bonus i, .kv-legend .is-bonus { width: calc(var(--u) * 14); height: calc(var(--u) * 14); background: conic-gradient(#ffd93d 0 25%, #6fd0ff 0 50%, #7dffb0 0 75%, #ff9ad2 0); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+.kv-stop.is-bonus.is-locked b { color: #ffd93d; font: 400 calc(var(--u) * 8)/1 var(--pixel-font); }
+.kv-stop.is-high i { translate: 0 calc(var(--u) * -5); }
+.kv-stop.is-cleared i { background-image: linear-gradient(#07040f, #07040f); background-size: calc(var(--u) * 4) calc(var(--u) * 4); background-position: center; background-repeat: no-repeat; }
+.kv-stop.is-unhurt i, .kv-legend .is-unhurt { background-image: linear-gradient(#fff, #fff), linear-gradient(#07040f, #07040f); background-size: calc(var(--u) * 3) calc(var(--u) * 3), calc(var(--u) * 7) calc(var(--u) * 7); background-position: center; background-repeat: no-repeat; } /* the light nobody has hit */
+.kv-stop[data-chosen] i { box-shadow: 0 0 0 calc(var(--u) * 2) #07040f, 0 0 0 calc(var(--u) * 4) #ffd93d; }
+.kv-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(var(--u) * 4) calc(var(--u) * 5); }
+.kv-legend b { display: inline-flex; align-items: center; gap: calc(var(--u) * 4); font-weight: 400; }
+.kv-legend span { transform-origin: center; margin-left: calc(var(--u) * 2); }
+.kv-legend .is-boss, .kv-legend .is-formation { width: calc(var(--u) * 9); height: calc(var(--u) * 9); } .kv-legend .is-boss { width: calc(var(--u) * 12); height: calc(var(--u) * 12); } .kv-legend .is-scroll { height: calc(var(--u) * 11); }
+.kv-pick { color: #ffd93d; min-height: 1.7em; } .kv-pick.is-wrong { color: #ffb0a0; }
+.kv-actions > .kv-pick { flex: 1 0 100%; margin: 0; text-align: center; }
+.kv-pad { display: none; }
+.kv-hold { padding: 0 calc(var(--u) * 3); } .kv-hold .glass-btn { width: 100%; } .kv-hold:not(:has(button:not([hidden]))) { display: none; }
+.kv-dialog [data-act="hold"][aria-pressed="true"] { background: #ffd93d; color: #120a24; }
+
+@media (max-width: 699px) {
+    .kv-panel { width: 100%; height: 100%; grid-template: auto auto auto / minmax(0, 1fr); gap: calc(var(--u) * 5); border-radius: 0; justify-items: center; align-content: start; padding: max(calc(var(--u) * 5), env(safe-area-inset-top)) calc(var(--u) * 7) max(calc(var(--u) * 5), env(safe-area-inset-bottom)); }
+    .kv-panel::before { display: none; }
+    .kv-dialog::backdrop { background: #07040f; }
+    .kv-side { width: 100%; gap: calc(var(--u) * 5); }
+    .kv-stats { grid-template-columns: 2.3fr 2.3fr 1.3fr 1.3fr 1.3fr; gap: calc(var(--u) * 4); padding: calc(var(--u) * 5) calc(var(--u) * 7) calc(var(--u) * 3); }
+    .kv-wide { grid-column: auto; }
+    .kv-stats div:last-child { display: none; }
+    .kv-stats dt { font-size: calc(var(--u) * 8); } .kv-stats dd, .kv-wide dd { font-size: calc(var(--u) * 8); }
+    .kv-keys { display: none; }
+    .kv-power { position: absolute; z-index: 1; left: calc(var(--u) * 9); top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 11)); pointer-events: none; gap: calc(var(--u) * 1) calc(var(--u) * 4); padding: calc(var(--u) * 2) calc(var(--u) * 4); font-size: calc(var(--u) * 8); background: rgba(7, 4, 15, .62); }
+    .kv-power canvas { width: calc(var(--u) * 12); height: calc(var(--u) * 12); } .kv-power i { height: calc(var(--u) * 1); }
+    .kv-tools { grid-template-columns: repeat(3, 1fr); } .kv-hold { display: none; }
+    .kv-dialog .kv-tools .glass-btn { padding: .6rem .2rem .5rem; font-size: calc(var(--u) * 8); }
+    /* Menus use all the room under the score, not just the picture. */
+    .kv-dialog:not([data-state="playing"]) .kv-stage { position: static; }
+    .kv-dialog:not([data-full], [data-state="playing"]) .kv-stage::before, .kv-dialog:not([data-full], [data-state="playing"]) .kv-stage::after { display: none; }
+    .kv-dialog:not([data-state="playing"]) .kv-pad { height: 0; min-height: 0; overflow: hidden; }
+    .kv-screen { gap: calc(var(--u) * 9); padding: calc(var(--u) * 8); inset: var(--below, calc(var(--u) * 87)) calc(var(--u) * 7) max(calc(var(--u) * 7), env(safe-area-inset-bottom)); }
+    .kv-screen h3 { font-size: calc(var(--u) * 16); }
+    .kv-map li { grid-template-columns: calc(var(--u) * 69) 1fr; gap: 0 calc(var(--u) * 5); font-size: calc(var(--u) * 8); line-height: 1.25; padding-inline: calc(var(--u) * 2); }
+    .kv-road { justify-content: space-between; }
+    .kv-legend { font-size: calc(var(--u) * 8); }
+    .kv-help { font-size: calc(var(--u) * 8); }
+    .kv-pad { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 11); width: 100%; min-height: calc(var(--u) * 40); }
+    .kv-pad p { margin: 0; color: #ded8ee; font-size: calc(var(--u) * 8); text-align: center; }
+    .kv-pad:has([data-act="fuse"]:not([hidden])) p { display: none; }
+    .kv-pad.is-idle > * { visibility: hidden; }}
+[data-act="shift"] { border-bottom: calc(var(--u) * 4) solid var(--hue, #fff) !important; min-width: calc(var(--u) * 100); }
+@media (min-width: 700px) and (pointer: coarse) {
+    .kv-hold { display: none; }
+    /* The color button waits in the free middle of the side column. */
+    .kv-pad { display: grid; grid-column: 1; grid-row: 1; align-self: center; margin-top: calc(var(--u) * 40); } .kv-pad p { display: none; } .kv-pad.is-idle { visibility: hidden; }
+    .kv-dialog .kv-pad .glass-btn { min-height: calc(var(--u) * 43); }
+    .kv-stage { grid-column: 2; grid-row: 1; } .kv-side { grid-column: 1; grid-row: 1; }
+    .kv-keys { display: none; }}
+@media (min-width: 700px) and (max-height: 560px) {
+    .kv-panel { padding: calc(var(--u) * 7) max(calc(var(--u) * 9), env(safe-area-inset-right)) calc(var(--u) * 7) max(calc(var(--u) * 9), env(safe-area-inset-left)); gap: calc(var(--u) * 9); border-radius: 0; }
+    .kv-side { gap: calc(var(--u) * 5); } .kv-stats { gap: calc(var(--u) * 1) calc(var(--u) * 7); padding: calc(var(--u) * 5) calc(var(--u) * 8) calc(var(--u) * 3); } .kv-wide { grid-column: auto; } .kv-wide dd, .kv-stats dd { font-size: calc(var(--u) * 8); } .kv-keys { display: none; } .kv-tools { margin-top: auto; gap: calc(var(--u) * 7); }
+    .kv-screen { gap: calc(var(--u) * 8); padding: calc(var(--u) * 8); }}
+
+/* The cabinet on the card: a painted side panel and the live screen. */
+.arcade-screen .kv-marquee { display: none; }
+.arcade-screen canvas { display: block; image-rendering: pixelated; }
+.kv-tube { position: relative; display: block; overflow: hidden; }
+@media (min-width: 560px) {
+    .arcade-screen[data-cabinet="shooter"] { grid-template-columns: minmax(0, 1fr) auto; }
+    .arcade-screen .kv-marquee { display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 8); align-self: stretch; color: #fff; font: 400 calc(var(--u) * 8)/1.375 var(--pixel-font); background: radial-gradient(circle at 50% 38%, #6c1aff 0 18%, #3a0b8f 18% 34%, #a3105c 34% 50%, #4a0a3e 50% 68%, #160a2e 68%); }
+    .arcade-screen .kv-marquee b { font: 400 calc(var(--u) * 16)/.95 var(--pixel-font); text-transform: uppercase; text-align: center; width: min-content; text-shadow: calc(var(--u) * 1) 0 0 #1f8fa0, calc(var(--u) * -1) 0 0 #b0206a, 0 calc(var(--u) * 3) 0 #07040f; }}
+@media (prefers-reduced-motion: reduce) { .kv-panel, .kv-dialog .glass-btn.is-calling { animation: none; } }
+:root[data-calm~="shooter"] :is(.kv-panel, .kv-dialog .glass-btn.is-calling) { animation: none; } /* the calmer picture (js/arcade-warning.js) */
+@media (prefers-reduced-transparency: reduce) { .kv-panel { background: rgb(var(--glass-base)); } .kv-dialog::backdrop { background: #07040f; }}
+/* A phone on its side: score on the left, the picture in the middle, the color button under the right thumb. */
+@media (min-width: 700px) and (max-height: 560px) and (pointer: coarse) {
+    .kv-panel { grid-template-columns: calc(var(--u) * 127) auto calc(var(--u) * 100); }
+    .kv-pad { grid-column: 3; align-self: end; margin: 0; }
+    .kv-dialog .kv-pad .glass-btn { min-width: 0; padding-inline: calc(var(--u) * 4); min-height: calc(var(--u) * 48); }}
+@media (min-width: 700px) and (max-height: 560px) { .kv-banner { top: 14%; } .kv-banner p { font-size: calc(var(--u) * 8); line-height: 1.5; }}
+
+/* Stages that still need their code */
+.kv-stop.is-locked { pointer-events: none; } .kv-lock { position: relative; display: block; cursor: help; }
+.kv-stop.is-locked i { background: #3a3350; }
+.kv-map li.is-locked { min-height: calc(var(--u) * 48); margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 5); grid-template-columns: 1fr; justify-items: center; background: #0d0818; }
+.kv-map li.is-locked .kv-road { display: none; }
+.kv-map li.is-locked b { color: #ffd93d; font: 400 calc(var(--u) * 32)/1 var(--pixel-font); text-shadow: calc(var(--u) * 3) calc(var(--u) * 3) 0 #5a1f8f; }
+.kv-screen.is-map { gap: calc(var(--u) * 7); } 
+.is-map :is(.kv-stop, .kv-map li) { scroll-margin-bottom: calc(var(--u) * 40); } /* clear of the buttons that stay in reach */
+.is-map .kv-actions { position: sticky; bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
+/* data-slim: a window of fewer than 240 of the panel's pixels (js/shooter.js, fit). */
+.kv-dialog[data-slim] .kv-map li, .kv-dialog[data-slim] .kv-screen.is-map .kv-map li:not(.is-locked) { grid-template-columns: 1fr; padding: calc(var(--u) * 3) calc(var(--u) * 3) 0; }
+
+/* Mixtures: 28 squares, dark until they are found */
+.kv-screen.is-mixtures { gap: calc(var(--u) * 8); }
+.kv-mixtures { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 76), 1fr)); gap: calc(var(--u) * 4); width: min(100%, calc(var(--u) * 333)); }
+.kv-mix { display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 3); min-height: calc(var(--u) * 41); padding: calc(var(--u) * 4) calc(var(--u) * 1); border: 0; background: #120a24; color: #8d84ab; font: 400 calc(var(--u) * 8)/1.25 var(--body-font, var(--pixel-font)); cursor: pointer; }
+.kv-mix span { display: flex; gap: calc(var(--u) * 3); } .kv-mix b { font-weight: 400; overflow-wrap: anywhere; }
+.kv-mix canvas { width: calc(var(--u) * 16); height: calc(var(--u) * 16); image-rendering: pixelated; }
+.kv-mix.is-hinted canvas { opacity: .5; }
+.kv-mix.is-found { background: #3a1470; color: #fff; }
+.kv-mix[data-chosen] { box-shadow: inset 0 0 0 calc(var(--u) * 1) #ffd93d; } .kv-mix:focus-visible { outline: calc(var(--u) * 2) solid #fff; outline-offset: 1px; }
+.is-mixtures .kv-pick { min-height: 5.1em; } .is-mixtures .kv-foot { position: sticky; display: grid; justify-items: center; gap: calc(var(--u) * 5); bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
+.is-title .kv-actions [data-act="play"]:nth-last-child(odd) { grid-column: 1 / -1; } /* two in every row: with an odd number Play has one to itself */
+@media (max-width: 699px) { .kv-mix { min-height: calc(var(--u) * 33); font-size: calc(var(--u) * 8); } .kv-mix canvas { width: calc(var(--u) * 12); height: calc(var(--u) * 12); }}
+.kv-dialog[data-slim] .kv-mixtures { gap: calc(var(--u) * 3); } .kv-dialog[data-slim] .kv-mix { font-size: calc(var(--u) * 8); padding: calc(var(--u) * 4) 0; } .kv-dialog[data-slim] .is-mixtures .kv-note { font-size: calc(var(--u) * 8); } .kv-dialog[data-slim] .kv-screen.is-title { gap: calc(var(--u) * 5); }
+@media (max-width: 359px) and (max-height: 600px) { .is-title > .kv-line:first-of-type { display: none; }}
+@media (max-width: 699px) { .kv-power { max-width: calc(100vw - calc(var(--u) * 19)); }}
+@media (min-width: 700px) and (max-height: 560px) {
+    .is-mixtures h3 { font-size: calc(var(--u) * 16); } .is-mixtures .kv-mix { font-size: calc(var(--u) * 8); }
+    .kv-power { gap: calc(var(--u) * 1) calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 8); font-size: calc(var(--u) * 8); } .kv-power canvas { width: calc(var(--u) * 9); height: calc(var(--u) * 9); } .kv-power b { flex: 1 1 100%; } .kv-power i { height: calc(var(--u) * 1); }}
+
+/* The fighters beside the ship */
+.kv-squad { display: grid; gap: calc(var(--u) * 5); } .kv-squad[hidden] { display: none; }
+.kv-squad ul, .kv-crew { display: grid; gap: calc(var(--u) * 5); margin: 0; padding: calc(var(--u) * 5) calc(var(--u) * 9); list-style: none; background: #07040f; }
+.kv-squad li, .kv-crew li { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: calc(var(--u) * 7); text-align: left; }
+.kv-squad canvas, .kv-crew canvas { width: calc(var(--u) * 27); height: calc(var(--u) * 27); grid-row: 1 / 3; image-rendering: pixelated; }
+.kv-squad b, .kv-crew b { align-self: end; font-weight: 400; line-height: 1.25; color: #5ff2ff; } .kv-squad span, .kv-crew span { align-self: start; font-size: calc(var(--u) * 8); line-height: 1.375; color: #ded8ee; }
+.kv-crew { background: none; width: min(100%, calc(var(--u) * 253)); } .kv-crew:empty { display: none; }
+@media (max-height: 820px) { .kv-squad span { display: none; } .kv-squad b { align-self: center; grid-row: 1 / 3; } .kv-squad canvas { grid-row: 1; width: calc(var(--u) * 13); height: calc(var(--u) * 13); } .kv-squad ul { gap: calc(var(--u) * 1); }}
+@media (max-width: 699px) {
+    .kv-squad { position: absolute; z-index: 1; right: calc(var(--u) * 9); top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 11)); pointer-events: none; } .kv-squad ul { display: flex; gap: calc(var(--u) * 3); padding: calc(var(--u) * 1); background: rgba(7, 4, 15, .62); }
+    .kv-squad b, .kv-squad span, .kv-squad .glass-btn { display: none; } .kv-squad canvas { width: calc(var(--u) * 13); height: calc(var(--u) * 13); }}
+@media (min-width: 700px) and (max-height: 560px) { .kv-squad ul { display: flex; padding: calc(var(--u) * 1) calc(var(--u) * 8); } .kv-squad b { display: none; }}
+@media (pointer: coarse) { .kv-squad .glass-btn { display: none; }}
+@media (min-width: 700px) and (max-height: 560px) { .is-mixtures .kv-pick { min-height: 0; font-size: calc(var(--u) * 8); } .is-mixtures .kv-foot { padding: calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 5); gap: calc(var(--u) * 3); }}
+@media (max-width: 699px) { .kv-panel:has(.kv-screen:not([hidden])) :is(.kv-power, .kv-squad) { display: none; } .kv-hint { top: calc(var(--u) * 27); }}
+.kv-dialog[data-slim] .kv-power b { font-size: calc(var(--u) * 8); max-width: calc(var(--u) * 100); } .kv-dialog[data-slim] .is-mixtures .kv-pick { font-size: calc(var(--u) * 8); }
+@media (min-width: 700px) and (max-height: 560px) { .kv-crew { padding: 0; } .kv-crew canvas { width: calc(var(--u) * 13); height: calc(var(--u) * 13); } .kv-crew b { font-size: calc(var(--u) * 8); } .kv-crew span { font-size: calc(var(--u) * 8); } .kv-crew li { column-gap: calc(var(--u) * 4); } .kv-screen.is-paused h3 { font-size: calc(var(--u) * 16); }}
+/* A low window: the list of keys makes way for the fighters. */
+@media (min-width: 700px) and (max-height: 820px) { .kv-side:has(.kv-squad:not([hidden])) .kv-keys { display: none; }}
+@media (min-width: 700px) and (max-height: 660px) {
+    .kv-side { gap: calc(var(--u) * 5); } .kv-stats { gap: calc(var(--u) * 1) calc(var(--u) * 7); padding: calc(var(--u) * 5) calc(var(--u) * 8) calc(var(--u) * 3); } .kv-wide { grid-column: auto; } .kv-wide dd, .kv-stats dd { font-size: calc(var(--u) * 8); } .kv-tools { gap: calc(var(--u) * 7); }
+    .kv-power { gap: calc(var(--u) * 1) calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 8); } .kv-squad { gap: calc(var(--u) * 4); } .kv-squad ul { display: flex; padding: calc(var(--u) * 1) calc(var(--u) * 8); } .kv-squad b { display: none; }}
+
+/* Every icon knows its own size in pixels (js/shooter.js). */
+.kv-dialog canvas.kv-icon { width: calc(var(--u) * var(--w)); height: calc(var(--u) * var(--h)); image-rendering: pixelated; flex: none; }
+.kv-dialog canvas.kv-icon.is-twice { width: calc(var(--u) * 2 * var(--w)); height: calc(var(--u) * 2 * var(--h)); }
+/* A small picture in a wide window: its menus take the room beside it as well. */
+.kv-dialog[data-spread]:not([data-state="playing"]) .kv-panel { grid-template-columns: auto minmax(calc(var(--u) * 260), auto); }
+.kv-dialog[data-spread]:not([data-state="playing"]) .kv-stage { position: static; justify-self: center; }
+.kv-dialog[data-spread]:not([data-full], [data-state="playing"]) .kv-stage::before, .kv-dialog[data-spread]:not([data-full], [data-state="playing"]) .kv-stage::after { display: none; }
+.kv-dialog[data-spread] .kv-screen { left: var(--beside, 0); }
+.kv-dialog[data-spread]:not([data-state="playing"]) .kv-pad { visibility: hidden; }
+.kv-dialog[data-slim] .kv-modes { grid-template-columns: 1fr 1fr !important; }
+/* The boards and codes both games share, in the same unit. */
+.kv-dialog :is(.arcade-board, .arcade-code, .arcade-note, .arcade-hint) { font-size: calc(var(--u) * 8); line-height: 1.5; }
+.kv-dialog .arcade-letter { font-size: calc(var(--u) * 16); border-bottom-width: calc(var(--u) * 2); }
+.kv-dialog .arcade-code input { font-size: calc(var(--u) * 8); box-shadow: 0 0 0 calc(var(--u) * 2) #5d5478; }
+.kv-dialog .arcade-code input:focus-visible { outline-width: calc(var(--u) * 2); outline-offset: calc(var(--u) * 2); }
+
+/* The panel is taller than the window (js/shooter.js, trim) */
+@media (min-width: 700px) {
+    .kv-side:is([data-trim="1"], [data-trim="2"], [data-trim="3"]) .kv-keys { display: none; }
+    .kv-side:is([data-trim="2"], [data-trim="3"]) .kv-squad span { display: none; } .kv-side:is([data-trim="2"], [data-trim="3"]) .kv-squad b { align-self: center; grid-row: 1 / 3; }
+    .kv-side:is([data-trim="1"], [data-trim="2"], [data-trim="3"]) .kv-tools { margin-top: auto; }
+    .kv-side[data-trim="3"] { gap: calc(var(--u) * 5); } .kv-side[data-trim="3"] .kv-stats { gap: calc(var(--u) * 1) calc(var(--u) * 7); padding: calc(var(--u) * 5) calc(var(--u) * 8) calc(var(--u) * 3); } .kv-side[data-trim="3"] .kv-wide { grid-column: auto; }
+    .kv-side[data-trim="3"] :is(.kv-power, .kv-squad ul) { padding-block: calc(var(--u) * 2); }
+}
+/* The name of the box takes two short lines, so that box and button share one row. */
+@media (min-width: 481px) { .kv-dialog .arcade-code label { width: min-content; line-height: 1.25; text-align: left; } }
+/* Beside a small picture the menus use the whole height of the window. */
+.kv-dialog[data-spread]:not([data-state="playing"]) .kv-panel { min-height: calc(100vh - var(--u) * 8); min-height: calc(100dvh - var(--u) * 8); }
+/* Menus that need it draw closer together (js/shooter.js, snug). */
+.kv-dialog[data-slim] .kv-cabinet .arcade-mini, .kv-screen.is-title:is([data-snug="2"], [data-snug="3"]) .arcade-mini { display: none; }
+.is-title:not([data-snug="0"]) { gap: calc(var(--u) * 6); padding-block: calc(var(--u) * 5); } .is-title:not([data-snug="0"]) .kv-actions { gap: calc(var(--u) * 7) calc(var(--u) * 9); } .is-title:not([data-snug="0"]) .kv-modes { gap: calc(var(--u) * 4); padding-inline: 0; }
+.is-title:is([data-snug="2"], [data-snug="3"]) .kv-mode-line { min-height: 0; } .is-title[data-snug="3"] > .kv-line:first-of-type { display: none; }
+.is-map:not([data-snug="0"]) .kv-map li:not(.is-locked) { grid-template-columns: calc(var(--u) * 69) 1fr; gap: 0 calc(var(--u) * 5); padding-inline: calc(var(--u) * 2); }
+.is-scores:not([data-snug="0"]) :is(th, td) { padding-inline: calc(var(--u) * 2); } .is-scores:is([data-snug="2"], [data-snug="3"]) :is(th, td):nth-child(6) { display: none; } .is-scores[data-snug="3"] :is(th, td):nth-child(5) { display: none; }
+@media (max-width: 699px) { .is-map .kv-actions { gap: calc(var(--u) * 6); padding-inline: calc(var(--u) * 2); } }
+.kv-dialog[data-slim] .kv-stats { grid-template-columns: 2.2fr 1.3fr 1.3fr 1.3fr; } .kv-dialog[data-slim] .kv-stats div:nth-child(2) { display: none; } .kv-dialog[data-slim] .kv-squad { top: calc(var(--below, calc(var(--u) * 87)) + calc(var(--u) * 36)); }
+@media (min-width: 700px) and (max-height: 560px) { .kv-power { padding-inline: calc(var(--u) * 3); } }
+
+/* The hangar, and who comes along */
+.kv-screen.is-hangar { gap: calc(var(--u) * 8); }
+.kv-bay { display: grid; place-items: center; width: min(100%, calc(var(--u) * 240)); padding: calc(var(--u) * 6); background: #07040f; }
+.is-hangar .kv-mix { min-height: calc(var(--u) * 52); } .is-hangar .kv-mix[aria-pressed="true"] { background: #6a2cb8; box-shadow: inset 0 0 0 calc(var(--u) * 2) #ffd93d; }
+.is-hangar .kv-pick { min-height: 3em; } .is-hangar .kv-foot { position: sticky; display: grid; justify-items: center; gap: calc(var(--u) * 5); bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
+.kv-with { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 6); margin: 0; color: #5ff2ff; line-height: 1.375; text-align: left; }
+
+/* A phone or a tablet (js/shooter.js, fillScreen): the picture is the screen. Over it one line with the score, the chain, the ships and
+   a small Pause; the sound and Close wait in the menus. */
+.kv-around { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
+.kv-dialog[data-full] { height: 100dvh; background: #07040f; }
+.kv-dialog[data-full] .kv-panel { display: block; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.kv-dialog[data-full] .kv-panel::after { display: none; }
+.kv-dialog[data-full] .kv-panel .kv-stage { position: absolute; inset: 0; background: none; }
+.kv-dialog[data-full] .kv-stage > canvas:first-child { position: absolute; left: 0; top: 0; }
+.kv-dialog[data-full] .kv-side { position: absolute; z-index: 2; top: env(safe-area-inset-top, 0px); left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: env(safe-area-inset-right, 0px); width: auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0; pointer-events: none; }
+.kv-dialog[data-full] .kv-side > :not(.kv-stats, .kv-tools, .kv-power, .kv-squad) { display: none; }
+.kv-dialog[data-full] .kv-stats { display: flex; align-items: center; gap: calc(var(--u) * 16); padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
+.kv-dialog[data-full] .kv-stats dt { position: absolute; clip-path: inset(50%); }
+.kv-dialog[data-full] .kv-stats div:is(:nth-child(2), :nth-child(3), :nth-child(6)) { display: none; }
+.kv-dialog[data-full] .kv-stats [data-hud="score"] { min-width: 6ch; font-size: calc(var(--u) * 16); line-height: 1; }
+.kv-dialog[data-full] .kv-stats [data-hud="lives"] { display: flex; align-items: center; gap: calc(var(--u) * 5); }
+.kv-dialog[data-full] .kv-stats [data-hud="lives"]::before { content: ''; width: calc(var(--u) * 15); height: calc(var(--u) * 15); background: var(--ship) center / contain no-repeat; background-size: max(var(--ship-step), round(down, calc(var(--u) * 15), var(--ship-step))); image-rendering: pixelated; }
+.kv-dialog[data-full] .kv-tools { display: flex; gap: calc(var(--u) * 6); margin: 0 0 0 auto; padding: 0; pointer-events: auto; }
+.kv-dialog[data-full] .kv-tools .glass-btn { width: var(--tap); height: var(--tap); }
+.kv-dialog[data-full] .kv-tools [data-act="close"] { width: auto; padding-inline: calc(var(--u) * 9); }
+.kv-dialog[data-full] .kv-tools [data-act="pause"] { position: relative; padding: 0; background: none; box-shadow: none; font-size: 0; display: grid; place-items: center; }
+.kv-dialog[data-full] .kv-tools [data-act="pause"]::after { content: ''; position: absolute; inset: 0; margin: auto; width: calc(var(--u) * 11); height: calc(var(--u) * 12); box-shadow: 0 0 0 var(--u) #07040f; background: linear-gradient(90deg, #fff 36%, #07040f 0 64%, #fff 0); }
+.kv-dialog[data-full][data-state="playing"] .kv-tools :not([data-act="pause"]), .kv-dialog[data-full]:not([data-state="playing"]) :is(.kv-stats, .kv-tools [data-act="pause"], .kv-pad) { display: none; }
+.kv-dialog[data-full]:not([data-state="playing"]) .kv-side { padding: calc(var(--u) * 6) calc(var(--u) * 9) 0 0; }
+.kv-dialog[data-full] .kv-power { left: 0; top: 100%; width: auto; position: absolute; } .kv-dialog[data-full] .kv-squad { left: auto; top: 100%; right: calc(var(--u) * 9); position: absolute; pointer-events: none; }
+.kv-dialog[data-full] .kv-squad .glass-btn { display: none; }
+.kv-dialog[data-full] .kv-screen { inset: 0; padding: calc(var(--below, 60px) + var(--u) * 6) max(calc(var(--u) * 8), env(safe-area-inset-right, 0px)) max(calc(var(--u) * 13), env(safe-area-inset-bottom, 0px)) max(calc(var(--u) * 8), env(safe-area-inset-left, 0px)); }
+.kv-dialog[data-full] .kv-hint { top: var(--below, 60px); }
+.kv-dialog[data-full][data-slim] .kv-stats { gap: calc(var(--u) * 8); } .kv-dialog[data-full][data-slim] .kv-stats [data-hud="score"] { min-width: 10ch; font-size: calc(var(--u) * 8); } /* room for millions beside Pause */
+.kv-dialog[data-full][data-slim] .kv-power b { flex: 1 1 100%; } /* the name under its icons, clear of the crew on the right */
+.kv-dialog[data-full][data-slim] .kv-power { width: min(calc(var(--u) * 112), calc(100vw - var(--u) * 26 - var(--ui-half, 1px) * 78)); }
+.kv-dialog[data-full] .kv-pad { position: absolute; z-index: 2; left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: max(calc(var(--u) * 9), env(safe-area-inset-right, 0px)); bottom: max(calc(var(--u) * 7), env(safe-area-inset-bottom, 0px)); width: auto; min-height: 0; margin: 0; display: flex; flex-direction: row-reverse; align-items: end; justify-content: space-between; pointer-events: none; }
+.kv-dialog[data-full] .kv-pad p { display: none; } .kv-dialog[data-full] .kv-pad .glass-btn { min-height: var(--tap); pointer-events: auto; }
+@media (orientation: landscape) { .kv-dialog[data-full] .kv-hint { left: max(calc(var(--u) * 9), env(safe-area-inset-left, 0px)); right: auto; width: calc(50% - var(--pixel, 2px) * 90 - var(--u) * 18 - env(safe-area-inset-left, 0px)); box-sizing: border-box; top: 30%; text-align: left; } }
+.kv-dialog[data-full] .kv-panel:has(.kv-power:not([hidden]), .kv-squad:not([hidden])) .kv-hint { top: calc(var(--below, 60px) + var(--u) * 27); } /* never over the power-up or the crew */
+@media (orientation: landscape) and (max-height: 560px) {
+    .kv-dialog[data-full] .kv-panel .kv-hint { top: calc(var(--below, 60px) + var(--u) * 48); }
+    .kv-dialog[data-full] .kv-screen.is-title { padding-top: calc(var(--u) * 6); } .kv-dialog[data-full] .is-title .kv-cabinet { width: calc(100% - var(--u) * 240); } /* beside the sound and Close, not under them */
+}
+.kv-logo.is-sign > [aria-hidden] { display: none; } /* the drawn sign stands for them */
+.kv-dialog[data-full][data-slim] .kv-panel:has(.kv-power:not([hidden])) .kv-hint { top: calc(var(--below, 60px) + var(--u) * 50); }
+
+/* A menu has the screen to itself. */
+.kv-dialog[data-full]:not([data-state="playing"]) :is(.kv-power, .kv-squad) { display: none; }
+/* Upright: the power-up and the crew hang below the name and the health of whoever is fought, the crew as pictures only; a long score
+   never pushes Pause off the screen. */
+@media (orientation: portrait) {
+    .kv-dialog[data-full] .kv-power, .kv-dialog[data-full] .kv-squad { top: max(100%, calc(var(--play-y, 0px) + var(--pixel, 2px) * 28 - env(safe-area-inset-top, 0px))); }
+    .kv-dialog[data-full] .kv-squad ul { display: flex; gap: calc(var(--u) * 3); padding: calc(var(--u) * 1); } .kv-dialog[data-full] .kv-squad :is(b, span) { display: none; } .kv-dialog[data-full] .kv-squad canvas { width: calc(var(--ui-half, 1px) * 26); height: calc(var(--ui-half, 1px) * 26); }
+    .kv-dialog.kv-dialog[data-full] .kv-panel:has(.kv-power:not([hidden]), .kv-squad:not([hidden])) .kv-hint { top: max(32%, calc(var(--below, 60px) + var(--u) * 100)); }
+    .kv-dialog[data-full] .kv-stats { flex-wrap: wrap; min-width: 0; row-gap: calc(var(--u) * 4); } .kv-dialog[data-full] .kv-tools { flex: none; }
+}
+/* On its side: the room beside the picture is narrow, so the score is smaller, and a note stands below it. */
+@media (orientation: landscape) and (max-height: 560px) { .kv-dialog[data-full] .kv-banner { left: var(--play-x); right: calc(100% - var(--play-x) - var(--play-w)); } } /* over the picture, not over the score beside it */
+@media (orientation: landscape) and (max-width: 1100px) { .kv-dialog[data-full][data-state="playing"] .kv-stats [data-hud="score"] { font-size: calc(var(--u) * 8); } }
+@media (orientation: landscape) and (max-height: 800px) { .kv-dialog.kv-dialog[data-full][data-state="playing"] .kv-panel:has(.kv-stats) .kv-hint { top: auto; bottom: calc(var(--u) * 7); line-height: 1.25; } } /* in the free corner below them */
+@media (orientation: landscape) and (max-height: 560px) { .kv-dialog.kv-dialog[data-full][data-state="playing"] .kv-stats { top: calc(var(--u) * 6); gap: calc(var(--u) * 4); } }
+
+/* A drawn menu (js/arcade-menu.js): the picture shows, and the page's own words and buttons lie unseen over it. */
+.arcade-menu { position: absolute; z-index: 0; image-rendering: pixelated; pointer-events: none; }
+.kv-dialog .kv-screen[data-drawn] { inset: 0; display: block; padding: 0; overflow: hidden; background: #07040f; touch-action: none; }
+.kv-screen[data-drawn] > :not(.arcade-menu, .luna-card) { opacity: 0; pointer-events: none; }
+.kv-screen[data-drawn] :is(button, input, .kv-lock).is-laid { position: absolute; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; transform: none; pointer-events: auto; font-size: 16px; } /* 16: a phone zooms into smaller fields */
+/* The unseen words keep to the picture's pixels and to their buttons, so that a screen reader's frame and a search in the page land on them. */
+.kv-screen[data-drawn] button.is-laid.is-laid { font-size: calc(var(--pixel, 2px) * 8); white-space: normal; overflow-wrap: anywhere; }
+.kv-screen.is-map .kv-modes { width: 100%; padding: 0; gap: calc(var(--u) * 5); } .kv-screen.is-map .kv-modes [aria-pressed="true"], .kv-screen.is-rush .kv-modes [aria-pressed="true"] { background: #ffd93d; color: #07040f; }
+.kv-dialog [data-act="rush"][aria-disabled="true"] { filter: grayscale(1) brightness(.6); }
+.kv-screen[data-drawn] .kv-foot { position: static; } /* the buttons are placed from the screen's own corner */
+.kv-screen[data-drawn] .kv-mix.is-laid > span { display: none; }
+.kv-screen[data-drawn] .kv-logo { position: absolute; left: 0; top: 0; margin: 0; }
+.kv-screen[data-drawn] .kv-cabinet .arcade-name { position: absolute; left: calc(var(--play-x) + var(--pixel, 2px) * 24 + 44px); top: var(--play-y); }
+.kv-screen[data-drawn] > .luna-card { position: absolute; z-index: 2; left: calc(var(--play-x) + var(--play-w) + 16px); right: 16px; bottom: 16px; width: auto; }
+.kv-dialog .kv-screen[data-drawn] > .luna-card:not(.is-title) { width: auto; max-width: 420px; }
+@media (orientation: landscape) and (min-height: 561px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) { grid-template-areas: 'face says' 'face about' 'link link'; } } /* her link is wider than the room beside her face */
+.kv-screen[data-drawn] > .luna-card:not(.is-title) { --luna-pixel: var(--luna-small, 1px) !important; }
+@media (orientation: portrait) {
+    .kv-screen[data-drawn] > .luna-card { left: 8px; right: 8px; top: calc(var(--play-y) + var(--play-h)); bottom: auto; }
+    .kv-screen[data-drawn] > .luna-card:not(.is-title) { gap: 2px 10px; padding: 4px 8px; }
+}
+@media (orientation: portrait) and (max-height: 900px) { .kv-screen[data-drawn] > .luna-card .luna-about { display: none; } }
+@media (orientation: landscape) and (max-height: 560px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) { grid-template: 'face' 'link' / minmax(0, 1fr); } }
+@media (orientation: portrait) and (min-width: 700px) { .kv-screen[data-drawn] > .luna-card:not(.is-title) :is(.luna-says, .luna-about, .luna-face) { display: none; } .kv-screen[data-drawn] > .luna-card:not(.is-title) { padding: 0; background: none; box-shadow: none; } } /* a tablet: only a strip is left below the picture */
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-height: 700px) { .kv-screen[data-drawn] > .luna-card { padding: 0; background: none; box-shadow: none; } .kv-screen[data-drawn] > .luna-card :is(.luna-says, .luna-about) { display: none; } }
+/* Where only a strip is left below the picture her link stands alone in it; beside a narrow one it is small and may fold. */
+@media (orientation: portrait) and (max-height: 780px), (orientation: portrait) and (min-width: 700px) { .kv-dialog .kv-screen[data-drawn] > .luna-card { top: auto; bottom: 2px; padding: 0; background: none; box-shadow: none; } .kv-dialog .kv-screen[data-drawn] > .luna-card :is(.luna-says, .luna-about, .luna-face) { display: none; } }
+@media (orientation: landscape) and (max-width: 1100px) { .kv-screen[data-drawn] > .luna-card { padding-inline: 2px; right: 4px; left: calc(var(--play-x) + var(--play-w) + 4px); } .kv-screen[data-drawn] > .luna-card .luna-link { min-width: 0; padding-inline: 2px; justify-content: center; text-align: center; font-size: 8px; } .kv-screen[data-drawn] > .luna-card .luna-link b { white-space: normal; } }
+/* A wide window: score, ships and chain stand beside the picture, not in the far corner. */
+@media (min-aspect-ratio: 1/1) {
+    .kv-dialog[data-full][data-state="playing"] .kv-side { left: 0; right: 0; }
+    .kv-dialog[data-full][data-state="playing"] .kv-stats { position: absolute; top: calc(var(--u) * 12); right: calc(100% - var(--play-x) + var(--u) * 14); flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 10); }
+    .kv-dialog[data-full][data-state="playing"] .kv-stats [data-hud="score"] { min-width: 0; }
+    .kv-dialog[data-full][data-state="playing"] .kv-tools { position: absolute; top: calc(var(--u) * 4); left: calc(var(--play-x) + var(--play-w) + var(--u) * 6); }
+    .kv-dialog[data-full] .kv-power { left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 60); }
+    .kv-dialog[data-full] .kv-squad { right: auto; left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 110); }
+    .kv-dialog[data-full] .kv-panel:has(.kv-power:not([hidden]), .kv-squad:not([hidden])) .kv-hint { top: 30%; } /* below the ships and the chain; the power-up and the crew stand on the other side */
+}
+/* The keys everybody finds alone stay away; the two that only some places need are named beside the picture while they do. */
+@media (min-aspect-ratio: 1/1) and (pointer: fine) {
+    .kv-dialog[data-full][data-state="playing"] .kv-side > .kv-keys:has(> :is(.kv-color-key, .kv-hold-key):not([hidden])) { position: absolute; display: grid; gap: calc(var(--u) * 6); left: calc(var(--play-x) + var(--play-w) + var(--u) * 12); top: calc(var(--u) * 240); padding: 0; background: none; text-shadow: var(--u) 0 #07040f, calc(var(--u) * -1) 0 #07040f, 0 var(--u) #07040f, 0 calc(var(--u) * -1) #07040f; }
+    .kv-dialog[data-full] .kv-keys > :not(.kv-color-key, .kv-hold-key) { display: none; }
+    .kv-dialog[data-full] .kv-squad .glass-btn:not([hidden]) { display: flex; justify-self: start; pointer-events: auto; } .kv-dialog[data-full] .kv-pad [data-act="fuse"] { display: none; } /* with its key, under the two it joins */
+}
+/* Sound and Close in the picture's own letters, in its upper right corner, across from Back. */
+.kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { gap: 0; }
+.kv-dialog[data-full]:not([data-state="playing"]) .kv-tools .glass-btn {
+    width: auto; min-width: 44px; min-height: 44px; padding: 0 calc(var(--pixel, 2px) * 4); background: none; box-shadow: none; color: #cfc8e6; text-transform: uppercase; font-size: calc(var(--pixel, 2px) * 8); line-height: 1;
+    text-shadow: var(--pixel, 2px) 0 #07040f, calc(var(--pixel, 2px) * -1) 0 #07040f, 0 var(--pixel, 2px) #07040f, 0 calc(var(--pixel, 2px) * -1) #07040f;
+}
+.kv-dialog[data-full]:not([data-state="playing"]) .kv-tools .arcade-sound { width: calc(var(--pixel, 2px) * 12); height: calc(var(--pixel, 2px) * 12); margin: 0 auto; }
+.kv-dialog[data-full]:not([data-state="playing"]) .kv-tools .glass-btn:is(:hover, :focus-visible) { color: #ffd93d; filter: none; outline: none; }
+@media (min-aspect-ratio: 1/1) {
+    .kv-dialog[data-full]:not([data-state="playing"]) .kv-side { left: 0; right: 0; padding: 0; }
+    .kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { position: absolute; margin: 0; top: calc(var(--play-y) + var(--pixel, 2px) * 2); right: calc(100% - var(--play-x) - var(--play-w)); }
+}
+/* A phone held sideways: beside the picture there is room for the sound and Close, over it there is none. */
+@media (orientation: landscape) and (max-height: 560px) {
+    .kv-dialog[data-full]:not([data-state="playing"]) .kv-tools { top: max(calc(var(--pixel, 2px) * 8), env(safe-area-inset-top, 0px)); right: max(calc(var(--pixel, 2px) * 14), env(safe-area-inset-right, 0px)); }
+}
+/* In a low wide window a note and Hold fire share the free corner: the note stands above the button. */
+@media (orientation: landscape) and (max-height: 800px) { .kv-dialog.kv-dialog[data-full][data-state="playing"] .kv-panel.kv-panel:has(.kv-stats):has(.kv-pad :is([data-act="hold"], [data-act="fuse"]):not([hidden])) .kv-hint { bottom: calc(var(--u) * 15 + var(--tap)); } }
+/* There the keys have no room beside the picture; the buttons that do the same are there. */
+@media (orientation: landscape) and (max-height: 480px) { .kv-dialog[data-full][data-state="playing"] .kv-side > .kv-keys.kv-keys { display: none !important; } }
+/* The way to steer is told below a boss's name and its bar. */
+@media (orientation: portrait) { .kv-dialog.kv-dialog[data-full] .kv-panel .kv-hint { top: max(var(--below, 60px), var(--play-y, 0px) + var(--pixel, 2px) * 16); } }
+/* Three buttons on a narrow phone share its width. */
+.kv-dialog.kv-dialog[data-full][data-slim] .kv-pad:has([data-act="hold"]:not([hidden])):has([data-act="fuse"]:not([hidden])) { gap: calc(var(--u) * 4); } .kv-dialog.kv-dialog[data-full][data-slim] .kv-pad:has([data-act="hold"]:not([hidden])):has([data-act="fuse"]:not([hidden])) .glass-btn { min-width: 44px; padding-inline: calc(var(--u) * 4); }
+
+.kv-screen:not([data-drawn]) [data-act="skies"] { display: none; } /* the arrows belong to the drawn chart: the list in the page shows every sky */

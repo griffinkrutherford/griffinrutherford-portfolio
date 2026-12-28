@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- Made by tools/arcade-app/build.cjs from tools/arcade-app/page.html. Change that one. -->
+<html lang="en" data-app="shooter" data-release="ad6e90e70307a707">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Kaleidovoid</title>
+    <meta name="description" content="Strange skies, one small ship.">
+    <meta name="theme-color" content="#07040f">
+    <meta name="color-scheme" content="dark">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Kaleidovoid">
+    <meta name="robots" content="noindex, nofollow">
+    <script>
+/* An early build keeps its progress under names of its own, so that it can never change what the regular games have saved. It starts with a copy. */
+(function () {
+    const own = 'early.', {getItem, setItem, removeItem} = Storage.prototype; let store = null; try { store = window.localStorage; } catch (error) { return; }
+    const name = (where, key) => where === store ? own + key : key;
+    Storage.prototype.getItem = function (key) { return getItem.call(this, name(this, key)); };
+    Storage.prototype.setItem = function (key, value) { setItem.call(this, name(this, key), value); };
+    Storage.prototype.removeItem = function (key) { removeItem.call(this, name(this, key)); };
+    try {
+        if (getItem.call(store, 'early:begun')) return;
+        for (const key of Object.keys(store)) if (!key.startsWith('early')) setItem.call(store, own + key, getItem.call(store, key));
+        setItem.call(store, 'early:begun', '1');
+    } catch (error) { /* storage is full or blocked: this visit begins anew */ }
+})();
+    </script>
+    <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="stylesheet" href="../css/styles.css?v=9">
+    <link rel="stylesheet" href="../css/home-glass.css?v=4">
+    <link rel="stylesheet" href="../css/arcade-fonts.css?v=60">
+    <link rel="stylesheet" href="../css/pacman.css?v=60">
+    <link rel="stylesheet" href="../css/arcade.css?v=60">
+    <link rel="stylesheet" href="../css/arcade-view.css?v=60">
+    <link rel="stylesheet" href="../css/arcade-warning.css?v=60">
+    <link rel="stylesheet" href="../css/arcade-tube.css?v=60">
+    <link rel="stylesheet" href="../css/arcade-app.css?v=3eb13812">
+</head>
+<body class="arcade-app" data-game="shooter">
+    <noscript><p class="app-noscript">Kaleidovoid needs JavaScript.</p></noscript>
+    <main class="app-front" id="app-front">
+        <h1 class="app-sign"><strong>Kaleidovoid</strong></h1>
+        <img class="app-icon" src="icons/icon-512.png" width="192" height="192" alt="">
+        <div class="app-buttons">
+            <button type="button" data-app-act="play">Play</button>
+            <button type="button" data-app-act="page" hidden></button>
+        </div>
+        <p>Early build. Its flash tests are not finished: please skip it if flashing lights affect you.</p>
+        <p class="app-state" role="status"></p>
+        <p><a href="/">griffinrutherford.com</a></p>
+    </main>
+    <!-- What the files of the game look for. It is never seen here: the game opens by itself. -->
+    <section class="maze-card" aria-label="Arcade" hidden>
+        <div class="maze-screen"></div>
+        <div class="maze-actions"><button type="button" id="play-game">Play game</button></div>
+    </section>
+    <script src="../js/arcade-app.js?v=07c319df"></script>
+    <script src="../js/pacman-art.js?v=4"></script>
+    <script src="../js/arcade-warning.js?v=60"></script>
+    <script src="../js/arcade-lettering.js?v=1"></script>
+    <script src="../js/arcade-volume.js?v=60"></script>
+    <script src="../js/arcade-view.js?v=60"></script>
+    <script src="../js/arcade-audio.js?v=1"></script>
+    <script src="../js/arcade.js?v=60"></script>
+    <script src="../js/arcade-glow.js?v=1"></script>
+    <script src="../js/arcade-calm.js?v=1"></script>
+</body>
+</html>

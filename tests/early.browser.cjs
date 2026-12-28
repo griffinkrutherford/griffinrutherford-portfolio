@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),site
 (async()=>{const browser=await chromium.launch({args:['--mute-audio']});try{
  for(const [app,phone] of [['kaleidovoid',false],['amazement',true]]){
   const context=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1280,height:800},hasTouch:phone,isMobile:phone}),page=await context.newPage(),errors=[],asked=[];
-  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>asked.push(r.url()));await page.route('**/*',r=>r.request().url().startsWith(site)||/^(data|blob):/.test(r.request().url())?r.continue():r.abort());
+  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if((r.headers().referer||'').includes('/early/'))asked.push(r.url());}); // the homepage may still be loading its ownawait page.route('**/*',r=>r.request().url().startsWith(site)||/^(data|blob):/.test(r.request().url())?r.continue():r.abort());
   await page.goto(site,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.getElementById('arcade-knock')?.style.cssText);
   assert.equal(await page.locator('a[href*="early"]').count(),0,'nothing on the page shows the way');
   await page.evaluate(()=>{localStorage.setItem('shooterCleared','1-1,1-2');localStorage.setItem('shooterMuted','true');localStorage.setItem('mazeMuted','true');});

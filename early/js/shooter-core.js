@@ -80,7 +80,7 @@
     const FEW = 120, MANY = 600; // shots of the other side at once: in a short stage, and in a long one or where it is `fine`
     const turnTo = (from, to, most) => { let d = (to - from) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return from + clamp(d, -most, most); };
 
-    function createGame({data, difficulty = 'drift', seed = 1, start = null, practice = false, half = false, part = 0, wings = [], capsules = 0, halo = false, loop = 0, captives = true, balance = 'new', journeys = false, rush = null, hull = ''}) {
+    function createGame({data, difficulty = 'drift', seed = 1, start = null, practice = false, half = false, part = 0, wings = [], capsules = 0, halo = false, loop = 0, captives = true, balance = 'new', journeys = false, rush = null, hull = '', calm = false}) {
         const {STAGES, WORLDS, BOSSES, ASIDE = [], PLACES = [], BEHIND = {}, BONUS = WORLDS} = data, paths = data.compiled || (data.compiled = compilePaths(data.PATHS));
         const base = DIFFICULTIES[difficulty], mode = {...base}, tune = Balance.pick(balance, mode.level), byId = data.byId || (data.byId = Object.fromEntries([...STAGES, ...ASIDE].map(s => [s.id, s])));
         let state = seed >>> 0;
@@ -88,6 +88,7 @@
         const pool = (n, make) => Array.from({length: n}, make);
 
         const g = {
+            calm, // whoever asked for less motion: bosses keep their shape and size
             W, H, mode, tune, might: 0, difficulty, practice, paths, random,
             time: 0, beat: 0, bpm: 120, scroll: 0, scrollSpeed: 14,
             state: 'ready', timer: 0, stage: null, whole: null, sections: [], world: null, // stage: the section that is on; whole: the stage it belongs to
@@ -302,7 +303,7 @@
             return b;
         }
         /* Of two ships everyone means the nearer one. */
-        const nearX = x => g.rules.double && Math.abs(g.twinX - x) < Math.abs(ship.x - x) ? g.twinX : ship.x;
+        const nearX = () => ship.x; // whoever aims, aims at the ship itself, never at its reflection
         const aim = (x, y) => Math.atan2(ship.y - y, nearX(x) - x);
         /* Whether a shot from here would join a crowd, now or a little later: many bright bullets in one place flicker on every point they pass,
            and nobody can read them. A foe holds its fire then, and another one that has room sends the shot a little later; bosses keep their own patterns. */
@@ -463,7 +464,7 @@
             } else if (e.state === BACK) {
                 const dx = boss.x - e.x, dy = boss.y + 6 - e.y, d = Math.hypot(dx, dy), go = 210 * dt;
                 if (!boss.on || boss.dying > 0) { e.state = OFF; return; }
-                if (d <= go + 4) { e.state = OFF; boss.def.fed?.(api, e); return; }
+                if (d <= go + 4) { if (boss.def.turns && (boss.entering > 0 || boss.ease > 0)) return; /* it waits until the boss is back */ e.state = OFF; boss.def.fed?.(api, e); return; }
                 e.x += dx / d * go; e.y += dy / d * go;
             }
             if (round() && e.state !== PATH) e.x = wrapX(e.x);
@@ -629,7 +630,7 @@
                 return;
             }
             // After a phase change the new course is joined gently: what it is away from it melts within SETTLE seconds. A figure that hurried across would flicker, light and dark by turns, at every point it passes.
-            if (boss.ease > 0) { if (boss.ease === 1) { boss.offX = boss.x - out.x; boss.offY = boss.y - out.y; boss.join = 0; } boss.ease = Math.max(0, boss.ease - dt / 1.4); }
+            if (boss.ease > 0) { if (boss.ease === 1) { boss.offX = boss.x - out.x; boss.offY = boss.y - out.y; boss.join = 0; } boss.ease = Math.max(0, boss.ease - dt / (def.turns || 1.4)); }
             if (boss.held) { boss.held = false; boss.offX = boss.offY = 0; boss.join = 0; boss.loose = true; } // pinned where it is (steer says so)
             else if (boss.loose) { boss.loose = false; boss.offX = boss.x - out.x; boss.offY = boss.y - out.y; boss.join = 0; } // and from there it drifts back
             if (boss.join < SETTLE) boss.join += dt;
@@ -643,7 +644,7 @@
             if (boss.def.varied && a.t < boss.clock && a.state !== 'rest') { Attacks.leave(boss, attacks.length); boss.clock = a.t; return; } // it was held while the boss lay open: go on with the next one, not with the same again
             a.t += dt; a.p = Math.min(1, a.t / length); boss.clock = a.t;
             if (a.state === 'fire' && ship.dead <= 0) {
-                attack.step(a.t, dt, api);
+                attack.step(a.t, dt, boss.def.attackFrame && boss.def.sways[attack.id] ? boss.def.attackFrame(api) : api);
                 if (boss.layer && a.t > Layers.WARN) boss.layer.step(a.t - Layers.WARN, dt, api, 1 + tune.thick * g.might);
             }
             if (!boss.signs) boss.warn = a.state === 'tell' && attack.from ? attack.from : a.state === 'fire' && boss.layer && a.t < Layers.WARN ? boss.layer.from : null; // where light gathers besides
@@ -658,9 +659,10 @@
         const SPAN = 2; // seconds over which the damage is counted together
         /* Returns true when the shot is used up. */
         function hitBoss(s) {
+            if (boss.def.turns && (boss.entering > 0 || boss.ease > 0)) return false; // it is on its way through depth, and not here (shooter-mode7.js)
             const settled = boss.def.shot?.(api, s); if (settled !== undefined) return settled;
             for (const p of boss.parts) {
-                if (!p.alive || Math.abs(s.x - boss.x - p.x) > p.w / 2 + 1 || Math.abs(s.y - boss.y - p.y) > p.h / 2 + 2) continue;
+                if (!p.alive || p.def.away?.(boss.attack) || Math.abs(s.x - boss.x - p.x) > p.w / 2 + 1 || Math.abs(s.y - boss.y - p.y) > p.h / 2 + 2) continue;
                 const own = boss.entering > 0 || boss.ease > 0 ? '' : boss.def.hit?.(api, p, s);
                 if (own === 'pass') continue;
                 if (lone && (own === 'hit' || own === 'taken')) for (let n = 1; n < Lone.COUNTS && boss.def.hit(api, p, s) === own; n++); // where a boss counts shots, a needle counts for several
@@ -778,7 +780,7 @@
             return false;
         }
         /* Only the orb can be hit: by a box or, with r, by a ball. The whole row reaches for items. */
-        const touches = (x, y, rx, ry, r = 0) => meets(x, y, rx, ry, Squad.ORB + r, 0, 0) || !!g.rules.double && meets(ship.x + g.twinX - x, y, rx, ry, Squad.ORB + r, 0, 0); // the other ship flies as in a mirror
+        const touches = (x, y, rx, ry, r = 0) => meets(x, y, rx, ry, Squad.ORB + r, 0, 0); // a reflection (g.twinX) shoots too, but nothing can touch it
         /* A long shot hits with a line, not with a ball. */
         function along(b, r) { const l = Math.hypot(b.vx, b.vy) || 1, c = b.vx / l, s = b.vy / l, dx = ship.x - b.x, dy = ship.y - b.y, k = Math.max(-b.long, Math.min(b.long, dx * c + dy * s)); return touches(b.x + c * k, b.y + s * k, 0, 0, r); }
         function catches(x, y, rx, ry) { return meets(x, y, rx, ry + 1.4, 2.6, -(ship.ships >> 1), ship.ships - 1 - (ship.ships >> 1)); }

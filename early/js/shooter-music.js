@@ -272,7 +272,7 @@
             part(v) { run(v ? [2, 4, 7] : [4, 1], 0.05, 'choir', 0.12); },
             channel(v) { noise(now(), 0.18, 2400, 0.16, 'bandpass', fx); run([v || 0, 9 - (v || 0)], 0.06, 'stab', 0.14); },
             choke() { if (free('choke', 0.08)) { sweep(170, 55, now(), 0.22, 0.26, 'sawtooth'); noise(now(), 0.16, 420, 0.22, 'bandpass', fx); } },
-            
+
             stage() { run([0, 4, 7], 0.09, 'glass', 0.16); }, clear() { run([0, 2, 4, 7], 0.08); }, perfect() { run([0, 2, 4, 7, 9, 11, 14], 0.075); run([0, 2, 4, 7, 9, 11, 14], 0.075, 'glass', 0.12, 1); },
             boss() { sweep(70, 38, now(), 1.6, 0.4, 'sawtooth'); run([0, 1, 0], 0.32, 'deep', 0.4, -1); }, bossPart() { sweep(300, 60, now(), 0.4, 0.24, 'thin'); noise(now(), 0.3, 700, 0.24, 'bandpass', fx); },
             bossPhase() { run([7, 4, 1, 0], 0.09, 'organ', 0.12, -1); noise(now(), 0.45, 400, 0.24, 'bandpass', fx); },

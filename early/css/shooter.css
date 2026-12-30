@@ -186,7 +186,7 @@
 .kv-map li.is-locked { min-height: calc(var(--u) * 48); margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 5); grid-template-columns: 1fr; justify-items: center; background: #0d0818; }
 .kv-map li.is-locked .kv-road { display: none; }
 .kv-map li.is-locked b { color: #ffd93d; font: 400 calc(var(--u) * 32)/1 var(--pixel-font); text-shadow: calc(var(--u) * 3) calc(var(--u) * 3) 0 #5a1f8f; }
-.kv-screen.is-map { gap: calc(var(--u) * 7); } 
+.kv-screen.is-map { gap: calc(var(--u) * 7); }
 .is-map :is(.kv-stop, .kv-map li) { scroll-margin-bottom: calc(var(--u) * 40); } /* clear of the buttons that stay in reach */
 .is-map .kv-actions { position: sticky; bottom: calc(var(--u) * -13); z-index: 1; width: 100%; margin-bottom: calc(var(--u) * -13); padding: calc(var(--u) * 5) calc(var(--u) * 9) calc(var(--u) * 8); background: #0b0716; }
 /* data-slim: a window of fewer than 240 of the panel's pixels (js/shooter.js, fit). */

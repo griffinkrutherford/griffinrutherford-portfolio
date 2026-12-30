@@ -609,7 +609,7 @@
             'ffc8b0 f07860 c04050 781c48 340e30', 'e3d499 b79901 816c08 4e4002 261c00',
             'fff8c8 ffd46c e09038 905028 401c24', 'eff8ff b3dfff 23abf5 016698 002a42'),
         wireframe: from(
-            '5870d0 3848a0 243078 161c50 6cfff0', 'ca4966 981e41 71082b 4b0119 fce2e5',
+            '5870d0 3848a0 243078 161c50 6cfff0', 'ca4966 90294e 691638 430c27 fce2e5',
             '9cfff0 30d8d0 1880a0 104870', 'ffebc4 eebb46 947115 594100',
             'ffd0f0 ff70c8 c03890 681c60 ffb0e8', 'a0eaee 25b5bc 187b80 004447 3cdde5'),
         /* The family in its winter coats. */

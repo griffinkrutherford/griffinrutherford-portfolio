@@ -9,6 +9,7 @@
     const data = {...window.ShooterStages, ...window.ShooterWorlds, ...window.ShooterBosses}, {STAGES, WORLDS, BONUS, RULES, ASIDE, PLACES} = data, packs = window.ShooterPacks, bosses = window.ShooterBosses;
     const SPRITES = window.ShooterArt.SPRITES, {KINDS, POWERS, MIXTURES, ORDER} = window.ShooterPowers, {FAMILIES, FUSED, FIGHTERS, usual, stronger} = window.ShooterSquad;
     const warning = window.ArcadeWarning, stillMotion = warning.motion('shooter'), fingers = matchMedia('(pointer: coarse)');
+    function stepGame(run, input) { run.calm = stillMotion.matches; run.step(input); }
     const setting = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (error) { /* storage is blocked */ } return null; };
 
     /* ---------- Pictures, baked once ---------- */
@@ -471,23 +472,29 @@
         }
 
         /* What flickers is held back (arcade-calm.js): everything drawn so far comes nearer to the sky behind it. The ship, what shoots at it and whoever is close to it stay as they are. */
-        const HOLD = .7, DUSK = .5, NEAR = 72, behind = makeCanvas(W, H), guard = window.ArcadeCalm?.create(W, H, {across: 10, down: 15, fieldWide: 4, fieldHigh: 3, canvas: makeCanvas}); let held = 0, seen = NaN;
+        const HOLD = .7, DUSK = .5, NEAR = 72, behind = makeCanvas(W, H), guard = window.ArcadeCalm?.create(W, H, {across: 10, down: 15, fieldWide: 4, fieldHigh: 3, canvas: makeCanvas});
+        let held = 0, seen = NaN, aloft = false;
         function holdBack(most) { flat.globalAlpha = most * held; flat.drawImage(behind, 0, 0); flat.globalAlpha = 1; }
-        function draw(g, time, credits, met) { held = guard && !window.ArcadeCalm.off ? guard.level : 0; paint(g, time, credits, met); if (guard) { guard.wake = g.boss.on ? 4 : 3; guard.watch(flat.canvas, time - seen); seen = time; } }
+        function draw(g, time, credits, met) {
+            held = guard && !window.ArcadeCalm.off ? guard.level : 0;
+            paint(g, time, credits, met);
+            // Watch the final composite during entrances and transformations as well as ordinary fights.
+            if (guard) { guard.wake = g.boss.on ? 4 : 3; guard.watch(flat.canvas, time - seen); seen = time; }
+        }
         function paint(g, time, credits, met = NOBODY) {
             ctx = flat; window.__uiSeen?.begin(flat.canvas);
             const last = world; if (g.world !== world) { enter(g.world); before = world.course && last && !last.course && !stillMotion.matches ? last : null; opened = time; }
             sight.open = before ? Math.min(1, (time - opened) / OPENS) : 1; if (sight.open === 1) before = null;
-            bosses.wear(g.difficulty === 'abyss'); const next = g.stage.boss || g.sections[g.stage.at + 1]?.boss; if (next && !g.boss.dying) bosses.ready(next); if (g.state === 'ready' && g.stage.fine && (begun = begun + 1 & 7) === 0) bosses.BEHIND[g.stage.boss]?.prepare?.({still}); // a second set of colors on the highest difficulty, painted while the stage is announced or the way to the boss is flown
+            bosses.wear(g.difficulty === 'abyss'); const next = g.stage.boss || g.sections[g.stage.at + 1]?.boss; if (next && !g.boss.dying) { bosses.ready(next); if (!g.boss.on && data.BOSSES[next]) window.ShooterMode7.prepare(data.BOSSES[next], g.difficulty === 'abyss' ? '!' : '', makeCanvas); } if (g.state === 'ready' && g.stage.fine && (begun = begun + 1 & 7) === 0) bosses.BEHIND[g.stage.boss]?.prepare?.({still}); // a second set of colors on the highest difficulty, painted while the stage is announced or the way to the boss is flown
             const calm = stillMotion.matches, aim = g.stage.intensity;
             intensity += (aim - intensity) * .02; if (calm) intensity = Math.min(intensity, .4);
             sight.scroll = calm ? g.scroll * .1 : g.scroll; sight.beat = g.beat; sight.calm = calm; sight.final = !!g.stage.final; sight.stageKind = g.stage.kind; sight.bossPhase = g.boss.on ? g.boss.phase : 0; sight.ship = g.ship.x; sight.shipY = g.ship.y; sight.dark = !!g.rules.dark;
             sight.eyes = g.eyes; sight.lamp = g.rules.lamp ? g.lamp : null; sight.flowX = calm ? g.flowX * .1 : g.flowX; sight.flowY = calm ? g.flowY * .1 : g.flowY; sight.leanX = g.pullX; sight.flow = calm ? g.flow * .12 : g.flow; sight.held = !!g.rules.room?.held; sight.k3 = g.k3; sight.haste = g.haste; sight.mid = g.mid; sight.game = g; sight.place = g.place;
             sight.faceless = g.stage.id === 'xl';
-            const {def} = g.boss, whole = g.boss.on && (def.fills ? def.fills(g.boss) : def.whole); // it is the picture
+            aloft = false; const {def} = g.boss, whole = g.boss.on && (def.fills ? def.fills(g.boss) : def.whole); // it is the picture
             if (whole) g.boss.still = still;
             if (whole) drawWhole(g, time, calm);
-            else { if (before) sky(ctx, before, time, intensity, sight); sky(ctx, world, time, intensity, sight); if (held > 0) behind.getContext('2d').drawImage(flat.canvas, 0, 0); if (!g.place.id) scenery.draw(ctx, g, time, calm); if (!g.place.id) world.under?.(ctx, g, time, STATES.SLOT, calm); }
+            else { if (before) sky(ctx, before, time, intensity, sight); sky(ctx, world, time, intensity, sight); aloft = window.ShooterMode7.draw(ctx, g, calm, window.ShooterPixels.fade, makeCanvas, held); if (held > 0) behind.getContext('2d').drawImage(flat.canvas, 0, 0); if (!g.place.id) scenery.draw(ctx, g, time, calm); if (!g.place.id) world.under?.(ctx, g, time, STATES.SLOT, calm); }
             if (around) drawAround();
             if (g.rules.throat) drawThroat(g);
             const pen = ctx = window.ShooterK3.pen(flat, g, calm), upright = (thing, fn) => { if (pen === flat) { fn(thing); return; } ctx = pen.hold(thing.x, thing.y, true); fn(thing); pen.free(); ctx = pen; };
@@ -504,8 +511,9 @@
             powerLook.crumbs(ctx, g, world.palette.hues);
             chargeLook.strikes(ctx, g, time, true);
             if (g.boss.on && !whole && hatted(g.boss)) nameAbove(g, calm);
-            if (g.boss.on && !whole) { if (pen !== flat) ctx = pen.hold(g.boss.x, g.boss.y); drawBoss(g.boss, calm); if (pen !== flat) { pen.free(); ctx = pen; } }
+            if (g.boss.on && !whole && !aloft) { if (pen !== flat) ctx = pen.hold(g.boss.x, g.boss.y); drawBoss(g.boss, calm); if (pen !== flat) { pen.free(); ctx = pen; } }
             if (g.rules.dark) { ctx.globalAlpha = GLOOM; ctx.drawImage(darkness(), Math.round(g.ship.x) - W, Math.round(g.ship.y) - SHIP_Y); ctx.globalAlpha = 1; }
+            // Warnings always sit above the moving body and the background.
             if (g.boss.on && g.boss.warn && g.state === 'play') drawWarn(g.boss, calm);
             drawBeams(g);
             if (g.out) { drawBossBar(g); return; } // the ship, its shots and what falls are over the page now: drawOutside
@@ -541,7 +549,7 @@
             if (g.rules.time && g.state === 'play') drawTime(g, time, calm);
             drawWay(g); if (g.boss.on && !g.boss.dying && !(whole && g.boss.last?.off)) drawBossBar(g);
             if (g.ship.dead > 0 || g.state === 'over' || g.state === 'clear' && g.outcome || g.boss.on && g.boss.off) return;
-            if (!g.boss.on || !g.boss.def.orb?.(ctx, g.boss, g.ship.x, g.ship.y)) { ctx = turnedPen; shine('orb', g, time); if (g.rules.double && !g.one) squadLook.orb(ctx, g.twinX, g.ship.y, time, calm); ctx = flat; } // over everything: the one place that can be hit
+            if (!g.boss.on || !g.boss.def.orb?.(ctx, g.boss, g.ship.x, g.ship.y)) { ctx = turnedPen; shine('orb', g, time); ctx = flat; } // over everything: the one place that can be hit
         }
 
         /* A stage as a backdrop, without a game: its sky, and three of those who live there, harmless and slow. The files of a late world have to be here (packs.fetch). */
@@ -633,12 +641,12 @@
     function createDemo(view) {
         const pilot = window.ShooterPilot.create();
         let game, at = Math.floor(Math.random() * REEL.length);
-        const next = () => { game = core.createGame({data, seed: Math.floor(Math.random() * 1e9), start: REEL[at = (at + 1) % REEL.length], practice: true}); game.timer = .6; view.clear(); };
+        const next = () => { game = core.createGame({data, seed: Math.floor(Math.random() * 1e9), start: REEL[at = (at + 1) % REEL.length], practice: true, calm: stillMotion.matches}); game.timer = .6; view.clear(); };
         next();
         return {
             get game() { return game; },
             run(steps, time, hidden = false) {
-                for (let i = 0; i < steps; i++) { game.step(pilot.fly(game)); if (game.state === 'over' || game.state === 'done') next(); }
+                for (let i = 0; i < steps; i++) { stepGame(game, pilot.fly(game)); if (game.state === 'over' || game.state === 'done') next(); }
                 for (let i = 0; i < game.eventCount; i++) view.show(game.events[i], game);
                 game.drain(); if (!hidden) { view.step(steps * STEP, game); view.draw(game, time); }
             }
@@ -810,7 +818,7 @@
         window.addEventListener('blur', pause); window.addEventListener('pagehide', pause);
     }
 
-    /* Fingers and mouse: drag anywhere on the screen, one to one. The first finger flies, the others tap and charge.
+    /* Fingers and mouse: drag anywhere on the screen, one to one. The first finger flies. A second one, held anywhere on the glass, charges until it is lifted.
        A new touch fires at once. */
     const fingersDown = new Map(), flying = event => state === 'playing' && !event.target.closest('button');
     let flown = setting('shooterFlown') === 'true', travelled = 0;
@@ -819,7 +827,7 @@
             if (!flying(event)) return;
             if (event.isPrimary) fingersDown.clear();
             fingersDown.set(event.pointerId, {x: event.clientX, y: event.clientY});
-            pressed.tap = true; held.touch = true; held.two = fingersDown.size > 1;
+            pressed.tap = true; held.touch = true; secondFinger();
             try { ui.panel.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ }
         });
         ui.dialog.addEventListener('pointermove', event => {
@@ -831,14 +839,14 @@
             drag += dx * scale; lift += dy * scale;
             if (!flown && (travelled += Math.hypot(dx, dy)) > 30) { flown = true; setting('shooterFlown', 'true'); }
         });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.dialog.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; held.two = fingersDown.size > 1; });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.dialog.addEventListener(type, event => { fingersDown.delete(event.pointerId); held.touch = fingersDown.size > 0; secondFinger(); });
         // Browsers make no click of a second finger, so Pause, sound and Fuse are pressed here while the first one flies.
 let thumb = false; // came down while the first one flew, even if that one lifts sooner
         ui.side.addEventListener('pointerdown', () => { thumb = state === 'playing' && fingersDown.size > 0; });
         ui.side.addEventListener('touchend', event => { const button = event.target.closest('button'); if (button && thumb && state === 'playing') { thumb = false; event.preventDefault(); button.click(); } }, {passive: false});
         ui.skip.addEventListener('pointerdown', () => { held.skip = true; }); for (const type of ['pointerup', 'pointercancel', 'pointerleave']) ui.skip.addEventListener(type, () => { held.skip = false; });
-        ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); try { ui.shift.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ } holdCharge(true); });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.shift.addEventListener(type, () => holdCharge(false));
+        ui.shift.addEventListener('pointerdown', event => { event.preventDefault(); try { ui.shift.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ } held.button = true; holdCharge(true); });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.shift.addEventListener(type, () => { held.button = false; if (!held.two) holdCharge(false); });
         ui.fuses[1].addEventListener('pointerdown', event => { event.preventDefault(); pressed.fuse = true; });
         ui.pad.querySelector('[data-act="hold"]').addEventListener('pointerdown', event => { event.preventDefault(); holdFire(!holding); });
         ui.stage.addEventListener('contextmenu', event => event.preventDefault());
@@ -930,7 +938,9 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* The one button: held it charges, and letting go sends it out. A short press still turns the pole over, where there are poles. */
     const SHORT = 200; let heldSince = 0;
     function holdCharge(down) { if (down === !!held.charge) return; held.charge = down; if (down) heldSince = performance.now(); else if (performance.now() - heldSince < SHORT) pressed.shift = true; }
-    const letGo = () => { held.charge = held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = held.exact = held.two = held.skip = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; fingersDown.clear(); };
+    /* Two fingers on the glass: the same charge, but a short tap never changes color. A thumb on the button keeps its own hold. */
+    function secondFinger() { const two = fingersDown.size > 1; if (two === !!held.two) return; held.two = two; if (held.button) return; if (two) holdCharge(true); else if (held.charge) held.charge = false; }
+    const letGo = () => { held.button = false; held.charge = held.left = held.right = held.up = held.down = held.fire = held.touch = held.still = held.exact = held.two = held.skip = false; pressed.tap = pressed.shift = pressed.fuse = false; drag = lift = 0; fingersDown.clear(); };
 
     /* ---------- Screens ---------- */
 
@@ -1090,7 +1100,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             <ul class="kv-help">
                 <li>${topic('fly', 'Fly')} ${fingers.matches ? 'Drag anywhere.' : 'Arrow keys, or W, A, S and D. Hold Space to fire.'} Hits pay more the further forward you are. Only the small light in the middle of your ship can be hit.</li>
                 <li>${topic('chain', 'Chain')} Quick hits in a row pay up to eight times as much. Getting hit ends it.</li>
-                <li>${topic('charge', 'Charge')} Hold ${fingers.matches ? 'the Charge button' : 'Shift or X'} and let go. Every ship sends out something of its own, and more the longer you hold. A full gauge gives the strongest.</li>
+                <li>${topic('charge', 'Charge')} Hold ${fingers.matches ? 'a second finger anywhere on the screen, or the Charge button,' : 'Shift or X'} and let go. Every ship sends out something of its own, and more the longer you hold. A full gauge gives the strongest.</li>
                 <li>${topic('captors', 'Captors')} Shoot one down, and the fighter it holds flies beside you.</li>
                 <li>${topic('fuse', 'Fuse')} ${fingers.matches ? 'The Fuse button' : 'F'} turns two captured fighters into one of another kind.</li>
                 ${door.open ? `<li><b>${Lone.NAME}</b> ${Lone.LINE} They fly alone, so whoever is freed flies home.</li>` : ''}
@@ -1171,7 +1181,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     }
     /* Returns whether it could be started. */
     function launch(more) {
-        let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, journeys: true, ...more}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return false; }
+        let made; try { made = core.createGame({data, difficulty, seed: Date.now() >>> 0, journeys: true, calm: stillMotion.matches, ...more}); } catch (error) { console.error(error); tell('This stage could not be started. Please reload the page.', true); return false; }
         giveBack(); game = made; journey = null;
         startBest = boardOf(game.rush).best(); hudKey = powerKey = squadKey = ''; bannerKey = ''; view.clear(); letGo(); sound.last = ''; holdFire(false);
         play(); sound.play('start');
@@ -1386,7 +1396,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             title = long ? world.name : nameOf(stage); small = stage.aside ? `${label(stage)}: ${world.name}` : long ? stage.no : stage === LAST ? 'Final boss' : stage.kind === 'boss' ? `Boss of ${world.name}` : stage.kind === 'bonus' ? 'Bonus level' : `${stage.no} ${world.name}`;
             if (codeLine()) small += `. ${codeLine()}`;
             const rule = game.newRules[0];
-            text = stage.fine ? `${bossOf(stage).line} ${fingers.matches ? 'A second finger on the glass' : 'Shift'} makes the ship slow and exact.` : stage.kind === 'bonus' ? `${world.line} Nobody shoots here, and you may catch dancers by hand. Captors come in pairs: shoot both down and fuse what they hold.` : stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => game.newRules.length > 2 ? RULES[r][2] : `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? bossOf(stage).line : '';
+            text = stage.fine ? `${bossOf(stage).line} ${fingers.matches ? 'A second finger on the glass charges, and' : 'Shift'} makes the ship slow and exact.` : stage.kind === 'bonus' ? `${world.line} Nobody shoots here, and you may catch dancers by hand. Captors come in pairs: shoot both down and fuse what they hold.` : stage.kind === 'dance' && !rule ? 'They only dance. Hit them all.' : rule ? game.newRules.map(r => game.newRules.length > 2 ? RULES[r][2] : `${RULES[r][0]}. ${RULES[r][1]}`).join('\n') : stage.id.endsWith('+') ? 'The high road: harder, worth more.' : stage.kind === 'boss' ? bossOf(stage).line : '';
         } // at the end of a long stage nobody announces the boss here: its name stands below it on the picture (drawName), and a sign would lie over it
         else if (game.state === 'clear') {
             const perfect = game.dancers && game.danced === game.dancers;
@@ -1413,7 +1423,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             journey = window.ShooterJourney.script(entry, {calm: stillMotion.matches, x: game.ship.x, y: game.ship.y, crew: beside(), inside: inside()}); for (const sheet of ['maze', 'void']) voices?.load?.(sheet, sound.context.sampleRate); letGo(); view.clear(); ui.banner.hidden = ui.hint.hidden = true; ui.shift.hidden = true; for (const b of ui.holds) b.hidden = true; bannerKey = hintKey = holdKey = saying = ''; sound.play('ahead');
         }
         if (pressed.tap) { journey.tap(); voices?.hush?.(); } if (pressed.shift && padNow[1] && journeys.has(journey.entry.id)) journey.skip(); pressed.tap = pressed.shift = pressed.fuse = pressed.power = false; drag = lift = 0;
-        for (let i = 0; i < steps; i++) { game.step(input); journey.step(STEP, held.skip || padNow[1]); if (journey.syllable) voices?.syllable?.(journey.syllable.voice, {context: sound.context, out: sound.out, ...journey.syllable}); }
+        for (let i = 0; i < steps; i++) { stepGame(game, input); journey.step(STEP, held.skip || padNow[1]); if (journey.syllable) voices?.syllable?.(journey.syllable.voice, {context: sound.context, out: sound.out, ...journey.syllable}); }
         if (journey.passed) game.pass();
         const {world} = game; if (themed !== world.id) { themed = world.id; window.Arcade?.theme.set(world.palette.primary, world.palette.secondary); }
         sound.hear(null); sound.cue(world.music); sound.music?.intensity?.(.3); sound.music?.sync(game.beat, game.bpm, !sound.muted);
@@ -1573,7 +1583,7 @@ let thumb = false; // came down while the first one flew, even if that one lifts
             input.lift = lift * share; lift -= input.lift;
             input.heard = !sound.muted; input.power = pressed.power; pressed.power = false;
             drag -= part; input.drag = part; input.tap = pressed.tap && !quiet; input.shift = pressed.shift; input.fuse = pressed.fuse; pressed.tap = pressed.shift = pressed.fuse = false;
-            window.ShooterK3.hands(game, input); game.step(input); if (input.hand) [input.move, input.climb] = input.hand;
+            window.ShooterK3.hands(game, input); stepGame(game, input); if (input.hand) [input.move, input.climb] = input.hand;
         }
         for (let i = 0; i < game.eventCount; i++) {
             const e = game.events[i];
@@ -1627,7 +1637,10 @@ let thumb = false; // came down while the first one flew, even if that one lifts
     /* Where the playfield lies on the stage, in CSS pixels: --play-x, --play-y, --play-w and --play-h. Always 180 to 270, in menus too. */
     function placed(x, y, scale) { for (const [name, v] of [['x', x], ['y', y], ['w', W * scale], ['h', H * scale]]) for (const el of [ui.stage, ui.dialog]) el.style.setProperty(`--play-${name}`, `${v}px`); ui.dialog.style.setProperty('--pixel', ui.stage.style.getPropertyValue('--pixel')); }
     function fillScreen() {
-        const {clientWidth: width, clientHeight: height} = ui.dialog, scale = view.fit(width, height), cols = Math.ceil(width / scale - .01), rows = Math.ceil(height / scale - .01), spare = rows - H;
+        // On an exact 2:3 portrait screen the picture would take the link's last strip too.
+        const {clientWidth: width, clientHeight: height} = ui.dialog;
+        const link = height >= width && ui.screen.querySelector('.luna-card') ? 64 : 0;
+        const scale = view.fit(width, height - link), cols = Math.ceil(width / scale - .01), rows = Math.ceil(height / scale - .01), spare = rows - H;
         ui.stage.style.width = ui.stage.style.height = ui.stage.style.translate = ui.panel.style.translate = '';
         // Upright, most of the spare sky lies below: that is where the thumb is, and the button for charging. But the line with the score comes first: it never lies over a boss's name.
         const line = Math.ceil((ui.side.offsetTop + parseFloat(ui.dialog.style.getPropertyValue('--tap'))) / scale), foot = Math.ceil(58 / scale), left = (cols - W) >> 1, top = height > width ? Math.max(0, Math.min(spare - foot, Math.round(spare * .3)), state === 'playing' ? Math.min(spare, line) : 0) : spare >> 1, picture = canvasElement();

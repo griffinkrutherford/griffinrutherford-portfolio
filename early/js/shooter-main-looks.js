@@ -70,7 +70,7 @@
                 [P(hx - 11, hy + 8, hx - 7, hy + 5, hx - 2, hy + 7, hx + 3, hy + 5.6, hx + 6, hy + 9, hx + 2, hy + 12, hx - 3, hy + 11.4, hx - 8, hy + 13), IRON, {v: -.14, tex: x => sin(x * 1.5) > .5 ? -.08 : 0}],
                 [P(hx - 6, hy - 3, hx - 9, hy - 12, hx - 1, hy - 6), BLUE, {v: -.1}], [melt(4, E(hx - 1, hy, 7.6, 6.6), L([hx + 3, hy + 1.4, 4], [hx + 8, hy + 1, 2.4])), BLUE, {v: .06, tex: (x, y) => x > hx + 3 && y > hy + .5 ? .26 : y < hy - 2 && sin(x * 1.5) > .6 ? -.16 : 0}],
                 [P(hx - 2, hy - 5, hx - 1, hy - 14, hx + 5, hy - 5), BLUE, {v: .1}], [P(hx - .4, hy - 6, hx + .2, hy - 11, hx + 3, hy - 6), RED, {v: .22, air: true}], dot(hx + 10, hy + .2, 1.1, RED[2]),
-                ...(back ? [dot(hx + 3, hy - 1.4, 1.8, BRASS[0]), dot(hx + 3.2, hy - 1.4, .8, BLUE[4], 1.6)] : [stroke(BLUE[4], .7, [hx + .4, hy - 1.6], [hx + 3, hy - .4], [hx + 5.4, hy - 1.4])]), stroke(IRON[0], .35, [hx + 7, hy + 2], [hx + 14, hy + 4]), stroke(IRON[0], .35, [hx + 7, hy + 1], [hx + 14, hy]), 
+                ...(back ? [dot(hx + 3, hy - 1.4, 1.8, BRASS[0]), dot(hx + 3.2, hy - 1.4, .8, BLUE[4], 1.6)] : [stroke(BLUE[4], .7, [hx + .4, hy - 1.6], [hx + 3, hy - .4], [hx + 5.4, hy - 1.4])]), stroke(IRON[0], .35, [hx + 7, hy + 2], [hx + 14, hy + 4]), stroke(IRON[0], .35, [hx + 7, hy + 1], [hx + 14, hy]),
                 /* the accordion: a square box between two folded sides */
                 [hard(bx - w - 1, 0, bx - 8, 1.4, bx - 8, 18, bx - w - 1, 19.6), IRON, {v: -.3, tex: x => floor(x + 60) % 3 === 0 ? -.14 : 0}], [hard(bx + 8, 1.4, bx + w + 1, .4, bx + w + 2, 19, bx + 8, 18), IRON, {v: -.34, tex: x => floor(x + 60) % 3 === 0 ? -.14 : 0}],
                 [B(bx - w - 2, 9.6, 5, 21, 1.4), BLUE, {v: -.02, tex: (x, y) => floor(y) % 4 === 0 ? BRASS[2] : 0}], [B(bx + w + 2, 9.8, 5, 20, 1.4), BLUE, {v: -.12, tex: (x, y) => floor(y) % 4 === 0 ? IRON[2] : 0}],
@@ -240,7 +240,7 @@
             let hid = -9; // when it last held its claws before its eyes: not at every shot
             LOOKS.b10 = (ctx, b, t, calm) => {
                 const s = b.gift, {dying} = b, jolt = calm ? 0 : round(sin(t * 5) * 1.4 * s.shake), x = b.x + jolt, y = b.y, open = s.open > 0 || dying > 0, gone = max(0, (dying - .35) / .65); if (gone) { waver(ctx, guest()[2], x, y + 1, gone * 22, t, gone); return; }
-                ground(ctx, b, cloth, b.x, y + 23, calm, {half: 60, rows: 24, lip: '#380c28'});
+                if (!b.bare) LOOKS.b10.floor(ctx, b, calm);
                 if (b.hurt > .5 && (t - hid > 2.6 || t < hid)) hid = t;
                 if (open) {
                     const full = s.level ? 6 : 7.5, down = dying || s.open > .22 && s.open < full - .2 ? 1 : 0, k = dying || t - hid < .8 ? 2 : calm ? 0 : floor(t * 1.5) & 1; put(ctx, wrap()[down], x, y + 4); put(ctx, guest()[k], x, y + 1);
@@ -254,6 +254,7 @@
                 if (telling(b)) gather(ctx, x, y + 26, b.attack.p, t, '#ffd257', 24);
             };
             /* It is unwrapped, and wraps itself up again, in a moment of shadow. */
+            LOOKS.b10.floor = (ctx, b, calm) => ground(ctx, b, cloth, b.x, b.y + 23, calm, {half: 60, rows: 24, lip: '#380c28'}); // the cloth lies there, however far off the present is
             LOOKS.b10.dim = b => { const s = b.gift; return !s || s.open <= 0 ? 0 : .66 * max(clamp((s.open - (s.level ? 5.3 : 6.8)) * 3), clamp((.35 - s.open) * 5)); };
         }
 
@@ -311,7 +312,8 @@
             const bush = once(() => [0, 1].map(k => draw(44, 34, [[tufts(k ? melt(5, E(-3, 5, 11, 8), E(7, 1, 8, 8)) : melt(5, E(-6, 1, 9, 9), E(6, 6, 11, 7), E(1, -3, 5, 5)), 3.2, .2, 3), BUSH, {tex: (x, y) => [[-8, -2], [-2, 5], [6, 2], [11, 7], [3, -4]].some(([a, b], i) => i % 2 !== k && hypot(x - a, y - b) < 1.8) ? PETAL : sin(x * .9) * sin(y * 1.1 + x * .3) > .55 ? -.16 : 0}]])));
             const lawn = tile((i, j) => { const n = sin(i * .55 + 2 * sin(j * .21)) * sin(j * .43 + i * .09), d = (i * 31 + j * 17) % 97; return d === 0 ? '#ff9ab8' : d === 48 ? '#ffe08c' : hypot((i % 48) - 24, (j % 32) - 12) < 7 + sin(i) ? (i + j) % 11 ? '#4c3860' : '#9478a0' : n > .5 ? '#38805c' : n < -.55 ? '#102830' : '#1c4840'; });
             LOOKS.neighbor = (ctx, b, t, calm) => {
-                const s = b.manners, {dying, attack: a} = b, x = b.x + (calm ? 0 : round(sin(t * 26) * 1.6 * (s.sulk > 1 ? 1 : 0))), y = b.y, open = s.open > 0, glad = open || s.glad > 0, hop = calm ? 0 : round(abs(sin(t * 3)) * (glad ? 2 : 0)), sulk = s.lid > .5;
+                // The roof and shutters show the sulk. A rapid shake of all the siding flashes under a full volley.
+                const s = b.manners, {dying, attack: a} = b, x = b.x, y = b.y, open = s.open > 0, glad = open || s.glad > 0, hop = calm ? 0 : round(abs(sin(t * 3)) * (glad ? 2 : 0)), sulk = s.lid > .5;
                 ground(ctx, b, lawn, b.x, y + 29, calm, {half: 64, rows: 22, lip: '#102830'});
                 if (dying) { waver(ctx, body(), x, y, dying * 16, t, dying * .7); waver(ctx, roof()[1], x, y - 34 - dying * 14, dying * 12, t + 1, dying * .7); return; }
                 const lift = glad ? 7 + (calm ? 0 : round(1.5 * sin(t * 3))) : 0, ry = y - 34 - hop - lift + (sulk ? 3 : 0), water = a.id === 'sprinkler' && a.state === 'fire', side = floor(a.t / 1.15) & 1, sway = calm ? 0 : sin(t * 1.7);

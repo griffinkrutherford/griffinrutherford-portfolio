@@ -25,11 +25,24 @@
     const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
     /* A colour from a list, light to dark; v 0 is the first. Neighbours meet in a narrow seam of dots: wide dotted areas
        flicker when a boss drifts across the screen (tests/shooter-flash.browser.cjs). */
-    const SEAM = 0.3, tone = (list, v, x, y) => list[clamp(floor(clamp(v) * (list.length - 1) + 0.5 + ((BAYER[(y & 3) << 2 | x & 3] + 0.5) / 16 - 0.5) * SEAM), 0, list.length - 1)];
+    /* A figure is made of shapes, so it can be painted as fine as one likes: for a boss that comes nearer than its own size, or turns (shooter-mode7.js).
+       RES pixels stand where one stood, RES being odd: then the middle one is the very pixel of the plain picture. The work is done in slices: when the time is up it stops (PAUSE) and goes on there the next time. */
+    let RES = 1, until = 0, job = null; const EDGE = 3, PAUSE = {}, clock = typeof performance === 'object' ? performance : Date;
+    let left = null; // the loop that was interrupted: it goes on without everything round it being set up again
+    const run = l => { const {w, count, each} = l; while (w.i < count) { each(w.data, w.i++); if (!(w.i & 31) && clock.now() > until) return false; } return true; };
+    function steady(count, begin, each) { const w = job.list[job.n++] ||= {i: 0, data: begin()}, l = {w, count, each, res: RES, dress}; if (w.i < count && !run(l)) { left = l; throw PAUSE; } return w.data; }
+    /* What does() gives, or null: there is more to do. */
+    function fine(res, ms, does) {
+        RES = res; until = clock.now() + ms;
+        try { if (left) { const l = left; RES = l.res; dress = l.dress; if (!run(l)) return null; left = null; RES = res; dress = null; } return does(); } catch (e) { if (e !== PAUSE) throw e; return null; } finally { RES = 1; dress = null; job = null; }
+    }
+    const snap = v => round(v * RES) / RES, dot = v => RES * (floor(v * RES) - (RES - 1) / 2) & 3; // to the grid it is painted on; where in the pattern of dots
+    const SEAM = 0.3, tone = (list, v, x, y) => RES > 1 ? tone1(list, v, dot(x), dot(y)) : tone1(list, v, x, y), tone1 = (list, v, x, y) => list[clamp(floor(clamp(v) * (list.length - 1) + 0.5 + ((BAYER[(y & 3) << 2 | x & 3] + 0.5) / 16 - 0.5) * SEAM), 0, list.length - 1)];
     /* [color, another, how much of the other] */
     const mixed = ([a, b, k]) => { const to = rgb(ink(b)); return rgb(ink(a)).map((n, i) => round(n + (to[i] - n) * k)); };
     /* fn(x, y) gives a colour or nothing; x and y count from the middle. A dark line is added all round. */
     function paint(w, h, fn, line = DARK) {
+        if (RES > 1) return paintFine(w, h, fn, line);
         const canvas = newCanvas(w + 2, h + 2), ctx = canvas.getContext('2d'), image = ctx.createImageData(w + 2, h + 2), data = image.data, full = new Uint8Array((w + 2) * (h + 2));
         const set = (i, c) => { const [r, g, b] = typeof c === 'string' ? rgb(ink(c)) : mixed(c); data[i * 4] = r; data[i * 4 + 1] = g; data[i * 4 + 2] = b; data[i * 4 + 3] = 255; };
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = fn(x - w / 2 + 0.5, y - h / 2 + 0.5, x, y); if (c) { const i = (y + 1) * (w + 2) + x + 1; full[i] = 1; set(i, c); } }
@@ -37,9 +50,17 @@
         ctx.putImageData(image, 0, 0);
         return canvas;
     }
+    const words = new Map(), number = c => { if (typeof c !== 'string') { const [r, g, b] = mixed(c); return (0xff000000 | b << 16 | g << 8 | r) >>> 0; } c = ink(c); let n = words.get(c); if (n === undefined) { const [r, g, b] = rgb(c); words.set(c, n = (0xff000000 | b << 16 | g << 8 | r) >>> 0); } return n; };
+    function paintFine(w, h, fn, line) {
+        const S = RES, W = w * S, wide = (w + 2) * S, high = (h + 2) * S, far = EDGE * wide, dark = line ? number(line) : 0;
+        const px = steady(W * h * S, () => new Uint32Array(wide * high), (to, n) => { const X = n % W, Y = floor(n / W), c = fn((X + 0.5) / S - w / 2, (Y + 0.5) / S - h / 2, floor(X / S), floor(Y / S)); if (c) to[(Y + S) * wide + X + S] = number(c); });
+        const all = steady(1, () => ({}), o => { const image = new Uint32Array(px); if (line) for (let i = 0; i < px.length; i++) if (!px[i]) { const x = i % wide; if (x >= EDGE && px[i - EDGE] || x < wide - EDGE && px[i + EDGE] || px[i - far] || px[i + far]) image[i] = dark; }
+            o.canvas = newCanvas(wide, high); o.canvas.res = S; const ctx = o.canvas.getContext('2d'), to = ctx.createImageData(wide, high); new Uint32Array(to.data.buffer).set(image); ctx.putImageData(to, 0, 0); });
+        return all.canvas;
+    }
     /* Art is made on first use and kept, once for each set of colors. own says whose the next pieces are; ready makes one more of them ahead of the fight. */
     const PIECES = {}, own = id => { owner = id; PIECES[id] = []; };
-    const once = make => { const whose = owner, art = [null, null], get = () => { const n = dress ? 1 : 0; if (!art[n]) { const now = owner; owner = whose; try { art[n] = make(); } finally { owner = now; } } return art[n]; }; PIECES[owner]?.push({get, made: () => !!art[dress ? 1 : 0]}); return get; };
+    const once = make => { const whose = owner, art = [null, null], begun = [], get = () => { const n = (dress ? 1 : 0) + (RES > 1 ? RES * 2 : 0); if (!art[n]) { const now = owner, before = job; owner = whose; if (RES > 1) { job = begun[n] ||= {list: [], n: 0}; job.n = 0; } try { art[n] = make(); begun[n] = null; } finally { owner = now; job = before; } } return art[n]; }; PIECES[owner]?.push({get, made: () => !!art[dress ? 1 : 0]}); return get; };
     const dressed = (id, does) => { const was = dress; dress = worn && SECOND[id] || null; try { return does(); } finally { dress = was; } };
     const ready = id => dressed(id, () => { const next = PIECES[id]?.find(p => !p.made()); if (next) next.get(); return !next; });
 
@@ -61,11 +82,11 @@
     const lump = (x, y, s) => { x = x / s + 50; y = y / s + 50; const i = floor(x), j = floor(y), a = smooth(x - i), b = smooth(y - j); return (speck(i, j) * (1 - a) + speck(i + 1, j) * a) * (1 - b) + (speck(i, j + 1) * (1 - a) + speck(i + 1, j + 1) * a) * b; };
 
     /* ---------- Putting pieces together, every frame ---------- */
-    const put = (ctx, art, x, y) => ctx.drawImage(art, round(x - art.width / 2), round(y - art.height / 2));
+    const put = (ctx, art, x, y) => { const k = art.res || 1; ctx.drawImage(art, round(x - art.width / k / 2), round(y - art.height / k / 2)); };
     /* The same, with every second row pushed sideways: things that arrive through water or lose their hold. */
     function waver(ctx, art, x, y, amount, t, thin = 0) {
-        const x0 = round(x - art.width / 2), y0 = round(y - art.height / 2), w = art.width;
-        for (let r = 0; r < art.height; r += 2) {
+        const k = art.res || 1, w = art.width / k, h = art.height / k, x0 = round(x - w / 2), y0 = round(y - h / 2);
+        for (let r = 0; r < h; r += 2) {
             if (thin > 0 && (r * 7 + (r >> 2) * 5) % 31 < thin * 31) continue;
             ctx.drawImage(art, 0, r, w, 2, round(x0 + sin(r * 0.21 + t * 5) * amount), y0 + r, w, 2);
         }
@@ -108,6 +129,53 @@
 
     const BOSSES = {};
 
+    /* ---------- Bodies that swell, squash, lean and come nearer while they attack ----------
+       sways[attack](o, a, boss, ship): what it does during that attack: o.wide, o.tall (1: as it is drawn), o.spin (radians, about hub), o.lift (pixels down).
+       It is part of the rules: its hit places, where its shots start and where it aims from go with it, so that all of that is where it is seen.
+       shooter-mode7.js draws it that way. In attacks that are not listed, and for whoever asks for a calm picture, it keeps its shape. */
+    const REST = {wide: 1, tall: 1, spin: 0, lift: 0, turn: 0}, aim = {...REST, step: 0}, toward = (v, to, most, dt) => v + max(-most * dt, min(most * dt, (to - v) * min(1, dt * 10)));
+    function sway(api, out, dt) {
+        const {boss} = api, {def, attack: a} = boss, o = boss.pose ||= {...REST, step: 0, on: false, was: '', left: 0, whirl: 0}, own = def.sways[a.id], [hx, hy] = def.hub;
+        if (boss.entering > 0) { Object.assign(o, REST); o.step = 0; o.on = false; o.was = ''; o.left = 0; o.whirl = 0; return; }
+        // The renderer drops the pose immediately when motion is reduced. Match it before resolving hits.
+        if (api.g.calm && (o.on || o.whirl || o.turn || o.lift || o.wide !== 1 || o.tall !== 1)) { Object.assign(o, REST); o.whirl = 0; }
+        const free = !api.g.calm && boss.ease <= 0 && !(boss.dying > 0); if (free && a.state === 'tell' && o.was !== 'tell' && own) o.step++; o.was = a.state;
+        Object.assign(aim, REST); aim.step = o.step; if (free && own && !(def.still && def.still(a))) own(aim, a, boss, api.ship);
+        const pace = .34; // no faster: so it needs no dusk, and keeps its full colors while it fights
+         o.wide = toward(o.wide, aim.wide, pace, dt); o.tall = toward(o.tall, aim.tall, pace, dt); o.spin = toward(o.spin, aim.spin, .32, dt); o.lift = toward(o.lift, aim.lift, 16, dt); out.y += o.lift;
+        let there = 0; for (let i = 0; i < boss.parts.length; i++) if (boss.parts[i].alive) there++; if (def.whirls && free && there < o.left && !(def.still && def.still(a))) o.whirl = 1; o.left = there; // it has lost something: once round
+        if (o.whirl > 0) o.whirl = max(0, o.whirl - dt / 1.2); const turn = o.spin + (o.whirl > 0 ? TAU * smooth(1 - o.whirl) : 0); o.turn = turn; o.on = abs(o.wide - 1) + abs(o.tall - 1) + abs(o.spin) + abs(o.lift) * .1 > .012 || o.whirl > 0;
+        const c = cos(turn), s = sin(turn), C = abs(c), D = abs(s);
+        for (const p of boss.parts) { const q = p.def, x = q.x - hx, y = q.y - hy; if (!o.on) { p.x = q.x; p.y = q.y; p.w = q.w; p.h = q.h; continue; } p.x = hx + (x * c - y * s) * o.wide; p.y = hy + (x * s + y * c) * o.tall; p.w = (q.w * C + q.h * D) * o.wide; p.h = (q.w * D + q.h * C) * o.tall; }
+    }
+    /* What an attack is given then: the same tools, but from where the body is. */
+    const bodies = new WeakMap(), body = api => { let own = bodies.get(api); if (own) return own; const {boss} = api, at = [0, 0];
+        const place = (x, y) => { const o = boss.pose, [hx, hy] = boss.def.hub; if (!o?.on) { at[0] = x; at[1] = y; return; } const c = cos(o.turn), s = sin(o.turn); x -= hx; y -= hy; at[0] = hx + (x * c - y * s) * o.wide; at[1] = hy + (x * s + y * c) * o.tall; };
+        own = Object.create(api, {
+            launch: {value(kind, x, y, angle, more) {
+                if (boss.def.id !== 'b6') return api.launch(kind, x, y, angle, more);
+                place(x, y);
+                return api.launch(kind, at[0], at[1], angle, more);
+            }},
+            shoot: {value(x, y, a, v, more) { place(x, y); const b = api.shoot(at[0], at[1], a, v, more); if (b && boss.def.grows && boss.pose?.wide > 1.1) b.size = max(b.size, 2); return b; }}, // who is near throws larger shots
+            aim: {value(x, y) { place(x, y); return api.aim(at[0], at[1]); }}, beam: {value(x, ...more) { place(x, 0); return api.beam(at[0], ...more); }}
+        }); bodies.set(api, own); return own; };
+    // Keep attacks themselves intact. The phase registry and sound cues share those definitions.
+    const embody = def => {
+        def.attackFrame = body;
+        const before = def.steer;
+        def.steer = (api, phase, out, dt) => {
+            before?.(api, phase, out, dt);
+            sway(api, out, dt);
+            const {pose, s} = api.boss;
+            if (def.id === 'b6' && s?.glint) {
+                const note = s.glint, x = note.k * 25, y = 3 + abs(note.k) * 4;
+                note.x = pose.on ? (x * cos(pose.turn) - y * sin(pose.turn)) * pose.wide : x;
+                note.y = pose.on ? (x * sin(pose.turn) + y * cos(pose.turn)) * pose.tall : y;
+            }
+        };
+    };
+
     /* ---------- 1. Mother Tide: a sea dragon with the edge of the sea over her tail; drawn in shooter-boss-looks.js ---------- */
     {
         own('b1');
@@ -132,8 +200,16 @@
             if (t > 0.8 && api.every(t, dt, 0.7)) api.shoot(0, 16, api.aim(0, 16), 62, BIG);
         }};
         const eyePart = {id: 'eye', x: 0, y: 3, w: 28, h: 18, weak: true}, dome = {id: 'dome', x: 0, y: -18, w: 58, h: 18};
+        /* A giant out on the water: far off by the horizon, nearer with every attack, and then so near that she looks down on you. What she throws grows with her. */
+        const STEPS = [.6, .78, .97, 1.2], comes = more => (o, a, boss, ship) => { const k = STEPS[(o.step + 3) % 4]; o.wide = o.tall = k; o.lift = (1 - k) * 30; o.spin = .06 * sin(boss.t * .8); more?.(o, a, boss, ship); };
+        const SEA_SWAYS = {
+            rings: comes((o, a) => { if (a.state === 'fire') { const u = a.t / 1.3 % 1, k = 1 + .06 * sin(u * TAU); o.wide *= k; o.tall *= 2 - k; } }),
+            drip: comes(), swell: comes((o, a) => { if (a.state === 'fire') o.spin = .2 * sin(a.t * 1.5); }), // she lies over as her two streams do
+            moonshine: o => { const k = STEPS[(o.step + 3) % 4]; o.wide = o.tall = k; o.lift = (1 - k) * 30; } // her light stands still, and so does she
+        };
         BOSSES.b1 = {
-            id: 'b1', name: 'Mother Tide', line: 'She pulls the sea along by its edges.', w: 96, h: 64, enter: 3,
+            id: 'b1', name: 'Mother Tide', line: 'She pulls the sea along by its edges.', w: 96, h: 64, enter: 4.4, opens: .34, turns: 3.4, hub: [0, 3], grows: true,
+            sways: SEA_SWAYS,
             move(t, phase, out) { out.x = 90 + (phase ? 44 : 34) * sin(t * (phase ? 0.45 : 0.42)); out.y = 62 + 5 * sin(t * 0.8); }, // as wide as ever, but slowly: the fine drawing of a quick figure flickers at every point it passes (the same for The Index, The Gardener and The Other Pilot)
             phases: [
                 {hp: 50, parts: [eyePart, {id: 'left', x: -42, y: 2, w: 16, h: 16, hp: 10}, {id: 'right', x: 42, y: 2, w: 16, h: 16, hp: 10}, dome], attacks: [rings, drip]},
@@ -181,14 +257,14 @@
         const flag = once(() => paint(22, 28, (x, y) => abs(x + 8) < 1 ? BRASS[4] : x > -7 && x < 9 && y > -12 + sin(x * 0.5) && y < -1 + sin(x * 0.5) ? tone(CREAM, 0.2 + 0.3 * sin(x * 0.6), x + 20, y + 20) : null)); // somebody's handkerchief
         const hat = once(() => paint(38, 32, (x, y) => { const u = x * 0.95 - y * 0.31, v = y * 0.95 + x * 0.31, puff = 9.5 + max(0, -v) * 0.22 + 0.8 * sin(v * 0.9); if (hypot(u / 17, (v - 8) / 2.9) < 1) return u < -4 ? NAVY[0] : u < 8 ? NAVY[1] : NAVY[2]; if (abs(u) > puff || v > 7 || v < -13 + (u - 2) ** 2 * 0.03 + (u > 3 ? 2 : 0)) return null; if (v > 2.6) return RED[u < 3 ? 1 : 2]; if (hypot(u - 8, v - 1) < 2) return '#ffffff'; return tone(NAVY, 0.22 + (u + 11) / 34 + (v < -10 ? -0.2 : 0) + (lump(x + 60, y + 60, 4) - 0.5) * 0.3, x + 90, y + 90); }));
         /* A fin that holds something: from the body to where the thing is. */
-        const sleeve = (ctx, x0, y0, x1, y1, bow) => { for (const [grow, ink] of [[2, DARK], [0, SKIN[3]], [-3, SKIN[2]]]) { ctx.fillStyle = ink; for (let i = 0; i <= 12; i++) { const k = i / 12, w = round(7 - 2.5 * k) + grow; ctx.fillRect(round(x0 + (x1 - x0) * k - w / 2), round(y0 + (y1 - y0) * k + sin(k * PI) * bow - w / 2), w, w); } } };
-        const tash = (ctx, x, y, side, droop, twirl) => { for (const [off, ink] of [[1, DARK], [0, '#a8582c']]) { ctx.fillStyle = ink; for (let k = 0; k < 15; k++) { const u = k / 14, cx = x + side * (k * 0.9 + (u > 0.7 ? -(u - 0.7) * 9 * (1 - droop) : 0)), cy = y + sin(u * PI) * 3 * (1 - droop) + (droop ? k * 0.7 : -max(0, u - 0.4) * (9 + twirl)); ctx.fillRect(round(cx) - off, round(cy) - off, 3 - (k > 9 ? 1 : 0) + off * 2 - (off ? 0 : 0), 2 + off * 2); } } };
+        const sleeve = (ctx, x0, y0, x1, y1, bow) => { for (const [grow, ink] of [[2, DARK], [0, SKIN[3]], [-3, SKIN[2]]]) { ctx.fillStyle = ink; for (let i = 0; i <= 12 * RES; i++) { const k = i / 12 / RES, w = snap(7 - 2.5 * k) + grow; ctx.fillRect(snap(x0 + (x1 - x0) * k - w / 2), snap(y0 + (y1 - y0) * k + sin(k * PI) * bow - w / 2), w, w); } } };
+        const tash = (ctx, x, y, side, droop, twirl) => { for (const [off, ink] of [[1, DARK], [0, '#a8582c']]) { ctx.fillStyle = ink; for (let k = 0; k < 15; k += 1 / RES) { const u = k / 14, cx = x + side * (k * 0.9 + (u > 0.7 ? -(u - 0.7) * 9 * (1 - droop) : 0)), cy = y + sin(u * PI) * 3 * (1 - droop) + (droop ? k * 0.7 : -max(0, u - 0.4) * (9 + twirl)); ctx.fillRect(snap(cx) - off, snap(cy) - off, 3 - (k > 9 ? 1 : 0) + off * 2 - (off ? 0 : 0), 2 + off * 2); } } };
         const BIG = {size: 2}, SPIN = {turn: 0.35}, SPUN = {turn: -0.35};
         const march = {id: 'march', tell: 0.8, length: 4, rest: 0.5, step(t, dt, api) {
             /* Two ranks take turns, one on each beat: step into the empty place. */
             if (api.every(t, dt, 0.5)) { const k = floor(t / 0.5 + 0.5) & 1; for (let i = -3; i <= 3; i++) if ((i & 1) === k) api.shoot(i * 13, 24, DOWN + i * 0.13, 64 + api.level * 3, BIG); }
         }};
-        const wheel = {id: 'wheel', tell: 0.8, length: 4, rest: 1, step(t, dt, api) {
+        const wheel = {id: 'wheel', tell: 1.1, length: 4, rest: 1, step(t, dt, api) {
             const arms = api.level > 1 ? 4 : 3;
             if (api.every(t, dt, 0.24 - api.level * 0.03)) for (let i = 0; i < arms; i++) api.shoot(0, 14, t * 1.15 + i * TAU / arms, 62);
         }};
@@ -201,12 +277,20 @@
             const k = t % 1; if (k < 0.5 && api.every(t, dt, 0.125)) api.shoot(k < 0.25 ? -14 : 14, 20, api.aim(k < 0.25 ? -14 : 14, 20), 84);
         }};
         const chest = {id: 'heart', x: 0, y: 14, w: 22, h: 18, weak: true}, fins = [{id: 'left', x: -46, y: 4, w: 24, h: 26, hp: 14}, {id: 'right', x: 46, y: 4, w: 24, h: 26, hp: 14}];
+        /* All drum and belly: he squashes and stretches to the beat, on his tail, never in the air by halves. */
+        const FOOT = 34, bounce = (o, k) => { o.tall = k; o.wide = 2 - k; o.lift = (1 - k) * FOOT; };
+        const RING_SWAYS = {
+            march: (o, a) => { bounce(o, 1 + .14 * cos(a.t * PI / 1.5)); o.spin = .12 * sin(a.t * PI / 3); }, // from one side to the other
+            cymbals: (o, a) => { if (a.state === 'rest') return; const k = a.state === 'fire' ? 1.04 - .12 * cos(a.t * PI) : 1 - .08 * a.p; o.wide = o.tall = k; o.lift = (1 - k) * FOOT * .5; }, // takes a breath, larger and larger, and crash
+            roll: (o, a, boss, ship) => { if (a.state === 'rest') return; bounce(o, 1 + .13 * sin(a.t * PI / 1.4)); o.spin = max(-.26, min(.26, (boss.x - ship) / 90)); }, // bends over to whom he drums at
+            wheel: (o, a) => { if (a.state !== 'fire') return; const k = 1 - .3 * sin(a.p * TAU); o.wide = o.tall = k; o.spin = .3 * sin(a.t); o.lift = (1 - k) * 20; } // near, and far, and swinging
+        };
         BOSSES.b2 = {
-            id: 'b2', name: 'Ringmaster Pike', line: 'The show must go on, and on, and on.', w: 116, h: 84, enter: 3,
+            id: 'b2', name: 'Ringmaster Pike', line: 'The show must go on, and on, and on.', w: 116, h: 84, enter: 4, opens: .36, turns: 3, hub: [0, 14], whirls: true, sways: RING_SWAYS, still: a => a.id === 'wheel' && a.state === 'tell',
             move(t, phase, out) { const beat = t * 2 * PI; out.x = 90 + (phase ? 30 : 22) * sin(t * 0.55); out.y = 76 + 2.5 * abs(sin(beat / 2)) + (phase ? 5 * sin(t * 0.8) : 0); },
             phases: [
                 {hp: 62, parts: [chest, ...fins, {id: 'hat', x: 0, y: -30, w: 44, h: 22}], attacks: [march, cymbals, roll]},
-                {hp: 70, parts: [chest, {id: 'brow', x: 0, y: -18, w: 60, h: 12}], attacks: [wheel, march, roll, cymbals]}
+                {hp: 70, parts: [chest, {id: 'brow', x: 0, y: -18, w: 60, h: 12, away: a => a.id === 'wheel' && a.state === 'tell'}], attacks: [wheel, march, roll, cymbals]}
             ],
             draw(ctx, boss, t, calm) {
                 const {x, y, dying} = boss, worn = min(2, boss.phase), step = calm ? 0 : floor(t * 4) & 3, beat = calm ? 0.5 : t % 1, thump = beat < 0.12, [dx, dy] = BREATH[step], tell = telling(boss), crash = !dying && boss.attack.id === 'cymbals' && (tell ? boss.attack.p > 0.7 : boss.attack.state === 'fire' && boss.attack.t % 1 < 0.2);
@@ -223,7 +307,7 @@
                 }
                 /* The eye is all eyelid and dignity, and behind a glass. In the end the glass hangs on its string. */
                 const ex = round(x - 25 + dx), ey = round(y - 28 + dy + bow), see = clamp(((boss.ship || 90) - x + 20) / 50, -1, 1), shut = dying > 0 || boss.hurt > 0.5 || (t * 0.27) % 1 > 0.96;
-                for (let j = -5; j <= 5; j++) { const half = round(Math.sqrt(29 - j * j)); ctx.fillStyle = BRASS[worn > 1 ? 3 : 1]; if (worn < 2) ctx.fillRect(ex - half - 1, ey + j, half * 2 + 2, 1); ctx.fillStyle = shut || j < (tell ? -3 : -1) ? SKIN[2] : '#fffbe8'; ctx.fillRect(ex - half + 1, ey + j, half * 2 - 2, 1); }
+                for (let j = -5; j < 5 + 1 / RES; j += 1 / RES) { const half = snap(Math.sqrt(29 - j * j)); ctx.fillStyle = BRASS[worn > 1 ? 3 : 1]; if (worn < 2) ctx.fillRect(ex - half - 1, ey + j, half * 2 + 2, 1); ctx.fillStyle = shut || j < (tell ? -3 : -1) ? SKIN[2] : '#fffbe8'; ctx.fillRect(ex - half + 1, ey + j, half * 2 - 2, 1); }
                 ctx.fillStyle = SKIN[4]; ctx.fillRect(ex - 5, ey + (shut ? 1 : tell ? -4 : -2), 10, 1); if (!shut) { ctx.fillStyle = DARK; ctx.fillRect(round(ex - 1 + see * 2), ey - (tell ? 3 : 1), 3, tell ? 5 : 4); }
                 ctx.fillStyle = BRASS[2]; for (let k = 0; k < 14; k++) ctx.fillRect(round(ex + 5 + k * 0.7), round(ey + 3 + sin(k / 14 * PI) * 4 + k * 0.5), 1, 1); if (worn > 1) { for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; ctx.fillRect(round(ex + 15 + cos(a) * 4), round(ey + 15 + sin(a) * 4), 1, 1); } }
                 tash(ctx, x - 47 + dx, y - 27 + dy * 2 + bow, -1, 0, thump ? 3 : 0); tash(ctx, x - 40 + dx, y - 25 + dy * 2 + bow, 1, worn > 1 ? 1 : 0, thump ? 3 : 0);
@@ -231,7 +315,7 @@
                 /* The hat: on his head, then in the air, always about to come down. */
                 const float = worn ? 10 + (calm ? 0 : round(4 * sin(t * 2.2))) : thump ? 2 : 0; put(ctx, hat(), x - 1 + dx + (worn ? 4 : 0) + dying * 20, y - 43 + dy + bow - float - dying * 26);
                 put(ctx, drum()[worn], x, y + 16 + (thump ? 1 : 0) + bow);
-                ctx.fillStyle = boss.hurt > 0.4 ? WHITE : tell ? WARN : '#f0404c'; const big = thump ? 1.18 : 1; for (let j = -8; j <= 7; j++) for (let i = -8; i <= 8; i++) if (HEART((i + 0.5) / big, (j + 0.5) / big)) ctx.fillRect(round(x) + i, round(y) + 14 + j + bow, 1, 1);
+                ctx.fillStyle = boss.hurt > 0.4 ? WHITE : tell ? WARN : '#f0404c'; const big = thump ? 1.18 : 1; const u = 1 / RES; for (let j = -8; j < 8; j += u) for (let i = -8; i < 9; i += u) if (HEART((i + u / 2) / big, (j + u / 2) / big)) ctx.fillRect(round(x) + i, round(y) + 14 + j + bow, u, u);
                 if (telling(boss)) { if (boss.attack.id === 'cymbals') { gather(ctx, x - 44, y + 6, boss.attack.p, t, '#7fe6ff', 16); gather(ctx, x + 44, y + 6, boss.attack.p, t, '#7fe6ff', 16); } else gather(ctx, x, y + 16, boss.attack.p, t); }
             }
         };
@@ -326,8 +410,14 @@
             if (api.every(t, dt, 0.5)) { const k = floor(t * 2) * 3 % 7 - 3; api.shoot(k * 14, 28, DOWN, 40, SLOW); api.shoot(k * 14 - 9, 24, DOWN, 40, SLOW); api.shoot(k * 14 + 9, 24, DOWN, 40, SLOW); }
         }};
         const corner = (id, x, y, k) => ({id, x, y, w: 20, h: 20, weak: true, open: t => floor(t / 2.6) % 3 === k});
+        /* An instrument: it swings like a plumb line, opens like compasses, and changes its scale, one step at a time. */
+        const SCALE = [1, .86, .72, .86, 1, 1.14], PLAN_SWAYS = {
+            plumb: (o, a) => { if (a.state !== 'rest') o.spin = .3 * sin(a.t * 1.05); }, corners: (o, a) => { if (a.state === 'fire') { o.spin = .24 * sin(a.t * 1.3); o.wide = o.tall = 1 - .14 * sin(a.p * PI); } }, // as its fan of shots does
+            stairs: (o, a) => { if (a.state === 'fire') { const k = SCALE[floor(a.t / .7) % 6]; o.wide = o.tall = k; o.lift = (1 - k) * 40; } }, tiles: (o, a) => { if (a.state === 'fire') { const k = floor(a.t / .75) & 1; o.wide = o.tall = k ? 1.12 : .92; } }, // lays each row
+            pillars: o => { o.wide = o.tall = 1.16; }
+        };
         BOSSES.b5 = {
-            id: 'b5', name: 'The Architect', line: 'It drew itself, and forgot where the paper was.', w: 110, h: 100, enter: 3,
+            id: 'b5', name: 'The Architect', line: 'It drew itself, and forgot where the paper was.', w: 110, h: 100, enter: 4.4, opens: .3, turns: 3, hub: [0, 0], sways: PLAN_SWAYS,
             move(t, phase, out) { out.x = 90 + 26 * sin(t * 0.45); out.y = 66 + 5 * sin(t * 0.9); },
             phases: [
                 {hp: 30, parts: [corner('top', 0, -36, 0), corner('right', 34, 18, 1), corner('left', -34, 18, 2), {id: 'beam', x: 0, y: 22, w: 34, h: 10}], attacks: [tiles, corners, plumb]},
@@ -365,7 +455,7 @@
         const SHARD = {first: 8, rest: 12, tell: 1, speed: 52, beside: 24}, mouth = k => [k * 25, 3 + abs(k) * 4];
         function mirror(api, dt) {
             const {boss, g} = api, {s} = boss; if (g.mirrored || g.ship.dead > 0) { s.glint = null; s.wait = max(s.wait, SHARD.rest / 2); return; }
-            if (s.glint) { if ((s.glint.t -= dt) > 0) return; const [x, y] = mouth(s.glint.k), to = clamp((g.ship.x + s.glint.side * SHARD.beside - 12) / 156) * 156 + 12, b = api.shoot(x, y, Math.atan2(g.ship.y - boss.y - y, to - boss.x - x), SHARD.speed, BIG); if (b) b.kind = 'shard'; s.glint = null; s.wait = SHARD.rest; return; }
+            if (s.glint) { if ((s.glint.t -= dt) > 0) return; const {x, y} = s.glint, to = clamp((g.ship.x + s.glint.side * SHARD.beside - 12) / 156) * 156 + 12, b = api.shoot(x, y, Math.atan2(g.ship.y - boss.y - y, to - boss.x - x), SHARD.speed, BIG); if (b) b.kind = 'shard'; s.glint = null; s.wait = SHARD.rest; return; }
             if ((s.wait -= dt) > 0 || g.bullets.some(b => b.on && b.kind === 'shard')) return;
             const k = floor(api.random() * 5) - 2, [x, y] = mouth(k); s.glint = {k, x, y, t: SHARD.tell, side: api.random() < 0.5 ? -1 : 1}; api.emit('mirror', boss.x + x, boss.y + y, 0, 'tell');
         }
@@ -491,7 +581,7 @@
         const ORDER = ['pool', 'pierside', 'margin', 'regard', 'steps', 'verse'], ECHO = id => max(0, ORDER.indexOf(id));
     }
 
-    const tools = {paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, own, ink, limb, lump, worn: () => worn, DARK, WHITE, WARN};
+    const tools = {paint, once, put, waver, eye, gather, strand, tone, clamp, smooth, telling, alive, part, own, ink, limb, lump, worn: () => worn, DARK, WHITE, WARN, steady, snap, res: () => RES, EDGE};
     /* Those of shooter-second-more.js set their colors on the canvas themselves: this one passes everything on and changes only the colors. */
     const inks = new WeakMap(), dyed = ctx => {
         if (!inks.has(ctx)) { const does = {}; inks.set(ctx, new Proxy(ctx, {get: (to, key) => typeof to[key] === 'function' ? does[key] || (does[key] = (...a) => to[key](...a)) : to[key], set(to, key, v) { to[key] = key === 'fillStyle' || key === 'strokeStyle' ? ink(v) : v; return true; }})); }
@@ -502,13 +592,69 @@
     Object.assign(BOSSES, after.bosses(tools), deep.bosses(tools));
     /* Painted figures: shooter-boss-looks.js, shooter-boss-looks-2.js, shooter-main-looks.js and, for the small ones, shooter-mini-looks.js. A small one goes to pieces as before. */
     const {painter, ...figures} = looks(tools), small = minis(tools, painter), great = {...figures, ...mains(tools)};
-    const wear = (def, look) => { const {dim, fades} = look, before = def.dim || (() => 0); def.draw = look; if (dim) def.dim = b => dim(b, before); if (fades) def.fades = fades; };
+    const wear = (def, look) => { const {dim, fades} = look, before = def.dim || (() => 0); def.draw = look; if (dim) def.dim = b => dim(b, before); if (fades) def.fades = fades; if (look.floor) def.floor = look.floor; };
     const painted = defs => { for (const def of Object.values(defs)) if (great[def.id]) wear(def, great[def.id]); else if (small[def.id]) { const parting = def.draw, look = small[def.id]; def.draw = (ctx, b, t, calm) => (b.dying ? parting : look)(ctx, b, t, calm); if (look.dim) def.dim = look.dim; } return defs; }; painted(BOSSES);
     both(length.fit(more.extend(BOSSES)));
     owner = '';
+    /* How the later ones move while they attack (the first three say so where they are made). */
+    const STEPS = [.72, 1.12, .86, 1], far = (o, lift = 0) => { const k = STEPS[(o.step + 3) % 4]; o.wide = o.tall = k; o.lift = (1 - k) * lift; return k; };
+    // The order of the attacks is chosen by the fight. Motion follows the current beat.
+    function readAcross(o, a) {
+        const beat = sin(a.t * 1.9);
+        o.wide = 1 - .16 * beat;
+        o.tall = 1 - .08 * beat;
+        o.spin = .05 * beat;
+    }
+    function inhale(o, a) {
+        const breath = cos(a.t * 2.1);
+        o.wide = 1 - .16 * breath;
+        o.tall = 1 + .13 * breath;
+        o.spin = .055 * sin(a.t * 2.1);
+    }
+    const BODIES = {
+        b3: {turns: 2.6, hub: [0, 0], sways: {lines: readAcross, flutter: readAcross, notes: readAcross, chapter: readAcross}},
+        b6: {turns: 2.8, hub: [0, 0], sways: {
+            canon: inhale, chord: inhale, descant: inhale, breath: inhale,
+            strings(o, a) {
+                // Let the thread start on its original mark and avoid pulling its outer end offscreen.
+                if (a.state !== 'fire') return;
+                o.tall = 1 + .085 * sin(a.t * 2.2);
+                o.wide = 1 - .055 * sin(a.t * 2.2);
+            }
+        }},
+        /* Hangs on two vines, swings a little, and bends down to look. */
+        b4: {enter: 4, turns: 3, hub: [0, 0], sways: {
+            petals: (o, a) => { if (a.state === 'fire') { o.wide = o.tall = .84; o.spin = .14 * sin(a.t * 1.2); } }, bramble: (o, a) => { if (a.state === 'fire') { o.wide = o.tall = 1.08; o.spin = .16 * sin(a.t * 1.6); } }, gaze: (o, a) => { if (a.state !== 'rest') { o.wide = o.tall = 1 + .2 * (a.state === 'tell' ? a.p * .5 : 1); o.lift = 6; } },
+            pollen: (o, a) => { if (a.state === 'fire') { const k = 1 + .11 * sin(a.t * 2); o.tall = k; o.wide = 2 - k; } }, unfold: (o, a) => { if (a.state === 'fire') { o.wide = o.tall = 1.04 - .14 * cos(a.t * 1.4); o.spin = .12 * sin(a.t * 1.1); } }
+        }},
+        /* Banks in its turns, and is now far ahead, now close. */
+        b7: {enter: 4.2, turns: 3, hub: [0, 0], sways: {
+            volley: (o, a) => { far(o, -10); o.spin = .16 * sin(a.t * 1.3); }, spread: o => { far(o, -10); }, memory: (o, a, boss, ship) => { far(o, -10); o.spin = max(-.24, min(.24, (boss.x - ship) / 220)); }, // it leans the way you went
+            halo: o => { far(o, -10); }, 'both of us': (o, a, boss, ship) => { far(o, -10); o.spin = max(-.24, min(.24, (ship - boss.x) / 220)); }, pass: (o, a) => { o.wide = o.tall = a.state === 'rest' ? 1 : 1.14; }
+        }},
+        /* All bellows: every other letter pulls it wide, and it comes nearer when it has something to say to you. */
+        b9: {enter: 3.2, turns: 3, hub: [0, 0], sways: {
+            say: (o, a) => { if (a.state === 'fire') { const k = .1 * sin(a.t * 3.4); o.wide = 1 + k; o.tall = 1 - k; } else if (a.state === 'tell') { o.wide = .9; o.tall = 1.08; } }, spit: (o, a) => { if (a.state !== 'rest') o.wide = o.tall = a.state === 'tell' ? .84 : 1.14; },
+            chew: (o, a) => { if (a.state === 'fire') { const k = 1 - .12 * sin(a.t * 2.4); o.tall = k; o.wide = 2 - k; } }
+        }},
+        /* From the far end of the table, one course nearer each time. Once it is open it sits still. */
+        b10: {enter: 4, turns: 3, hub: [0, 26], sways: Object.fromEntries(['candles', 'confetti', 'horns', 'a slice each'].map(id => [id, (o, a, boss) => { if (boss.gift?.open > 0) {
+                // The paper springs loose, then the guest settles on the table.
+                const age = (boss.gift.level ? 6 : 7.5) - boss.gift.open;
+                if (age < 1.6) {
+                    const spring = sin(PI * age / 1.6);
+                    o.tall = 1 + .1 * spring;
+                    o.wide = 1 - .07 * spring;
+                }
+                return;
+            }
+            const k = far(o); o.tall = k * (1 + .05 * sin(boss.t * 3)); }]))}
+    };
+    const moving = defs => { for (const def of Object.values(defs)) { if (!def.phases) continue; Object.assign(def, BODIES[def.id]); if (def.turns) { def.fine = fine; if (def.sways) embody(def); } } return defs; }; // painted larger, for shooter-mode7.js
+    moving(BOSSES);
     /* Bosses that come later: until then there is only the name, for the map. */
     for (const card of cards) for (const [id, name] of Object.entries(card.BOSSES)) BOSSES[id] = {id, name};
-    const join = pack => { Object.assign(BOSSES, both(painted(length.fit(more.extend(pack.bosses(tools)))))); owner = ''; }; packs.forEach(join);
+    const join = pack => { Object.assign(BOSSES, moving(both(painted(length.fit(more.extend(pack.bosses(tools))))))); owner = ''; }; packs.forEach(join);
     for (const card of Object.values(k3.BOSSES)) BOSSES[card.id] = {...card}; // a name now, the rest with its world
     k3.join((part, id) => { Object.assign(BOSSES[id], part.boss(tools)); both(painted({[id]: BOSSES[id]})); owner = ''; length.fit(BOSSES); });
     /* Those behind the glass come later (shooter-packs.js): until then there is only the name, for the map. */

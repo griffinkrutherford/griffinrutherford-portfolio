@@ -5,8 +5,8 @@
  * are those of shooter-worlds.js, under the same limits as every sky.
  */
 (function (root, make) {
-    if (typeof module === 'object' && module.exports) module.exports = make(() => require('./shooter-worlds.js').tools, [require('./shooter-mini-places.js'), require('./shooter-mini-places-more.js'), require('./shooter-mini-places-late-a.js'), require('./shooter-mini-places-late-b.js'), require('./shooter-mini-places-late-c.js'), require('./shooter-mini-places-late-d.js')], require('./shooter-boss-floors.js'), require('./shooter-hand-places-late.js')); else root.ShooterBossPlaces = make(() => root.ShooterWorlds.tools, [root.ShooterMiniPlaces, root.ShooterMiniPlacesMore, root.ShooterMiniPlacesLateA, root.ShooterMiniPlacesLateB, root.ShooterMiniPlacesLateC, root.ShooterMiniPlacesLateD], root.ShooterBossFloors, root.ShooterHandPlacesLate);
-})(typeof self !== 'undefined' ? self : this, function (toolsOf, small, floors, hand) {
+    if (typeof module === 'object' && module.exports) module.exports = make(() => require('./shooter-worlds.js').tools, [require('./shooter-mini-places.js'), require('./shooter-mini-places-more.js'), require('./shooter-mini-places-late-a.js'), require('./shooter-mini-places-late-b.js'), require('./shooter-mini-places-late-c.js'), require('./shooter-mini-places-late-d.js')], require('./shooter-boss-floors.js'), require('./shooter-hand-places-late.js'), () => require('./shooter-mode7.js')); else root.ShooterBossPlaces = make(() => root.ShooterWorlds.tools, [root.ShooterMiniPlaces, root.ShooterMiniPlacesMore, root.ShooterMiniPlacesLateA, root.ShooterMiniPlacesLateB, root.ShooterMiniPlacesLateC, root.ShooterMiniPlacesLateD], root.ShooterBossFloors, root.ShooterHandPlacesLate, () => root.ShooterMode7);
+})(typeof self !== 'undefined' ? self : this, function (toolsOf, small, floors, hand, mode7Of) {
     'use strict';
 
     const W = 180, H = 270, SIZE = W * H, SHIP_Y = 246, DOWN = Math.PI / 2, OPENS = .62, GAP = 21; // GAP: half of what the pencil leaves out; OPENS: the share of a boss's way in that the place needs to open
@@ -79,15 +79,16 @@
 
     /* g.place is all a painter gets to see. mood runs from 0 to 2: half of the boss's strength gone, three quarters gone. */
     function create(g) {
-        const boss = g.boss, p = g.place = {id: '', k: 0, mood: 0, down: 0, act: '', t: 0, p: 0, turn: 0, side: 1, x: 90, y: SHIP_Y, shot: 0, many: 0, beat: 0, ship: 90, spin: 0, lamp: null}, out = {x: 0, y: 0, a: 0, hue: -1, from: ''};
+        const boss = g.boss, p = g.place = {id: '', k: 0, mood: 0, down: 0, act: '', t: 0, p: 0, turn: 0, side: 1, x: 90, y: SHIP_Y, shot: 0, many: 0, beat: 0, ship: 90, spin: 0, lamp: null, come: 0, over: 0, phase: 0, doing: '', state: '', since: 0}, out = {x: 0, y: 0, a: 0, hue: -1, from: ''};
         const left = () => { const {phases} = boss.def; let rest = boss.hp / boss.maxHp * phases[boss.phase].hp, all = 0; for (let n = 0; n < phases.length; n++) { all += phases[n].hp; if (n > boss.phase) rest += phases[n].hp; } return rest / all; };
         return {
             begin() { p.id = p.act = ''; p.k = p.mood = p.down = p.t = p.p = p.turn = 0; },
             step(dt, api) {
                 const small = MINIS.has(boss.def.id), rule = PLACES[boss.def.id] || (small ? QUIET : null); if (!rule) return;
                 p.id = boss.def.id; out.hue = -1; out.from = 'place'; p.beat = g.beat; p.ship = g.ship.x; p.spin = g.k3?.turn || 0; p.lamp = g.rules.lamp ? g.lamp : null; // the turned picture, and the lamp of the stage
+                p.come = boss.entering; p.over = boss.ease; p.phase = boss.phase; p.doing = boss.attack.id; p.state = boss.attack.state; p.since = boss.attack.t; // for what the ground answers (shooter-mode7.js)
                 if (boss.dying > 0) { p.down = boss.dying; p.act = ''; if (small && (p.k = 1 - boss.dying) < .02) p.id = ''; return; } // a small boss's room closes again: the stage goes on
-                if (boss.entering > 0) { p.k = clamp((1 - boss.entering) / OPENS); p.t = rule.every - 3; return; } // the first time comes soon
+                if (boss.entering > 0) { p.k = clamp((1 - boss.entering) / (boss.def.opens || OPENS)); p.t = rule.every - 3; return; } // the first time comes soon
                 p.k = 1; if (p.down) p.down = 0; const share = left(), want = share <= .25 ? 2 : share <= .5 ? 1 : 0;
                 p.mood += clamp(want - p.mood, -dt * .7, dt * .7); // about a second and a half from one state to the next
                 if (g.ship.dead > 0 || boss.ease > 0) { if (p.act) { p.act = ''; p.p = 0; p.t = rule.every - 2; } return; } // broken off, it begins again after two seconds
@@ -111,33 +112,33 @@
     const ART = {
         /* The ring under the big top, from above. Under the sawdust is the spring that all of it runs on, and the audience is wound up too. */
         b2({ramp, wave, BAYER, random}) {
-            const pal = new Uint32Array(256), CY = 118, far = new Uint8Array(SIZE), angle = new Uint8Array(SIZE), exact = new Float32Array(SIZE), next = random(12), look = Uint8Array.from({length: 256}, () => next() * 4);
+            const pal = new Uint32Array(256), CY = 118, BW = 840, BH = 960, BX = 420, BY = 520, far = new Float32Array(BW * BH) /* two for each pixel: it is tipped, and what is near must not grow into blocks */, angle = new Uint8Array(BW * BH), exact = new Float32Array(BW * BH), next = random(12), look = Uint8Array.from({length: 256}, () => next() * 4);
             ramp(pal, 0, 32, ['#2a1420', '#5a3028', '#8a5430', '#b88444'], .07); ramp(pal, 32, 32, ['#0e0c28', '#161538', '#202648', '#2c3858'], .04); // sawdust; the spring
             ramp(pal, 64, 16, ['#140820', '#341238', '#5c2450'], .066); ramp(pal, 80, 16, ['#080618', '#16163c', '#2c3468'], .05); // curb; stands
             ['#74304c', '#2c4c80', '#7c5830', '#3c6860'].forEach((c, n) => ramp(pal, 96 + n * 8, 8, ['#0c0818', c], .06)); ramp(pal, 128, 32, ['#5a3028', '#a06c38', '#f0c878'], .1); // heads; where the light falls
             ['#c0587c', '#5080c8', '#c89050', '#60a898'].forEach((c, n) => ramp(pal, 160 + n * 8, 8, ['#241430', c], .1)); ramp(pal, 192, 16, ['#241c44', '#4c5488', '#8890b8'], .08); // heads and stands in the light
-            for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const dx = x - 89.5, dy = y - CY; far[i] = min(255, hypot(dx, dy)); exact[i] = atan2(dy, dx) / TAU + .5; angle[i] = floor(atan2(dy, dx) / TAU * 256) & 255; }
+            for (let y = 0, i = 0; y < BH; y++) for (let x = 0; x < BW; x++, i++) { const dx = (x - BX + .5) / 2, dy = (y - BY) / 2; far[i] = hypot(dx, dy); exact[i] = atan2(dy, dx) / TAU + .5; angle[i] = floor(atan2(dy, dx) / TAU * 256) & 255; }
             return {pal,
-                open: (x, y, k) => { const i = y * W + x; return far[i] < smooth(k) * 190 - 9 * abs(wave(angle[i] / 32)); }, // the cloth is drawn up in scallops
-                paint(ix, t, p) {
-                    const slow = floor(t * 3), notch = floor(p.beat / 2), part = clamp((p.beat / 2 - notch) * 5), turn = floor((notch + smooth(part)) * 8), bare = p.mood * 38, stand = clamp(p.mood), dark = p.down * 1.5, R = 74;
+                open: (x, y, k) => { const i = ((y - CY) * 2 + BY) * BW + (x - 90) * 2 + BX; return far[i] < smooth(k) * 190 - 9 * abs(wave(angle[i] / 32)); }, // the cloth is drawn up in scallops
+                paint(ix, t, p, calm, m) { // the ring tips away and turns under him (m)
+                    const under = m.rush / 360 * 256, deep = m.lean / 270, slow = floor(t * 3), notch = floor(p.beat / 2), part = clamp((p.beat / 2 - notch) * 5), turn = floor((notch + smooth(part)) * 8 + under), round = under / 256, bare = p.mood * 38, stand = clamp(p.mood), dark = p.down * 1.5, R = 74;
                     const on = p.act !== '' && !p.down, ring = on ? p.act === 'tell' ? 34 - 15 * smooth(p.p) : 19 : 0, sx = p.down ? 90 : p.x, sy = p.down ? CY : p.y, last = p.down ? 26 : ring;
-                    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-                        const r = far[i], a = angle[i], dots = BAYER[(y & 3) << 2 | x & 3]; let c;
+                    for (let y = 0, i = 0; y < H; y++) { const near = 1 + (y - CY) * deep, row = clamp(floor((y - CY) / near * 2 + BY), 0, BH - 1) * BW + BX, turned = near > 1.02 || near < .98; for (let x = 0; x < W; x++, i++) {
+                        const j = row + floor((x - 89.5) / near * 2), r = turned ? far[j] : floor(far[j]), a = angle[j], dots = BAYER[(y & 3) << 2 | x & 3]; let c;
                         if (r < R) {
                             const hole = r + 3 * wave(a / 64 + r / 90) < bare;
                             if (hole) { const coil = r * 2 + (a + slow & 255) / 4 & 63; c = 32 + (coil < 34 ? 8 + (coil < 17 ? coil : 34 - coil) : 2); if (r < 9) c = r < 5 ? 34 : 56; }
                             else { const track = (r * 5 + (a + turn & 255) * 3 & 127); c = 15 + (track < 9 ? -6 : track < 14 ? 5 : 0) + (dots >> 2) - (r > R - 6 ? 6 : 0) + (r < bare + 3 && bare ? -8 : 0); }
-                        } else if (r < R + 9) { const star = (a + turn) * 24 >> 8 & 1; c = 64 + (r === R || r === R + 8 ? 2 : star ? 12 : 6); }
+                        } else if (r < R + 9) { const star = (a + turn) * 24 >> 8 & 1; c = 64 + (r < R + 1 || r >= R + 8 ? 2 : star ? 12 : 6); }
                         else { // rows of seats, and somebody in every one
-                            const row = floor((r - R - 9) / 13), inRow = (r - R - 9) % 13, seats = 30 + row * 5, at = exact[i] * seats + (row & 1) * .5, seat = floor(at), u = (at - seat - .5) * (R + 15 + row * 13) * TAU / seats, who = look[seat * 7 + row * 31 & 255], up = stand * 1.6 + ((seat + notch) % 5 ? 0 : 1), v = inRow - 6 + up * .5;
+                            const row = floor((r - R - 9) / 13), inRow = (r - R - 9) % 13, seats = 30 + row * 5, at = (exact[j] + round) % 1 * seats + (row & 1) * .5, seat = floor(at), u = (at - seat - .5) * (R + 15 + row * 13) * TAU / seats, who = look[seat * 7 + row * 31 & 255], up = stand * 1.6 + ((seat + notch) % 5 ? 0 : 1), v = inRow - 6 + up * .5;
                             const head = u * u + v * v, size = 13 + up * 5; c = head < size ? 96 + who * 8 + (head < size * .3 ? 6 : 3) : inRow > 10 ? 90 : 82 + (dots >> 3);
                             if (stand && v < 0 && v > -3 && abs(abs(u) - 2) < .9) c = 156; // eyes, all turned to the ring
                             if (dark && r > 250 - dark * 190) c = 80;
                         }
                         if (last) { const d = hypot(x - sx, y - sy); if (d < last) c = d > last - 2 ? 158 : c < 32 ? 132 + (c >> 1) + (dots >> 3) : c < 64 ? 130 + (c - 32 >> 1) : c < 80 ? 146 : c < 96 ? 112 + c + (dots >> 3) : c < 128 ? c + 64 : c; else if (dark && r < R + 9 && dots < dark * 17) c = c < 32 ? 1 : c < 64 ? 33 : 65; }
                         ix[i] = c;
-                    }
+                    } }
                 }};
         },
         /* The catalog of the library: one wall of drawers, without an end. Every label says the same in the end. */
@@ -177,7 +178,8 @@
         },
         /* Under the garden: earth, roots, and the bulbs that the eyes grow from. In the end the sky falls in from above. */
         b4({ramp, wave, noise, random, BAYER}) {
-            const pal = new Uint32Array(256), earth = noise(91, 5, 4), fine = noise(17, 12, 2), next = random(41), roots = Array.from({length: 6}, (_, i) => ({x: 26 + i * 26 + next() * 8, p: next(), q: next(), wide: 1 + (i * 7 % 3)}));
+            const pal = new Uint32Array(256), earth = noise(91, 5, 4), fine = noise(17, 12, 2), next = random(41), roots = Array.from({length: 24}, (_, i) => ({a: (i + next() * .4) / 24 * Math.PI * 2, p: next(), q: next(), wide: 1 + (i * 7 % 3)})), MID = 300, far = new Uint16Array(SIZE), about = new Uint16Array(SIZE); // a round garden: how far each point is from its middle, below the picture, and which way
+            for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { far[i] = floor(hypot(x - 89.5, MID - y)); about[i] = floor((atan2(x - 89.5, MID - y) / Math.PI / 2 + 1) * 2048) & 2047; }
             ramp(pal, 0, 32, ['#0e080e', '#22141c', '#3a2226', '#5a382c'], .05); ramp(pal, 32, 16, ['#160e14', '#4c4038', '#8c7c64'], .07); ramp(pal, 48, 16, ['#200c1c', '#6a2448', '#b85a70'], .075);
             ramp(pal, 64, 8, ['#4a4048', '#c8c0b0'], .1); ramp(pal, 72, 8, ['#123010', '#58a030'], .09); ramp(pal, 80, 16, ['#122010', '#24441c', '#48702c', '#88a850'], .1);
             const bulb = (ix, cx, cy, r, look, split) => { // an onion with a sprout; look: how far its eye is open; split: how far it has burst
@@ -191,15 +193,16 @@
             };
             return {pal,
                 open: (x, y, k) => min(y, H - 1 - y) < smooth(k) * 152 - 9 * abs(wave(x / 23)) - 5 * abs(wave(x / 9)) + (k >= 1 ? 20 : 0), // the ground closes over you like a lid
-                paint(ix, t, p) {
-                    const go = floor(t * 8), reach = min(1, p.mood), awake = clamp(p.mood - 1) * (1 - clamp(p.down * 3)), swell = p.act === 'tell' ? smooth(p.p) : p.act ? 1 - smooth(p.p * 2 - 1) : 0;
-                    for (let y = 0, i = 0; y < H; y++) { const v = y - go & 255, row = (y & 3) << 2; for (let x = 0; x < W; x++, i++) {
-                        const n = earth[v << 8 | x], layer = v + (n >> 2) + floor(5 * wave(x / 128)) & 63, stone = fine[v << 8 | x + 60]; ix[i] = clamp(floor(7 + (n >> 4) + (layer < 3 ? 6 : layer < 30 ? 2 : -2) + (stone > 214 ? 7 : stone > 206 ? -4 : 0) + BAYER[row | x & 3] / 9), 0, 31);
+                paint(ix, t, p, calm, m) { // m.turn: how far it has turned under both
+                    const go = floor(t * 8), under = floor(m.turn / Math.PI / 2 * 2048) & 2047, reach = min(1, p.mood), awake = clamp(p.mood - 1) * (1 - clamp(p.down * 3)), swell = p.act === 'tell' ? smooth(p.p) : p.act ? 1 - smooth(p.p * 2 - 1) : 0;
+                    for (let y = 0, i = 0; y < H; y++) { const row = (y & 3) << 2; for (let x = 0; x < W; x++, i++) {
+                        const v = go + far[i] & 255, u = about[i] - under & 2047, n = earth[v << 8 | u & 255], layer = 255 - v + (n >> 2) + floor(5 * wave(u / 128)) & 63, stone = fine[v << 8 | u + 60 & 255]; ix[i] = clamp(floor(7 + (n >> 4) + (layer < 3 ? 6 : layer < 30 ? 2 : -2) + (stone > 214 ? 7 : stone > 206 ? -4 : 0) + BAYER[row | x & 3] / 9), 0, 31);
                     } }
-                    for (const o of roots) for (let y = 0; y < H; y++) { // roots go by, and each throws out hairs
-                        const v = y - go, x = floor(o.x + 13 * wave(v / 256 + o.p) + 4 * wave(v / 64 + o.q)), hair = ((v % 32) + 32) % 32;
-                        for (let j = -o.wide; j <= o.wide + 1; j++) if (x + j >= 0 && x + j < W) ix[y * W + x + j] = j > o.wide ? 1 : 42 - (j + o.wide) * 3;
-                        if (hair < 9) { const X = x + (v & 32 ? 1 : -1) * (o.wide + 9 - hair); if (X >= 0 && X < W) ix[y * W + X] = 37; }
+                    for (const o of roots) { // roots go down to the middle of it, and each throws out hairs
+                        const a = o.a + m.turn, c = Math.cos(a), s = sin(a); if (c < .4) continue; let last = -1;
+                        for (let r = MID; r > 20; r--) { const v = go + r, off = 13 * wave(v / 256 + o.p) + 4 * wave(v / 64 + o.q), y = floor(MID - r * c + off * s); if (y === last || y < 0 || y >= H) continue; last = y; const x = floor(90 + r * s + off * c), hair = v & 31;
+                            for (let j = -o.wide; j <= o.wide + 1; j++) if (x + j >= 0 && x + j < W) ix[y * W + x + j] = j > o.wide ? 1 : 42 - (j + o.wide) * 3;
+                            if (hair < 9) { const X = x + (v & 32 ? 1 : -1) * (o.wide + 9 - hair); if (X >= 0 && X < W) ix[y * W + X] = 37; } }
                     }
                     if (reach && !p.down) for (let n = 0; n < 7; n++) { const side = n & 1, long = reach * (22 + n * 7 % 17), y0 = 62 + n * 29; for (let q = 0; q < long; q++) { const X = side ? W - 1 - q : q, thick = 3 - q / long * 3, Y = floor(y0 + 5 * wave(q / 40 + n * .3 + t * .05) + q * .3); for (let j = 0; j <= thick + 1; j++) if (Y + j < H) ix[(Y + j) * W + X] = j > thick ? 1 : 43 - j * 3; } }
                     for (let n = 0; n < 6; n++) bulb(ix, n & 1 ? 170 : 10, (n * 71 + go) % 426 - 50, 15 + n % 3 * 2, awake, 0);
@@ -220,19 +223,36 @@
                 if (n % 3 === 0) for (let q = 0; q < 4; q++) line(x + w - 14, y + 6 + q * 4, x + w - 5, y + 6 + q * 4, 3); if (n % 3 === 1) for (let q = 0; q < TAU; q += .08) put(x + w / 2 + 8 * cos(q), y + h / 2 + 8 * sin(q), 3);
                 line(x, y - 6, x + w, y - 6, 2); line(x, y - 8, x, y - 4, 3); line(x + w, y - 8, x + w, y - 4, 3);
             }
+            /* The same plan, large enough to look along it: on every side it goes on with another part of itself. In the distance stands what it is a plan of. */
+            const FIELD = 1024, WAYS = 816, FAR = 74, PIVOT = 200, field = new Uint8Array(FIELD * FIELD), built = new Uint8Array(WAYS * FAR);
+            { const half = FIELD / 2, lines = new Uint8Array(half * half); for (let y = 0, i = 0; y < half; y++) for (let x = 0; x < half; x++, i++) lines[i] = plan[(y + floor(x / W) * 197) % LONG * W + x % W];
+                const twice = mode7Of().finer(lines, half, half); for (let y = 0, i = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++, i++) { const u = (x >> 1) % W, v = ((y >> 1) + floor((x >> 1) / W) * 197) % LONG, c = twice[i], n = grain[(y & 255) << 8 | x & 255]; field[i] = c ? 15 + c + (n > 150 ? 1 : 0) : 5 + (n >> 5) - (v % 180 === 0 || u === 90 ? 3 : 0); } }
+            const spot = (x, y, c) => { y = floor(FAR - 1 - y); if (y >= 0 && y < FAR) built[y * WAYS + (floor(x) % WAYS + WAYS) % WAYS] = c; }, stroke = (x0, y0, x1, y1, c = 18) => { const n = max(abs(x1 - x0), abs(y1 - y0), 1); for (let q = 0; q <= n; q++) spot(x0 + (x1 - x0) * q / n, y0 + (y1 - y0) * q / n, c); };
+            const arch = (x, w, y, h, c) => { stroke(x, y, x, y + h, c); stroke(x + w, y, x + w, y + h, c); for (let q = 0; q <= w; q++) spot(x + q, y + h + w * .9 * sqrt(max(0, 1 - ((q < w / 2 ? w - q : q) / w) ** 2)) , c); };
+            for (let n = 0, x = 6; x < WAYS - 60; n++) { // a nave, towers of different heights, some not finished
+                const w = 22 + floor(next() * 26), h = 16 + floor(next() * 20), tall = h + 10 + floor(next() * 26), open = n % 3 === 1; stroke(x, 0, x, h); stroke(x + w, 0, x + w, h); stroke(x, h, x + w / 2, h + 9); stroke(x + w / 2, h + 9, x + w, h);
+                for (let q = 0; q < w - 9; q += 9) arch(x + 3 + q, 5, 0, 6 + q % 4, 17); for (let a = 0; a < TAU; a += .2) spot(x + w / 2 + 4 * cos(a), h - 3 + 4 * sin(a), 19);
+                const X = x + w + 2; stroke(X, 0, X, tall); stroke(X + 11, 0, X + 11, tall - (open ? 7 : 0)); arch(X + 3, 5, tall - 16, 6, 17); if (!open) { stroke(X, tall, X + 5.5, tall + 15, 19); stroke(X + 5.5, tall + 15, X + 11, tall, 19); stroke(X, tall, X + 11, tall); } else for (let q = 4; q < tall; q += 7) { stroke(X + 11, q, X + 17, q, 17); stroke(X + 17, q - 4, X + 17, q + 3, 17); }
+                x = X + 18 + floor(next() * 22);
+            }
             /* The hand of the one who corrects: rings round what is wrong, later strokes through all of it. */
             const rings = Array.from({length: 5}, (_, n) => ({x: 30 + next() * 120, y: 40 + n * 46, r: 13 + next() * 9})), strokes = [[14, 50, 160, 214], [168, 44, 22, 226], [10, 150, 172, 118]];
-            const mark = (ix, x, y, c) => { x = floor(x); y = floor(y); if (x >= 0 && x < W - 1 && y >= 0 && y < H) { ix[y * W + x] = c; ix[y * W + x + 1] = c - 1; } };
+            let tipped = null; // the marks lie on the paper, wherever that lies
+            const mark = (ix, x, y, c) => { if (tipped) { const u = x - 90, v = y - PIVOT, a = u * tipped[0] + v * tipped[1], b = v * tipped[0] - u * tipped[1], k = 1 / (tipped[5] - b * tipped[2]); if (k < .1 || k > 9) return; const X = a * k, Y = b * k; x = 90 + X * tipped[3] - Y * tipped[4]; y = PIVOT + X * tipped[4] + Y * tipped[3]; } x = floor(x); y = floor(y); if (x >= 0 && x < W - 1 && y >= 0 && y < H) { ix[y * W + x] = c; ix[y * W + x + 1] = c - 1; } };
             return {pal,
                 open: (x, y, k) => x + y * .7 < k * 372 - 2 && (k > .97 || (x * 7 + y * 3) % 23 > 1 || x + y * .7 < k * 372 - 30), // the stairs go flat along a slant
-                paint(ix, t, p) {
-                    const go = floor(t * 5), roll = p.down ? floor(H - smooth(p.down * 1.15) * 236) : H + 20, wrong = clamp(p.mood), off = clamp(p.mood - 1);
-                    for (let y = 0, i = 0; y < H; y++) { const v = ((y - go) % LONG + LONG) % LONG, row = (y & 3) << 2; for (let x = 0; x < W; x++, i++) {
+                paint(ix, t, p, calm, m) { // m.lean: how far the plan has tipped away, m.turn: how far it has turned about the ship
+                    const c1 = cos(m.turn), s1 = sin(m.turn), slope = m.lean / 130, go = floor(t * 5), roll = p.down ? floor(H - smooth(p.down * 1.15) * 236) : H + 20, wrong = clamp(p.mood), off = clamp(p.mood - 1);
+                    const cb = cos(m.roll), sb = sin(m.roll), high = 1 + m.high * .45, U0 = 90.5 + FIELD * 32, V0 = PIVOT + .5 - go + FIELD * 32, along = floor(m.turn * 130) + WAYS * 4, end = PIVOT - .93 / slope; // m.roll: it banks with the ship; m.high: from how far up it is seen
+                    for (let y = 0, i = 0; y < H; y++) { const row = (y & 3) << 2; for (let x = 0; x < W; x++, i++) {
                         if (y >= roll + 9) { ix[i] = 34 + (grain[(y * 3 & 255) << 8 | x >> 3] >> 5) + (grain[(x & 255) << 8 | y >> 2] >> 6) + (y < roll + 16 ? -2 : 0); continue; } // the table under it
                         if (y >= roll - 9) { const e = (y - roll) / 9; ix[i] = clamp(floor(15 - 11 * abs(e + .35)), 0, 15); continue; }
-                        const c = plan[v * W + x], n = grain[(v & 255) << 8 | x]; ix[i] = c ? 15 + c + (n > 150 ? 1 : 0) : 5 + (n >> 5) - (v % 180 === 0 || x === 90 ? 3 : 0) + (BAYER[row | x & 3] >> 3);
+                        const aside = (x - 90) * cb + (y - PIVOT) * sb, ahead = (y - PIVOT) * cb - (x - 90) * sb, near = 1 + ahead * slope;
+                        if (near < .07) { const skyline = FAR - 1 - floor(end - PIVOT - ahead); ix[i] = skyline >= 0 && skyline < FAR && built[skyline * WAYS + (floor(aside + 90) + along) % WAYS] || clamp(floor(1.6 + skyline / 30 + BAYER[row | x & 3] / 16), 1, 5); continue; }
+                        const step = high / near, a = aside * step, b = ahead * step, fog = near < .62 ? (.62 - near) * 13 : 0, U = (U0 + a * c1 - b * s1) * 2, V = (V0 + a * s1 + b * c1) * 2;
+                        const c = field[(V & FIELD - 1) * FIELD + (U & FIELD - 1)]; ix[i] = c > 15 ? fog > 3.4 ? 5 : c - (fog > 1.6 ? 1 : 0) : clamp(floor(c + (BAYER[row | x & 3] >> 3) - fog), 2, 15);
                     } }
-                    if (p.down) return;
+                    if (p.down) return; tipped = m.lean || m.turn || m.roll ? [c1, s1, slope, cb, sb, high] : null;
                     rings.forEach((o, n) => { const f = clamp(wrong * 5 - n), end = f * TAU * 1.15; for (let q = 0; q < end; q += .05) mark(ix, o.x + o.r * 1.4 * cos(q) + q, o.y + o.r * sin(q), 28); });
                     strokes.forEach(([x0, y0, x1, y1], n) => { const f = clamp(off * 3 - n) * 170; for (let q = 0; q < f; q++) mark(ix, x0 + (x1 - x0) * q / 170, y0 + (y1 - y0) * q / 170 + 4 * sin(q / 9), 29); });
                     if (p.act) { // the pencil, and the line it leaves
@@ -288,10 +308,12 @@
             const needle = (ix, cx, cy, r, a, c) => { for (let q = -3; q < r; q++) { const x = floor(cx + cos(a) * q + .5), y = floor(cy + sin(a) * q + .5); if (y < H) { ix[y * W + x] = c; ix[y * W + x + 1] = c - 1; } } };
             return {pal,
                 open: (x, y, k) => { const s = smooth(k); return max(abs(x - 90) / 90, abs(y - 118) / 152) < s * 1.03 && (s > .96 || abs(abs(x - 90) - abs(y - 118) * .6) > 3 * (1 - s)); }, // in through the windshield
-                paint(ix, t, p) {
+                paint(ix, t, p, calm, m) { // m.roll: how far it banks, m.rush: how far it has flown, m.high: from how high
                     ix.set(room); const seen = clamp(p.mood - 1) * (1 - clamp(p.down * 2)), dark = p.down * 1.25;
                     for (let i = 0; i < 175 * W; i++) if (!room[i]) ix[i] = 1 + (BAYER[(i / W & 3) << 2 | i % W & 3] + rust[i & 65535] / 24 > 15 ? 1 : 0);
-                    for (const o of stars) { const y = floor((o.y + t * o.v) % 172), i = y * W + floor(o.x); if (!room[i]) ix[i] = o.v > 5 ? 14 : 11; }
+                    const bc = Math.cos(m.roll), bs = sin(m.roll), over = 46 + 26 * m.high; // the horizon, and under it a dark country with a lamp here and there, row by row
+                    for (const o of stars) { const u = o.x - 90, v = (o.y + t * o.v) % 172 - 84, x = floor(90 + u * bc - v * bs), y = floor(84 + u * bs + v * bc), i = y * W + x; if (x >= 0 && x < W && y >= 0 && y < 172 && !room[i]) ix[i] = o.v > 5 ? 14 : 11; }
+                    for (let y = 40, i = y * W; y < 190; y++) for (let x = 0; x < W; x++, i++) { if (room[i]) continue; const u = x - 89.5, d = (y - 84) * bc - u * bs; if (d < 0) continue; if (d < 1.5) { ix[i] = 10; continue; } const z = over * 34 / (d + 5), X = (u * bc + (y - 84) * bs) * z / 60, Z = z + m.rush * 2, n = rust[(floor(Z) & 255) << 8 | floor(X) & 255], field = (floor(X / 22) * 7 + floor(Z / 30) * 5 & 7); ix[i] = 2 + (n >> 6) + (field < 3 ? 1 : 0) + (z < 170 && field === 5 && (floor(X) % 22 + 22) % 22 < 2 && (floor(Z) % 30 + 30) % 30 < 3 ? 7 : 0); }
                     if (seen) for (let y = 34; y < 150; y++) for (let x = 48; x < 132; x++) { // in the glass: the seat, the belts, and nobody
                         const i = y * W + x, u = abs(x - 89.5), v = y - 34, head = max(u - 9, abs(v - 13) - 5, 0) + (v > 22 && abs(u - 7) > 1.5 ? 9 : 0) - 5, back = v > 32 && u < 20 + v * .13; if (room[i] || BAYER[(y & 3) << 2 | x & 3] >= seen * 16) continue;
                         if (head < 0 && v < 32) ix[i] = head > -1.5 || v > 22 ? 82 : 81; else if (back) ix[i] = abs(u - 10 - v * .02) < 2 ? 84 : u > 18 + v * .13 ? 82 : 81; }
@@ -313,10 +335,11 @@
             const teeth = (ix, open) => { for (let x = 0; x < W; x++) { const u = (x + 6) % 24 - 12, n = floor((x + 6) / 24), long = 27 - abs(n - 3.7) * 2.4 - open * 30, tip = long - (abs(u) > 8 ? (abs(u) - 8) ** 2 * .5 : 0); for (let y = 0; y < tip; y++) ix[y * W + x] = abs(u) > 10.6 ? 1 : 33 + clamp(floor(4 + y * .2 - abs(u + 3) * .3), 0, 11); } }; // from behind, so they are dark
             return {pal,
                 open: (x, y, k) => { const e = max(abs(x - 90) / 90, abs(y - 135) / 135); return e > 1.04 - smooth(k) * 1.1 - .035 * abs(wave((abs(x - 90) / 90 > abs(y - 135) / 135 ? y : x) / 22)); }, // the mouth closes behind you
-                paint(ix, t, p) {
+                paint(ix, t, p, calm, m) { // m.rush: how far down it has swallowed, m.roll: how the throat leans
+                    const lies = Math.tan(m.roll);
                     const eaten = clamp(p.mood) * (1 - p.down), gulp = clamp(p.mood - 1), light = smooth(p.down * 1.2), rise = gulp * 16, sour = H - (58 * eaten + 46 * gulp) * (1 - light);
                     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-                        const n = wet[(y + floor(t * 2) & 255) << 8 | x], u = abs(x - 90), dots = BAYER[(y & 3) << 2 | x & 3], bow = y + u * u * .006 + gulp * 5 * wave(y / 90 - t * .22), rib = abs(bow % 44 - 22); // the walls go round, rib by rib
+                        const n = wet[(y + floor(t * 2) & 255) << 8 | x], u = abs(x - 90), dots = BAYER[(y & 3) << 2 | x & 3], bow = y + 4400 + (x - 90) * lies - m.rush + u * u * .006 + gulp * 5 * wave(y / 90 - t * .22), rib = abs(bow % 44 - 22); // the walls go round, rib by rib
                         ix[i] = clamp(floor(17 - y * .035 + u * .05 + (rib < 5 ? 5 - rib : 0) + (n >> 5) - 6 + (n > 200 ? 5 : 0) + dots / 9), 0, 31);
                         if (y > sour + 2 * wave(x / 50 + t * .1)) ix[i] = 48 + clamp(floor(3 + (n > 170 ? 2 : 0) + (y < sour + 3 ? 5 : 0) + dots / 9), 0, 15); // what dissolves them
                         if (light) { const d = hypot(u * .8, y + 10) / (190 * light); if (d < 1 && dots < (1 - d) * 22) ix[i] = 80 + clamp(floor(15 - d * 13), 0, 15); }
@@ -379,11 +402,11 @@
                 for (let y = -9; y <= 4; y++) for (let x = -8; x <= 17; x++) { const u = x / 17, top = x < 6 ? -8 : -8 + (x - 5) * .75, up = lift * max(0, x) * .55; if (y < top || y > 4 || (x > 14 && y < 0)) continue; const inside = bare && x < 5 && y < -5; put(x0 + side * x, base + y - up, inside ? 1 : y > 2 ? 65 : 66 + clamp(floor(8 - u * 2 - (y + 8) * .35 + (abs(x - 9) < 2 && y < -1 ? 5 : 0)), 0, 13)); if (y === 4 && lift) put(x0 + side * x, base + 5, 1); } };
             return {pal,
                 open: (x, y, k) => { const e = max(abs(x - 90) / 90, abs(y - 135) / 135), along = abs(x - 90) / 90 > abs(y - 135) / 135 ? y : x; return e > 1.08 - smooth(k) * 1.16 - .05 * abs(sin(along / 14 * Math.PI)); }, // the cloth drops all round, lace first
-                paint(ix, t, p) {
-                    const more = clamp(p.mood), bare = clamp(p.mood - 1), up = smooth(p.down * 1.2), tap = p.act === 'tell' ? abs(sin(p.p * p.p * 13)) : p.act && p.p < .2 ? 0 : 0;
+                paint(ix, t, p, calm, m) { // m.rush: how far along under the table, m.roll: how the floor sways
+                    const lies = Math.tan(m.roll), more = clamp(p.mood), bare = clamp(p.mood - 1), up = smooth(p.down * 1.2), tap = p.act === 'tell' ? abs(sin(p.p * p.p * 13)) : p.act && p.p < .2 ? 0 : 0;
                     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const n = grain[(y & 255) << 8 | x], dots = BAYER[(y & 3) << 2 | x & 3];
                         if (y < 146) { const glow = up * max(0, 1 - y / 150); ix[i] = glow > dots / 17 ? 97 + clamp(floor(glow * 11 + (n >> 6) - 2), 0, 14) : clamp(floor(3 + (n >> 6) + y * .02 + dots / 9), 0, 31); }
-                        else { const d = (y - 140) / 130, u = (x - 90) / (.45 + d) + 900, board = floor(u / 34), joint = u % 34 < 1.4; ix[i] = clamp(floor(11 + d * 5 + (board * 7 % 3) + (grain[(floor(u * 2) & 255) << 8 | y >> 1] >> 6) - (joint ? 7 : 0) + dots / 9 + up * 4), 0, 31); } }
+                        else { const d = max(.02, (y - 140 + (x - 90) * lies) / 130), near = .45 + d, u = (x - 90) / near + 900, board = floor(u / 34), joint = u % 34 < 1.4 || ((74 / near + m.rush + board * 37) % 90 + 90) % 90 < 1.6 / near; ix[i] = clamp(floor(11 + d * 5 + (board * 7 % 3) + (grain[(floor(u * 2) & 255) << 8 | y >> 1] >> 6) - (joint ? 7 : 0) + dots / 9 + up * 4), 0, 31); } }
                     if (up < .75) LEGS.forEach(([x, base, ink], n) => { if (n > 3 && more * 3 < n - 3.5) return; foot(ix, x, base, ink, x < 90 ? 1 : -1, 0, n % 3 === 2 && !bare ? 0 : bare, 0); });
                     if (p.act) foot(ix, 90 + p.side * 60, p.y - 4, 3, -p.side, tap, bare, 0);
                     const hem = 24 - up * 40; for (let y = 0; y < hem + 8; y++) for (let x = 0; x < W; x++) { const low = hem + 5 * abs(sin(x / 15 * Math.PI)) + 3 * wave(x / 70); if (y > low) continue; const hole = y > low - 9 && hypot(x % 15 - 7.5, y - low + 5) < 2.2; if (!hole) ix[y * W + x] = 80 + clamp(floor(7 + 3 * wave(x / 24 + y / 160) - (y < 4 ? 3 : 0) + (y > low - 1.5 ? 4 : 0)), 0, 15); }
@@ -555,7 +578,7 @@
     }
     /* Fills `pixels` with the place; what it has not reached yet stays clear. */
     function paint(pixels, p, time, calm) {
-        const a = art(p.id); if (!ix) ix = new Uint8Array(SIZE); a.paint(ix, calm ? 7 : time, p, calm);
+        const a = art(p.id); if (!ix) ix = new Uint8Array(SIZE); a.paint(ix, calm ? 7 : time, p, calm, mode7Of().motion(p, time, calm));
         if (p.k >= 1) for (let i = 0; i < SIZE; i++) pixels[i] = a.pal[ix[i]];
         else for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) pixels[i] = a.open(x, y, p.k) ? a.pal[ix[i]] : 0;
     }

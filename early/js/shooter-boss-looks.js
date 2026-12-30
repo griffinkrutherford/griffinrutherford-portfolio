@@ -11,7 +11,7 @@
     const {sin, cos, abs, floor, round, hypot, max, min, sqrt, atan2, PI} = Math, TAU = PI * 2, {E, B, P, L, O, cut, both} = brush;
 
     return function looks(tools) {
-        const {paint, once, put, waver, gather, tone, clamp, smooth, telling, alive, part, own, ink, lump, DARK, WHITE, WARN} = tools;
+        const {paint, once, put, waver, gather, tone, clamp, smooth, telling, alive, part, own, ink, lump, DARK, WHITE, WARN, steady, snap, res, EDGE} = tools;
         const LOOKS = {}, see = (boss, x, reach = 60) => clamp(((boss.ship || 90) - x) / reach, -1, 1);
 
         /* ---------- The painter ---------- */
@@ -19,6 +19,7 @@
            One light, from the upper left; a weaker one comes back from below right. Whoever stands in front throws a shadow on what is behind (not `air`),
            and the line round each thing is the darkest of its own colors. tex(x, y, d, nx, ny): a number is added, a color or null is taken as it is. */
         function draw(w, h, items) {
+            if (res() > 1) return drawFine(w, h, items);
             const W = w + 2, H = h + 2, grid = new Array(W * H).fill(null), edge = new Array(W * H).fill(null), boxes = items.map(([s]) => s.box);
             const inside = (k, x, y) => { const b = boxes[k]; return x >= b[0] - 1 && x <= b[2] + 1 && y >= b[1] - 1 && y <= b[3] + 1 && items[k][0](x, y).d <= 0; };
             for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -34,6 +35,23 @@
             }
             const at = (i, j) => i >= 0 && j >= 0 && i < W && j < H && grid[j * W + i] ? edge[j * W + i] : null;
             return paint(W, H, (x, y, i, j) => grid[j * W + i] || at(i, j - 1) || at(i - 1, j) || at(i + 1, j) || at(i, j + 1), null);
+        }
+        /* The same, painted larger: tools.res() pixels for each one, and the lines so much wider. */
+        function drawFine(w, h, items) {
+            const S = res(), U = w + 2, V = h + 2, W = U * S, H = V * S, far = EDGE * W, rim = -min(1, EDGE / S), boxes = items.map(([s]) => s.box);
+            const inside = (k, x, y) => { const b = boxes[k]; return y >= b[1] - 1 && y <= b[3] + 1 && x >= b[0] - 1 && x <= b[2] + 1 && items[k][0](x, y).d <= 0; };
+            const {grid, edge} = steady(W * H, () => ({grid: new Array(W * H).fill(null), edge: new Array(W * H).fill(null)}), ({grid, edge}, at) => {
+                const x = (at % W + .5) / S - U / 2, y = (floor(at / W) + .5) / S - V / 2;
+                for (let n = items.length - 1; n >= 0; n--) {
+                    if (!inside(n, x, y)) continue; const [shape, list, o = {}] = items[n], {d, nx, ny} = shape(x, y), extra = o.tex ? o.tex(x, y, d, nx, ny) : 0; if (extra === null) continue;
+                    edge[at] = list[list.length - 1]; if (typeof extra === 'string') { grid[at] = extra; break; }
+                    if (d > rim && !o.soft) { let behind = false; for (let k = n - 1; k >= 0 && !behind; k--) behind = inside(k, x, y); if (behind) { grid[at] = list[list.length - 1]; break; } }
+                    let v = (o.v || 0) + extra + (o.flat ? .56 : .52 - nx * .2 - ny * .27 + (d > -2.6 && nx + ny < -.45 ? .15 : 0) + (d > -2.4 && nx * .8 + ny * .5 > .6 ? .15 : 0));
+                    for (let k = n + 1; k < items.length; k++) if (!items[k][2]?.air && inside(k, x - 2, y - 3)) { v -= .17; break; }
+                    grid[at] = tone(list, 1 - clamp(v), x + U / 2, y + V / 2); break;
+                }
+            });
+            return paint(U, V, (x, y) => { const i = floor((x + U / 2) * S), j = floor((y + V / 2) * S), at = j * W + i; return grid[at] || j >= EDGE && grid[at - far] && edge[at - far] || i >= EDGE && grid[at - EDGE] && edge[at - EDGE] || i < W - EDGE && grid[at + EDGE] && edge[at + EDGE] || j < H - EDGE && grid[at + far] && edge[at + far] || null; }, null);
         }
         const flip = (shape, x) => { const f = (a, b) => { const h = shape(2 * x - a, b); h.nx = -h.nx; return h; }; f.box = [2 * x - shape.box[2], shape.box[1], 2 * x - shape.box[0], shape.box[3]]; return f; };
 
@@ -54,7 +72,7 @@
             PLUM: ['#fbe6ff', '#d8b0f4', '#a878d8', '#7450ac', '#48327c', '#241a4c'], NIGHT: ['#d8dcff', '#9ca0ec', '#6c6cc4', '#484894', '#2c2c64', '#161638']
         };
         /* A line of whole pixels. */
-        const wire = (ctx, color, points) => { ctx.fillStyle = ink(color); for (let i = 1; i < points.length; i++) { const [ax, ay] = points[i - 1], [bx, by] = points[i], n = max(1, round(max(abs(bx - ax), abs(by - ay)))); for (let k = 0; k <= n; k++) ctx.fillRect(round(ax + (bx - ax) * k / n), round(ay + (by - ay) * k / n), 1, 1); } };
+        const wire = (ctx, color, points) => { ctx.fillStyle = ink(color); for (let i = 1; i < points.length; i++) { const [ax, ay] = points[i - 1], [bx, by] = points[i], n = max(1, round(max(abs(bx - ax), abs(by - ay)) * res())); for (let k = 0; k <= n; k++) ctx.fillRect(snap(ax + (bx - ax) * k / n), snap(ay + (by - ay) * k / n), 1, 1); } };
 
         /* ---------- 6. The Choir: a badger, a heron, a ram, a hare and a tortoise. Whoever sings holds the page up, and it shines ---------- */
         {
@@ -202,7 +220,11 @@
                 }
                 const step = calm ? 0 : round(sin(t * 1.3)), arrive = close > .02 ? close : 0; if (arrive) waver(ctx, body(), x, y, 0, t, arrive); else put(ctx, body(), x, y + step);
                 put(ctx, cover(), x, y + 1); if (!close) put(ctx, ribbon(), x + 3, y + 43 + step);
-                const wide = round(52 * (1 - close * .86)); for (const s of [0, 1]) ctx.drawImage((bare(s) ? art : back)[s], 0, 0, 52, 62, s ? mid : mid - wide, top, wide, 62); // the page it has just read stays under the leaf that comes down on it
+                const wide = round(52 * (1 - close * .86)); for (const s of [0, 1]) {
+                    const leaf = (bare(s) ? art : back)[s], left = s ? mid : mid - wide;
+                    if (wide === 52) ctx.drawImage(leaf, left, top);
+                    else ctx.drawImage(leaf, 0, 0, 52, 62, left, top, wide, 62);
+                } // the page it has just read stays under the leaf that comes down on it
                 if (k < 1) { const c = cos(k * PI), s = c > 0 ? now : 1 - now, w = max(1, round(abs(c) * 52)); ctx.drawImage(back[s], 0, 0, 52, 62, s ? mid : mid - w, top - round(sin(k * PI) * 7), w, 62); }
                 /* The leaf that turns next lifts its corner first. */
                 const ahead = last || calm || close ? 0 : clamp((time - TURN + HINT) / HINT); if (ahead > 0 && !bare(1 - now)) { const s = 1 - now, n = round(4 + ahead * 12), cx = mid + (s ? 46 : -47), cy = top + 54; for (let i = 0; i < n; i++) { ctx.fillStyle = PAPER[i > n - 4 ? 0 : 1]; ctx.fillRect(s ? cx - (n - i) : cx, cy - i, n - i + 1, 1); ctx.fillStyle = INKS[s][3]; ctx.fillRect(cx + (s ? -1 : 1) * (n - i), cy - i, 1, 1); } }
@@ -306,7 +328,7 @@
                 const {x, y, dying, phase} = boss, broken = phase > 0 || !alive(boss, 'left') && !alive(boss, 'right'), art = hull()[broken ? 1 : 0](), thin = dying > 0 ? dying * 1.3 : boss.entering > .02 ? boss.entering * .9 : 0;
                 if (phase > 1 && !dying && !calm) for (const s of [1, -1]) waver(ctx, art, x + s * sin(t * 1.3) * 16, y - 5, 0, t, .65); // it practices in two places at once
                 if (!dying) { const f = calm ? 9 : 8 + (floor(t * 3) & 1) * 2; flame(ctx, x - 7, y - 49, f, 5, '#ff9ad0', '#b03a80'); flame(ctx, x + 7, y - 47, f - 2, 3, '#8ceeff', '#4a3fb8'); }
-                if (thin) waver(ctx, art, x, y, dying ? 0 : boss.entering * 5, t, thin); else if (phase === 0 && broken === false && !(alive(boss, 'left') && alive(boss, 'right'))) { const gone = alive(boss, 'left') ? 1 : 0, a = hull()[0](), b = hull()[1](), W = a.width, w = W >> 1, X = round(x - W / 2), Y = round(y - a.height / 2); ctx.drawImage(gone ? a : b, 0, 0, w - 14, a.height, X, Y, w - 14, a.height); ctx.drawImage(gone ? b : a, w - 14, 0, W - w + 14, a.height, X + w - 14, Y, W - w + 14, a.height); } else put(ctx, art, x, y);
+                if (thin) waver(ctx, art, x, y, dying ? 0 : boss.entering * 5, t, thin); else if (phase === 0 && broken === false && !(alive(boss, 'left') && alive(boss, 'right'))) { const gone = alive(boss, 'left') ? 1 : 0, a = hull()[0](), b = hull()[1](), k = a.res || 1, W = a.width / k, h = a.height / k, w = W >> 1, X = round(x - W / 2), Y = round(y - h / 2); ctx.drawImage(gone ? a : b, 0, 0, w - 14, h, X, Y, w - 14, h); ctx.drawImage(gone ? b : a, w - 14, 0, W - w + 14, h, X + w - 14, Y, W - w + 14, h); } else put(ctx, art, x, y);
                 if (dying > 0) for (let k = 0; k < 12; k++) { const out = dying * dying * 60; ctx.fillStyle = ink(k & 1 ? PLUME[1] : FLAT[1]); ctx.fillRect(round(x + cos(k * 2.4) * (18 + out)), round(y - 6 + sin(k * 2.4) * (18 + out * .7) + out * .6), 4, 2); }
                 /* The scarf is the only thing that flies on its own. */
                 if (dying < .5) for (const [grow, color] of [[1, SCARF[5]], [0, 0]]) for (let k = 0; k < 30; k++) { const u = k / 30, sx = round(x + 6 + k * 1.5), sy = round(y + 14 - k * .5 + (calm ? 2 : sin(k * .3 - t * 2.4) * 5) * u), w = round(5 - u * 1.5); ctx.fillStyle = ink(color || SCARF[k > 25 ? k & 1 ? 0 : 3 : floor(k / 4) & 1 ? 2 : 1]); ctx.fillRect(sx - grow, sy - grow, w + grow * 2, 3 + grow * 2); }

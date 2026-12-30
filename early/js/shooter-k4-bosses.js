@@ -227,7 +227,8 @@
                 hit: (api, part) => part.id === 'hall' ? '' : 'deflect',
                 stuck: b => b.manners.stuck, lure: (b, p) => p.id === 'hall' ? 190 : 0,
                 draw(ctx, boss, t, calm) {
-                    const s = boss.manners, {dying, attack: a} = boss, x = boss.x + (calm ? 0 : round(sin(t * 26) * 1.6 * (s.sulk > 1 ? 1 : 0))), y = boss.y, open = s.open > 0, hop = calm ? 0 : round(abs(sin(t * 3)) * (open || s.glad > 0 ? 2 : 0));
+                    // Let the brows and curtains show displeasure. Shaking the whole striped house flickers under a full volley.
+                    const s = boss.manners, {dying, attack: a} = boss, x = boss.x, y = boss.y, open = s.open > 0, hop = calm ? 0 : round(abs(sin(t * 3)) * (open || s.glad > 0 ? 2 : 0));
                     for (const side of [-1, 1]) pixels.turned(ctx, arm(), x + side * 49, y + 2 - hop, side * (.35 + (calm ? 0 : .3 * sin(t * (open ? 9 : 4) + side))));
                     if (dying) waver(ctx, front(), x, y, dying * 16, t, dying * .7); else put(ctx, front(), x, y - hop);
                     for (const side of [-1, 1]) {

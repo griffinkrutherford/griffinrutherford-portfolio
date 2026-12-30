@@ -46,29 +46,29 @@
 
         /* Mother Tide's own sea, seen from a small boat. At the end it lies still, and the moon can lie in it. */
         b1({ramp, wave, noise, random, BAYER}) {
-            const pal = new Uint32Array(256), soft = noise(311, 6, 3), rough = noise(47, 9, 3), next = random(77), TOP = 86, NEAR = 30, LAST = H - TOP + 40;
+            const pal = new Uint32Array(256), soft = noise(311, 6, 3), rough = noise(47, 9, 3), next = random(77), TOP = 86, NEAR = 30, LAST = H - TOP + 80;
             ramp(pal, 0, 64, ['#040a22', '#07204c', '#0b3f6e', '#176884', '#4cb4b0'], .062); ramp(pal, 64, 32, ['#080a1e', '#161640', '#332c5c', '#604a74'], .052);
             ramp(pal, 96, 16, ['#14486c', '#3c9c9c'], .064); ramp(pal, 112, 32, ['#241c50', '#583464', '#8c5468', '#b8805c'], .063);
             /* For every row below the horizon: how far away it is, how wide a pixel is there, and how much of the waves can still be seen. */
-            const deep = new Float32Array(LAST), wide = new Float32Array(LAST), seen = new Float32Array(LAST), base = new Float32Array(LAST), slant = new Int16Array(W), edge = new Float32Array(H);
+            const deep = new Float32Array(LAST), wide = new Float32Array(LAST), seen = new Float32Array(LAST), base = new Float32Array(LAST), slant = new Float32Array(W), edge = new Float32Array(H);
             for (let v = 0; v < LAST; v++) { deep[v] = 32000 / (v + NEAR); wide[v] = 190 / (v + NEAR); seen[v] = smooth((v - 10) / 62); base[v] = 25 - 14 * smooth(v / 34) + 5 * smooth((v - 40) / 150); }
             /* One wave from its foot to the next: a steep lit front, a crest, a long dark back. */
             const WAVE = Float32Array.from({length: 64}, (_, i) => { const k = i / 64; return k < .16 ? 15 * smooth(k / .16) : k < .24 ? 15 : 15 - 21 * smooth((k - .24) / .5) + 6 * smooth((k - .74) / .26); });
             const stars = Array.from({length: 26}, () => [floor(next() * W), floor(next() * 74), next() < .3 ? 1 : 0]);
             return {pal,
                 open: (x, y, k) => y > H + 8 - smooth(k) * (H + 18) + 6 * wave(x / 64),
-                paint(ix, t, p) {
-                    const down = smooth(p.down * 1.3), wild = 1 + p.mood * .35, still = 1 - down, roll = 13 * wild * still * wave(t * .071), heave = 4 * still * wave(t * .11), go = t * 27, lean = p.act === 'tell' ? smooth(p.p) : p.act ? 1 - smooth(p.p * 1.6 - .6) : 0, foam = 13.2 - min(2, p.mood) * 1.4, drift = floor(t * 3);
-                    for (let x = 0; x < W; x++) slant[x] = floor(heave + roll * (x - 90) / 90);
+                paint(ix, t, p, calm, m) { // m.roll: how far the whole horizon has rolled over (shooter-mode7.js)
+                    const c1 = cos(m.roll), s1 = sin(m.roll), down = smooth(p.down * 1.3), wild = 1 + p.mood * .35, still = 1 - down, roll = 13 * wild * still * wave(t * .071), heave = 4 * still * wave(t * .11), go = t * 27 + m.rush, lean = p.act === 'tell' ? smooth(p.p) : p.act ? 1 - smooth(p.p * 1.6 - .6) : 0, foam = 13.2 - min(2, p.mood) * 1.4, drift = floor(t * 3);
+                    for (let x = 0; x < W; x++) slant[x] = floor(heave + roll * (x - 90) / 90) + (x - 90) * s1;
                     for (let y = 0, i = 0; y < H; y++) {
-                        const row = (y & 3) << 2, far = y - TOP;
+                        const row = (y & 3) << 2, far = (y - TOP) * c1, aside = (y - TOP) * s1;
                         for (let x = 0; x < W; x++, i++) {
-                            const v = far - slant[x], dots = BAYER[row | x & 3];
+                            const v = floor(far - slant[x]), X = (x - 90) * c1 + aside, dots = BAYER[row | x & 3];
                             if (v < 0) { const c = soft[(y * 3 & 255) << 8 | x + drift & 255] - 128; ix[i] = 64 + clamp(floor(6 + (c > 0 ? c * .1 : 0) + 200 / (24 - v * 2) + dots / 9), 0, 31); continue; }
-                            const z = deep[v], u = (x - 90) * wide[v], s = seen[v], n = soft[(z * .5 + go * .5 & 255) << 8 | u + 128 & 255] - 128, k = z + go + n * .22 + u * .1, h = WAVE[k & 63] * still, r = rough[(z * 1.3 + go * 1.3 & 255) << 8 | u * 1.6 & 255] - 128;
+                            const z = deep[v], u = X * wide[v], s = seen[v], n = soft[(z * .5 + go * .5 & 255) << 8 | u + 128 & 255] - 128, k = z + go + n * .22 + u * .1, h = WAVE[k & 63] * still, r = rough[(z * 1.3 + go * 1.3 & 255) << 8 | u * 1.6 & 255] - 128;
                             const c = base[v] + s * (h * wild + n * .05 + r * .045);
                             if (h > foam && r > 4 && s > .3) { ix[i] = 96 + clamp(floor(3 + s * 6 + dots / 5), 0, 15); continue; }
-                            const path = abs(x - 90 + n * .12) - 9 - v * .14; // where the moon lies on the water, in pieces
+                            const path = abs(X + n * .12) - 9 - v * .14; // where the moon lies on the water, in pieces
                             if (path < 0 && h + r * .06 > 2 + path * .2) { ix[i] = 112 + clamp(floor(8 + h * .7 - path * .25 + dots / 7 - v * .03), 0, 29); continue; }
                             ix[i] = clamp(floor(c + dots / 9), 0, 63);
                         }

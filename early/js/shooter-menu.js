@@ -301,7 +301,7 @@ window.ShooterMenu = (() => {
     }
     /* The skies stand in rows of at most eight, none smaller than a finger. When there are more than fit, they are on pages that never shift, so that each keeps its place under a finger or a mouse; an arrow at either side turns the page. */
     function skies(m) {
-        const {worlds} = m.info, n = worlds.length + (m.info.more ? 1 : 0), side = Math.max(20, m.tap), whole = m.tap > 40 ? W : W - 8, fits = Math.min(8, Math.floor(whole / side)) * Math.max(1, Math.floor(46 / side)), edge = n > fits ? Math.min(24, Math.max(15, m.tap)) : 0, wide = edge ? W - edge * 2 : whole, most = Math.min(8, Math.floor(wide / side)), room = Math.min(n, most * Math.max(1, Math.floor(46 / side))), pages = Math.ceil(n / room), size = Math.ceil(n / pages);
+        const {worlds} = m.info, n = worlds.length + (m.info.more ? 1 : 0), side = Math.max(20, m.tap), whole = m.tap > 40 ? W : W - 8, fits = Math.min(8, Math.floor(whole / side)) * Math.max(1, Math.floor(46 / side)), edge = n > fits ? Math.max(15, m.tap) : 0, wide = edge ? W - edge * 2 : whole, most = Math.min(8, Math.floor(wide / side)), room = Math.min(n, most * Math.max(1, Math.floor(46 / side))), pages = Math.ceil(n / room), size = Math.ceil(n / pages);
         const page = Math.floor(Math.max(0, worlds.findIndex(w => w.id === m.world)) / size), first = page * size, up = Math.min(size, n - first), rows = Math.ceil(size / most) || 1, cols = Math.ceil(size / rows) || 1, cell = Math.min(Math.max(40, m.tap), Math.floor(wide / cols), Math.floor(46 / rows));
         const list = Array.from({length: up}, (_, i) => { const row = Math.floor(i / cols), here = Math.min(cols, up - row * cols); return {world: worlds[first + i] || null, r: (cell >> 1) - 2, x: Math.round(MID + (i % cols - (here - 1) / 2) * cell), y: Math.round(foot(m).sky + (row - (rows - 1) / 2) * cell)}; });
         return Object.assign(list, {edge, before: first ? worlds[first - size] : null, after: worlds[first + size] || null});
@@ -382,8 +382,18 @@ window.ShooterMenu = (() => {
             const chosen = here.stops.find(s => s.id === m.info.chosen), at = chosen && points.get(chosen.id);
             if (at) { ring(pen, at.x, at.y, 11, SUN); pen.center(m.info.ship, at.x, at.y + 19 + (m.still ? 0 : Math.round(Math.sin(m.t * 3)))); }
             const full = chosen ? `${chosen.label || chosen.id} ${chosen.name}` : '', named = full, slim = text => text.length * 8 > W - 8 ? {...CENTER, body: true} : CENTER; // the longest names stand in the narrower letters
+            // A locked stage, one that is loading or cannot be: that is more urgent than what a code has opened.
+            const waits = m.items.some(item => item.act === 'from' && item.el.getAttribute('aria-busy') === 'true'), told = m.words('.arcade-code [role="status"]'), urgent = m.words(waits ? '.kv-pick' : '.kv-pick.is-wrong');
+            if (told !== m.told) { m.told = told; m.toldAt = m.t; } // a code confirmation is temporary
+            const news = urgent || (m.t - m.toldAt < 5 ? told : '');
             if (!plain) pen.text(named || here.name, MID, m.tap < 30 ? 2 : 4, named ? SUN : WHITE, slim(named || here.name)); // the skies have moved up to where the stage's name stood
-            else { pen.text(here.name, MID, 25, WHITE, slim(here.name)); if (named) pen.text(named, MID, y + r + 5, SUN, slim(named)); }
+            else { if (!news) pen.text(here.name, MID, 25, WHITE, slim(here.name)); if (named) pen.text(named, MID, y + r + 5, SUN, slim(named)); }
+            // Use the world heading for the note. A compact chart keeps the stage name above it and Back beside it.
+            if (news) {
+                const left = plain ? 0 : 48, wide = W - left, top = plain ? 27 : 15, gap = 10;
+                pen.box(left, top - 2, wide, fold(news, wide - 8).length * gap + 2, INK);
+                pen.lines(news, left + (wide >> 1), top, wide - 8, ICE, {...NOTE, gap});
+            }
             modeRow(pen, m);
             for (const item of m.items) {
                 const {el, act, box} = item; if (!box) continue;
@@ -399,13 +409,6 @@ window.ShooterMenu = (() => {
                 else if (el.type === 'submit') pressed(pen, m, item, 'Open');
                 else if (el.tagName === 'INPUT') { pen.text('Code', 18, ty, ICE, {...EDGE, body: true}); const typed = el.value.toUpperCase().slice(-8); for (let k = 0; k < 8; k++) pen.box(54 + k * 9, ty + 10, 7, 1, on && k === Math.min(7, typed.length) && blink(m) ? SUN : DIM); [...typed].forEach((l, k) => pen.text(l, 54 + k * 9, ty, WHITE, {body: true})); }
             }
-            // A locked stage, one that is loading or cannot be: that is more urgent than what a code has opened.
-            const waits = m.items.some(item => item.act === 'from' && item.el.getAttribute('aria-busy') === 'true'), told = m.words('.arcade-code [role="status"]'), urgent = m.words(waits ? '.kv-pick' : '.kv-pick.is-wrong');
-            if (told !== m.told) { m.told = told; m.toldAt = m.t; } // what a code has opened lies over the skies: it goes again
-            const news = urgent || (m.t - m.toldAt < 5 ? told : '');
-            if (news) { const rows = fold(news, W - 12), gap = Math.min(12, Math.floor(46 / rows.length)), tall = Math.max(16, rows.length * gap + 4), under = y + r + 16, room = foot(m).code - 2 - under;
-                // The chosen stage's name stays to be read: the news stands below it, or where that is too narrow over the end of the map above it.
-                const top = !plain ? foot(m).code - 2 - tall : room >= tall ? under + (room - tall >> 1) : y + r + 3 - tall; pen.box(0, top, W, tall, INK); pen.lines(news, MID, top + 3, W - 12, ICE, {...NOTE, gap}); }
             back(pen, m);
         }
     };

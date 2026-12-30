@@ -22,6 +22,7 @@
         let hold = false, astray = 0, errand = null, wait = 0, goal = 90, goalY = SHIP_Y, wishY = SHIP_Y, sure = false; // sure: a shot from here will hit something
 
         const gap = (g, a, b) => { let d = Math.abs(a - b); if (g.rules.wrap && d > W / 2) d = W - d; if (g.rules.double) d = Math.min(d, Math.abs(g.twinOf(b) - a)); return d; }; // b is a place for the ship
+        const clear = (g, a, b) => { const d = Math.abs(a - b); return g.rules.wrap && d > W / 2 ? W - d : d; }; // from danger: a reflection has nothing to fear
 
         /* Where will the ship be t seconds from now on its way to x? */
         const onWay = (from, to, t, speed) => { const go = speed * t, d = to - from; return Math.abs(d) <= go ? to : from + Math.sign(d) * go; };
@@ -72,7 +73,7 @@
                 for (let c = 0; n && c < COURSES; c++) {
                     const to = low + span * c / (COURSES - 1);
                     for (let k = 0; k < n; k++) {
-                        const t = level[k], d = gap(g, x0 + (vx + ax * t / 2) * t, onWay(ship.x, to, t, speed)), room = 5 + rx;
+                        const t = level[k], d = clear(g, x0 + (vx + ax * t / 2) * t, onWay(ship.x, to, t, speed)), room = 5 + rx;
                         if (d < room) { cost[c] += weight * (1.3 - t) * (1.4 - d / room * .7); break; }
                         if (d < room + 5) cost[c] += 6 * (1.2 - t);
                     }

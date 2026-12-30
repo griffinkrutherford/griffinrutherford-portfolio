@@ -13,7 +13,7 @@
     const RULES = {
         tether: ['You have a balloon', 'It is tied to you. It stops shots until it is out of air, and it knocks over whatever you swing it into.', 'Swing the balloon.'],
         still: ['It moves when you do', 'Hold still and everything nearly stops. Firing wakes it half way.', 'Hold still to slow it.'],
-        double: ['There are two of you', 'The other one goes the other way. Both shoot, both can be hit. On the line between you, you are one.', 'Mind both ships.']
+        double: ['There are two of you', 'The other one goes the other way. Both shoot, but it is only a reflection: nothing can hit it. On the line between you, you are one.', 'Only yours can be hit.']
     };
 
     const STAGES = [

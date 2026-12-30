@@ -42,7 +42,7 @@
     }
     function soup(ctx, g, time, calm) {
         const top = g.heat.soup; if (!top || top > H) return; const t = calm ? 0 : time, near = top < 205;
-        for (let x = 0; x < W; x += 2) { const y = round(top + 1.6 * sin(x * .07 + t * 2) + sin(x * .19 - t * 1.4)); box(ctx, K, x, y - 2, 2, 2); box(ctx, near ? '#ffe0a0' : '#f0b058', x, y, 2, 2); box(ctx, '#b8602c', x, y + 2, 2, 5); box(ctx, '#7c341e', x, y + 7, 2, H - y); }
+        for (let x = 0; x < W; x += 2) { const y = round(top + 1.6 * sin(x * .07 + t * 2) + sin(x * .19 - t * 1.4)); box(ctx, K, x, y - 2, 2, 2); box(ctx, near ? '#ffe0a0' : '#f0b058', x, y, 2, 2); box(ctx, '#b8602c', x, y + 2, 2, 5); box(ctx, '#764124', x, y + 7, 2, H - y); }
         for (let i = 0; i < 16; i++) { // alphabet soup; it does not say anything, it only looks as if
             const y = top + 13 + (i * 37 % 80), x = (i * 53 + t * (4 + i % 3 * 3)) % (W + 10) - 5; if (y > H) continue; const rows = LETTERS[i % 5];
             for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) if (rows[j][k] === '#') box(ctx, '#d49450', x + k * 2, y + j * 2 + sin(t + i) * 1.5, 2, 2);
